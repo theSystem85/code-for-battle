@@ -196,7 +196,7 @@ afterEach(() => {
 })
 
 describe('CheatSystem', () => {
-  it('[U07410] unlocks automation and research perks for the current party without spending stars', async() => {
+  it('[U07416] unlocks automation and research perks for the current party without spending stars', async() => {
     const { getPerkLedger, ownsResearchPerk } = await import('../../src/perks/perkState.js')
     const system = new CheatSystem()
     gameState.humanPlayer = 'player2'

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "68e2eb74a0984614b06260afd5edb845",
+  "at": "2026-11-29T23:46:37.296Z",
+  "text": "1. ensure to blur (with a 1s animation from 0 blur to some defined blur level) the automation modal when stc is active because there is little contrast between the modal and stc dialog (see image). when stc is closed then unblur the automation modal again (also with same animation but in reverse)\n2. ensure to not show tooltips when user hovers over the options of the stc lists (questions), so remove the title attribute which is most likely used.\n\nwhen this is done directly merge this branch to dev (rebase before and fix merge conflicts if needed).",
+  "harness": "Codex GPT-6",
+  "todoIds": [
+    "IMP-38742fb963cc4ad7b48ecf8f51274e98"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": [
+    "b26f37c45c434e138f20c62d9de11fa9"
+  ]
+}
