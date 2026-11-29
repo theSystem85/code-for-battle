@@ -1,0 +1,4 @@
+{
+  "description": "Stop drawing the covered battlefield while the Release notes or TODO modal is open.",
+  "todoIds": ["BUG-ac28a12bf055480299e1106408a86e2a"]
+}

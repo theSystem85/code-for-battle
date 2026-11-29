@@ -81,7 +81,7 @@ export function createReleaseIndex(entries = releaseEntries) {
   return list
 }
 
-export function initReleaseNotes() {
+export function initReleaseNotes({ onVisibilityChange = () => {} } = {}) {
   const modal = document.getElementById('releaseNotesModal')
   const openButton = document.getElementById('releaseNotesBtn')
   if (!modal || !openButton || modal.dataset.bound === 'true') return
@@ -113,8 +113,6 @@ export function initReleaseNotes() {
   const panels = [...modal.querySelectorAll('[role="tabpanel"]')]
   const indexPanel = document.getElementById('releaseNotesIndexPanel')
   const releasesPanel = document.getElementById('releaseNotesReleasesPanel')
-  indexPanel.appendChild(createReleaseIndex())
-  releasesPanel.appendChild(createReleaseArchive())
   let returnFocus = null
   let selected = 'index'
   let todoView
@@ -146,17 +144,21 @@ export function initReleaseNotes() {
       if (active && focus) tab.focus()
     })
     panels.forEach(panel => { panel.hidden = panel.dataset.releasePanel !== tabName })
+    if (tabName === 'index' && !indexPanel.firstChild) indexPanel.appendChild(createReleaseIndex())
+    if (tabName === 'releases' && !releasesPanel.firstChild) releasesPanel.appendChild(createReleaseArchive())
     if (tabName === 'todo') void openTodo()
   }
   const close = () => {
     modal.classList.add('hidden')
     modal.setAttribute('aria-hidden', 'true')
+    onVisibilityChange(false)
     returnFocus?.focus()
   }
   const open = () => {
     returnFocus = document.activeElement
     modal.classList.remove('hidden')
     modal.setAttribute('aria-hidden', 'false')
+    onVisibilityChange(true)
     selectTab(selected === 'todo' ? 'todo' : 'index', true)
   }
 
@@ -193,7 +195,7 @@ export function initReleaseNotes() {
       close()
     }
     if (event.key !== 'Tab') return
-    const focusable = [...dialog.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), summary, [tabindex="0"]')]
+    const focusable = [...dialog.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), summary, [tabindex="0"]')]
       .filter(element => !element.closest('[hidden]') && element.getAttribute('tabindex') !== '-1')
     const first = focusable[0]
     const last = focusable.at(-1)

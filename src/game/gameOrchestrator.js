@@ -972,7 +972,10 @@ class Game {
     scheduleAfterNextPaint('startup:after-paint-ui', () => {
       initTutorialSystem()
       initUserDocs()
-      initReleaseNotes()
+      initReleaseNotes({ onVisibilityChange: visible => {
+        this.releaseNotesVisible = visible
+        this.gameLoop?.setBattlefieldCovered(visible)
+      } })
       initSidebarMultiplayer()
       initAiPartySync()
     })
@@ -1872,6 +1875,7 @@ class Game {
       document.getElementById('money'),
       document.getElementById('gameTime')
     )
+    this.gameLoop.setBattlefieldCovered(this.releaseNotesVisible === true)
 
     setRenderScheduler(() => this.gameLoop.requestRender())
     setMapEditorRenderScheduler(() => this.gameLoop.requestRender())

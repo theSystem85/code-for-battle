@@ -58,6 +58,7 @@ export class GameLoop {
     this.lastSchedulerDelayMs = 0
     this.fpsDisplay = new FPSDisplay()
     this.forceRender = false
+    this.battlefieldCovered = false
     this.lastMinimapRenderTime = 0
 
     // Track last UI update values to avoid unnecessary DOM writes
@@ -117,6 +118,16 @@ export class GameLoop {
     if (this.frameTimeoutId !== null) {
       clearTimeout(this.frameTimeoutId)
       this.frameTimeoutId = null
+    }
+  }
+
+  // BUG-ac28a12bf055480299e1106408a86e2a — the opaque archive covers every game canvas.
+  setBattlefieldCovered(covered) {
+    if (this.battlefieldCovered === covered) return
+    this.battlefieldCovered = covered
+    if (!covered) {
+      this.lastMinimapRenderTime = -Infinity
+      this.requestRender()
     }
   }
 
@@ -281,7 +292,7 @@ export class GameLoop {
     const updateEnd = performance.now()
     let minimapMs = 0
 
-    if (shouldRenderFrame) {
+    if (shouldRenderFrame && !this.battlefieldCovered) {
       renderGame(
         gameCtx,
         gameCanvas,
@@ -307,7 +318,7 @@ export class GameLoop {
     }
 
     const renderEnd = performance.now()
-    this.fpsDisplay.render(gameCtx, gameCanvas)
+    if (!this.battlefieldCovered) this.fpsDisplay.render(gameCtx, gameCanvas)
     const frameEnd = performance.now()
     const totalPausedFrameMs = frameEnd - frameStart
     globalThis.__cfbFrameHeadroomMs = Math.max(0, (1000 / 75) - totalPausedFrameMs)
@@ -378,7 +389,7 @@ export class GameLoop {
 
     if (!gameState.gameStarted) {
       this.fpsDisplay.reportFrameBreakdown({ updateMs: 0, renderMs: 0, idleMs: 0 })
-      this.fpsDisplay.render(gameCtx, gameCanvas)
+      if (!this.battlefieldCovered) this.fpsDisplay.render(gameCtx, gameCanvas)
       this.scheduleNextFrame()
       return
     }
@@ -494,27 +505,25 @@ export class GameLoop {
       gameState.pendingButtonUpdate = false
     }
 
-    // Get minimap contexts for rendering
-    const minimapCtx = this.canvasManager.getMinimapContext()
-    const minimapCanvas = this.canvasManager.getMinimapCanvas()
+    let minimapMs = 0
+    const renderBattlefield = !this.battlefieldCovered || !this.bootFrameEnded
+    if (renderBattlefield) {
+      renderGame(gameCtx, gameCanvas, this.mapGrid, this.factories, this.units, this.bullets, gameState.buildings,
+        gameState.scrollOffset, gameState.selectionActive,
+        gameState.selectionStart, gameState.selectionEnd, gameState, gameGl, gameGlCanvas, gameGpuCanvas)
+      if (this.bootFrameMarked && !this.bootFrameEnded) {
+        this.bootFrameEnded = true
+        bootMark('first-frame:end')
+        finishBootFrame()
+      }
 
-    renderGame(gameCtx, gameCanvas, this.mapGrid, this.factories, this.units, this.bullets, gameState.buildings,
-      gameState.scrollOffset, gameState.selectionActive,
-      gameState.selectionStart, gameState.selectionEnd, gameState, gameGl, gameGlCanvas, gameGpuCanvas)
-    if (this.bootFrameMarked && !this.bootFrameEnded) {
-      this.bootFrameEnded = true
-      bootMark('first-frame:end')
-      finishBootFrame()
+      framePhases.begin(FRAME_PHASE.minimap)
+      minimapMs = this.renderMinimapIfDue(now, this.canvasManager.getMinimapContext(), this.canvasManager.getMinimapCanvas(), gameCanvas)
+      framePhases.end(FRAME_PHASE.minimap)
     }
-
-    // Render minimap with low energy effects if applicable
-    framePhases.begin(FRAME_PHASE.minimap)
-    const minimapMs = this.renderMinimapIfDue(now, minimapCtx, minimapCanvas, gameCanvas)
-    framePhases.end(FRAME_PHASE.minimap)
     const renderEnd = performance.now()
 
-    // Render FPS overlay on top of everything when game is running
-    this.fpsDisplay.render(gameCtx, gameCanvas)
+    if (renderBattlefield) this.fpsDisplay.render(gameCtx, gameCanvas)
     const frameEnd = performance.now()
     const updateMs = Math.max(0, updateEnd - frameStart)
     const renderMs = Math.max(0, renderEnd - updateEnd)
@@ -533,8 +542,10 @@ export class GameLoop {
     })
     this.lastFrameTimestampForMonitor = now
     framePhases.finishFrame(frameInterval)
-    this.canvasManager.updateAdaptivePixelRatio?.(this.fpsDisplay.fps, now, this.hasActiveScrollActivity())
-    this.canvasManager.updateTerrainDensityGovernor?.(this.fpsDisplay.fps, now)
+    if (!this.battlefieldCovered) {
+      this.canvasManager.updateAdaptivePixelRatio?.(this.fpsDisplay.fps, now, this.hasActiveScrollActivity())
+      this.canvasManager.updateTerrainDensityGovernor?.(this.fpsDisplay.fps, now)
+    }
 
     this.forceRender = false
 

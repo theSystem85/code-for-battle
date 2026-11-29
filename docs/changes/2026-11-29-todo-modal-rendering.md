@@ -1,0 +1,4 @@
+- [x] **Reduce rendering work while the TODO modal is open**
+  - Use an opaque backdrop, load release panels on demand, and suspend drawing hidden game canvases while simulation continues.
+  - TODO ID: `BUG-ac28a12bf055480299e1106408a86e2a`
+  - Spec: [Repository TODO management](../../specs/repository-todo-management.md#keeping-the-game-running-behind-the-modal)

@@ -56,4 +56,18 @@ The running dev build carries the per-task implementation revisions present when
 
 `scripts/todo-paths.mjs` accepts only modifications to the eight shards and additions of individual history files. It rejects mixed paths, renames, deletions, merges, missing ranges and non-fast-forward ancestry. It checks each commit in the available range so a source change and its later revert still receive normal verification. Local validation also checks the staged content and preserves record and history identity. Direct `dev` pushes already have no GitHub Actions workflow. Main CI preserves the required smoke-test check and skips its application steps only for a classifiable TODO-only range. Netlify skips the dev application build, smoke test, and deployment only when the full cached-to-current range qualifies. Unavailable Git history or a build hook can cause a normal build. Production and PR preview deploys retain their existing Netlify build behavior.
 
+### Copy an implementation prompt
+
+`IMP-b696d61e495944ba9a4b7586a47a1932`
+
+Every TODO row displays its canonical ID. Choose **Copy implementation prompt** to send the task to a coding agent with repository access. The prompt identifies the repository, asks the agent to retrieve the latest record by ID, and directs it to the repository's implementation and verification workflow. When clipboard access fails, the game offers the same prompt in a selected text field.
+
 The in-game view is read-only. The next phase can add authenticated QA writing and scenario launching using the existing record and step IDs.
+
+### Keeping the game running behind the modal
+
+`BUG-ac28a12bf055480299e1106408a86e2a`
+
+Release notes and TODO use an opaque backdrop. The game loop checks one cover flag per frame, independent of entity count and display pixel ratio. It skips battlefield, minimap and FPS overlay drawing while covered. Simulation and multiplayer ticks continue, and the map and minimap redraw on close, including when already paused. Release-note panels render the first time they are viewed. Opening the modal starts no reload or background TODO refresh timer.
+
+For iPhone acceptance, keep the TODO tab in the foreground for at least four minutes during a match, then close it and check the original match is still running. Repeat with the match paused and confirm it remains paused. Physical iPhone stability and qualifying hardware FPS remain pending.

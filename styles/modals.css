@@ -1813,8 +1813,7 @@ body.mobile-portrait .tutorial-card {
   place-items: center;
   padding: 24px;
   color: #eaf6ff;
-  background: rgba(3, 9, 17, 0.86);
-  backdrop-filter: blur(9px);
+  background: #07111c;
 }
 
 .release-notes.hidden { display: none; }
@@ -2425,7 +2424,7 @@ body.mobile-portrait .tutorial-card {
 
 .todo-panel button[aria-pressed="true"] { border-color: #75e7a4; color: #80efad; }
 .todo-panel button:disabled { opacity: 0.55; cursor: default; }
-.todo-panel :is(button, input, select, summary):focus-visible, button.release-notes__todo-reference:focus-visible {
+.todo-panel :is(button, input, select, textarea, summary):focus-visible, button.release-notes__todo-reference:focus-visible {
   outline: 2px solid #75e7a4;
   outline-offset: 2px;
 }
@@ -2466,6 +2465,28 @@ body.mobile-portrait .tutorial-card {
   border-radius: 10px;
   background: rgba(14, 34, 43, 0.78);
   overflow-wrap: anywhere;
+}
+
+.todo-panel__entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 12px 0;
+}
+
+.todo-panel__entry-actions code, .todo-panel__copy-feedback { color: #a9c7ca; font-size: 13px; }
+.todo-panel__copy-feedback:empty { display: none; }
+.todo-panel__copy-fallback {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  padding: 8px;
+  resize: vertical;
+  border: 1px solid rgba(138, 211, 186, 0.4);
+  border-radius: 6px;
+  background: #102933;
+  color: #effff5;
+  font-size: 16px;
 }
 
 .todo-panel__entry summary { padding: 12px; color: #80efad; cursor: pointer; }

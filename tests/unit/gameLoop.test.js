@@ -477,6 +477,34 @@ describe('GameLoop', () => {
     expect(renderMinimapMock).toHaveBeenCalled()
   })
 
+  it('[U07409] skips covered canvas draws while keeping simulation active and redraws a paused game on reveal', () => {
+    const loop = createLoop()
+    loop.running = true
+    loop.bootFrameEnded = true
+    gameState.gameStarted = true
+    gameState.gamePaused = false
+    loop.wasPaused = false
+    isLockstepEnabledMock.mockReturnValue(false)
+    loop.lastFrameTime = 1000
+
+    loop.setBattlefieldCovered(true)
+    loop.animate(1020)
+    expect(updateGameMock).toHaveBeenCalled()
+    expect(gameState.gamePaused).toBe(false)
+    expect(renderGameMock).not.toHaveBeenCalled()
+    expect(renderMinimapMock).not.toHaveBeenCalled()
+    expect(loop.fpsDisplay.render).not.toHaveBeenCalled()
+
+    gameState.gamePaused = true
+    loop.animate(1040)
+    expect(renderGameMock).not.toHaveBeenCalled()
+    loop.setBattlefieldCovered(false)
+    loop.animate(1060)
+    expect(gameState.gamePaused).toBe(true)
+    expect(renderGameMock).toHaveBeenCalledTimes(1)
+    expect(renderMinimapMock).toHaveBeenCalledTimes(1)
+  })
+
   it('[U01655] throttles minimap rendering on mobile layouts', () => {
     const loop = createLoop()
     loop.running = true

@@ -1,0 +1,4 @@
+- [x] **Copy a TODO implementation prompt**
+  - Show each canonical TODO ID and copy a repo-ready implementation request from the game.
+  - TODO ID: `IMP-b696d61e495944ba9a4b7586a47a1932`
+  - Spec: [Repository TODO management](../../specs/repository-todo-management.md)

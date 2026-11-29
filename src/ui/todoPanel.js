@@ -18,6 +18,50 @@ function button(text) {
   return control
 }
 
+// IMP-b696d61e495944ba9a4b7586a47a1932 — give the coding agent a canonical repo lookup.
+function implementationPrompt(id) {
+  return [
+    `Implement TODO ${id} in the Code for Battle repository (theSystem85/code-for-battle).`,
+    `Read AGENTS.md and run node scripts/todo.mjs get ${id} from the repository root to load the current record.`,
+    'Check its status, dependencies, acceptance criteria and linked specs. Ask for clarification if requirements or blockers prevent implementation.',
+    'Implement any remaining work, run the required checks, and reconcile the TODO, manual test plan and release notes according to AGENTS.md.'
+  ].join('\n\n')
+}
+
+function todoActions(id) {
+  const actions = element('div', '', 'todo-panel__entry-actions')
+  const copy = button('Copy implementation prompt')
+  copy.setAttribute('aria-label', `Copy implementation prompt for ${id}`)
+  const feedback = element('span', '', 'todo-panel__copy-feedback')
+  feedback.setAttribute('role', 'status')
+  let fallback
+  copy.addEventListener('click', async() => {
+    const prompt = implementationPrompt(id)
+    try {
+      await navigator.clipboard.writeText(prompt)
+    } catch {
+      if (!actions.isConnected) return
+      if (!fallback) {
+        fallback = element('textarea', '', 'todo-panel__copy-fallback')
+        fallback.readOnly = true
+        fallback.rows = 4
+        fallback.setAttribute('aria-label', `Implementation prompt for ${id}`)
+        actions.append(fallback)
+      }
+      feedback.textContent = 'Clipboard unavailable. Copy the selected prompt manually.'
+      fallback.value = prompt
+      fallback.focus()
+      fallback.select()
+      return
+    }
+    fallback?.remove()
+    fallback = null
+    feedback.textContent = 'Implementation prompt copied.'
+  })
+  actions.append(element('code', id), copy, feedback)
+  return actions
+}
+
 function options(select, items) {
   const previous = select.value
   select.replaceChildren(...items.map(([value, name]) => {
@@ -54,7 +98,7 @@ function addTestPlan(parent, plan) {
 function details(record, titles, revisions) {
   const body = element('div', '', 'todo-panel__details')
   body.append(element('p', record.description, 'todo-panel__description'),
-    element('p', [record.id, ...(record.legacyIds ?? []), label(record.type), `${label(record.priority)} priority`, record.complexity].filter(Boolean).join(' · ')),
+    element('p', [...(record.legacyIds ?? []), label(record.type), `${label(record.priority)} priority`, record.complexity].filter(Boolean).join(' · ')),
     element('p', `Implementation: ${label(record.status)} · Manual verification: ${label(record.verificationStatus)}`))
   if (record.revision && record.status === 'IMPLEMENTED' && record.verificationStatus !== 'NOT_APPLICABLE') {
     const availability = revisions === null ? 'Local build · deployed availability unknown' :
@@ -137,7 +181,8 @@ export function createTodoPanel(panel, { load = loadTodos, revisions = import.me
     pageNav.replaceChildren()
     if (!matches.length) listing.append(element('p', 'No matching TODOs.'))
     for (const record of matches.slice(listPage * pageSize, (listPage + 1) * pageSize)) {
-      const entry = element('details', '', 'todo-panel__entry')
+      const row = element('article', '', 'todo-panel__entry')
+      const entry = element('details')
       const summary = element('summary')
       summary.append(element('strong', record.title),
         element('span', `${record.subsystem} · ${label(record.status)}`, 'todo-panel__entry-meta'))
@@ -153,7 +198,8 @@ export function createTodoPanel(panel, { load = loadTodos, revisions = import.me
         else expanded.delete(record.id)
         renderDetails()
       })
-      listing.append(entry)
+      row.append(todoActions(record.id), entry)
+      listing.append(row)
     }
     if (pages < 2) return
     const turn = (text, target) => {

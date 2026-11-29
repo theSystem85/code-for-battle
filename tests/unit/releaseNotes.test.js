@@ -43,7 +43,10 @@ describe('release notes archive', () => {
 
   it('[U06997] opens accessibly and switches to Releases when an index link is activated', () => {
     Element.prototype.scrollIntoView = () => {}
-    initReleaseNotes()
+    const visibility = []
+    initReleaseNotes({ onVisibilityChange: visible => visibility.push(visible) })
+    expect(document.getElementById('releaseNotesIndexPanel').childElementCount).toBe(0)
+    expect(document.getElementById('releaseNotesReleasesPanel').childElementCount).toBe(0)
     document.getElementById('releaseNotesBtn').focus()
     document.getElementById('releaseNotesBtn').click()
     const modal = document.getElementById('releaseNotesModal')
@@ -54,5 +57,6 @@ describe('release notes archive', () => {
     modal.querySelector('[data-release-notes-close]').click()
     expect(modal.getAttribute('aria-hidden')).toBe('true')
     expect(document.activeElement.id).toBe('releaseNotesBtn')
+    expect(visibility).toEqual([true, false])
   })
 })
