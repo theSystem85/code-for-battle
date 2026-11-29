@@ -22,7 +22,7 @@ import { deployMine } from '../game/mineSystem.js'
 import { getWreckById, removeWreckById } from '../game/unitWreckManager.js'
 import { stopApacheRotorSound } from '../game/movementApache.js'
 import { getStoredItem, setStoredItem } from '../storage/indexedDbStorage.js'
-import { adjustPerkStars, getPerkLedger } from '../perks/perkState.js'
+import { adjustPerkStars, getPerkLedger, unlockAllPerks } from '../perks/perkState.js'
 import { adjustUnitVeterancyLevel, canEarnVeterancy, recalculateHarvesterLevelBonuses } from '../game/veterancy.js'
 import { createReplayEntityReference } from '../replayCommandPrimitives.js'
 
@@ -235,6 +235,7 @@ export class CheatSystem {
             <li><code>ammo load [amount|percent%]</code> - Set ammo cargo of selected ammunition trucks or ammo reserves of selected helipads and airstrips</li>
             <li><code>xp [amount]</code> / <code>xp +[amount]</code> / <code>xp -[amount]</code> - Set or adjust XP for selected combat units</li>
             <li><code>stars 3</code> / <code>stars -3</code> - Add or remove stars on selected units or your account</li>
+            <li><code>perks unlock</code> - Unlock all perks for your party</li>
             <li><code>partyme [party]</code> - Switch your player party (reassigns your forces)</li>
             <li><code>party [color|player]</code> - Change party of selected unit(s)</li>
             <li><code>kill</code> - Destroy all selected units or buildings</li>
@@ -481,6 +482,9 @@ export class CheatSystem {
         const delta = Number(amount)
         if (Number.isSafeInteger(delta)) this.adjustStars(delta, starTargets)
         else this.showError('Invalid amount. Use: stars [signed whole number]')
+      } else if (/^perks\s+unlock$/.test(normalizedCode)) {
+        unlockAllPerks(gameState.humanPlayer || 'player1')
+        if (!silent) showNotification('All perks unlocked')
       } else if (normalizedCode === 'kill') {
         this.killSelectedTargets()
       } else if (normalizedCode.startsWith('recover')) {

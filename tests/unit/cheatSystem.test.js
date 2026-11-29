@@ -196,6 +196,18 @@ afterEach(() => {
 })
 
 describe('CheatSystem', () => {
+  it('[U07410] unlocks automation and research perks for the current party without spending stars', async() => {
+    const { getPerkLedger, ownsResearchPerk } = await import('../../src/perks/perkState.js')
+    const system = new CheatSystem()
+    gameState.humanPlayer = 'player2'
+    system.processCheatCode('perks unlock')
+    system.processCheatCode('PERKS UNLOCK')
+    expect(getPerkLedger('player2')).toMatchObject({ earned: 0, spent: 0, owned: expect.arrayContaining(['cc.unit.start', 'cc.def.capstone', 'cc.prod.do.naval']) })
+    expect(ownsResearchPerk('player2', 'tc.orbit')).toBe(true)
+    expect(getPerkLedger('player1').owned).toEqual([])
+    expect(showNotification).toHaveBeenCalledWith('All perks unlocked')
+  })
+
   it('[U07345] adds and subtracts account stars without taking back spent stars', async() => {
     const { getPerkLedger } = await import('../../src/perks/perkState.js')
     const system = new CheatSystem()

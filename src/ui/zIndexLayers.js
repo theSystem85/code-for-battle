@@ -16,7 +16,8 @@ export const Z_LAYERS = Object.freeze({
   takeover: 8000,
   takeoverRaised: 8100,
   takeoverTop: 8400,
-  loading: 14000
+  loading: 14000,
+  notification: 2147483100
 })
 
 /** CSS custom property names paired with `Z_LAYERS`. */
@@ -31,7 +32,8 @@ export const Z_LAYER_CSS_VARS = Object.freeze({
   '--z-takeover': Z_LAYERS.takeover,
   '--z-takeover-raised': Z_LAYERS.takeoverRaised,
   '--z-takeover-top': Z_LAYERS.takeoverTop,
-  '--z-loading': Z_LAYERS.loading
+  '--z-loading': Z_LAYERS.loading,
+  '--z-notification': Z_LAYERS.notification
 })
 
 const HUD_LAYER_KEYS = Object.freeze(['canvas', 'hud', 'hudFloat', 'hudPopover'])

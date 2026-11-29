@@ -3,6 +3,7 @@ import { INVERT_TOUCH_MAP_SCROLL } from '../config.js'
 import { suspendRemoteControlAutoFocus } from '../game/remoteControl.js'
 import { isReplayModeActive } from '../replaySystem.js'
 import {
+  cancelActionMode,
   createSyntheticMouseEvent,
   createSyntheticMouseEventFromCoords,
   getTouchCenter
@@ -61,7 +62,7 @@ export function setupTouchEvents(handler, gameCanvas, units, factories, mapGrid,
     }
   }
 
-  const beginTwoFingerPan = () => {
+  const beginTwoFingerPan = startedAt => {
     if (handler.twoFingerPan || activePointers.size < 2) {
       return
     }
@@ -69,7 +70,9 @@ export function setupTouchEvents(handler, gameCanvas, units, factories, mapGrid,
     const center = getTouchCenter(pointerIds, activePointers)
     handler.twoFingerPan = {
       pointerIds,
-      lastCenter: center
+      lastCenter: center,
+      moved: false,
+      startedAt
     }
     suspendRemoteControlAutoFocus()
     pointerIds.forEach(id => {
@@ -102,8 +105,14 @@ export function setupTouchEvents(handler, gameCanvas, units, factories, mapGrid,
   const endTwoFingerPan = (event) => {
     if (!handler.twoFingerPan) return
     const synthetic = createSyntheticMouseEvent(event, gameCanvas, 2)
+    const pan = handler.twoFingerPan
+    const endedPointer = activePointers.get(event.pointerId)
+    const releasedInPlace = Math.hypot(event.clientX - endedPointer.startX, event.clientY - endedPointer.startY) <= 8
+    const isTap = event.type === 'pointerup' && releasedInPlace && !pan.moved && !handler.rightWasDragging && event.timeStamp - pan.startedAt < handler.longPressDuration
+    const canceledMode = isTap && cancelActionMode(gameCanvas)
+    if (canceledMode) handler.touchModeClickUntil = performance.now() + 500
     handler.handleRightMouseUp(synthetic, units, factories, selectedUnits, selectionManager, cursorManager, {
-      preserveSelection: isReplayModeActive()
+      preserveSelection: canceledMode || isReplayModeActive()
     })
     const endedTouch = activePointers.get(event.pointerId)
     if (endedTouch) {
@@ -120,7 +129,7 @@ export function setupTouchEvents(handler, gameCanvas, units, factories, mapGrid,
         remaining.rightActive = false
         remaining.longPressFired = false
         remaining.skipTapAfterPan = true
-        startLongPress(remaining)
+        if (!canceledMode && !gameState.sellMode && !gameState.repairMode && !isReplayModeActive()) startLongPress(remaining)
       }
     }
   }
@@ -150,7 +159,7 @@ export function setupTouchEvents(handler, gameCanvas, units, factories, mapGrid,
       startLongPress(touchState)
     }
     if (activePointers.size >= 2) {
-      beginTwoFingerPan()
+      beginTwoFingerPan(event.timeStamp)
     }
   }, { passive: false })
 
@@ -177,6 +186,7 @@ export function setupTouchEvents(handler, gameCanvas, units, factories, mapGrid,
     touchState.lastEvent = event
 
     if (handler.twoFingerPan && handler.twoFingerPan.pointerIds.includes(event.pointerId)) {
+      if (Math.hypot(event.clientX - touchState.startX, event.clientY - touchState.startY) > 8) handler.twoFingerPan.moved = true
       updateTwoFingerPan()
       return
     }

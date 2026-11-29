@@ -1,0 +1,112 @@
+const CONTROL_SELECTOR = 'select, input, button[data-swipe-action]'
+const NEXT = { label: 'Continue', skip: true }
+
+function labelOf(control) {
+  return control.getAttribute('aria-label')
+    || control.labels?.[0]?.textContent.trim()
+    || control.textContent.trim()
+}
+
+function numberField(value, min, max, step = 1) {
+  return { numeric: { value: Number(value), min: Number(min), max: Number(max), step: Number(step) } }
+}
+
+function routeFields(control, base, mapWidth, mapHeight) {
+  const points = control.value.split(';').map(pair => pair.split(',').map(Number))
+  const writePoints = values => applyControlValue(control, values.map(pair => pair.join(',')).join(';'))
+  return [
+    { ...base, ...numberField(points.length, 1, 256), label: `${base.label} · Waypoints`, apply: ({ value }) => {
+      const resized = points.slice(0, value)
+      while (resized.length < value) resized.push([...resized.at(-1)])
+      writePoints(resized)
+    } },
+    ...points.flatMap((pair, index) => ['X', 'Y'].map((axis, dimension) => ({
+      ...base,
+      ...numberField(pair[dimension], 0, Math.max(pair[dimension], ((dimension ? mapHeight : mapWidth) || 1) - 1)),
+      key: `${base.key}/${index}/${axis}`,
+      label: `${base.label} · Waypoint ${index + 1} ${axis}`,
+      apply: ({ value }) => {
+        points[index][dimension] = value
+        writePoints(points)
+      }
+    })))
+  ]
+}
+
+export function applyControlValue(control, value) {
+  if (control.type === 'radio' || control.type === 'checkbox') control.checked = value
+  else control.value = String(value)
+  control.dispatchEvent(new Event(control.type === 'text' && !control.dataset.swipeRoute ? 'input' : 'change', { bubbles: true }))
+}
+
+export function swipeFields(form, {
+  elseRule, explicitStart, canAddState, canAddRule, templateAvailable, mapWidth, mapHeight
+}) {
+  const fields = []
+  const counts = new Map()
+  for (const control of form.querySelectorAll(CONTROL_SELECTOR)) {
+    if (control.disabled) continue
+    const action = control.dataset.swipeAction
+    const state = control.closest('[data-swipe-state]')
+    const rule = control.closest('[data-swipe-rule]')?.dataset.swipeRule
+    const label = labelOf(control)
+    const stateId = state?.dataset.swipeState
+    const keyBase = JSON.stringify([stateId, rule, label, action])
+    const occurrence = counts.get(keyBase) || 0
+    counts.set(keyBase, occurrence + 1)
+    const key = `${keyBase}/${occurrence}`
+    const base = { key, label, control, stateId, rule, action, apply: ({ value }) => applyControlValue(control, value) }
+    const isElse = action === 'add-else' || label === 'ELSE target state'
+    if (isElse && elseRule !== true && (elseRule == null || rule !== elseRule)) continue
+    if (control.classList.contains('policy-rule__kind') && control.value !== 'if' && explicitStart !== key && elseRule !== true) continue
+    if (label && !control.dataset.swipeKey) control.dataset.swipeKey = key
+    if (action) {
+      if ((action === 'add-rule' || action === 'add-condition' || action === 'group-condition') && !canAddRule) continue
+      const addLabel = {
+        'add-state': 'Add state',
+        'add-rule': 'Add IF rule',
+        'add-condition': 'Add condition',
+        'group-condition': 'Group conditions',
+        'add-else': 'Add ELSE'
+      }[action]
+      fields.push({ ...base, label: addLabel, choices: [NEXT, { label: addLabel, value: action }],
+        apply: choice => { if (!choice.skip) control.click() } })
+    } else if (control.tagName === 'SELECT') {
+      const choices = [...control.options]
+        .filter(option => !option.disabled && !(option.parentElement.tagName === 'OPTGROUP' && option.parentElement.disabled)
+          && (!control.classList.contains('policy-rule__kind') || option.value === 'if')
+          && (label !== 'Template' || templateAvailable(option.value)))
+        .map(option => ({ label: option.textContent, value: option.value }))
+      if (canAddState && (label === 'Target state' || label === 'ELSE target state')) {
+        choices.push({ label: 'Create a new state', newState: true })
+      }
+      if (choices.length) fields.push({ ...base, choices, selected: choices.findIndex(choice => choice.value === control.value),
+        apply: choice => { if (choice.value !== control.value) base.apply(choice) } })
+    } else if (control.type === 'number') {
+      fields.push({ ...base, ...numberField(control.value, control.min, control.max, control.step || 1) })
+    } else if (control.dataset.swipeRoute) {
+      fields.push(...routeFields(control, base, mapWidth, mapHeight))
+    } else if (control.type === 'text') {
+      fields.push({ ...base, choices: [{ label: control.value, value: control.value }], apply: () => {} })
+    } else if (control.type === 'checkbox' || control.type === 'radio') {
+      const radio = control.type === 'radio'
+      fields.push({ ...base, choices: [
+        { label: radio ? 'Keep current start state' : 'Off', value: false },
+        { label: radio ? 'Start here' : 'On', value: true }
+      ], selected: Number(control.checked), apply: choice => {
+        if (choice.value !== control.checked && (!radio || choice.value)) base.apply(choice)
+      } })
+    }
+  }
+  return fields
+}
+
+export function swipeStep(field) {
+  if (!field) return null
+  const { key, label, choices, selected, numeric } = field
+  const state = field.control.closest('[data-swipe-state]')
+  return {
+    key, label: state ? `${state.dataset.swipeStateName} · ${label.replace(/^State \d+ /, '')}` : label,
+    choices, selected, numeric
+  }
+}
