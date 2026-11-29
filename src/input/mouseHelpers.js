@@ -105,7 +105,11 @@ export function getTouchCenter(pointerIds, activePointers) {
 
 export function handleContextMenu(e, gameCanvas) {
   e.preventDefault()
+  if (!gameState.isRightDragging) cancelActionMode(gameCanvas)
+  return false
+}
 
+export function cancelActionMode(gameCanvas) {
   let modeWasCanceled = false
 
   if (gameState.repairMode) {
@@ -133,7 +137,7 @@ export function handleContextMenu(e, gameCanvas) {
     showNotification('Action mode canceled')
   }
 
-  return false
+  return modeWasCanceled
 }
 
 export function findEnemyTarget(worldX, worldY, gameFactories, units) {

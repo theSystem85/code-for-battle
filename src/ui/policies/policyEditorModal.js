@@ -4,6 +4,10 @@
 import './policies.css'
 import { createAutomationDraft } from '../../automation/automationDraft.js'
 import { createCFBLEditor } from './cfblEditor.js'
+import { createSwipePicker } from './swipePicker.js'
+import { applyControlValue, swipeFields, swipeStep } from './swipeForm.js'
+import { fromLegacyMachine, printCFBL } from '../../automation/cfbl/index.js'
+import { MAX_STATE_NAME_LENGTH } from '../../automation/cfbl/validation.js'
 import { attachAutomationViewport } from './automationViewport.js'
 import { gameState } from '../../gameState.js'
 import {
@@ -121,6 +125,8 @@ export function openPolicyEditor(options = {}) {
     return control
   }
   let templateChoice = ''
+  let swipeCollecting = false
+  let swipeSession
   pauseSimulation()
 
   const backdrop = h('div', { class: 'policy-editor-backdrop' })
@@ -136,18 +142,16 @@ export function openPolicyEditor(options = {}) {
 
   const buttonsToggle = h('button', { type: 'button', class: 'policy-editor__tab', 'aria-label': 'Default automation view', text: 'Buttons', onClick: () => switchView('dav') })
   const textToggle = h('button', { type: 'button', class: 'policy-editor__tab', 'aria-label': 'Automation text view', text: 'CFBL', onClick: () => switchView('atv') })
-  dialog.append(
-    h('header', { class: 'policy-editor__header' },
-      titleEl,
-      h('div', { class: 'policy-editor__view-toggle', role: 'group', 'aria-label': 'Automation editor view' }, buttonsToggle, textToggle),
-      h('span', { class: 'policy-editor__pause-note', text: 'Simulation paused while editing' }),
-      closeButton,
-      alertIcon
-    ),
-    reason,
-    body,
-    h('footer', { class: 'policy-editor__footer' }, stateCount, cancelButton, saveButton)
+  const swipeLaunch = h('button', { type: 'button', class: 'policy-btn policy-editor__swipe-launch', text: 'Swipe to Code (experimental)', onClick: startSwipe })
+  const header = h('header', { class: 'policy-editor__header' },
+    titleEl,
+    h('div', { class: 'policy-editor__view-toggle', role: 'group', 'aria-label': 'Automation editor view' }, buttonsToggle, textToggle),
+    h('span', { class: 'policy-editor__pause-note', text: 'Simulation paused while editing' }),
+    closeButton,
+    alertIcon
   )
+  const footer = h('footer', { class: 'policy-editor__footer' }, stateCount, cancelButton, saveButton)
+  dialog.append(header, swipeLaunch, reason, body, footer)
   backdrop.appendChild(dialog)
   document.body.appendChild(backdrop)
   const cleanupViewport = attachAutomationViewport(backdrop, dialog)
@@ -170,6 +174,7 @@ export function openPolicyEditor(options = {}) {
   }
 
   function switchView(next) {
+    if (swipeSession) return
     const result = view === 'dav' ? synchronize() : { ok: true }
     if (!result.ok) { reason.textContent = result.reason || 'Complete valid settings before changing view.'; return }
     controller.setView(next)
@@ -179,6 +184,7 @@ export function openPolicyEditor(options = {}) {
   }
 
   function updateValidity() {
+    if (swipeCollecting) return
     if (view === 'dav') synchronize()
     const validation = validatePolicy(draft)
     const message = describePolicyProblem(validation)
@@ -192,7 +198,7 @@ export function openPolicyEditor(options = {}) {
 
   function stateSelect(value, onChange, label) {
     const select = h('select', { class: 'policy-field__control', 'aria-label': label, onChange: e => onChange(e.target.value) },
-      draft.states.map((state, index) => option(state.id, `State ${index + 1}`, state.id === value)))
+      draft.states.map((state, index) => option(state.id, state.displayName || `State ${index + 1}`, state.id === value)))
     return select
   }
 
@@ -278,6 +284,7 @@ export function openPolicyEditor(options = {}) {
           class: 'policy-btn policy-btn--small policy-cond__group-action',
           type: 'button',
           text: 'Group conditions',
+          dataset: { swipeAction: 'group-condition' },
           'aria-label': `${label} turn into group`,
           onClick: () => {
             const leaf = node.atom
@@ -285,7 +292,7 @@ export function openPolicyEditor(options = {}) {
             node.mode = 'and'
             node.children = [
               { not: false, atom: leaf },
-              { not: false, atom: defaultRuleAtom(draft.variant) }
+              { not: false, atom: newCondition() }
             ]
             commit()
           }
@@ -321,7 +328,8 @@ export function openPolicyEditor(options = {}) {
       class: 'policy-btn policy-btn--small policy-cond__add-action',
       type: 'button',
       text: '+ Add condition',
-      onClick: () => { node.children.push({ not: false, atom: defaultRuleAtom(draft.variant) }); commit() }
+      dataset: { swipeAction: 'add-condition' },
+      onClick: () => { node.children.push({ not: false, atom: newCondition() }); commit() }
     }))
     group.appendChild(children)
     return group
@@ -337,11 +345,12 @@ export function openPolicyEditor(options = {}) {
         class: 'policy-btn policy-btn--small policy-cond__add-action',
         type: 'button',
         text: '+ Add condition',
+        dataset: { swipeAction: 'add-condition' },
         onClick: () => {
           const first = tree.atom
           delete tree.atom
           tree.mode = 'and'
-          tree.children = [{ not: false, atom: first }, { not: false, atom: defaultRuleAtom(draft.variant) }]
+          tree.children = [{ not: false, atom: first }, { not: false, atom: newCondition() }]
           commit()
         }
       }))
@@ -355,7 +364,7 @@ export function openPolicyEditor(options = {}) {
     const controls = (meta.params || []).map(param => {
       const value = state.effect[param.key] !== undefined ? state.effect[param.key] : param.default
       if (param.type === 'route') return h('input', {
-        class: 'policy-field__control policy-state__param', type: 'text', value,
+        class: 'policy-field__control policy-state__param', type: 'text', value, dataset: { swipeRoute: 'true' },
         'aria-label': `State ${index + 1} ${param.label}`,
         onChange: e => { if (param.validate(e.target.value)) { state.effect[param.key] = e.target.value; render() } }
       })
@@ -427,14 +436,14 @@ export function openPolicyEditor(options = {}) {
   }
 
   function transitionBlock(state, transition) {
-    const block = h('div', { class: `policy-rule policy-rule--${transition.kind}` })
+    const block = h('div', { class: `policy-rule policy-rule--${transition.kind}`, dataset: { swipeRule: transition.id } })
     block.appendChild(h('div', { class: 'policy-rule__head' },
       h('select', {
         class: 'policy-field__control policy-rule__kind',
         'aria-label': 'Rule kind',
         onChange: e => {
           if (transition.elseTo && e.target.value !== 'if') {
-            if (!window.confirm('Changing this IF rule removes its ELSE alternative. Continue?')) { e.target.value = transition.kind; return }
+            if (!swipeCollecting && !window.confirm('Changing this IF rule removes its ELSE alternative. Continue?')) { e.target.value = transition.kind; return }
             delete transition.elseTo
             delete transition.elseId
           }
@@ -482,7 +491,7 @@ export function openPolicyEditor(options = {}) {
           stateSelect(transition.elseTo, value => { transition.elseTo = value; render() }, 'ELSE target state'),
           h('button', { type: 'button', class: 'policy-btn', text: 'Remove ELSE', onClick: () => { delete transition.elseTo; delete transition.elseId; render() } })))
         block.appendChild(h('p', { class: 'policy-rule__help', text: 'This IF/ELSE pair always takes a branch and can preempt later rules.' }))
-      } else block.appendChild(h('button', { type: 'button', class: 'policy-btn', text: 'Add ELSE', onClick: () => { transition.elseTo = state.id; render() } }))
+      } else block.appendChild(h('button', { type: 'button', class: 'policy-btn', text: 'Add ELSE', dataset: { swipeAction: 'add-else' }, onClick: () => { transition.elseTo = state.id; render() } }))
     }
     if (transition.kind === 'while') {
       const custom = transition.until != null
@@ -490,6 +499,7 @@ export function openPolicyEditor(options = {}) {
         h('input', {
           type: 'checkbox',
           checked: custom,
+          'aria-label': 'Use a custom end condition',
           onChange: e => {
             if (e.target.checked) transition.until = { type: 'not', of: clone(transition.when) }
             else delete transition.until
@@ -508,8 +518,19 @@ export function openPolicyEditor(options = {}) {
 
   function stateCard(state, index) {
     const isStart = draft.initialStateId === state.id
-    const card = h('section', { class: `policy-state${isStart ? ' is-start' : ''}` })
-    const nameInput = h('strong', { text: `State ${index + 1}` })
+    const name = state.displayName || `State ${index + 1}`
+    const card = h('section', { class: `policy-state${isStart ? ' is-start' : ''}`,
+      dataset: { swipeState: state.id, swipeStateName: name } })
+    const nameInput = state.displayName
+      ? h('input', {
+        class: 'policy-field__control policy-state__name', type: 'text', value: name, maxlength: MAX_STATE_NAME_LENGTH,
+        'aria-label': `State ${index + 1} name`,
+        onChange: event => {
+          state.name = state.displayName = event.target.value.trim() || `State ${index + 1}`
+          render()
+        }
+      })
+      : h('strong', { text: name })
     card.appendChild(h('div', { class: 'policy-state__head' },
       h('span', { class: 'policy-state__index', text: String(index + 1) }),
       nameInput,
@@ -518,6 +539,7 @@ export function openPolicyEditor(options = {}) {
         h('input', {
           type: 'radio',
           name: 'policyStart',
+          'aria-label': `State ${index + 1} start`,
           checked: isStart,
           onChange: () => { draft.initialStateId = state.id; render() }
         }),
@@ -548,13 +570,14 @@ export function openPolicyEditor(options = {}) {
       class: 'policy-btn policy-btn--small',
       type: 'button',
       text: '+ rule',
+      dataset: { swipeAction: 'add-rule' },
       onClick: () => {
         const target = draft.states.find(item => item.id !== state.id) || state
         state.transitions = state.transitions || []
         state.transitions.push({
           id: nextId('rule', allTransitionIds(draft)),
           kind: 'if',
-          when: isAutomationDraft() ? defaultRuleAtom(draft.variant) : { type: 'compare', field: 'hp', op: '<', value: 0.25 },
+          when: swipeCollecting || isAutomationDraft() ? newCondition() : { type: 'compare', field: 'hp', op: '<', value: 0.25 },
           to: target.id
         })
         render()
@@ -597,9 +620,14 @@ export function openPolicyEditor(options = {}) {
     const taken = new Set(draft.states.map(state => state.id))
     const id = nextId('state', taken)
     draft.states.push({ id, name: `State ${draft.states.length + 1}`, effect: null, transitions: [] })
+    if (swipeCollecting) {
+      assignSwipeNames(draft)
+      return id
+    }
     render()
     const last = body.querySelector('.policy-state:last-of-type')
     if (last && last.scrollIntoView) last.scrollIntoView({ block: 'nearest' })
+    return id
   }
 
   function diagram() {
@@ -702,7 +730,7 @@ export function openPolicyEditor(options = {}) {
             class: 'policy-field__control',
             'aria-label': 'Automation type',
             onChange: e => {
-              if (controller.getSnapshot().canUndo && !window.confirm('Changing automation type discards this draft. Continue?')) { e.target.value = draft.variant; return }
+              if (!swipeCollecting && controller.getSnapshot().canUndo && !window.confirm('Changing automation type discards this draft. Continue?')) { e.target.value = draft.variant; return }
               templateChoice = ''
               draft = createBlankPolicy(draft.id, e.target.value)
               render()
@@ -747,14 +775,29 @@ export function openPolicyEditor(options = {}) {
         : null)
   }
 
-  function render() {
-    if (view === 'dav') synchronize()
-    updateTitle()
-    if (view === 'atv') { draft = controller.getSnapshot().policy; body.replaceChildren(textView.element); updateValidity(); return }
-    const scrollTop = body.scrollTop
-    body.replaceChildren(
+  function newCondition() {
+    const standard = defaultRuleAtom(draft.variant)
+    if (!swipeCollecting) return standard
+    const available = swipeConditionKind()
+    return available ? makeAtom(available) : standard
+  }
+
+  function swipeConditionKind() {
+    const fallback = atomKind(defaultRuleAtom(draft.variant))
+    const kinds = atomGroupsFor(draft.variant).flatMap(group => group.kinds)
+    const available = kinds.filter(({ id }) => {
+      const name = id.split(':')[1] || id
+      return isItemUnlocked(owner, draft.variant, 'condition', name)
+        && !capabilityReason(id.startsWith('compare:') ? 'fields' : 'checks', name)
+    })
+    return (available.find(item => item.id === fallback) || available[0])?.id
+  }
+
+  function buildButtonsForm(includeDiagram = !swipeCollecting) {
+    const form = document.createDocumentFragment()
+    form.append(
       settingsSection(),
-      h('section', { class: 'policy-diagram-wrap' },
+      includeDiagram && h('section', { class: 'policy-diagram-wrap' },
         h('div', { class: 'policy-section-heading' },
           h('h3', { text: 'How states connect' }),
           h('p', { text: 'Each numbered state performs an action. Arrows show which rules move automation to another state.' })),
@@ -772,8 +815,211 @@ export function openPolicyEditor(options = {}) {
           h('h3', { text: 'States and rules' }),
           h('p', { text: 'Set an action for each state, then add IF, WHILE, or AFTER rules to decide what happens next.' })),
         draft.states.map(stateCard),
-        h('button', { class: 'policy-btn', type: 'button', text: '+ Add state', disabled: draft.states.length >= MAX_POLICY_STATES, onClick: addState }))
+        h('button', { class: 'policy-btn', type: 'button', text: '+ Add state', dataset: { swipeAction: 'add-state' }, disabled: draft.states.length >= MAX_POLICY_STATES, onClick: addState }))
     )
+    return form
+  }
+
+  function assignSwipeNames(policy) {
+    const names = new Set(policy.states.map(state => state.displayName).filter(Boolean))
+    policy.states.forEach((state, index) => {
+      if (state.displayName) return
+      let suffix = index + 1
+      let name = `State ${suffix}`
+      while (names.has(name)) name = `State ${++suffix}`
+      state.displayName = state.name = name
+      names.add(name)
+    })
+  }
+
+  function inspectSwipe(policy, template, inspect) {
+    const originalDraft = draft
+    const originalTemplate = templateChoice
+    swipeCollecting = true
+    draft = clone(policy)
+    templateChoice = template
+    try { return inspect() } finally {
+      draft = originalDraft
+      templateChoice = originalTemplate
+      swipeCollecting = false
+    }
+  }
+
+  function readSwipeFields(form, stage, picking = false) {
+    const templates = templatesForVariant(draft.variant)
+    return swipeFields(form, {
+      elseRule: picking ? true : stage.elseRule,
+      explicitStart: stage.explicitStart,
+      canAddState: draft.states.length < MAX_POLICY_STATES,
+      canAddRule: Boolean(swipeConditionKind()),
+      mapWidth: gameState.mapTilesX,
+      mapHeight: gameState.mapTilesY,
+      templateAvailable: id => {
+        const template = templates.find(item => item.id === id)
+        if (!template) return true
+        const candidate = template.create(draft.id)
+        return candidate.states.every(state => state.transitions.every(rule => rule.kind === 'if' && !rule.elseTo)) &&
+          !fromLegacyMachine(candidate).diagnostics.length
+      }
+    })
+  }
+
+  function advanceSwipe(stage, choice) {
+    return inspectSwipe(stage.policy, stage.template, () => {
+      const before = readSwipeFields(buildButtonsForm(), stage)
+      const position = before.findIndex(field => field.key === stage.step.key)
+      const current = before[position]
+      if (!current) return { ...stage, step: null }
+
+      const stateIds = new Set(draft.states.map(state => state.id))
+      const ruleIds = allTransitionIds(draft)
+      let next
+      if (choice.newState) {
+        const target = addState()
+        const updated = readSwipeFields(buildButtonsForm(), stage).find(field => field.key === current.key)
+        applyControlValue(updated.control, target)
+      } else {
+        current.apply(choice)
+      }
+      assignSwipeNames(draft)
+      const after = readSwipeFields(buildButtonsForm(), stage)
+      if (!choice.skip) {
+        if (current.action === 'add-rule') {
+          next = after.find(field => field.rule && !ruleIds.has(field.rule))
+        } else if (current.action === 'add-state') {
+          next = after.find(field => field.stateId && !stateIds.has(field.stateId))
+        } else if (current.action === 'add-else') {
+          next = after.find(field => field.rule === current.rule && field.label === 'ELSE target state')
+        } else if (current.action === 'add-condition' || current.action === 'group-condition') {
+          const priorKeys = new Set(before.map(field => field.key))
+          next = after.find(field => field.rule === current.rule && !priorKeys.has(field.key))
+        }
+      }
+      if (!next) {
+        const retainedPosition = after.findIndex(field => field.key === current.key)
+        next = after[retainedPosition < 0 ? position : retainedPosition + 1]
+      }
+      return { ...stage, policy: draft, template: templateChoice, step: swipeStep(next) }
+    })
+  }
+
+  function showSwipeStage(stage, picking = false) {
+    swipeSession.stage = stage
+    const viewportTop = body.scrollTop
+    inspectSwipe(stage.policy, stage.template, () => {
+      updateTitle()
+      stateCount.textContent = `States ${draft.states.length} / ${MAX_POLICY_STATES}`
+      if (view === 'atv') {
+        textView.previewSource(printCFBL(fromLegacyMachine(draft).ast))
+        return
+      }
+      const form = buildButtonsForm(true)
+      const fields = readSwipeFields(form, stage, picking)
+      const current = fields.find(field => field.key === stage.step?.key)?.control
+      body.replaceChildren(form)
+      body.scrollTop = viewportTop
+      if (current && !picking) {
+        current.classList.add('is-swipe-current')
+        current.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+      }
+    })
+  }
+
+  function endSwipe(accepted) {
+    const { dispose, scrollTop } = swipeSession
+    dispose?.()
+    swipeSession = null
+    for (const element of [header, swipeLaunch, body, footer]) element.inert = false
+    if (view === 'atv') textView.previewSource()
+    if (accepted) {
+      templateChoice = accepted.template
+      draft = controller.getSnapshot().policy
+    }
+    render()
+    if (!accepted) body.scrollTop = scrollTop
+    swipeLaunch.focus({ preventScroll: true })
+  }
+
+  function pickSwipeField() {
+    const { stage, dispose } = swipeSession
+    dispose?.()
+    showSwipeStage(stage, true)
+    body.inert = false
+    const prompt = h('div', { class: 'policy-editor__swipe-field-prompt' },
+      h('span', { text: 'Tap the field, IF rule, or ELSE target where you want to start.' }),
+      h('button', { class: 'policy-btn', type: 'button', text: 'Cancel swipe', onClick: () => endSwipe() }))
+    body.before(prompt)
+    const listeners = new AbortController()
+    const options = { capture: true, signal: listeners.signal }
+    function chosenControl(event) {
+      return event.target.closest('[data-swipe-key]') || event.target.closest('label')?.control
+    }
+    function choose(event) {
+      const control = chosenControl(event)
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (!control?.dataset.swipeKey) return
+      const key = control.dataset.swipeKey
+      const rule = control.closest('[data-swipe-rule]')?.dataset.swipeRule
+      const isElse = control.dataset.swipeAction === 'add-else' || control.getAttribute('aria-label') === 'ELSE target state'
+      const start = { ...stage, elseRule: isElse ? rule : null, explicitStart: key }
+      inspectSwipe(stage.policy, stage.template, () => {
+        start.step = swipeStep(readSwipeFields(buildButtonsForm(), start).find(field => field.key === key))
+      })
+      if (start.step) mountSwipePicker(start)
+    }
+    body.addEventListener('mousedown', event => {
+      if (chosenControl(event)?.dataset.swipeKey) event.preventDefault()
+    }, options)
+    body.addEventListener('click', choose, options)
+    body.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') choose(event)
+      else if (event.target.matches('input, select, button') && event.key !== 'Tab') event.preventDefault()
+    }, options)
+    swipeSession.dispose = () => { listeners.abort(); prompt.remove() }
+    prompt.querySelector('button').focus()
+  }
+
+  function mountSwipePicker(stage) {
+    swipeSession.dispose?.()
+    body.inert = true
+    swipeSession.dispose = createSwipePicker(dialog, {
+      first: stage,
+      advance: advanceSwipe,
+      show: showSwipeStage,
+      pickField: view === 'dav' ? pickSwipeField : null,
+      cancel: () => endSwipe(),
+      finish: accepted => {
+        const result = controller.transact(() => accepted.policy)
+        if (!result.ok) return result.errors?.[0]?.message || 'Complete valid settings before applying the draft.'
+        endSwipe(accepted)
+        return null
+      }
+    })
+  }
+
+  function startSwipe() {
+    const policy = clone(draft)
+    if (!policy.name.trim()) policy.name = createBlankPolicy(policy.id, policy.variant).name
+    assignSwipeNames(policy)
+    const stage = { policy, template: templateChoice }
+    inspectSwipe(policy, templateChoice, () => {
+      stage.step = swipeStep(readSwipeFields(buildButtonsForm(), stage)[0])
+    })
+    textView.closeChoices()
+    swipeSession = { stage, scrollTop: body.scrollTop }
+    for (const element of [header, swipeLaunch, footer]) element.inert = true
+    mountSwipePicker(stage)
+  }
+
+  function render() {
+    if (swipeCollecting) return
+    if (swipeSession) { showSwipeStage(swipeSession.stage); return }
+    if (view === 'dav') synchronize()
+    updateTitle()
+    if (view === 'atv') { draft = controller.getSnapshot().policy; body.replaceChildren(textView.element); updateValidity(); return }
+    const scrollTop = body.scrollTop
+    body.replaceChildren(buildButtonsForm())
     body.scrollTop = scrollTop
     updateValidity()
   }
@@ -781,6 +1027,7 @@ export function openPolicyEditor(options = {}) {
   function close(saved) {
     if (!active) return
     document.removeEventListener('keydown', onKeyDown, true)
+    swipeSession?.dispose?.()
     unsubscribeDraft()
     unsubscribePerks()
     textView.destroy()
@@ -794,6 +1041,7 @@ export function openPolicyEditor(options = {}) {
 
   function onKeyDown(event) {
     if (event.key === 'Escape') {
+      if (swipeSession) { event.preventDefault(); event.stopPropagation(); endSwipe(); return }
       if (view === 'atv' && textView.hasChoices()) { event.preventDefault(); event.stopPropagation(); textView.closeChoices(); return }
       event.stopPropagation()
       close(false)
@@ -814,7 +1062,7 @@ export function openPolicyEditor(options = {}) {
   }
 
   const unsubscribeDraft = controller.subscribe(snapshot => {
-    if (view === 'atv') { draft = snapshot.policy; updateTitle(); updateValidity() }
+    if (view === 'atv' && !swipeSession) { draft = snapshot.policy; updateTitle(); updateValidity() }
   })
   const unsubscribePerks = subscribePerks(render)
 

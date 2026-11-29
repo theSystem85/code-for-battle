@@ -299,6 +299,46 @@ describe('saveGame.js', () => {
     localStorage.clear()
   })
 
+  it('[U07412] restores production automation and publishes loaded perks after restoring its Command Center', async() => {
+    const { gameState } = await import('../../src/gameState.js')
+    const { subscribePerks, applyPerkPurchase, adjustPerkStars, getPolicyLock, resetPerkState, isItemUnlocked } = await import('../../src/perks/perkState.js')
+    const { saveAutomationSource, getPolicyDocument, resetPolicyStore } = await import('../../src/policies/policyStore.js')
+    const originalBuildings = gameState.buildings
+    const center = { id: 'saved-command-center', type: 'commandCenter', owner: 'player1', isBuilding: true,
+      x: 0, y: 0, width: 3, height: 3, health: 350, maxHealth: 350 }
+    const source = 'build unit { scope global; run continuous; start 1; state 1 "Produce tanks" { do buildUnits(unitType=tank,quantity=2); } }'
+    const accessAtRestore = vi.fn()
+    vi.stubGlobal('__AUTOMATION_PERK_MODE__', undefined)
+    resetPerkState()
+    gameState.buildings = [center]
+    const unsubscribe = subscribePerks(() => {
+      accessAtRestore(gameState.buildings.some(building => building.id === center.id),
+        isItemUnlocked('player1', 'unitBuild', 'effect', 'buildUnits'))
+    })
+    try {
+      adjustPerkStars('player1', 3)
+      expect(applyPerkPurchase('player1', 'cc.prod.start')).toEqual({ ok: true })
+      expect(saveAutomationSource('player1', { id: 'produce-tanks', name: 'Tank production', source }).ok).toBe(true)
+      saveGameModule.saveGame('AutomationPerksRoundTrip')
+      gameState.buildings = []
+      resetPerkState()
+      resetPolicyStore()
+      accessAtRestore.mockClear()
+
+      expect(saveGameModule.loadGame('rts_save_AutomationPerksRoundTrip')).toBe(true)
+      expect(accessAtRestore).toHaveBeenLastCalledWith(true, true)
+      const policy = getPolicyDocument('produce-tanks')
+      expect(policy?.states[0]).toMatchObject({ name: 'Produce tanks', effect: { type: 'buildUnits', quantity: 2 } })
+      expect(getPolicyLock('player1', policy)).toBeNull()
+    } finally {
+      unsubscribe()
+      resetPolicyStore()
+      resetPerkState()
+      gameState.buildings = originalBuildings
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('[U07393] round trips patrol routes, departure timing and formation offsets', async() => {
     const { units, factories } = await import('../../src/main.js')
     const { gameState } = await import('../../src/gameState.js')

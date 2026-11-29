@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { gameState } from '../../src/gameState.js'
-import { applyPerkPurchase, canPurchasePerk, exportPerkState, getPerkLedger, getPerkStateHash, grantPerkStars, hasLivingCommandCenter, isItemUnlocked, ownsPerk, resetPerkState, restorePerkState, setAutomationPerkMode } from '../../src/perks/perkState.js'
+import { applyPerkPurchase, canPurchasePerk, exportPerkState, getPerkLedger, getPerkStateHash, grantPerkStars, hasLivingCommandCenter, isItemUnlocked, ownsPerk, resetPerkState, restorePerkState, setAutomationPerkMode, getPolicyLock } from '../../src/perks/perkState.js'
 
 describe('perk ledger and purchases', () => {
   beforeEach(() => { resetPerkState(); gameState.buildings = [] })
@@ -33,6 +33,26 @@ describe('perk ledger and purchases', () => {
     resetPerkState()
     restorePerkState(payload)
     expect(getPerkStateHash()).toBe(hash)
+  })
+
+  it('[U07411] restores production action and option access from purchased perks in older saves', () => {
+    vi.stubGlobal('__AUTOMATION_PERK_MODE__', undefined)
+    try {
+      restorePerkState({ owners: { player: { earned: 3, spent: 3, owned: ['cc.prod.start'] } } })
+      const payload = exportPerkState()
+      resetPerkState()
+      restorePerkState(payload)
+      expect(getPerkLedger('player1').owned).toContain('cc.prod.do.ground')
+      expect(isItemUnlocked('player1', 'unitBuild', 'effect', 'buildUnits')).toBe(true)
+      expect(isItemUnlocked('player1', 'unitBuild', 'option', 'buildUnits', 'tank')).toBe(true)
+      expect(isItemUnlocked('player1', 'unitBuild', 'option', 'buildUnits', 'attackBase')).toBe(false)
+
+      gameState.buildings.push({ type: 'commandCenter', owner: 'player1', health: 400 })
+      const policy = { variant: 'unitBuild', states: [{ effect: { type: 'buildUnits', unitType: 'tank', delivery: 'attackBase' } }] }
+      expect(getPolicyLock('player1', policy)).toMatch(/Deployment Orders/)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('[U07288] keeps the canonical ledger inside gameState', () => {

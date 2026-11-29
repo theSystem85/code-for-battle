@@ -1,3 +1,4 @@
+import { pointerScrollRate } from './pointerScroll.js'
 import { UNIT_PICKER_SCROLL_SPEED, UNIT_PICKER_VISIBLE_ROWS } from '../config.js'
 import { focusAndSelectUnit } from '../game/attackNotifications.js'
 import { getSimulationTime } from '../game/time.js'
@@ -176,9 +177,8 @@ export function bindUnitPicker(button, canOpen) {
       current.entered = true
     }
     const relativeY = (event.clientY - top) / height * 2 - 1
-    const edge = clamp((Math.abs(relativeY) - 0.2) / 0.8, 0, 1)
     current.targetSpeed = current.entered && event.clientX >= left && event.clientX <= right
-      ? Math.sign(relativeY) * edge ** 2 * UNIT_PICKER_SCROLL_SPEED : 0
+      ? pointerScrollRate(relativeY, 0.2, UNIT_PICKER_SCROLL_SPEED) : 0
     if (!current.frame && current.targetSpeed && current.units.length > 1) {
       current.lastFrame = performance.now()
       current.frame = requestAnimationFrame(animate)

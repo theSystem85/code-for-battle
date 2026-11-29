@@ -3,6 +3,8 @@ import { completionWaitKind } from '../../policies/policyEffects.js'
 import { gameState } from '../../gameState.js'
 import { isItemUnlocked } from '../../perks/perkState.js'
 
+export const MAX_STATE_NAME_LENGTH = 60
+
 export function validateCFBL(ast) {
   const diagnostics = []
   const issue = (code, message, node = ast) => {
@@ -49,6 +51,9 @@ export function validateCFBL(ast) {
   }
   states.forEach((state, index) => {
     if (state.id !== index + 1) issue('state_index', 'States must be declared in contiguous index order 1 through n.', state)
+    if (state.name != null && (typeof state.name !== 'string' || !state.name.trim() || state.name.length > MAX_STATE_NAME_LENGTH)) {
+      issue('state_name', `State names must contain 1–${MAX_STATE_NAME_LENGTH} characters.`, state)
+    }
     if (state.effect) {
       if (!isItemUnlocked(ownerId, ast.variant, 'effect', state.effect.type)) issue('perk-locked', `${state.effect.type} requires a Command Center perk.`, state.effect)
       params(state.effect, catalog.effects[state.effect.type], ['type', 'range', 'waitForCompletion'])

@@ -64,6 +64,7 @@ html, body {
   --z-takeover-raised: 8100;
   --z-takeover-top: 8400;
   --z-loading: 14000;
+  --z-notification: 2147483100;
 }
 
 body {

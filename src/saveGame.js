@@ -1396,9 +1396,6 @@ function loadGameFromSaveObject(saveObj, key) {
       gameState.newBuildingTypes = new Set(loaded.gameState.newBuildingTypes)
     }
 
-    // Perk listeners inspect production availability as soon as the ledger is restored.
-    restorePerkState(loaded.perks || loaded.gameState?.perks)
-
     const simulationNowAfterLoad = getSimulationTime(gameState)
 
     if (Array.isArray(loaded.gameState?.mines)) {
@@ -1759,8 +1756,6 @@ function loadGameFromSaveObject(saveObj, key) {
       units.push(hydrated)
     })
 
-    if (loaded.automationSession) restoreAutomationSession(loaded.automationSession, [...units, ...gameState.buildings, ...factories])
-
     if (Array.isArray(gameState.unitWrecks) && gameState.unitWrecks.length > 0) {
       const validUnitIds = new Set(units.map(unit => unit.id))
       gameState.unitWrecks.forEach(wreck => {
@@ -1948,6 +1943,11 @@ function loadGameFromSaveObject(saveObj, key) {
         }
       }
     })
+
+    // Perk listeners need the restored Command and Research Centers. Automation
+    // source validation and building bindings need the ledger and restored entities.
+    restorePerkState(loaded.perks || loaded.gameState?.perks)
+    if (loaded.automationSession) restoreAutomationSession(loaded.automationSession, [...units, ...gameState.buildings, ...factories])
 
     // Restore factory rally points
     if (loaded.factoryRallyPoints) {

@@ -1,0 +1,141 @@
+.swipe-picker {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  color: #e8f1fa;
+  touch-action: none;
+  user-select: none;
+}
+
+.swipe-picker__toolbar {
+  position: absolute;
+  top: max(6px, env(safe-area-inset-top, 0px));
+  inset-inline: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px;
+  background: #131c25;
+  border: 1px solid #526b80;
+  border-radius: 8px;
+}
+
+.swipe-picker__hint {
+  align-self: center;
+  font-size: 12px;
+  color: #cfe0f0;
+}
+
+.swipe-picker__status:empty {
+  display: none;
+}
+
+.swipe-picker__status {
+  flex: 1 1 100%;
+  color: #ffb5aa;
+}
+
+.swipe-picker__panel {
+  --swipe-row-height: clamp(25px, 9dvh, 44px);
+  position: absolute;
+  top: 54%;
+  width: min(46%, 290px);
+  transform: translateY(-50%);
+}
+
+.swipe-picker__panel--left {
+  left: 6px;
+}
+
+.swipe-picker__panel--right {
+  right: 6px;
+}
+
+.swipe-picker__panel.is-preview {
+  opacity: 0.83;
+  pointer-events: none;
+}
+
+.swipe-picker__panel h3 {
+  height: 2.7em;
+  margin: 0;
+  padding: 3px 7px;
+  overflow: hidden;
+  display: grid;
+  align-content: center;
+  background: #131c25;
+  border: 1px solid #526b80;
+  border-radius: 8px 8px 0 0;
+  font-size: 12px;
+}
+
+.swipe-picker__rows {
+  display: grid;
+  grid-template-rows: repeat(5, var(--swipe-row-height));
+  background: rgba(19, 28, 37, 0.87);
+  border: 1px solid #526b80;
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  overflow: hidden;
+}
+
+.swipe-picker__slot {
+  min-width: 0;
+  overflow: hidden;
+  border: 0;
+  border-bottom: 1px solid #394d60;
+  padding: 2px 8px;
+  color: inherit;
+  background: #1c2b3a;
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+}
+
+div.swipe-picker__slot {
+  background: transparent;
+  cursor: default;
+}
+
+.swipe-picker__slot[aria-current="true"] {
+  color: #fff;
+  background: #254e6e;
+  box-shadow: inset 3px 0 #69b8ff;
+}
+
+.swipe-picker__slot:disabled {
+  color: #9fb8cf;
+  cursor: default;
+}
+
+.policy-editor__swipe-launch {
+  margin: 6px 12px;
+  align-self: flex-start;
+}
+
+.policy-editor__swipe-field-prompt {
+  padding: 6px 12px;
+  background: #203244;
+}
+
+.policy-state__name {
+  min-width: 0;
+  field-sizing: content;
+}
+
+.is-swipe-current {
+  outline: 2px solid #69b8ff;
+  outline-offset: 2px;
+}
+
+@media (max-height: 470px) {
+  .swipe-picker__panel {
+    --swipe-row-height: clamp(25px, 8dvh, 44px);
+    top: 60%;
+  }
+
+  .automation-phone .swipe-picker button.swipe-picker__slot {
+    min-height: 0;
+  }
+}

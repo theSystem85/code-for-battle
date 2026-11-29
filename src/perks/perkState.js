@@ -1,5 +1,6 @@
 import { hasOperationalBuilding } from '../production/researchCenterRequirements.js'
 import { gameState } from '../gameState.js'
+import { RESEARCH_PERKS } from './researchCatalog.js'
 import { CAPSTONE_PERK_ID, PERKS, START_PERK_BY_VARIANT, getPerk } from './perkCatalog.js'
 import { setStarGrantListener, setTurretVeterancyGate } from '../game/veterancy.js'
 
@@ -98,17 +99,34 @@ export function setAutomationPerkMode(mode) {
   if (mode !== 'required' && mode !== 'allUnlocked') throw new TypeError('Invalid automation perk mode')
   if (getAutomationPerkMode() !== mode) { state().automationPerkMode = mode; notify() }
 }
+export function unlockAllPerks(ownerId) {
+  const ledger = mutableLedger(ownerId)
+  const added = [...PERKS, ...RESEARCH_PERKS].filter(perk => !ledger.owned.includes(perk.id))
+  if (!added.length) return
+  ledger.owned.push(...added.map(perk => perk.id))
+  ledger.owned.sort()
+  notify()
+}
+
+function grantingPerks(variant, kind, id, option) {
+  const perks = PERKS.filter(perk => perk.variant === variant)
+  if (kind === 'condition') return perks.filter(perk => perk.unlocks.conditions.includes(id))
+  const effectPerks = perks.filter(perk => perk.unlocks.effects.includes(id))
+  const optionPerks = perks.filter(perk => perk.unlocks.options.some(entry => entry.effect === id))
+  if (kind === 'effect') return [...effectPerks, ...optionPerks]
+  // A command parameter without its own perk is included in the command's grant.
+  if (!optionPerks.length) return effectPerks
+  return optionPerks.filter(perk => perk.unlocks.options.some(entry => entry.effect === id && entry.values.includes(option)))
+}
+
 export function isItemUnlocked(ownerId, variant, kind, id, option) {
   if (getAutomationPerkMode() === 'allUnlocked') return true
   if (!ownsPerk(ownerId, START_PERK_BY_VARIANT[variant])) return false
-  return PERKS.some(perk => perk.variant === variant && ownsPerk(ownerId, perk.id) && (kind === 'condition'
-    ? perk.unlocks.conditions.includes(id) : kind === 'effect' ? perk.unlocks.effects.includes(id)
-      : perk.unlocks.options.some(entry => entry.effect === id && entry.values.includes(option))))
+  return grantingPerks(variant, kind, id, option).some(perk => ownsPerk(ownerId, perk.id))
 }
+
 export function getItemUnlockPerk(variant, kind, id, option) {
-  return PERKS.find(perk => perk.variant === variant && (kind === 'condition'
-    ? perk.unlocks.conditions.includes(id) : kind === 'effect' ? perk.unlocks.effects.includes(id)
-      : perk.unlocks.options.some(entry => entry.effect === id && entry.values.includes(option)))) || getPerk(START_PERK_BY_VARIANT[variant])
+  return grantingPerks(variant, kind, id, option)[0] || getPerk(START_PERK_BY_VARIANT[variant])
 }
 export function getPolicyLock(ownerId, policy) {
   if (getAutomationPerkMode() === 'allUnlocked') return null
@@ -134,8 +152,12 @@ export function requiredPerksForPolicy(policy) {
   for (const state of policy.states || []) {
     const effect = state.effect || state.do
     if (effect) {
-      const perk = PERKS.find(item => item.variant === policy.variant && (item.unlocks.effects.includes(effect.type) || item.unlocks.options.some(option => option.effect === effect.type && option.values.includes(effect[option.param]))))
-      if (perk) required.add(perk.id)
+      for (const perk of PERKS) {
+        if (perk.variant === policy.variant && (perk.unlocks.effects.includes(effect.type) ||
+          perk.unlocks.options.some(option => option.effect === effect.type && option.values.includes(effect[option.param])))) {
+          required.add(perk.id)
+        }
+      }
     }
     for (const transition of state.transitions || []) { visitCondition(transition.when, required, policy.variant); visitCondition(transition.until, required, policy.variant) }
   }
@@ -152,7 +174,19 @@ function restoreStarCount(count) {
 }
 export function restorePerkState(payload) {
   gameState.perks = { automationPerkMode: payload?.automationPerkMode === 'allUnlocked' ? 'allUnlocked' : 'required', owners: {} }
-  for (const [owner, value] of Object.entries(payload?.owners || {})) gameState.perks.owners[owner] = { earned: restoreStarCount(value.earned), spent: restoreStarCount(value.spent), owned: [...new Set((value.owned || []).filter(id => getPerk(id)))].sort(), log: Array.isArray(value.log) ? value.log.map(item => ({ ...item })) : [] }
+  for (const [owner, value] of Object.entries(payload?.owners || {})) {
+    if (!value || (owner === 'player' && payload.owners.player1)) continue
+    const owned = new Set((Array.isArray(value.owned) ? value.owned : []).filter(id => getPerk(id)))
+    for (const perk of PERKS) {
+      if (perk.auto && perk.requires.all.some(id => getPerk(id)?.lane === 'start' && owned.has(id))) owned.add(perk.id)
+    }
+    gameState.perks.owners[normalizeOwner(owner)] = {
+      earned: restoreStarCount(value.earned),
+      spent: restoreStarCount(value.spent),
+      owned: [...owned].sort(),
+      log: Array.isArray(value.log) ? value.log.map(item => ({ ...item })) : []
+    }
+  }
   notify()
 }
 export function resetPerkState(mode = globalThis.__AUTOMATION_PERK_MODE__) {

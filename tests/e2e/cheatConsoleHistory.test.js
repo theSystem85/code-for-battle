@@ -50,6 +50,26 @@ test.describe('Cheat console history navigation', () => {
     expect(storedHistory).toEqual(['give 999', 'godmode on', 'money 1'])
   })
 
+  test('[E00294] displays cheat feedback above the open console and unlocks perks for the current party', async({ page }) => {
+    await page.goto('/?seed=11')
+    await page.waitForFunction(() => window.gameState?.gameStarted && window.cheatSystem)
+    await page.keyboard.press('c')
+    const input = page.locator('#cheat-input')
+    const modal = page.locator('#cheat-dialog-overlay')
+    const banner = page.locator('.notification')
+    await expect(modal.getByText('perks unlock', { exact: true })).toBeVisible()
+    await input.fill('perks unlock')
+    await input.press('Enter')
+    await expect(banner).toHaveText('All perks unlocked')
+    await expect(modal).toBeVisible()
+    const layer = locator => locator.evaluate(element => Number(window.getComputedStyle(element).zIndex))
+    expect(await layer(banner)).toBeGreaterThan(await layer(modal))
+
+    await input.fill('not-a-valid-cheat')
+    await input.press('Enter')
+    await expect(banner).toContainText('Unknown cheat code')
+  })
+
   test('[E00275] the single sidebar star badge sits left of Online and reflects signed account cheats', async({ page }) => {
     await page.goto('/?seed=11')
     await page.waitForFunction(() => window.gameState?.gameStarted && !window.gameState.gamePaused && window.cheatSystem)

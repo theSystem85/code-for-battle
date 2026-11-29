@@ -7,6 +7,7 @@ import { hideLlmQueueTooltip } from '../ui/llmQueueTooltip.js'
 import { isLocalPartyAutomationLocked } from '../network/multiplayerStore.js'
 import { keybindingManager, KEYBINDING_CONTEXTS } from './keybindings.js'
 import { isReplayInteractionLocked } from '../replaySystem.js'
+import { cancelActionMode } from './mouseHelpers.js'
 
 export function setupMouseEvents(handler, gameCanvas, units, factories, mapGrid, selectedUnits, selectionManager, unitCommands, cursorManager) {
   handler.gameFactories = factories
@@ -107,8 +108,9 @@ export function setupMouseEvents(handler, gameCanvas, units, factories, mapGrid,
 
     const isSpectatorOrDefeated = gameState.isSpectator || gameState.localPlayerDefeated || gameState.hostPausedByRemote
     if (e.button === 2) {
+      const canceledMode = !handler.rightWasDragging && cancelActionMode(gameCanvas)
       handler.handleRightMouseUp(e, units, factories, selectedUnits, selectionManager, cursorManager, {
-        preserveSelection: replayLocked
+        preserveSelection: replayLocked || canceledMode
       })
     } else if (e.button === 0 && !isSpectatorOrDefeated) {
       handler.handleLeftMouseUp(e, units, factories, mapGrid, selectedUnits, selectionManager, unitCommands, cursorManager)

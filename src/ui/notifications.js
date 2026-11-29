@@ -39,7 +39,7 @@ export function showNotification(message, duration = 3000, options = {}) {
     notification.textContent = message
   }
 
-  notification.style.position = 'absolute'
+  notification.style.position = 'fixed'
   notification.style.top = '10px'
   notification.style.left = '50%'
   notification.style.transform = 'translateX(-50%)'
@@ -47,7 +47,8 @@ export function showNotification(message, duration = 3000, options = {}) {
   notification.style.color = 'white'
   notification.style.padding = '10px 15px'
   notification.style.borderRadius = '5px'
-  notification.style.zIndex = 'var(--z-hud-popover)'
+  notification.style.zIndex = 'var(--z-notification)'
+  if (!options.onActivate) notification.style.pointerEvents = 'none'
 
   document.body.appendChild(notification)
 
