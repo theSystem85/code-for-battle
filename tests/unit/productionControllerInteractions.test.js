@@ -87,6 +87,26 @@ describe('production button pointer activation', () => {
     expect(activation).not.toHaveBeenCalled()
   })
 
+  it('[U07413] uses the expanded build grid scroll position to suppress touch activation', () => {
+    const sidebar = document.getElementById('sidebar')
+    sidebar.classList.add('expanded-left-sidebar')
+    const container = document.createElement('div')
+    container.id = 'productionTabContent'
+    const grid = document.createElement('div')
+    grid.className = 'tab-content active'
+    scroller.appendChild(container)
+    container.appendChild(grid)
+    grid.appendChild(button)
+    const activation = vi.fn()
+    button.addEventListener('production-button-activate', activation)
+
+    dispatchPointer(button, 'pointerdown')
+    grid.scrollTop = 40
+    dispatchPointer(window, 'pointerup')
+
+    expect(activation).not.toHaveBeenCalled()
+  })
+
   it('[U03467] does not activate when release displacement proves a coalesced scroll drag', () => {
     const activation = vi.fn()
     button.addEventListener('production-button-activate', activation)

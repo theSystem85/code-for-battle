@@ -50,6 +50,7 @@ export function attachMobileDragHandlers(controller, button, detail) {
     const sidebar = document.getElementById('sidebar')
     const mobileBuildMenu = button.closest('#mobileBuildMenuContainer')
     const mobileProductionScroll = mobileBuildMenu ? button.closest('#production') : null
+    const sidebarProductionScroll = button.closest('#sidebar.expanded-left-sidebar #productionTabContent .tab-content')
 
     const captureLockState = (element) => {
       if (!element) {
@@ -74,6 +75,7 @@ export function attachMobileDragHandlers(controller, button, detail) {
       captureLockState(mobileProductionScroll)
       captureLockState(mobileBuildMenu)
     } else {
+      captureLockState(sidebarProductionScroll)
       captureLockState(sidebarScroll)
       captureLockState(sidebar)
     }
@@ -119,14 +121,12 @@ export function attachMobileDragHandlers(controller, button, detail) {
 
     state.scrollLocksApplied = false
 
-    // mobileLayout reparents the same production DOM into the mobile container
-    // in landscape and portrait-condensed modes. Resolve the actual scroller
-    // from the touched button instead of inferring it from orientation classes.
-    const primaryScrollContainer = isInMobileBuildMenu
+    // In the expanded sidebar, scroll the grid but start a build drag at the sidebar edge.
+    const dragBoundary = isInMobileBuildMenu
       ? (mobileProductionScroll || mobileBuildMenu)
       : (sidebarScroll || sidebar)
 
-    state.interactionElement = primaryScrollContainer || button
+    state.interactionElement = sidebarProductionScroll || dragBoundary || button
 
     const initialScrollLeft = state.interactionElement.scrollLeft || 0
     const initialScrollTop = state.interactionElement.scrollTop || 0
@@ -161,10 +161,7 @@ export function attachMobileDragHandlers(controller, button, detail) {
         controller.productionBarWasDragged = true
       }
       const pointerOutsideBar = (() => {
-        if (!state.interactionElement) {
-          return false
-        }
-        const bounds = state.interactionElement.getBoundingClientRect()
+        const bounds = (dragBoundary || button).getBoundingClientRect()
         return (
           moveEvent.clientX < bounds.left ||
           moveEvent.clientX > bounds.right ||

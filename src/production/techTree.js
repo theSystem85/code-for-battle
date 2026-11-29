@@ -5,9 +5,9 @@ import { advancedBuildingTypes, hasBuildingBlueprint } from './advancedBuildingA
 // These rules drive both gameplay unlocks and the cached build-card summaries.
 export const productionUnlockRules = [
   { requires: ['radarStation', 'commandCenter'], buildings: ['technologyResearchCenter'], operational: true },
-  { requires: ['vehicleWorkshop'], buildings: ['fireDepartment'] },
   { requires: ['vehicleFactory', 'fireDepartment'], units: ['fireEngine'] },
-  { requires: ['vehicleFactory'], units: ['tank', 'lightTank'], buildings: ['ammunitionFactory'] },
+  // IMP-3615a36f89cc4002b05823a3ef2f4252
+  { requires: ['vehicleFactory'], units: ['tank', 'lightTank'], buildings: ['ammunitionFactory', 'fireDepartment'] },
   { requires: ['vehicleFactory', 'oreRefinery'], units: ['harvester'] },
   { requires: ['vehicleFactory', 'gasStation'], units: ['tankerTruck'] },
   { requires: ['vehicleFactory', 'ammunitionFactory'], units: ['ammunitionTruck'] },

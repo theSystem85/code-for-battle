@@ -1,6 +1,6 @@
 # Fire system
 
-Fire engines are unarmed ground supply vehicles produced at a Vehicle Factory after a Fire Department is built. Departments unlock after Vehicle Workshop, occupy 3×3 tiles, cost 2500, consume 20 power, have 300 HP and host four engines per owner. Engines cost 900, have 60 HP and carry 1800 water. Alive and queued engines consume capacity; spawn rechecks living capacity. Existing engines can be reassigned after department destruction.
+Fire engines are unarmed ground supply vehicles produced at a Vehicle Factory after a Fire Department is built. Departments unlock after the Vehicle Factory (IMP-3615a36f89cc4002b05823a3ef2f4252), occupy 3×3 tiles, cost 2500, consume 20 power, have 300 HP and host four engines per owner. Engines cost 900, have 60 HP and carry 1800 water. Alive and queued engines consume capacity; spawn rechecks living capacity. Existing engines can be reassigned after department destruction.
 
 Fire is an independent `fire` tile tag plus a compact active record, on building ground footprints or trees/woods. Tank, rocket and artillery projectile/splash hits roll ignition once per building per projectile, with probability 0.08 + 0.52 × missing-health fraction. Each burning tile deals FIRE_DAMAGE_PER_SECOND (default 0.2). Every five seconds without active suppression, neighbours roll FIRE_SPREAD_PROBABILITY (default 0.04). New fires wait their own five seconds. Building embers can cross one nonflammable tile to a distinct building downwind using WIND_DIRECTION shared with smoke. Street and concrete wall tiles are not flammable. Neutral cities use their normal destruction pipeline. Vegetation burns out after 30 seconds. Units on or beside a fire take damage.
 
@@ -26,7 +26,7 @@ Hardware acceptance remains pending: no verified hardware GPU in this environmen
 
 | Area | Manual check | Expected result |
 |---|---|---|
-| Tech tree | Build Workshop, Fire Department, then queue five engines | Department unlocks after Workshop; exactly four engines can be queued/hosted per department; vehicles leave the Vehicle Factory |
+| Tech tree | Build a Vehicle Factory, place a Fire Department, then queue five engines | Department unlocks after the Factory; exactly four engines can be queued/hosted per department; vehicles leave the Vehicle Factory |
 | Fire damage | Hit a building with tank/artillery/rockets, then leave it burning | Ignition becomes more likely as health falls; each burning footprint tile deals configured damage |
 | Wind | Burn a building separated from another by one clear tile; reverse smoke wind | Spread can cross the gap downwind, with the same base wind used by smoke |
 | Water | Move an engine near burning tiles and inspect the ammo slot | Hose appears, water drains, tiles extinguish; empty truck returns and refills at its assigned department |

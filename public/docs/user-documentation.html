@@ -383,6 +383,7 @@
             <li><strong>Click</strong> a build button — building enters queue; click a second time to place on map.</li>
             <li><strong>Drag</strong> a build button onto the map — enters blueprint mode; building auto-places when ready.</li>
             <li><strong>Hold</strong> a build button — tooltip shows full stats (cost, HP, power, etc.).</li>
+            <li><strong>Extended sidebar:</strong> the build grid shows up to six buttons at a time. Scroll or swipe vertically over the grid to see more.</li>
             <li><strong>Shift + Scroll</strong> on a build button — batch-queue multiple units/buildings.</li>
             <li><strong>Shift + Click upper half</strong> of a stack — add 5 to queue.</li>
             <li><strong>Shift + Click lower half</strong> — remove 5 from queue.</li>
@@ -492,6 +493,7 @@
           <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_factory.webp" alt="">Vehicle Factory</span>
           <span class="tech-arrow">→</span>
           <span class="tech-node tech-node--building"><img src="/images/sidebar/ammunition_factory_sidebar.webp" alt="">Ammunition Factory</span>
+          <span class="tech-node tech-node--building"><img src="/images/sidebar/fire_department.webp" alt="">Fire Department</span>
         </div>
         <div class="tech-row">
           <span class="tech-node tech-node--building"><img src="/images/sidebar/radar_station.webp" alt="">Radar Station</span>
@@ -771,7 +773,7 @@
       </div>
 
       <h3 id="fire-system">Fire and firefighting</h3>
-      <p>Build a Fire Department after the Vehicle Workshop, then produce Fire Engines at the Vehicle Factory. Each department hosts up to four engines. Move an engine within four tiles of a fire: its crew sprays automatically, using 40 water per second from an 1,800-water tank. Each severity level takes half a second of spray, so a level-5 fire takes 2.5 seconds. The ammo slot in the unit panel shows remaining water. An empty engine returns to its department; adjacent engines refill at 200 water per second. Remote-control fire input enables the hose while driving. A move order keeps the engine on that route.</p>
+      <p>The Vehicle Factory unlocks the Fire Department as soon as it is built. Build a Fire Department to unlock Fire Engines for production at the Vehicle Factory. Each department hosts up to four engines. Move an engine within four tiles of a fire: its crew sprays automatically, using 40 water per second from an 1,800-water tank. Each severity level takes half a second of spray, so a level-5 fire takes 2.5 seconds. The ammo slot in the unit panel shows remaining water. An empty engine returns to its department; adjacent engines refill at 200 water per second. Remote-control fire input enables the hose while driving. A move order keeps the engine on that route.</p>
       <p>Tank, artillery and rocket impacts can ignite a building once per shot; damaged buildings ignite more readily. Each burning tile deals damage every second and pauses repairs for the normal ten-second cooldown. Units on or next to a fire take damage, and a tank standing on the burning tile takes less. Trees and other vegetation burn out after 30 seconds and then cannot ignite again. Unattended fires attempt neighbour spread every five seconds. Embers can cross a one-tile gap to another building downwind, using the smoke wind direction. Fire is a tile tag and does not replace terrain. Nearby fires and hoses are audible when you can see them, and a completed engine announces that it is ready. Fire and water supplies are retained in saves, replays and multiplayer snapshots. CFBL can inspect the engine's water using the existing <code>load</code> field in relative or absolute mode. Spawn engines with the standard <code>fireEngine</code> unit cheat and departments with the <code>fireDepartment</code> building cheat.</p>
       <h3>Support &amp; Logistics Units</h3>
       <div class="responsive-table">

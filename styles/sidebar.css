@@ -1514,7 +1514,26 @@ body.is-touch .money-tooltip__meta {
 .tab-content.active {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
+  --production-grid-gap: 5px;
+  gap: var(--production-grid-gap);
+}
+
+#sidebar.expanded-left-sidebar #productionTabContent {
+  container-type: inline-size;
+}
+
+/* IMP-227f750a648f4a6f80223083785c937e: three rows of two square buttons. */
+#sidebar.expanded-left-sidebar #productionTabContent .tab-content.active {
+  --production-button-size: calc((100cqw - var(--production-grid-gap)) / 2);
+  grid-auto-rows: var(--production-button-size);
+  max-height: calc(3 * var(--production-button-size) + 2 * var(--production-grid-gap));
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+}
+
+#sidebar.expanded-left-sidebar #productionTabContent .tab-content.active::-webkit-scrollbar {
+  display: none;
 }
 
 body.mobile-landscape #mobileBuildMenuContainer .tab-content.active {

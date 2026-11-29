@@ -9,7 +9,7 @@ const FULL_BUILDING_TECH_TREE = [
   { type: 'powerPlant', req: '-' },
   { type: 'oreRefinery', req: '-' },
   { type: 'vehicleFactory', req: '-' },
-  { type: 'fireDepartment', req: 'vehicleWorkshop' },
+  { type: 'fireDepartment', req: 'vehicleFactory' },
   { type: 'vehicleWorkshop', req: '-' },
   { type: 'radarStation', req: '-' },
   { type: 'commandCenter', req: 'radarStation' },
@@ -93,9 +93,11 @@ export function computeAvailableBuildingTypes(buildings, factories, owner) {
   const owned = [...buildings, ...factories].filter(building => building.owner === owner && building.health > 0)
   const hasRadar = owned.some(building => building.type === 'radarStation')
   const hasFactory = owned.some(building => building.type === 'vehicleFactory')
-  if (hasFactory) available.add('ammunitionFactory')
+  if (hasFactory) {
+    available.add('ammunitionFactory')
+    available.add('fireDepartment')
+  }
   if (owned.some(building => ['helipad', 'airstrip'].includes(building.type))) available.add('planeFactory')
-  if (owned.some(building => building.type === 'vehicleWorkshop')) available.add('fireDepartment')
   if (hasRadar) {
     available.add('commandCenter')
     if (hasResearchCenterPrerequisites(owned, owner)) available.add('technologyResearchCenter')

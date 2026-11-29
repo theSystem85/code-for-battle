@@ -568,13 +568,13 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
       // Build gas station only after the first harvester is produced
       buildingType = 'gasStation'
       cost = buildingData.gasStation.cost
-    } else if (aiBuildings.filter(b => b.type === 'vehicleWorkshop').length === 0) {
+    } else if (gameState.fires?.length && aiFactory.budget >= buildingData.fireDepartment.cost && !aiBuildings.some(b => b.type === 'fireDepartment')) {
+      buildingType = 'fireDepartment'
+      cost = buildingData.fireDepartment.cost
+    } else if (vehicleWorkshops.length === 0) {
       // Build a vehicle workshop once a factory exists
       buildingType = 'vehicleWorkshop'
       cost = buildingData.vehicleWorkshop.cost
-    } else if (vehicleWorkshops.length > 0 && !aiBuildings.some(b => b.type === 'fireDepartment') && gameState.fires?.length && aiFactory.budget >= buildingData.fireDepartment.cost) {
-      buildingType = 'fireDepartment'
-      cost = buildingData.fireDepartment.cost
     } else if (hospitals.length === 0 && aiFactory.budget >= buildingData.hospital.cost) {
       buildingType = 'hospital'
       cost = buildingData.hospital.cost

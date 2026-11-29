@@ -129,12 +129,13 @@ describe('Fire simulation', () => {
     expect(grid[4][4].fire).toBeUndefined()
     expect(grid[4][4].tags).not.toContain('fire')
   })
-  it('[U07172] migrates old saves without mutation and wires the workshop tech prerequisite', () => {
+  it('[U07172] migrates old saves without mutation and unlocks the Fire Department with the Vehicle Factory', () => {
     const original = { gameState: {}, units: [{ type: 'fireEngine' }] }
     const result = migrations[7](original)
     expect(result.units[0].water).toBe(1000)
     expect(original.units[0].water).toBeUndefined()
-    expect(productionUnlockRules).toContainEqual({ requires: ['vehicleWorkshop'], buildings: ['fireDepartment'] })
+    expect(productionUnlockRules.filter(rule => rule.buildings?.includes('fireDepartment')).map(rule => rule.requires))
+      .toEqual([['vehicleFactory']])
   })
 })
 
