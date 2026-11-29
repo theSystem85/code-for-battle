@@ -28,37 +28,91 @@ function implementationPrompt(id) {
   ].join('\n\n')
 }
 
+function copyWithSelection(prompt, copy) {
+  const selection = element('textarea', '', 'todo-panel__clipboard-selection')
+  selection.value = prompt
+  selection.readOnly = true
+  copy.after(selection)
+  try {
+    selection.select()
+    return document.execCommand('copy')
+  } catch {
+    return false
+  } finally {
+    selection.remove()
+    copy.focus({ preventScroll: true })
+  }
+}
+
 function todoActions(id) {
   const actions = element('div', '', 'todo-panel__entry-actions')
-  const copy = button('Copy implementation prompt')
+  const copy = button()
+  copy.className = 'todo-panel__copy'
   copy.setAttribute('aria-label', `Copy implementation prompt for ${id}`)
+  const prompt = implementationPrompt(id)
+  const preview = element('span', prompt, 'todo-panel__prompt-preview')
+  preview.id = `todo-prompt-${id}`
+  preview.setAttribute('role', 'tooltip')
+  copy.setAttribute('aria-describedby', preview.id)
   const feedback = element('span', '', 'todo-panel__copy-feedback')
   feedback.setAttribute('role', 'status')
-  let fallback
-  copy.addEventListener('click', async() => {
-    const prompt = implementationPrompt(id)
+  let holdTimer
+  let feedbackTimer
+  let held = false
+
+  const positionPreview = () => {
+    const bounds = copy.getBoundingClientRect()
+    const panelBounds = copy.closest('.todo-panel').getBoundingClientRect()
+    const panelTop = panelBounds.top + 4
+    const panelBottom = panelBounds.bottom - 4
+    preview.style.maxHeight = `${Math.max(0, panelBottom - panelTop)}px`
+    preview.style.display = 'block'
+    const height = preview.offsetHeight
+    preview.style.display = ''
+    const below = bounds.bottom + 4
+    const above = bounds.top - height - 4
+    const top = below + height <= panelBottom ? below : Math.max(panelTop, above)
+    const row = actions.parentElement
+    preview.style.top = `${top - row.getBoundingClientRect().top - row.clientTop}px`
+  }
+  copy.addEventListener('focus', positionPreview)
+  copy.addEventListener('pointerenter', event => {
+    if (event.pointerType !== 'mouse') return
+    positionPreview()
+    actions.classList.add('todo-panel__entry-actions--hovered')
+  })
+  copy.addEventListener('pointerleave', () => actions.classList.remove('todo-panel__entry-actions--hovered'))
+  copy.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return
+    held = false
+    if (event.pointerType === 'mouse') return
+    holdTimer = setTimeout(() => {
+      held = true
+      positionPreview()
+      actions.classList.add('todo-panel__entry-actions--held')
+    }, 500)
+  })
+  const endHold = () => {
+    clearTimeout(holdTimer)
+    actions.classList.remove('todo-panel__entry-actions--held')
+  }
+  copy.addEventListener('pointerup', endHold)
+  copy.addEventListener('pointercancel', endHold)
+  copy.addEventListener('contextmenu', event => event.preventDefault())
+  copy.addEventListener('click', async event => {
+    if (held && event.detail !== 0) return
+    let copied = true
     try {
       await navigator.clipboard.writeText(prompt)
     } catch {
-      if (!actions.isConnected) return
-      if (!fallback) {
-        fallback = element('textarea', '', 'todo-panel__copy-fallback')
-        fallback.readOnly = true
-        fallback.rows = 4
-        fallback.setAttribute('aria-label', `Implementation prompt for ${id}`)
-        actions.append(fallback)
-      }
-      feedback.textContent = 'Clipboard unavailable. Copy the selected prompt manually.'
-      fallback.value = prompt
-      fallback.focus()
-      fallback.select()
-      return
+      copied = actions.isConnected && copyWithSelection(prompt, copy)
     }
-    fallback?.remove()
-    fallback = null
-    feedback.textContent = 'Implementation prompt copied.'
+    if (!actions.isConnected) return
+    clearTimeout(feedbackTimer)
+    feedback.textContent = copied ? 'Implementation prompt copied' : 'Could not copy the implementation prompt'
+    feedbackTimer = setTimeout(() => { feedback.textContent = '' }, 2000)
   })
-  actions.append(element('code', id), copy, feedback)
+  actions.append(copy, preview, feedback)
   return actions
 }
 
@@ -131,6 +185,8 @@ export function createTodoPanel(panel, { load = loadTodos, revisions = import.me
   const overview = element('div', '', 'todo-panel__overview')
   const filters = element('div', '', 'todo-panel__filters')
   const quick = element('div', '', 'todo-panel__quick')
+  const example = element('p', '', 'todo-panel__example')
+  example.append('Example prompt to add a TODO', element('code', '$to-do-list Save this improvement to the backlog: Add a setting to hide the minimap.'))
   const status = element('p', '', 'todo-panel__status')
   status.setAttribute('role', 'status')
   const listing = element('div', '', 'todo-panel__list')
@@ -169,7 +225,7 @@ export function createTodoPanel(panel, { load = loadTodos, revisions = import.me
     change('view', view.value)
   })
   quick.append(awaiting, refreshButton)
-  panel.append(quick, overview, filters, status, listing, pageNav)
+  panel.append(example, quick, overview, filters, status, listing, pageNav)
 
   function renderList() {
     awaiting.setAttribute('aria-pressed', String(state.view === 'Awaiting QA'))

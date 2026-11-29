@@ -1,0 +1,4 @@
+- [x] **Simplify the TODO prompt controls**
+  - Place an icon next to each TODO title, preview prompts on hover or hold, show confirmation for two seconds, and add an example backlog prompt.
+  - TODO ID: `IMP-b696d61e495944ba9a4b7586a47a1932`
+  - Spec: [Repository TODO management](../../specs/repository-todo-management.md#copy-an-implementation-prompt)

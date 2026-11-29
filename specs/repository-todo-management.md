@@ -60,7 +60,9 @@ The running dev build carries the per-task implementation revisions present when
 
 `IMP-b696d61e495944ba9a4b7586a47a1932`
 
-Every TODO row displays its canonical ID. Choose **Copy implementation prompt** to send the task to a coding agent with repository access. The prompt identifies the repository, asks the agent to retrieve the latest record by ID, and directs it to the repository's implementation and verification workflow. When clipboard access fails, the game offers the same prompt in a selected text field.
+Every TODO row has a copy icon to the left of the title toggle. Hover over the icon, focus it with the keyboard, or press and hold it on a touch screen to preview the prompt, which includes the canonical ID. Click or tap the icon to copy the prompt and show a confirmation beside it for two seconds. The prompt identifies the repository, asks the agent to retrieve the latest record by ID, and directs it to the repository's implementation and verification workflow.
+
+The top of the TODO tab shows an example of using `$to-do-list` to save a new item to the backlog.
 
 The in-game view is read-only. The next phase can add authenticated QA writing and scenario launching using the existing record and step IDs.
 
