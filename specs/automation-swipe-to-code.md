@@ -15,6 +15,8 @@ TODO ID `IMP-38742fb963cc4ad7b48ecf8f51274e98`
 - Click or tap a part of the live rule sentence to revisit its field. Buttons keeps the sentence above the scrolling form. During swipe mode the sentence sits above the panels. ELSE branches appear on their own lines.
 - Single-answer steps apply automatically until the next choice that needs input. New states retain the current start state. If continuing would finish the draft, the current list offers **Finish** directly. Crossing after dwelling on **Finish** applies the draft without another choice list.
 
+- While the swipe picker is open, the editor behind it transitions to a 5 px blur over one second. Closing the picker or choosing a field reverses the transition. The picker stays sharp, and questions and choices have no native hover tooltips.
+
 ## Verification
 
 Chromium tests exercise a continuous phone touch across alternating panels, and editing an action, a number, and an ELSE target in Buttons before inspecting the generated CFBL. The 60 FPS hardware acceptance check is pending on a device with a verified GPU.

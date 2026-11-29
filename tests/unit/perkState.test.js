@@ -35,7 +35,7 @@ describe('perk ledger and purchases', () => {
     expect(getPerkStateHash()).toBe(hash)
   })
 
-  it('[U07411] restores production action and option access from purchased perks in older saves', () => {
+  it('[U07414] restores production action and option access from purchased perks in older saves', () => {
     vi.stubGlobal('__AUTOMATION_PERK_MODE__', undefined)
     try {
       restorePerkState({ owners: { player: { earned: 3, spent: 3, owned: ['cc.prod.start'] } } })

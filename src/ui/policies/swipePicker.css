@@ -1,3 +1,18 @@
+/* IMP-38742fb963cc4ad7b48ecf8f51274e98 keeps the filter within the editor. */
+.policy-editor::after {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  content: "";
+  pointer-events: none;
+  backdrop-filter: none;
+  transition: backdrop-filter 1s ease-in-out;
+}
+
+.policy-editor:has(> .swipe-picker)::after {
+  backdrop-filter: blur(5px);
+}
+
 .swipe-picker {
   position: absolute;
   inset: 0;

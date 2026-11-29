@@ -81,7 +81,7 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
     const measure = h('div', { class: 'swipe-picker__measure', 'aria-hidden': 'true' },
       (numeric ? ['▲ Increase', '▼ Decrease', String(numeric.min), String(numeric.max), 'Back'] : choices.map(choice => choice.label))
         .map(text => h('span', { text })))
-    panel.append(h('h3', { text: title, title }), measure)
+    panel.append(h('h3', { text: title }), measure)
     const buttons = Array.from({ length: ROWS }, (_, row) => h('button', {
       type: 'button', class: 'swipe-picker__slot', dataset: { row }, onClick: () => chooseRow(row, true)
     }))
@@ -114,7 +114,6 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
       button.disabled = Boolean(choice?.disabled)
       const label = choice?.label || ''
       if (button.textContent !== label) button.textContent = label
-      button.title = label
       button.tabIndex = row === selectedRow ? 0 : -1
       if (row === selectedRow && choice) button.setAttribute('aria-current', 'true')
       else button.removeAttribute('aria-current')

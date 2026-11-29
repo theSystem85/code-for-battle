@@ -299,7 +299,7 @@ describe('saveGame.js', () => {
     localStorage.clear()
   })
 
-  it('[U07412] restores production automation and publishes loaded perks after restoring its Command Center', async() => {
+  it('[U07415] restores production automation and publishes loaded perks after restoring its Command Center', async() => {
     const { gameState } = await import('../../src/gameState.js')
     const { subscribePerks, applyPerkPurchase, adjustPerkStars, getPolicyLock, resetPerkState, isItemUnlocked } = await import('../../src/perks/perkState.js')
     const { saveAutomationSource, getPolicyDocument, resetPolicyStore } = await import('../../src/policies/policyStore.js')

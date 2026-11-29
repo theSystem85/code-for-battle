@@ -158,19 +158,27 @@ for (const [variant, header, effect] of [
   })
 }
 
-test('[E00291] Swipe to Code edits Buttons fields, spins values, and re-enters at ELSE', async({ page }) => {
+test('[E00295] Swipe to Code edits Buttons fields, spins values, and re-enters at ELSE', async({ page }) => {
   await startGame(page)
   const editor = await newAutomation(page, 'unitBuild')
   await editor.getByRole('button', { name: '+ rule', exact: true }).click()
   const launch = editor.getByRole('button', { name: 'Swipe to Code (experimental)' })
   const picker = editor.getByRole('group', { name: 'Swipe to Code', exact: true })
 
+  const blur = () => editor.evaluate(node => {
+    const backdrop = window.getComputedStyle(node, '::after')
+    return { filter: backdrop.backdropFilter, duration: backdrop.transitionDuration }
+  })
+  expect(await blur()).toEqual({ filter: 'none', duration: '1s' })
   await editor.getByLabel('State 1 action', { exact: true }).focus()
   await launch.click()
   await expect(picker.getByRole('region', { name: 'State 1 · action' })).toBeVisible()
+  await expect.poll(blur).toEqual({ filter: 'blur(5px)', duration: '1s' })
+  await expect(picker.locator('.swipe-picker__panel [title]')).toHaveCount(0)
   await picker.getByRole('button', { name: 'Back', exact: true }).click()
   await expect(picker.getByRole('region', { name: /Template|Execution/ })).toBeVisible()
   await picker.getByRole('button', { name: 'Start at field…' }).click()
+  await expect.poll(blur).toEqual({ filter: 'none', duration: '1s' })
   await editor.getByLabel('State 1 action', { exact: true }).click()
   await picker.getByRole('button', { name: 'Build units', exact: true }).click()
   await expect(editor.getByLabel('State 1 action', { exact: true })).toHaveValue('buildUnits')
@@ -232,7 +240,7 @@ test('[E00291] Swipe to Code edits Buttons fields, spins values, and re-enters a
   await expect(source).toHaveValue(accepted)
 })
 
-test('[E00292] Swipe to Code hands one mobile touch across alternating panels after dwelling', async({ browser }) => {
+test('[E00296] Swipe to Code hands one mobile touch across alternating panels after dwelling', async({ browser }) => {
   const context = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined })
   const page = await context.newPage()
   try {
