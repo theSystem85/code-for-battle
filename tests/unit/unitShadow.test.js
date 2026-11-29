@@ -34,12 +34,13 @@ describe('unit shadow geometry', () => {
     expect(getUnitShadowCacheStats().entries).toBe(1)
   })
 
-  it('[U07052] excludes configured and runtime air units from ground shadows', () => {
+  it('[U07052] excludes configured and runtime air and naval units from ground shadows', () => {
     expect(usesUnitGroundShadow({ type: 'apache' })).toBe(false)
     expect(usesUnitGroundShadow({ type: 'f22Raptor' })).toBe(false)
     expect(usesUnitGroundShadow({ type: 'f35', carrierId: 'carrier-1' })).toBe(false)
     expect(usesUnitGroundShadow({ type: 'futureAircraft', isAirUnit: true })).toBe(false)
     expect(usesUnitGroundShadow({ type: 'tank_v1' })).toBe(true)
-    expect(usesUnitGroundShadow({ type: 'aircraftCarrier', isNaval: true })).toBe(true)
+    expect(usesUnitGroundShadow({ type: 'aircraftCarrier' })).toBe(false)
+    expect(usesUnitGroundShadow({ type: 'futureShip', isNaval: true })).toBe(false)
   })
 })

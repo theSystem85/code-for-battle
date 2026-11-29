@@ -1,6 +1,6 @@
 import { drawPreparedSpriteCentered, getPreparedSprite } from './prepared/preparedSpritePipeline.js'
+import { getNavalHullRotation } from '../utils/navalSpriteGeometry.js'
 
-const SOUTH_FACING_SOURCE_ANGLE = Math.PI / 2
 const SOUTH_FACING_GUN_SOURCE_POINT = Object.freeze({ x: 29.4, y: 272.8 })
 // destroyer_map.webp is authored at the DPR 3 backing size; draw it at 1/3 when unprepared.
 const DESTROYER_SOURCE_DENSITY = 3
@@ -53,7 +53,7 @@ export function getDestroyerGunSpawnPoint(unit, centerX, centerY) {
   const localY = prepared
     ? prepared.anchors.gun.y - prepared.logicalHeight / 2
     : (SOUTH_FACING_GUN_SOURCE_POINT.y - sourceHeight / 2) * scale
-  const rotation = (unit.direction || unit.rotation || 0) - SOUTH_FACING_SOURCE_ANGLE
+  const rotation = getNavalHullRotation(unit)
 
   return {
     x: centerX + localX * Math.cos(rotation) - localY * Math.sin(rotation),
@@ -68,11 +68,9 @@ export function renderDestroyerWithImage(ctx, unit, centerX, centerY) {
     return false
   }
 
-  const direction = unit.direction || unit.rotation || 0
-
   ctx.save()
   ctx.translate(centerX, centerY)
-  ctx.rotate(direction - SOUTH_FACING_SOURCE_ANGLE)
+  ctx.rotate(getNavalHullRotation(unit))
   if (prepared) {
     drawPreparedSpriteCentered(ctx, prepared, 0, 0)
   } else {

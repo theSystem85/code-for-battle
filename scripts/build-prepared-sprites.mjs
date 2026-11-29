@@ -235,6 +235,18 @@ const definitions = [
   }))
 ]
 
+const navalHullDefinitions = definitions.filter(({ id }) => id.startsWith('naval:') && id.endsWith(':hull'))
+for (const { id, source, target } of navalHullDefinitions) {
+  const type = id.split(':')[1]
+  definitions.push({
+    id: `effect:${type}:shadow`,
+    source,
+    target,
+    alphaMask: true,
+    states: ['shadow']
+  })
+}
+
 function absolutePublicPath(publicPath) {
   return path.join(ROOT, 'public', publicPath)
 }

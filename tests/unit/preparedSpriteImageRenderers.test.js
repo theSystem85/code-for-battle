@@ -3,6 +3,13 @@ import { renderC5GalaxyWithImage } from '../../src/rendering/c5GalaxyImageRender
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  setNavalShadowOffsetX, setNavalShadowOffsetY, setNavalShadowOpacity, setNavalShadowsEnabled
+} from '../../src/config.js'
+import { navalUnitTypes } from '../../src/utils/navalUtils.js'
+import { renderDestroyerWithImage } from '../../src/rendering/destroyerImageRenderer.js'
+import { renderNavalFleetUnit, renderNavalUnitShadow } from '../../src/rendering/navalFleetImageRenderer.js'
+import { renderSupplyShipWithImage } from '../../src/rendering/supplyShipImageRenderer.js'
 import { PreparedSpriteRegistry } from '../../src/rendering/prepared/preparedSpriteRegistry.js'
 import {
   AIRCRAFT_RESIZE_AUDIT_TAGS,
@@ -86,8 +93,8 @@ describe('prepared sprite generation and registry', () => {
 
     expect(manifest.webpQuality).toBe(85)
     expect(manifest.densities).toEqual([1, 2, 3])
-    expect(manifest.inventory.entryCount).toBe(322)
-    expect(manifest.entries).toHaveLength(322)
+    expect(manifest.inventory.entryCount).toBe(322 + navalUnitTypes.length)
+    expect(manifest.entries).toHaveLength(manifest.inventory.entryCount)
     expect(manifest.entries.every(entry =>
       entry.hasAlpha &&
       entry.alphaMode === 'straight' &&
@@ -113,6 +120,81 @@ describe('prepared sprite generation and registry', () => {
     await Promise.all([...uniquePaths].map(assetPath =>
       stat(path.join(root, 'public', assetPath.replace(/^\//, '')))
     ))
+  })
+
+  it('[U07410] prepares ship shadow masks from the same source and at the same geometry as each hull', async() => {
+    const manifest = JSON.parse(await readFile(
+      path.resolve(import.meta.dirname, '../../public/images/prepared/sprite-manifest.json'),
+      'utf8'
+    ))
+    for (const type of navalUnitTypes) {
+      const hull = manifest.entries.find(entry => entry.id === `naval:${type}:hull`)
+      const mask = manifest.entries.find(entry => entry.id === `effect:${type}:shadow`)
+      expect(mask).toMatchObject({
+        source: hull.source,
+        logicalWidth: hull.logicalWidth,
+        logicalHeight: hull.logicalHeight,
+        hasAlpha: true
+      })
+      expect(mask.variants.map(({ backingWidth, backingHeight }) => [backingWidth, backingHeight]))
+        .toEqual(hull.variants.map(({ backingWidth, backingHeight }) => [backingWidth, backingHeight]))
+    }
+  })
+
+  it.each(navalUnitTypes)('[U07411] draws the cached %s shadow at the hull rotation with a fixed offset', type => {
+    const geometry = { logicalWidth: 24, logicalHeight: 112, backingWidth: 48, backingHeight: 224 }
+    const maskId = `effect:${type}:shadow`
+    publishPreparedSpriteRegistry(createPreparedSet([
+      { id: `naval:${type}:hull`, ...geometry },
+      { id: maskId, ...geometry }
+    ]))
+    const mask = getPreparedSprite(maskId)
+    const shadowCtx = createCanvasContext()
+    const hullRenderer = type === 'destroyer' ? renderDestroyerWithImage
+      : type === 'supplyShip' ? renderSupplyShipWithImage : renderNavalFleetUnit
+    const unit = { type }
+    for (const direction of [0, Math.PI]) {
+      unit.direction = direction
+      const hullCtx = createCanvasContext()
+      hullRenderer(hullCtx, unit, 90, 110)
+      renderNavalUnitShadow(shadowCtx, unit, 90, 110)
+      expect(shadowCtx.rotate).toHaveBeenLastCalledWith(hullCtx.rotate.mock.lastCall[0])
+      expect(shadowCtx.translate).toHaveBeenLastCalledWith(96, 118)
+      expect(shadowCtx.scale).toHaveBeenLastCalledWith(...hullCtx.scale.mock.lastCall)
+      expect(shadowCtx.drawImage).toHaveBeenLastCalledWith(mask.image, -24, -112)
+    }
+    expect(shadowCtx.drawImage).toHaveBeenCalledTimes(2)
+  })
+
+  it('[U07412] applies live ship shadow settings and skips disabled, transparent, or submerged shadows', () => {
+    const geometry = { logicalWidth: 24, logicalHeight: 112, backingWidth: 48, backingHeight: 224 }
+    publishPreparedSpriteRegistry(createPreparedSet([{ id: 'effect:submarine:shadow', ...geometry }]))
+    const ctx = createCanvasContext()
+    const unit = { type: 'submarine', depthState: 'surfaced' }
+    try {
+      setNavalShadowOffsetX(-9)
+      setNavalShadowOffsetY(4)
+      setNavalShadowOpacity(0.4)
+      ctx.globalAlpha = 0.5
+      renderNavalUnitShadow(ctx, unit, 16, 16)
+      expect(ctx.translate).toHaveBeenLastCalledWith(7, 20)
+      expect(ctx.globalAlpha).toBe(0.2)
+
+      setNavalShadowsEnabled(false)
+      renderNavalUnitShadow(ctx, unit, 16, 16)
+      setNavalShadowsEnabled(true)
+      setNavalShadowOpacity(0)
+      renderNavalUnitShadow(ctx, unit, 16, 16)
+      setNavalShadowOpacity(0.4)
+      unit.depthState = 'submerged'
+      renderNavalUnitShadow(ctx, unit, 16, 16)
+      expect(ctx.drawImage).toHaveBeenCalledTimes(1)
+    } finally {
+      setNavalShadowsEnabled(true)
+      setNavalShadowOffsetX(6)
+      setNavalShadowOffsetY(8)
+      setNavalShadowOpacity(0.25)
+    }
   })
 
   it('[U03450] materializes a nonstandard density before publication and accounts disposal bytes', async() => {

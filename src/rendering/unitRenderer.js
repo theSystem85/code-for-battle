@@ -22,7 +22,7 @@ import { renderF35WithImage } from './f35ImageRenderer.js'
 import { renderC5GalaxyWithImage } from './c5GalaxyImageRenderer.js'
 import { renderDestroyerWithImage, isDestroyerImageLoaded } from './destroyerImageRenderer.js'
 import { renderSupplyShipWithImage, isSupplyShipImageLoaded } from './supplyShipImageRenderer.js'
-import { renderNavalFleetUnit } from './navalFleetImageRenderer.js'
+import { renderNavalFleetUnit, renderNavalUnitShadow } from './navalFleetImageRenderer.js'
 import { getNavalRenderLengthTiles, isNavalUnitType } from '../utils/navalUtils.js'
 import { getExperienceProgress, initializeUnitLeveling } from '../utils.js'
 import { getSimulationTime } from '../game/time.js'
@@ -1853,17 +1853,21 @@ export class UnitRenderer {
   }
 
   renderUnitShadow(ctx, unit, scrollOffset) {
+    if (!UNIT_SHADOWS_ENABLED) return
     const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
     const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y
-    if (UNIT_SHADOWS_ENABLED && usesUnitGroundShadow(unit)) {
-      let drawMask = this.shadowMaskDrawers.get(unit.type)
-      if (!drawMask) {
-        const maskUnit = { ...unit, selected: false, showSelection: false }
-        drawMask = (maskCtx, maskX, maskY) => this.renderUnitBody(maskCtx, maskUnit, maskX, maskY)
-        this.shadowMaskDrawers.set(unit.type, drawMask)
-      }
-      drawCachedUnitShadow(ctx, unit.type, centerX, centerY, TILE_SIZE, drawMask, getCurrentUnitShadowSettings)
+    if (!usesUnitGroundShadow(unit)) {
+      renderNavalUnitShadow(ctx, unit, centerX, centerY)
+      return
     }
+
+    let drawMask = this.shadowMaskDrawers.get(unit.type)
+    if (!drawMask) {
+      const maskUnit = { ...unit, selected: false, showSelection: false }
+      drawMask = (maskCtx, maskX, maskY) => this.renderUnitBody(maskCtx, maskUnit, maskX, maskY)
+      this.shadowMaskDrawers.set(unit.type, drawMask)
+    }
+    drawCachedUnitShadow(ctx, unit.type, centerX, centerY, TILE_SIZE, drawMask, getCurrentUnitShadowSettings)
   }
 
   renderUnitBase(ctx, unit, scrollOffset, viewportWidth, viewportHeight, alreadyVisible = false) {

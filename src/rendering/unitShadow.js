@@ -10,7 +10,9 @@ const shadowSources = new Map()
 let cacheRevision = 0
 
 export function usesUnitGroundShadow(unit) {
-  return unit?.isAirUnit !== true && UNIT_PROPERTIES[unit?.type]?.isAirUnit !== true
+  const properties = UNIT_PROPERTIES[unit?.type]
+  return unit?.isAirUnit !== true && properties?.isAirUnit !== true &&
+    unit?.isNaval !== true && properties?.isNaval !== true
 }
 
 export function getUnitShadowOffset(offset, directionDegrees, footprint) {

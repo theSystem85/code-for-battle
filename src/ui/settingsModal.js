@@ -57,8 +57,14 @@ const UNIT_SHADOW_CONTROLS = [
   ['Blur', 'unitShadowBlur', value => `${value} px`],
   ['Direction', 'unitShadowDirection', value => `${value}°`]
 ]
+const NAVAL_SHADOW_CONTROLS = [
+  ['OffsetX', 'navalShadowOffsetX', value => `${value} px`],
+  ['OffsetY', 'navalShadowOffsetY', value => `${value} px`],
+  ['Opacity', 'navalShadowOpacity', value => `${Math.round(value * 100)}%`]
+]
 let unitShadowSettingsDirty = false
 const UNIT_SHADOW_CONFIG_IDS = ['unitShadowsEnabled', ...UNIT_SHADOW_CONTROLS.map(([, id]) => id)]
+const NAVAL_SHADOW_CONFIG_IDS = ['navalShadowsEnabled', ...NAVAL_SHADOW_CONTROLS.map(([, id]) => id)]
 
 function formatWaterTone(value) {
   const percentage = Math.round(Number(value) * 100)
@@ -109,7 +115,7 @@ function bindGraphicsEffects(modal) {
   if (!container) return
   const dedicated = new Set(['waterEffectTone', 'waterEffectSaturation', 'waterEffectZoom',
     'coastalShallowsEnabled', 'coastalShallowsLength', 'waterWaveDirection', 'waterEffectSpeed', 'waterEffectStrength', 'useOceanWaterRendering',
-    'mobileCanvasPixelRatioCap', 'rendererBackend', ...UNIT_SHADOW_CONFIG_IDS])
+    'mobileCanvasPixelRatioCap', 'rendererBackend', ...UNIT_SHADOW_CONFIG_IDS, ...NAVAL_SHADOW_CONFIG_IDS])
   for (const [id, config] of Object.entries(configRegistry)) {
     if (config.category !== 'Graphics' || dedicated.has(id)) continue
     const label = document.createElement('label')
@@ -259,6 +265,18 @@ function syncUnitShadowControls(modal) {
   renderUnitShadowPreview(modal)
 }
 
+function syncNavalShadowControls(modal) {
+  const enabled = modal.querySelector('#settingsNavalShadowsToggle')
+  if (enabled) enabled.checked = getConfigValue('navalShadowsEnabled')
+  for (const [name, configId, format] of NAVAL_SHADOW_CONTROLS) {
+    const value = getConfigValue(configId)
+    const input = modal.querySelector(`#settingsNavalShadow${name}Range`)
+    const output = modal.querySelector(`#settingsNavalShadow${name}Value`)
+    if (input) input.value = String(value)
+    if (output) output.textContent = format(value)
+  }
+}
+
 function refreshRendererBackendControls(modal) {
   syncWaterGraphicsControls(modal)
   void whenRendererBackendResolved().then(() => {
@@ -360,6 +378,7 @@ function openModal(modal, defaultTab = 'keybindings') {
   }
   refreshRendererBackendControls(modal)
   refreshGraphicsTunerControls()
+  syncNavalShadowControls(modal)
   syncTrackMarkControls(modal)
   bindMixBalanceControl(modal)
   if (keybindingsPanel) {
@@ -538,6 +557,15 @@ export function initSettingsModal() {
     setConfigValue('unitShadowsEnabled', event.target.checked)
     syncUnitShadowControls(modal)
   })
+  modal.querySelector('#settingsNavalShadowsToggle')?.addEventListener('change', event => {
+    setConfigValue('navalShadowsEnabled', event.target.checked)
+  })
+  for (const [name, configId] of NAVAL_SHADOW_CONTROLS) {
+    modal.querySelector(`#settingsNavalShadow${name}Range`)?.addEventListener('input', event => {
+      setConfigValue(configId, Number(event.target.value))
+      syncNavalShadowControls(modal)
+    })
+  }
   const crystalGlowToggle = modal.querySelector('#settingsCrystalGlowToggle')
   if (crystalGlowToggle) {
     crystalGlowToggle.checked = Boolean(getConfigValue('crystalGlowEnabled'))

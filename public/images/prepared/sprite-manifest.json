@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "assetVersion": "b80c18e61e5dc022",
+  "assetVersion": "b72b51b2d3677674",
   "generatedBy": "scripts/build-prepared-sprites.mjs",
   "webpQuality": 85,
   "unitWebpQuality": 95,
@@ -10,10 +10,10 @@
     3
   ],
   "inventory": {
-    "entryCount": 322,
+    "entryCount": 330,
     "sourceCount": 75,
-    "generatedVariantCount": 966,
-    "decodedVariantBytes": 56945532
+    "generatedVariantCount": 990,
+    "decodedVariantBytes": 62661608
   },
   "entries": [
     {
@@ -17016,6 +17016,84 @@
       ]
     },
     {
+      "id": "effect:aircraftCarrier:shadow",
+      "category": "effect",
+      "source": "/images/map/units/aircraft_carrier_map.webp",
+      "sourceWidth": 214,
+      "sourceHeight": 857,
+      "logicalWidth": 71.33333333333333,
+      "logicalHeight": 285.6666666666667,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {},
+      "states": [
+        "shadow"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/effect/aircraftCarrier/shadow@1x.webp",
+          "backingWidth": 71,
+          "backingHeight": 286,
+          "decodedBytes": 81224
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/effect/aircraftCarrier/shadow@2x.webp",
+          "backingWidth": 143,
+          "backingHeight": 571,
+          "decodedBytes": 326612
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/effect/aircraftCarrier/shadow@3x.webp",
+          "backingWidth": 214,
+          "backingHeight": 857,
+          "decodedBytes": 733592
+        }
+      ]
+    },
+    {
+      "id": "effect:battleship:shadow",
+      "category": "effect",
+      "source": "/images/map/units/battleship_map.webp",
+      "sourceWidth": 131,
+      "sourceHeight": 599,
+      "logicalWidth": 43.666666666666664,
+      "logicalHeight": 199.66666666666666,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {},
+      "states": [
+        "shadow"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/effect/battleship/shadow@1x.webp",
+          "backingWidth": 44,
+          "backingHeight": 200,
+          "decodedBytes": 35200
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/effect/battleship/shadow@2x.webp",
+          "backingWidth": 87,
+          "backingHeight": 399,
+          "decodedBytes": 138852
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/effect/battleship/shadow@3x.webp",
+          "backingWidth": 131,
+          "backingHeight": 599,
+          "decodedBytes": 313876
+        }
+      ]
+    },
+    {
       "id": "effect:c5:parachute",
       "category": "effect",
       "source": "/images/effects/c5_parachute_canopy.webp",
@@ -17251,6 +17329,240 @@
           "backingWidth": 272,
           "backingHeight": 272,
           "decodedBytes": 295936
+        }
+      ]
+    },
+    {
+      "id": "effect:destroyer:shadow",
+      "category": "effect",
+      "source": "/images/map/units/destroyer_map.webp",
+      "sourceWidth": 59,
+      "sourceHeight": 337,
+      "logicalWidth": 19.666666666666668,
+      "logicalHeight": 112.33333333333333,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {},
+      "states": [
+        "shadow"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/effect/destroyer/shadow@1x.webp",
+          "backingWidth": 20,
+          "backingHeight": 112,
+          "decodedBytes": 8960
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/effect/destroyer/shadow@2x.webp",
+          "backingWidth": 39,
+          "backingHeight": 225,
+          "decodedBytes": 35100
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/effect/destroyer/shadow@3x.webp",
+          "backingWidth": 59,
+          "backingHeight": 337,
+          "decodedBytes": 79532
+        }
+      ]
+    },
+    {
+      "id": "effect:hovercraft:shadow",
+      "category": "effect",
+      "source": "/images/map/units/hovercraft_map.webp",
+      "sourceWidth": 256,
+      "sourceHeight": 256,
+      "logicalWidth": 105.6,
+      "logicalHeight": 105.6,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {},
+      "states": [
+        "shadow"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/effect/hovercraft/shadow@1x.webp",
+          "backingWidth": 106,
+          "backingHeight": 106,
+          "decodedBytes": 44944
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/effect/hovercraft/shadow@2x.webp",
+          "backingWidth": 211,
+          "backingHeight": 211,
+          "decodedBytes": 178084
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/effect/hovercraft/shadow@3x.webp",
+          "backingWidth": 317,
+          "backingHeight": 317,
+          "decodedBytes": 401956
+        }
+      ]
+    },
+    {
+      "id": "effect:navalMineLayer:shadow",
+      "category": "effect",
+      "source": "/images/map/units/naval_mine_layer_map.webp",
+      "sourceWidth": 256,
+      "sourceHeight": 256,
+      "logicalWidth": 129.6,
+      "logicalHeight": 129.6,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {},
+      "states": [
+        "shadow"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/effect/navalMineLayer/shadow@1x.webp",
+          "backingWidth": 130,
+          "backingHeight": 130,
+          "decodedBytes": 67600
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/effect/navalMineLayer/shadow@2x.webp",
+          "backingWidth": 259,
+          "backingHeight": 259,
+          "decodedBytes": 268324
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/effect/navalMineLayer/shadow@3x.webp",
+          "backingWidth": 389,
+          "backingHeight": 389,
+          "decodedBytes": 605284
+        }
+      ]
+    },
+    {
+      "id": "effect:submarine:shadow",
+      "category": "effect",
+      "source": "/images/map/units/submarine_map.webp",
+      "sourceWidth": 256,
+      "sourceHeight": 256,
+      "logicalWidth": 89.6,
+      "logicalHeight": 89.6,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {},
+      "states": [
+        "shadow"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/effect/submarine/shadow@1x.webp",
+          "backingWidth": 90,
+          "backingHeight": 90,
+          "decodedBytes": 32400
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/effect/submarine/shadow@2x.webp",
+          "backingWidth": 179,
+          "backingHeight": 179,
+          "decodedBytes": 128164
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/effect/submarine/shadow@3x.webp",
+          "backingWidth": 269,
+          "backingHeight": 269,
+          "decodedBytes": 289444
+        }
+      ]
+    },
+    {
+      "id": "effect:supplyShip:shadow",
+      "category": "effect",
+      "source": "/images/map/units/supply_ship_map.webp",
+      "sourceWidth": 256,
+      "sourceHeight": 256,
+      "logicalWidth": 105.6,
+      "logicalHeight": 105.6,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {},
+      "states": [
+        "shadow"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/effect/supplyShip/shadow@1x.webp",
+          "backingWidth": 106,
+          "backingHeight": 106,
+          "decodedBytes": 44944
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/effect/supplyShip/shadow@2x.webp",
+          "backingWidth": 211,
+          "backingHeight": 211,
+          "decodedBytes": 178084
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/effect/supplyShip/shadow@3x.webp",
+          "backingWidth": 317,
+          "backingHeight": 317,
+          "decodedBytes": 401956
+        }
+      ]
+    },
+    {
+      "id": "effect:vehicleFerry:shadow",
+      "category": "effect",
+      "source": "/images/map/units/vehicle_ferry_map.webp",
+      "sourceWidth": 256,
+      "sourceHeight": 256,
+      "logicalWidth": 153.6,
+      "logicalHeight": 153.6,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {},
+      "states": [
+        "shadow"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/effect/vehicleFerry/shadow@1x.webp",
+          "backingWidth": 154,
+          "backingHeight": 154,
+          "decodedBytes": 94864
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/effect/vehicleFerry/shadow@2x.webp",
+          "backingWidth": 307,
+          "backingHeight": 307,
+          "decodedBytes": 376996
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/effect/vehicleFerry/shadow@3x.webp",
+          "backingWidth": 461,
+          "backingHeight": 461,
+          "decodedBytes": 850084
         }
       ]
     },

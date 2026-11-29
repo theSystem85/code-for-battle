@@ -392,6 +392,10 @@ function saveGraphicsSettingsToIndexedDb() {
         unitShadowSize: UNIT_SHADOW_SIZE,
         unitShadowOpacity: UNIT_SHADOW_OPACITY,
         unitShadowBlur: UNIT_SHADOW_BLUR,
+        navalShadowsEnabled: NAVAL_SHADOWS_ENABLED,
+        navalShadowOffsetX: NAVAL_SHADOW_OFFSET_X,
+        navalShadowOffsetY: NAVAL_SHADOW_OFFSET_Y,
+        navalShadowOpacity: NAVAL_SHADOW_OPACITY,
         mobileCanvasPixelRatioCap: MOBILE_CANVAS_PIXEL_RATIO_CAP,
         rendererBackend: persistedRendererBackend(),
         rendererBackendChoice: RENDERER_BACKEND_CHOICE
@@ -445,6 +449,10 @@ export function loadGraphicsSettingsFromIndexedDb(serialized = undefined) {
     UNIT_SHADOW_SIZE = clampNumber(parsed?.unitShadowSize, 0.5, 2, UNIT_SHADOW_SIZE)
     UNIT_SHADOW_OPACITY = clampNumber(parsed?.unitShadowOpacity, 0, 1, UNIT_SHADOW_OPACITY)
     UNIT_SHADOW_BLUR = clampNumber(parsed?.unitShadowBlur, 0, 12, UNIT_SHADOW_BLUR)
+    NAVAL_SHADOWS_ENABLED = typeof parsed?.navalShadowsEnabled === 'boolean' ? parsed.navalShadowsEnabled : NAVAL_SHADOWS_ENABLED
+    NAVAL_SHADOW_OFFSET_X = clampNumber(parsed?.navalShadowOffsetX, -TILE_SIZE, TILE_SIZE, NAVAL_SHADOW_OFFSET_X)
+    NAVAL_SHADOW_OFFSET_Y = clampNumber(parsed?.navalShadowOffsetY, -TILE_SIZE, TILE_SIZE, NAVAL_SHADOW_OFFSET_Y)
+    NAVAL_SHADOW_OPACITY = clampNumber(parsed?.navalShadowOpacity, 0, 1, NAVAL_SHADOW_OPACITY)
     applyStoredRendererBackendChoice(parsed)
   } catch (error) {
     window.logger?.warn('Failed to load graphics settings from IndexedDB:', error)
@@ -728,6 +736,10 @@ export let UNIT_SHADOW_END_STRETCH = 2.9
 export let UNIT_SHADOW_SIZE = 1.8
 export let UNIT_SHADOW_OPACITY = 0.45
 export let UNIT_SHADOW_BLUR = 6.5
+export let NAVAL_SHADOWS_ENABLED = true
+export let NAVAL_SHADOW_OFFSET_X = 6
+export let NAVAL_SHADOW_OFFSET_Y = 8
+export let NAVAL_SHADOW_OPACITY = 0.25
 export function setCoastalShallowsEnabled(value) {
   COASTAL_SHALLOWS_ENABLED = Boolean(value)
   saveGraphicsSettingsToIndexedDb()
@@ -751,6 +763,27 @@ export function setUnitShadowsEnabled(value) {
   saveGraphicsSettingsToIndexedDb()
   requestGraphicsSettingsRender()
   return UNIT_SHADOWS_ENABLED
+}
+function applyNavalShadowSetting(value) {
+  saveGraphicsSettingsToIndexedDb()
+  globalThis.window?.gameInstance?.gameLoop?.requestRender?.()
+  return value
+}
+export function setNavalShadowsEnabled(value) {
+  NAVAL_SHADOWS_ENABLED = Boolean(value)
+  return applyNavalShadowSetting(NAVAL_SHADOWS_ENABLED)
+}
+export function setNavalShadowOffsetX(value) {
+  NAVAL_SHADOW_OFFSET_X = clampNumber(value, -TILE_SIZE, TILE_SIZE, NAVAL_SHADOW_OFFSET_X)
+  return applyNavalShadowSetting(NAVAL_SHADOW_OFFSET_X)
+}
+export function setNavalShadowOffsetY(value) {
+  NAVAL_SHADOW_OFFSET_Y = clampNumber(value, -TILE_SIZE, TILE_SIZE, NAVAL_SHADOW_OFFSET_Y)
+  return applyNavalShadowSetting(NAVAL_SHADOW_OFFSET_Y)
+}
+export function setNavalShadowOpacity(value) {
+  NAVAL_SHADOW_OPACITY = clampNumber(value, 0, 1, NAVAL_SHADOW_OPACITY)
+  return applyNavalShadowSetting(NAVAL_SHADOW_OPACITY)
 }
 export function setCrystalGlowEnabled(value) {
   CRYSTAL_GLOW_ENABLED = Boolean(value)

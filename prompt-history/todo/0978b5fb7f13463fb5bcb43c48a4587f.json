@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "0978b5fb7f13463fb5bcb43c48a4587f",
+  "at": "2026-11-29T23:26:40.358Z",
+  "text": "ensure the shadow of ships is like the one for the c5 galaxy a mask of the real image asset in black with transparency (ensure to use caching here) with some offset and its rotation needs to be in sync with the ships rotation. Ensure the shadow offset (x and y relative to the ships image without rotation) for ships can be configured separately for the ground unit shadows in graphics settings menu as well as their opacity. Ensure the shadows do not cause extra noticeable performance penalty and can be toggled off entirely. Ensure to replace the current spot shadows for all naval units with the new approach. The new shadows do not have a stretch factor or distortion.",
+  "harness": "Codex",
+  "todoIds": [
+    "FEAT-b11da14071e242fbadc7ae7be1ff8723"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

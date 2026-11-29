@@ -146,6 +146,15 @@ import {
   setUnitShadowBlur,
   UNIT_SHADOW_DIRECTION,
   setUnitShadowDirection,
+  TILE_SIZE,
+  NAVAL_SHADOWS_ENABLED,
+  setNavalShadowsEnabled,
+  NAVAL_SHADOW_OFFSET_X,
+  setNavalShadowOffsetX,
+  NAVAL_SHADOW_OFFSET_Y,
+  setNavalShadowOffsetY,
+  NAVAL_SHADOW_OPACITY,
+  setNavalShadowOpacity,
   WATER_EFFECT_TONE,
   setWaterEffectTone,
   WATER_EFFECT_SATURATION,
@@ -392,6 +401,22 @@ export const configRegistry = {
     name: 'Shadow direction', description: 'Direction unit shadows are cast, clockwise from east', type: 'number',
     get: () => UNIT_SHADOW_DIRECTION, set: setUnitShadowDirection,
     min: 0, max: 360, step: 1, category: 'Graphics'
+  },
+  navalShadowsEnabled: {
+    name: 'Show ship shadows', description: 'Draw ship shadows when Unit shadows is on', type: 'boolean',
+    get: () => NAVAL_SHADOWS_ENABLED, set: setNavalShadowsEnabled, category: 'Graphics'
+  },
+  navalShadowOffsetX: {
+    name: 'Ship shadow horizontal offset', description: 'Horizontal offset from the ship in map pixels', type: 'number',
+    get: () => NAVAL_SHADOW_OFFSET_X, set: setNavalShadowOffsetX, min: -TILE_SIZE, max: TILE_SIZE, step: 1, category: 'Graphics'
+  },
+  navalShadowOffsetY: {
+    name: 'Ship shadow vertical offset', description: 'Vertical offset from the ship in map pixels', type: 'number',
+    get: () => NAVAL_SHADOW_OFFSET_Y, set: setNavalShadowOffsetY, min: -TILE_SIZE, max: TILE_SIZE, step: 1, category: 'Graphics'
+  },
+  navalShadowOpacity: {
+    name: 'Ship shadow opacity', description: 'Opacity of the ship silhouette', type: 'number',
+    get: () => NAVAL_SHADOW_OPACITY, set: setNavalShadowOpacity, min: 0, max: 1, step: 0.05, category: 'Graphics'
   },
   waterEffectTone: {
     name: 'Water Tone',
