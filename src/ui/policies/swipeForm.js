@@ -39,27 +39,33 @@ export function applyControlValue(control, value) {
   control.dispatchEvent(new Event(control.type === 'text' && !control.dataset.swipeRoute ? 'input' : 'change', { bubbles: true }))
 }
 
-export function swipeFields(form, {
-  elseRule, explicitStart, canAddState, canAddRule, templateAvailable, mapWidth, mapHeight
-}) {
-  const fields = []
+export function swipeControls(form) {
   const counts = new Map()
-  for (const control of form.querySelectorAll(CONTROL_SELECTOR)) {
-    if (control.disabled) continue
+  return [...form.querySelectorAll(CONTROL_SELECTOR)].filter(control => !control.disabled).map(control => {
     const action = control.dataset.swipeAction
-    const state = control.closest('[data-swipe-state]')
+    const stateId = control.closest('[data-swipe-state]')?.dataset.swipeState
     const rule = control.closest('[data-swipe-rule]')?.dataset.swipeRule
     const label = labelOf(control)
-    const stateId = state?.dataset.swipeState
     const keyBase = JSON.stringify([stateId, rule, label, action])
     const occurrence = counts.get(keyBase) || 0
     counts.set(keyBase, occurrence + 1)
     const key = `${keyBase}/${occurrence}`
-    const base = { key, label, control, stateId, rule, action, apply: ({ value }) => applyControlValue(control, value) }
+    control.dataset.swipeKey = key
+    return { key, label, control, stateId, rule, action, apply: ({ value }) => applyControlValue(control, value) }
+  })
+}
+
+export function swipeFields(form, {
+  elseRule, explicitStart, canAddState, canAddRule, templateAvailable, mapWidth, mapHeight
+}) {
+  const fields = []
+  for (const base of swipeControls(form)) {
+    const { key, label, control, action, rule } = base
     const isElse = action === 'add-else' || label === 'ELSE target state'
     if (isElse && elseRule !== true && (elseRule == null || rule !== elseRule)) continue
     if (control.classList.contains('policy-rule__kind') && control.value !== 'if' && explicitStart !== key && elseRule !== true) continue
-    if (label && !control.dataset.swipeKey) control.dataset.swipeKey = key
+    // These still support direct editing from the form or sentence.
+    if (explicitStart !== key && (control.type === 'radio' || action === 'group-condition' || label.endsWith(' not'))) continue
     if (action) {
       if ((action === 'add-rule' || action === 'add-condition' || action === 'group-condition') && !canAddRule) continue
       const addLabel = {
@@ -91,7 +97,7 @@ export function swipeFields(form, {
     } else if (control.type === 'checkbox' || control.type === 'radio') {
       const radio = control.type === 'radio'
       fields.push({ ...base, choices: [
-        { label: radio ? 'Keep current start state' : 'Off', value: false },
+        { label: radio ? 'Leave start unchanged' : 'Off', value: false },
         { label: radio ? 'Start here' : 'On', value: true }
       ], selected: Number(control.checked), apply: choice => {
         if (choice.value !== control.checked && (!radio || choice.value)) base.apply(choice)
@@ -109,4 +115,18 @@ export function swipeStep(field) {
     key, label: state ? `${state.dataset.swipeStateName} · ${label.replace(/^State \d+ /, '')}` : label,
     choices, selected, numeric
   }
+}
+
+export function forcedSwipeChoice(step) {
+  if (step?.numeric) {
+    const { min, max } = step.numeric
+    return min === max ? { value: min } : null
+  }
+  return step?.choices?.length === 1 ? step.choices[0] : null
+}
+
+export function skipForcedSwipeSteps(stage, advance) {
+  let choice
+  while ((choice = forcedSwipeChoice(stage.step))) stage = advance(stage, choice)
+  return stage
 }
