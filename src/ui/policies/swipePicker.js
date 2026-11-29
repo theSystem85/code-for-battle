@@ -3,6 +3,7 @@ import { UNIT_PICKER_SCROLL_SPEED } from '../../config.js'
 import { pointerScrollRate } from '../pointerScroll.js'
 import { h } from './policyDom.js'
 
+// IMP-38742fb963cc4ad7b48ecf8f51274e98 keeps the panels and summary in one dock.
 const ROWS = 5
 const MIDDLE = 2
 const DWELL_MS = 500
@@ -10,14 +11,16 @@ const BACK = { label: 'Back', back: true }
 const FINISH = { label: 'Finish', finish: true }
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 
-export function createSwipePicker(dialog, { first, advance, show, finish, cancel, pickField }) {
+export function createSwipePicker(dialog, { first, advance, previous, show, finish, cancel, pickField }) {
   const status = h('span', { class: 'swipe-picker__status', role: 'status' })
   const toolbar = h('div', { class: 'swipe-picker__toolbar' },
     h('button', { class: 'policy-btn', type: 'button', text: 'Done', onClick: () => complete() }),
     pickField && h('button', { class: 'policy-btn', type: 'button', text: 'Start at field…', onClick: pickField }),
-    h('button', { class: 'policy-btn', type: 'button', text: 'Cancel swipe', onClick: cancel }),
-    h('span', { class: 'swipe-picker__hint', text: 'Hold a choice to preview. Swipe across to select.' }), status)
-  const layer = h('div', { class: 'swipe-picker', role: 'group', 'aria-label': 'Swipe to Code' }, toolbar)
+    h('button', { class: 'policy-btn', type: 'button', text: 'Cancel swipe', onClick: cancel }), status)
+  const summary = h('section', { class: 'swipe-summary swipe-picker__summary', 'aria-label': 'Current swipe selections' })
+  const bank = h('div', { class: 'swipe-picker__bank' })
+  const dock = h('div', { class: 'swipe-picker__dock' }, toolbar, summary, bank)
+  const layer = h('div', { class: 'swipe-picker', role: 'group', 'aria-label': 'Swipe to Code' }, dock)
   dialog.append(layer)
 
   let active
@@ -30,6 +33,7 @@ export function createSwipePicker(dialog, { first, advance, show, finish, cancel
   let touch
   let coasting = 0
   const history = []
+  const nextByStage = new WeakMap()
 
   function stopScroll() {
     cancelAnimationFrame(frame)
@@ -44,9 +48,25 @@ export function createSwipePicker(dialog, { first, advance, show, finish, cancel
     preview = null
   }
 
+  function forward(stage, choice) {
+    if (choice.finish) return stage
+    if (stage.step.numeric) return advance(stage, choice)
+    let choices = nextByStage.get(stage)
+    if (!choices) {
+      choices = new Map()
+      nextByStage.set(stage, choices)
+    }
+    const key = choice.skip ? 'continue' : choice.newState ? 'new state' : choice.value
+    if (!choices.has(key)) choices.set(key, advance(stage, choice))
+    return choices.get(key)
+  }
+
   function makePanel(stage, side, row = MIDDLE, inherited = false) {
     const step = stage.step
-    const choices = [...(step?.choices || (step ? [] : [FINISH])), BACK]
+    const options = (step?.choices || (step ? [] : [FINISH])).map(choice => (
+      choice.skip && !forward(stage, choice).step ? { ...choice, label: 'Finish' } : choice
+    ))
+    const choices = [...options, BACK]
     const numeric = step?.numeric
     const max = Math.max(0, choices.length - 2)
     const index = inherited && !numeric
@@ -57,11 +77,19 @@ export function createSwipePicker(dialog, { first, advance, show, finish, cancel
       'aria-label': step?.label || 'Finish Swipe to Code',
       tabindex: 0
     })
-    panel.append(h('h3', { text: step?.label || 'Swipe to Code complete' }))
-    const rows = h('div', { class: 'swipe-picker__rows' })
+    const title = step?.label || 'Apply automation draft'
+    const measure = h('div', { class: 'swipe-picker__measure', 'aria-hidden': 'true' },
+      (numeric ? ['▲ Increase', '▼ Decrease', String(numeric.min), String(numeric.max), 'Back'] : choices.map(choice => choice.label))
+        .map(text => h('span', { text })))
+    panel.append(h('h3', { text: title, title }), measure)
+    const buttons = Array.from({ length: ROWS }, (_, row) => h('button', {
+      type: 'button', class: 'swipe-picker__slot', dataset: { row }, onClick: () => chooseRow(row, true)
+    }))
+    const rows = h('div', { class: 'swipe-picker__rows' },
+      buttons.map(button => h('div', { class: 'swipe-picker__row' }, button)))
     panel.append(rows)
     return { stage, side, choices, numeric, value: numeric?.value, row: numeric ? MIDDLE : row,
-      offset: index - row, index, panel, rows }
+      offset: index - row, panel, rows, buttons }
   }
 
   function choiceAt(panel, row) {
@@ -80,18 +108,17 @@ export function createSwipePicker(dialog, { first, advance, show, finish, cancel
 
   function paint(panel) {
     const selectedRow = panel.numeric && panel.row !== ROWS - 1 ? MIDDLE : panel.row
-    panel.rows.replaceChildren(...Array.from({ length: ROWS }, (_, row) => {
+    panel.buttons.forEach((button, row) => {
       const choice = choiceAt(panel, row)
-      if (!choice) return h('div', { class: 'swipe-picker__slot' })
-      return h('button', {
-        type: 'button', class: 'swipe-picker__slot', text: choice.label, title: choice.label,
-        disabled: choice.disabled,
-        tabindex: row === selectedRow ? 0 : -1,
-        'aria-current': row === selectedRow ? 'true' : null,
-        dataset: { row },
-        onClick: () => chooseRow(row, true)
-      })
-    }))
+      button.hidden = !choice
+      button.disabled = Boolean(choice?.disabled)
+      const label = choice?.label || ''
+      if (button.textContent !== label) button.textContent = label
+      button.title = label
+      button.tabIndex = row === selectedRow ? 0 : -1
+      if (row === selectedRow && choice) button.setAttribute('aria-current', 'true')
+      else button.removeAttribute('aria-current')
+    })
   }
 
   function complete() {
@@ -112,18 +139,16 @@ export function createSwipePicker(dialog, { first, advance, show, finish, cancel
     active?.panel.remove()
     active = panel
     if (!active.panel.isConnected) {
-      layer.append(active.panel)
+      bank.append(active.panel)
       paint(active)
     }
     if (focus) active.panel.focus({ preventScroll: true })
     status.textContent = ''
-    show(active.stage)
+    show(active.stage, summary)
   }
 
   function nextStage(choice) {
-    if (choice.back) return history.at(-1)
-    if (choice.finish) return null
-    return advance(active.stage, choice)
+    return choice.back ? history.at(-1) || previous(active.stage) : forward(active.stage, choice)
   }
 
   function arm(row) {
@@ -132,25 +157,37 @@ export function createSwipePicker(dialog, { first, advance, show, finish, cancel
     if (!choice || choice.disabled) return
     dwellTimer = setTimeout(() => {
       const next = nextStage(choice)
-      const stage = next || { step: { label: choice.back ? 'Leave Swipe to Code' : 'Apply automation draft', choices: [choice] } }
       const side = active.side === 'left' ? 'right' : 'left'
-      preview = makePanel(stage, side, row, Boolean(next))
+      const terminal = choice.back ? !next : !next.step
+      if (terminal) {
+        const panel = h('div', { class: `swipe-picker__landing swipe-picker__panel--${side}`,
+          text: choice.back ? 'Swipe here to exit' : 'Swipe here to finish' })
+        preview = { panel, rows: panel }
+      } else {
+        preview = makePanel(next, side, row, true)
+        preview.panel.classList.add('is-preview')
+        preview.panel.inert = true
+        paint(preview)
+      }
       preview.choice = choice
       preview.next = next
-      preview.panel.classList.add('is-preview')
-      preview.panel.inert = true
-      paint(preview)
-      layer.append(preview.panel)
+      preview.terminal = terminal
+      bank.append(preview.panel)
     }, DWELL_MS)
   }
 
   function confirm(choice, next, focus, incoming) {
     if (!choice || choice.disabled) return
-    if (choice.finish) { complete(); return }
     if (choice.back) {
       if (!next) { cancel(); return }
       history.pop()
     } else {
+      if (choice.finish || !next.step) {
+        const error = finish(next)
+        if (error) status.textContent = error
+        discardPreview()
+        return
+      }
       history.push(active.stage)
     }
     const side = active.side === 'left' ? 'right' : 'left'
@@ -225,7 +262,7 @@ export function createSwipePicker(dialog, { first, advance, show, finish, cancel
       if (movingAcross && x >= bounds.left && x <= bounds.right && y >= rows.top && y <= rows.bottom) {
         if (touch) touch.moved = true
         pointer = { x, y }
-        confirm(preview.choice, preview.next, false, preview.next ? preview : null)
+        confirm(preview.choice, preview.next, false, preview.terminal ? null : preview)
         if (layer.isConnected) arm(active.row)
         return
       }
@@ -265,7 +302,14 @@ export function createSwipePicker(dialog, { first, advance, show, finish, cancel
     track(event)
     arm(active.row)
   })
-  layer.addEventListener('pointermove', track)
+  layer.addEventListener('pointermove', event => {
+    if (touch || bank.contains(event.target)) track(event)
+    else if (pointer) {
+      stopScroll()
+      discardPreview()
+      pointer = null
+    }
+  })
   layer.addEventListener('pointerleave', () => {
     if (touch) return
     stopScroll()
@@ -326,7 +370,8 @@ export function createSwipePicker(dialog, { first, advance, show, finish, cancel
     arm(active.row)
   })
 
-  replace(makePanel(first, 'left'), { focus: true })
+  const firstSide = dialog.closest('.automation-phone') ? 'right' : 'left'
+  replace(makePanel(first, firstSide), { focus: true })
   return () => {
     stopScroll()
     discardPreview()

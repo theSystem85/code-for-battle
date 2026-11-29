@@ -3,30 +3,42 @@
   inset: 0;
   z-index: 5;
   color: #e8f1fa;
-  touch-action: none;
   user-select: none;
 }
 
-.swipe-picker__toolbar {
+.swipe-picker__dock {
+  --swipe-column: 246px;
+  --swipe-heading: min(38px, 9dvh);
+  --swipe-row: min(42px, calc((50dvh - var(--swipe-heading)) / 5));
+  --swipe-height: calc(var(--swipe-heading) + 5 * var(--swipe-row));
   position: absolute;
-  top: max(6px, env(safe-area-inset-top, 0px));
-  inset-inline: 6px;
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  width: min(100%, 2 * var(--swipe-column));
+  transform: translateX(-50%);
+}
+
+.automation-phone .swipe-picker__dock {
+  --swipe-column: 184px;
+  bottom: env(safe-area-inset-bottom, 0px);
+  right: env(safe-area-inset-right, 0px);
+  left: auto;
+  width: min(calc(100% - env(safe-area-inset-right, 0px)), 2 * var(--swipe-column));
+  transform: none;
+}
+
+.swipe-picker__toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 6px;
+  gap: 4px;
+  padding: 4px;
   background: #131c25;
   border: 1px solid #526b80;
-  border-radius: 8px;
+  border-radius: 8px 8px 0 0;
 }
 
-.swipe-picker__hint {
-  align-self: center;
-  font-size: 12px;
-  color: #cfe0f0;
-}
-
-.swipe-picker__status:empty {
+.swipe-picker__status:empty,
+.swipe-summary:empty {
   display: none;
 }
 
@@ -35,56 +47,142 @@
   color: #ffb5aa;
 }
 
-.swipe-picker__panel {
-  --swipe-row-height: clamp(25px, 9dvh, 44px);
+.swipe-summary {
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #192735;
+  padding: 4px 8px;
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.policy-editor__swipe-summary {
+  flex-shrink: 0;
+  max-height: min(110px, 17dvh);
+  margin: 0 12px 4px;
+  border: 1px solid #526b80;
+  border-radius: 6px;
+}
+
+.swipe-picker__summary {
+  max-height: min(100px, 22dvh);
+}
+
+.swipe-summary[hidden] {
+  display: none;
+}
+
+.swipe-summary p {
+  margin: 0;
+}
+
+.swipe-summary p + p {
+  margin-top: 4px;
+}
+
+.policy-editor .swipe-summary button.swipe-summary__part {
+  min-width: 0;
+  min-height: 0;
+  padding: 1px 3px;
+  border: 0;
+  border-radius: 3px;
+  background: #243d52;
+  color: #e8f1fa;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.policy-editor .swipe-summary button.swipe-summary__part[aria-current="true"] {
+  background: #345b79;
+  outline: 1px solid #69b8ff;
+}
+
+.swipe-picker__bank {
+  position: relative;
+  height: var(--swipe-height);
+  touch-action: none;
+}
+
+.swipe-picker__panel,
+.swipe-picker__landing {
   position: absolute;
-  top: 54%;
-  width: min(46%, 290px);
-  transform: translateY(-50%);
+  bottom: 0;
+  width: max-content;
+  min-width: min(100px, 50%);
+  max-width: min(var(--swipe-column), 50%);
+  height: var(--swipe-height);
+  box-sizing: border-box;
+  background: #131c25;
 }
 
 .swipe-picker__panel--left {
-  left: 6px;
+  right: 50%;
 }
 
 .swipe-picker__panel--right {
-  right: 6px;
+  left: 50%;
 }
 
-.swipe-picker__panel.is-preview {
-  opacity: 0.83;
+.swipe-picker__panel.is-preview,
+.swipe-picker__landing {
   pointer-events: none;
 }
 
+.swipe-picker__landing {
+  display: grid;
+  align-content: center;
+  padding: 8px;
+  background: #243d52;
+  font-size: 13px;
+}
+
 .swipe-picker__panel h3 {
-  height: 2.7em;
+  box-sizing: border-box;
+  height: var(--swipe-heading);
   margin: 0;
-  padding: 3px 7px;
+  padding: 0 7px;
   overflow: hidden;
   display: grid;
   align-content: center;
   background: #131c25;
-  border: 1px solid #526b80;
-  border-radius: 8px 8px 0 0;
+  box-shadow: inset 0 0 0 1px #526b80;
   font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.swipe-picker__measure {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-size: 13px;
+  padding-inline: 8px;
+}
+
+.swipe-picker__measure span {
+  display: block;
+  white-space: nowrap;
 }
 
 .swipe-picker__rows {
   display: grid;
-  grid-template-rows: repeat(5, var(--swipe-row-height));
-  background: rgba(19, 28, 37, 0.87);
-  border: 1px solid #526b80;
-  border-top: 0;
-  border-radius: 0 0 8px 8px;
+  grid-template-rows: repeat(5, var(--swipe-row));
+  min-width: 0;
+  background: #131c25;
+  box-shadow: inset 0 0 0 1px #526b80;
   overflow: hidden;
 }
 
-.swipe-picker__slot {
+.policy-editor .swipe-picker .swipe-picker__slot {
   min-width: 0;
+  min-height: 0;
   overflow: hidden;
   border: 0;
   border-bottom: 1px solid #394d60;
   padding: 2px 8px;
+  width: 100%;
+  height: 100%;
   color: inherit;
   background: #1c2b3a;
   font: inherit;
@@ -93,18 +191,24 @@
   cursor: pointer;
 }
 
-div.swipe-picker__slot {
-  background: transparent;
-  cursor: default;
+.swipe-picker__slot[hidden] {
+  display: none;
 }
 
-.swipe-picker__slot[aria-current="true"] {
+.swipe-picker__row {
+  min-width: 0;
+  min-height: 0;
+  background: #16212d;
+}
+
+.policy-editor .swipe-picker .swipe-picker__slot[aria-current="true"] {
   color: #fff;
   background: #254e6e;
-  box-shadow: inset 3px 0 #69b8ff;
+  border-inline-start: 3px solid #69b8ff;
+  padding-inline-start: 5px;
 }
 
-.swipe-picker__slot:disabled {
+.policy-editor .swipe-picker .swipe-picker__slot:disabled {
   color: #9fb8cf;
   cursor: default;
 }
@@ -127,15 +231,4 @@ div.swipe-picker__slot {
 .is-swipe-current {
   outline: 2px solid #69b8ff;
   outline-offset: 2px;
-}
-
-@media (max-height: 470px) {
-  .swipe-picker__panel {
-    --swipe-row-height: clamp(25px, 8dvh, 44px);
-    top: 60%;
-  }
-
-  .automation-phone .swipe-picker button.swipe-picker__slot {
-    min-height: 0;
-  }
 }
