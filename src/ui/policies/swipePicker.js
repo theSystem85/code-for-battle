@@ -1,17 +1,21 @@
 import './swipePicker.css'
 import { UNIT_PICKER_SCROLL_SPEED } from '../../config.js'
 import { pointerScrollRate } from '../pointerScroll.js'
+import { createVirtualJoystick, positionJoystickThumb, vectorFromJoystickCenter } from '../virtualJoystick.js'
 import { h } from './policyDom.js'
 
 // IMP-38742fb963cc4ad7b48ecf8f51274e98 keeps the panels and summary in one dock.
-const ROWS = 5
+const OPTION_ROWS = 4
 const MIDDLE = 2
 const DWELL_MS = 500
+const STICK_DEAD_ZONE = 0.25
 const BACK = { label: 'Back', back: true }
+const EXIT = { label: 'Exit', back: true }
 const FINISH = { label: 'Finish', finish: true }
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 
 export function createSwipePicker(dialog, { first, advance, previous, show, finish, cancel, pickField }) {
+  const usesStick = Boolean(dialog.closest('.automation-phone') || window.matchMedia?.('(pointer: coarse)').matches)
   const status = h('span', { class: 'swipe-picker__status', role: 'status' })
   const toolbar = h('div', { class: 'swipe-picker__toolbar' },
     h('button', { class: 'policy-btn', type: 'button', text: 'Done', onClick: () => complete() }),
@@ -20,18 +24,17 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
   const summary = h('section', { class: 'swipe-summary swipe-picker__summary', 'aria-label': 'Current swipe selections' })
   const bank = h('div', { class: 'swipe-picker__bank' })
   const dock = h('div', { class: 'swipe-picker__dock' }, toolbar, summary, bank)
-  const layer = h('div', { class: 'swipe-picker', role: 'group', 'aria-label': 'Swipe to Code' }, dock)
+  const layer = h('div', { class: `swipe-picker${usesStick ? ' swipe-picker--stick' : ''}`, role: 'group', 'aria-label': 'Swipe to Code' }, dock)
   dialog.append(layer)
 
   let active
   let preview
   let dwellTimer
-  let frame
+  let frame = 0
   let lastFrame
   let rate = 0
+  let steps = 0
   let pointer
-  let touch
-  let coasting = 0
   const history = []
   const nextByStage = new WeakMap()
 
@@ -39,12 +42,12 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
     cancelAnimationFrame(frame)
     frame = 0
     rate = 0
-    coasting = 0
+    steps = 0
   }
 
   function discardPreview() {
     clearTimeout(dwellTimer)
-    preview?.panel.remove()
+    preview?.panel?.panel.remove()
     preview = null
   }
 
@@ -56,78 +59,75 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
       choices = new Map()
       nextByStage.set(stage, choices)
     }
-    const key = choice.skip ? 'continue' : choice.newState ? 'new state' : choice.value
-    if (!choices.has(key)) choices.set(key, advance(stage, choice))
-    return choices.get(key)
+    if (!choices.has(choice)) choices.set(choice, advance(stage, choice))
+    return choices.get(choice)
   }
 
-  function makePanel(stage, side, row = MIDDLE, inherited = false) {
+  function makePanel(stage, side, hasHistory, inheritedRow = MIDDLE) {
     const step = stage.step
-    const options = (step?.choices || (step ? [] : [FINISH])).map(choice => (
-      choice.skip && !forward(stage, choice).step ? { ...choice, label: 'Finish' } : choice
+    const options = step?.choices || (step ? [] : [FINISH])
+    const choices = options.map(choice => (
+      choice.skip && !forward(stage, choice).step ? { label: 'Finish', source: choice } : choice
     ))
-    const choices = [...options, BACK]
+    const backStage = hasHistory ? null : previous(stage)
+    const back = hasHistory || backStage ? BACK : EXIT
     const numeric = step?.numeric
-    const max = Math.max(0, choices.length - 2)
-    const index = inherited && !numeric
-      ? Math.round(max * row / (ROWS - 1))
-      : clamp(step?.selected ?? 0, 0, max)
+    const index = clamp(step?.selected ?? 0, 0, Math.max(0, choices.length - 1))
+    const offset = clamp(index - inheritedRow, 0, Math.max(0, choices.length - OPTION_ROWS))
     const panel = h('section', {
       class: `swipe-picker__panel swipe-picker__panel--${side}`,
-      'aria-label': step?.label || 'Finish Swipe to Code',
-      tabindex: 0
+      'aria-label': step?.label || 'Apply automation draft', tabindex: 0
     })
-    const title = step?.label || 'Apply automation draft'
+    const labels = numeric ? ['▲ Increase', '▼ Decrease', String(numeric.min), String(numeric.max)] : choices.map(choice => choice.label)
     const measure = h('div', { class: 'swipe-picker__measure', 'aria-hidden': 'true' },
-      (numeric ? ['▲ Increase', '▼ Decrease', String(numeric.min), String(numeric.max), 'Back'] : choices.map(choice => choice.label))
-        .map(text => h('span', { text })))
-    panel.append(h('h3', { text: title }), measure)
-    const buttons = Array.from({ length: ROWS }, (_, row) => h('button', {
+      [...labels, back.label].map(text => h('span', { text })))
+    const buttons = Array.from({ length: OPTION_ROWS + 1 }, (_, row) => h('button', {
       type: 'button', class: 'swipe-picker__slot', dataset: { row }, onClick: () => chooseRow(row, true)
     }))
-    const rows = h('div', { class: 'swipe-picker__rows' },
-      buttons.map(button => h('div', { class: 'swipe-picker__row' }, button)))
-    panel.append(rows)
-    return { stage, side, choices, numeric, value: numeric?.value, row: numeric ? MIDDLE : row,
-      offset: index - row, panel, rows, buttons }
+    const rows = h('div', { class: 'swipe-picker__rows' }, buttons.slice(0, OPTION_ROWS)
+      .map(button => h('div', { class: 'swipe-picker__row' }, button)))
+    panel.append(h('h3', { text: step?.label || 'Apply automation draft' }), measure, rows,
+      h('div', { class: 'swipe-picker__navigation' }, buttons.at(-1)))
+    return { stage, side, choices, numeric, value: numeric?.value, index, offset, back, backStage, panel, rows, buttons }
   }
 
   function choiceAt(panel, row) {
+    if (row === OPTION_ROWS) return panel.back
     if (panel.numeric) {
-      if (row === ROWS - 1) return BACK
       if (row === 1) return { spin: 1, label: '▲ Increase', disabled: panel.value >= panel.numeric.max }
       if (row === 3) return { spin: -1, label: '▼ Decrease', disabled: panel.value <= panel.numeric.min }
       return row === MIDDLE ? { value: panel.value, label: String(panel.value) } : null
     }
-    return panel.choices[Math.round(panel.offset) + row]
+    return panel.choices[panel.offset + row]
   }
 
-  function selected(panel) {
-    return choiceAt(panel, panel.numeric && panel.row !== ROWS - 1 ? MIDDLE : panel.row)
+  function selectedRow(panel) {
+    if (panel.numeric) return panel.index === OPTION_ROWS ? OPTION_ROWS : MIDDLE
+    return panel.index === panel.choices.length ? OPTION_ROWS : panel.index - panel.offset
   }
 
   function paint(panel) {
-    const selectedRow = panel.numeric && panel.row !== ROWS - 1 ? MIDDLE : panel.row
+    const rowIndex = panel === active ? selectedRow(panel) : -1
     panel.buttons.forEach((button, row) => {
       const choice = choiceAt(panel, row)
       button.hidden = !choice
       button.disabled = Boolean(choice?.disabled)
       const label = choice?.label || ''
       if (button.textContent !== label) button.textContent = label
-      button.tabIndex = row === selectedRow ? 0 : -1
-      if (row === selectedRow && choice) button.setAttribute('aria-current', 'true')
+      button.tabIndex = row === rowIndex || (row === OPTION_ROWS && panel === active) ? 0 : -1
+      if (row === rowIndex && choice) button.setAttribute('aria-current', 'true')
       else button.removeAttribute('aria-current')
     })
   }
 
-  function complete() {
-    const error = finish(active.stage)
+  function complete(stage = active.stage) {
+    const error = finish(stage)
     if (error) status.textContent = error
   }
 
-  function replace(panel, { focus = false } = {}) {
+  function replace(panel, focus) {
     stopScroll()
-    if (panel === preview) {
+    if (panel === preview?.panel) {
       clearTimeout(dwellTimer)
       preview = null
       panel.panel.classList.remove('is-preview')
@@ -137,60 +137,52 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
     }
     active?.panel.remove()
     active = panel
-    if (!active.panel.isConnected) {
-      bank.append(active.panel)
-      paint(active)
-    }
+    if (!active.panel.isConnected) bank.append(active.panel)
+    paint(active)
     if (focus) active.panel.focus({ preventScroll: true })
     status.textContent = ''
     show(active.stage, summary)
   }
 
   function nextStage(choice) {
-    return choice.back ? history.at(-1) || previous(active.stage) : forward(active.stage, choice)
+    return choice.back ? history.at(-1) || active.backStage : forward(active.stage, choice.source || choice)
   }
 
-  function arm(row) {
+  function arm() {
     discardPreview()
-    const choice = selected(active)
-    if (!choice || choice.disabled) return
+    const choice = choiceAt(active, selectedRow(active))
+    if (!choice) return
     dwellTimer = setTimeout(() => {
       const next = nextStage(choice)
       const side = active.side === 'left' ? 'right' : 'left'
-      const terminal = choice.back ? !next : !next.step
-      if (terminal) {
-        const panel = h('div', { class: `swipe-picker__landing swipe-picker__panel--${side}`,
-          text: choice.back ? 'Swipe here to exit' : 'Swipe here to finish' })
-        preview = { panel, rows: panel }
-      } else {
-        preview = makePanel(next, side, row, true)
-        preview.panel.classList.add('is-preview')
-        preview.panel.inert = true
-        paint(preview)
-      }
-      preview.choice = choice
-      preview.next = next
-      preview.terminal = terminal
-      bank.append(preview.panel)
+      const hasHistory = !choice.back || history.length > 1
+      const panel = next?.step && !choice.finish ? makePanel(next, side, hasHistory, selectedRow(active)) : null
+      preview = { choice, next, panel }
+      if (!panel) return
+      panel.panel.classList.add('is-preview')
+      panel.panel.inert = true
+      paint(panel)
+      bank.append(panel.panel)
     }, DWELL_MS)
   }
 
-  function confirm(choice, next, focus, incoming) {
+  function confirm(choice, focus, pending) {
     if (!choice || choice.disabled) return
+    const next = pending ? pending.next : nextStage(choice)
     if (choice.back) {
       if (!next) { cancel(); return }
       history.pop()
     } else {
       if (choice.finish || !next.step) {
-        const error = finish(next)
-        if (error) status.textContent = error
+        stopScroll()
         discardPreview()
+        complete(next)
         return
       }
       history.push(active.stage)
     }
     const side = active.side === 'left' ? 'right' : 'left'
-    replace(incoming || makePanel(next, side), { focus })
+    replace(pending?.panel || makePanel(next, side, Boolean(history.length)), focus)
   }
 
   function spin(direction) {
@@ -198,6 +190,7 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
     const next = Number(clamp(value + direction * numeric.step, numeric.min, numeric.max).toPrecision(12))
     if (next === value) return false
     active.value = next
+    active.index = MIDDLE
     return true
   }
 
@@ -207,170 +200,192 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
     if (choice.spin) {
       if (spin(choice.spin)) paint(active)
       active.panel.focus({ preventScroll: true })
-      return
+    } else {
+      confirm(choice, focus)
     }
-    confirm(choice, nextStage(choice), focus)
   }
 
-  function aim(row) {
-    if (row === active.row) return
-    active.row = row
-    paint(active)
-    arm(row)
+  function moveSelection(direction) {
+    if (active.numeric) return spin(-direction)
+    const index = clamp(active.index + direction, 0, active.choices.length)
+    if (index === active.index) return false
+    active.index = index
+    if (index < active.choices.length) active.offset = clamp(active.offset, index - OPTION_ROWS + 1, index)
+    return true
+  }
+
+  function scrollAtPointer(direction) {
+    if (active.numeric) return spin(direction)
+    const offset = clamp(active.offset + direction, 0, Math.max(0, active.choices.length - OPTION_ROWS))
+    if (offset === active.offset) return false
+    active.index += offset - active.offset
+    active.offset = offset
+    return true
   }
 
   function animate(now) {
-    const seconds = Math.min(0.05, (now - lastFrame) / 1000)
+    steps += rate * Math.min(0.05, (now - lastFrame) / 1000)
     lastFrame = now
     let changed = false
-    if (active.numeric) {
-      coasting += rate * seconds
-      if (Math.abs(coasting) >= 1) {
-        const direction = Math.sign(coasting)
-        changed = spin(direction)
-        if (!changed) rate = 0
-        coasting -= direction
+    while (Math.abs(steps) >= 1) {
+      const direction = Math.sign(steps)
+      if (!(usesStick ? moveSelection(direction) : scrollAtPointer(direction))) {
+        stopScroll()
+        break
       }
-    } else {
-      const offset = active.offset
-      const limit = rate > 0 ? active.choices.length - ROWS : 0
-      if (rate > 0 ? offset < limit : offset > limit) {
-        active.offset = rate > 0 ? Math.min(offset + rate * seconds, limit) : Math.max(offset + rate * seconds, limit)
-        changed = Math.round(offset) !== Math.round(active.offset)
-      } else {
-        rate = 0
-      }
+      changed = true
+      steps -= direction
     }
     if (changed) {
       paint(active)
-      arm(active.row)
+      if (!usesStick) arm()
     }
     frame = rate ? requestAnimationFrame(animate) : 0
   }
 
+  function scroll(newRate) {
+    if (!newRate) { stopScroll(); return }
+    if (Math.sign(newRate) !== Math.sign(rate)) steps = 0
+    rate = newRate
+    if (!frame) {
+      lastFrame = performance.now()
+      frame = requestAnimationFrame(animate)
+    }
+  }
+
   function track(event) {
-    if (touch && event.pointerId !== touch.id) return
-    if (event.pointerType === 'touch' && !touch) return
     const { clientX: x, clientY: y } = event
-    if (touch && Math.hypot(x - touch.x, y - touch.y) > 8) touch.moved = true
-    if (preview) {
-      const bounds = preview.panel.getBoundingClientRect()
-      const movingAcross = pointer && (active.side === 'left' ? x > pointer.x : x < pointer.x)
-      // The panel slots share their vertical position across the dialog.
-      const rows = preview.rows.getBoundingClientRect()
-      if (movingAcross && x >= bounds.left && x <= bounds.right && y >= rows.top && y <= rows.bottom) {
-        if (touch) touch.moved = true
+    const bounds = active.panel.getBoundingClientRect()
+    const towardNext = pointer && (active.side === 'left' ? x > pointer.x && x >= bounds.right : x < pointer.x && x <= bounds.left)
+    if (preview && towardNext && y >= active.rows.getBoundingClientRect().top && y <= bounds.bottom) {
+      const destination = preview.panel?.panel.getBoundingClientRect()
+      if (!destination || x >= destination.left && x <= destination.right) {
         pointer = { x, y }
-        confirm(preview.choice, preview.next, false, preview.terminal ? null : preview)
-        if (layer.isConnected) arm(active.row)
+        const lastPanel = active
+        confirm(preview.choice, false, preview)
+        if (active !== lastPanel) arm()
         return
       }
     }
-    const bounds = active.rows.getBoundingClientRect()
-    const inside = x >= bounds.left && x <= bounds.right && bounds.height > 0
-    if (!inside) {
+    const row = active.panel.contains(event.target) ? Number(event.target.closest('[data-row]')?.dataset.row) : NaN
+    if (Number.isNaN(row)) {
       if (!preview) clearTimeout(dwellTimer)
       stopScroll()
-      pointer = { x, y }
-      return
-    }
-    const relative = (y - bounds.top) / bounds.height * 2 - 1
-    const row = clamp(Math.floor((relative + 1) * ROWS / 2), 0, ROWS - 1)
-    const incoming = !pointer || pointer.x < bounds.left || pointer.x > bounds.right
-    const tracking = !active.numeric || row === ROWS - 1 || active.row === ROWS - 1
-    if (tracking) aim(row)
-    if (incoming) arm(row)
-    if (active.numeric) {
-      rate = row === 1 ? 1 + pointerScrollRate(-relative, 0, 8)
-        : row === 3 ? -1 - pointerScrollRate(relative, 0, 8) : 0
     } else {
-      rate = pointerScrollRate(relative, 0.62, UNIT_PICKER_SCROLL_SPEED)
-    }
-    if (!frame && rate) {
-      lastFrame = performance.now()
-      frame = requestAnimationFrame(animate)
+      const index = row === OPTION_ROWS ? (active.numeric ? OPTION_ROWS : active.choices.length)
+        : active.numeric ? MIDDLE : active.offset + row
+      if (index !== active.index || !pointer) {
+        active.index = index
+        paint(active)
+        arm()
+      }
+      const rows = active.rows.getBoundingClientRect()
+      const relative = (y - rows.top) / rows.height * 2 - 1
+      scroll(active.numeric
+        ? row === 1 ? 1 + pointerScrollRate(-relative, 0, 8) : row === 3 ? -1 - pointerScrollRate(relative, 0, 8) : 0
+        : row === OPTION_ROWS ? 0 : pointerScrollRate(relative, 0.62, UNIT_PICKER_SCROLL_SPEED))
     }
     pointer = { x, y }
   }
 
-  layer.addEventListener('pointerdown', event => {
-    if (event.pointerType !== 'touch' || !event.isPrimary || !active.panel.contains(event.target)) return
-    const row = event.target.closest('[data-row]')?.dataset.row
-    touch = { id: event.pointerId, x: event.clientX, y: event.clientY, row: row == null ? null : Number(row), moved: false }
-    layer.setPointerCapture?.(event.pointerId)
-    track(event)
-    arm(active.row)
-  })
-  layer.addEventListener('pointermove', event => {
-    if (touch || bank.contains(event.target)) track(event)
-    else if (pointer) {
-      stopScroll()
-      discardPreview()
-      pointer = null
+  function mountStick() {
+    const { base, thumb } = createVirtualJoystick(dialog.ownerDocument)
+    const stick = h('div', {
+      class: 'swipe-picker__stick', role: 'group',
+      'aria-label': 'Swipe navigation stick. Up and down browse, right chooses, left goes back, and holding center previews.'
+    }, base)
+    for (const [direction, glyph] of Object.entries({ up: '▲', down: '▼', left: '◀', right: '▶' })) {
+      base.append(h('span', { class: `swipe-picker__direction swipe-picker__direction--${direction}`, 'aria-hidden': 'true', text: glyph }))
     }
-  })
-  layer.addEventListener('pointerleave', () => {
-    if (touch) return
-    stopScroll()
-    discardPreview()
-    pointer = null
-  })
-  layer.addEventListener('contextmenu', event => event.preventDefault())
-  layer.addEventListener('pointerup', event => {
-    if (touch?.id !== event.pointerId) return
-    const { moved, row } = touch
-    touch = null
-    pointer = null
-    stopScroll()
-    discardPreview()
-    if (!moved && row != null) chooseRow(row, false)
-  })
-  for (const type of ['pointercancel', 'lostpointercapture']) {
-    layer.addEventListener(type, event => {
-      if (touch?.id !== event.pointerId) return
-      touch = null
-      pointer = null
+    layer.append(stick)
+    let pointerId = null
+    let direction
+
+    function update(event) {
+      if (event.pointerId !== pointerId) return
+      const { dx, dy, radius, normalizedX, normalizedY } = vectorFromJoystickCenter(base.getBoundingClientRect(), event.clientX, event.clientY)
+      const horizontal = Math.abs(normalizedX) > Math.abs(normalizedY)
+      const axis = horizontal ? normalizedX : normalizedY
+      const intensity = Math.abs(axis)
+      const nextDirection = intensity <= STICK_DEAD_ZONE ? 'center'
+        : horizontal ? (axis < 0 ? 'left' : 'right') : (axis < 0 ? 'up' : 'down')
+      positionJoystickThumb(thumb, horizontal ? dx : 0, horizontal ? 0 : dy, radius, nextDirection !== 'center')
+      const changed = direction !== nextDirection
+      direction = nextDirection
+      if (nextDirection === 'up' || nextDirection === 'down') {
+        const sign = nextDirection === 'up' ? -1 : 1
+        if (changed) {
+          stopScroll()
+          discardPreview()
+          if (moveSelection(sign)) paint(active)
+        }
+        const speed = 1 + Math.abs(pointerScrollRate(axis, STICK_DEAD_ZONE, UNIT_PICKER_SCROLL_SPEED))
+        scroll(sign * speed)
+      } else if (changed) {
+        stopScroll()
+        if (nextDirection === 'center') arm()
+        else if (nextDirection === 'left') confirm(active.back, false)
+        else confirm(choiceAt(active, selectedRow(active)), false, preview)
+      }
+    }
+
+    base.addEventListener('pointerdown', event => {
+      if (pointerId !== null || event.button !== 0) return
+      event.preventDefault()
+      pointerId = event.pointerId
+      base.setPointerCapture(event.pointerId)
+      update(event)
+    })
+    base.addEventListener('pointermove', update)
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      base.addEventListener(type, event => {
+        if (event.pointerId !== pointerId) return
+        pointerId = null
+        direction = null
+        stopScroll()
+        discardPreview()
+        positionJoystickThumb(thumb)
+      })
+    }
+  }
+
+  if (usesStick) mountStick()
+  else {
+    layer.addEventListener('pointermove', event => {
+      if (event.pointerType !== 'touch') track(event)
+    })
+    layer.addEventListener('pointerleave', () => {
       stopScroll()
       discardPreview()
+      pointer = null
     })
   }
+  layer.addEventListener('contextmenu', event => event.preventDefault())
   layer.addEventListener('wheel', event => {
     if (!active.panel.contains(event.target)) return
     event.preventDefault()
     if (!event.deltaY) return
     const direction = Math.sign(event.deltaY)
-    if (active.numeric) spin(direction)
-    else {
-      const index = clamp(Math.round(active.offset) + active.row + direction, 0, active.choices.length - 1)
-      active.offset = index - active.row
-    }
-    paint(active)
-    arm(active.row)
+    if (active.numeric ? spin(direction) : moveSelection(direction)) paint(active)
+    if (!usesStick) arm()
   }, { passive: false })
   layer.addEventListener('keydown', event => {
     if (!active.panel.contains(event.target)) return
-    const forward = active.side === 'left' ? 'ArrowRight' : 'ArrowLeft'
+    const forward = usesStick || active.side === 'left' ? 'ArrowRight' : 'ArrowLeft'
     if (![forward, 'ArrowUp', 'ArrowDown', 'Enter', ' ', 'Backspace'].includes(event.key)) return
     event.preventDefault()
-    if (event.key === 'Backspace') { confirm(BACK, nextStage(BACK), true); return }
+    if (event.key === 'Backspace') { confirm(active.back, true); return }
     const row = event.target.closest('[data-row]')?.dataset.row
     if (event.key === forward || event.key === 'Enter' || event.key === ' ') {
-      chooseRow(row == null ? active.row : Number(row), true)
+      chooseRow(row == null ? selectedRow(active) : Number(row), true)
       return
     }
-    const direction = event.key === 'ArrowUp' ? -1 : 1
-    if (active.numeric) spin(-direction)
-    else {
-      const index = clamp(Math.round(active.offset) + active.row + direction, 0, active.choices.length - 1)
-      active.offset = index - active.row
-    }
-    paint(active)
+    if (moveSelection(event.key === 'ArrowUp' ? -1 : 1)) paint(active)
     active.panel.focus({ preventScroll: true })
-    arm(active.row)
+    if (!usesStick) arm()
   })
 
-  const firstSide = dialog.closest('.automation-phone') ? 'right' : 'left'
-  replace(makePanel(first, firstSide), { focus: true })
+  replace(makePanel(first, usesStick ? 'right' : 'left', false), true)
   return () => {
     stopScroll()
     discardPreview()

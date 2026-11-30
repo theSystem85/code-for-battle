@@ -2,21 +2,21 @@
 
 The Automation modal offers Swipe to Code below the Buttons and CFBL tabs. Both tabs use the current automation draft and its available commands. Buttons displays the staged field values and newly created states. CFBL displays the generated source. **Done** applies the staged edits to the modal draft. **Save automation** saves that draft. **Cancel swipe** or Escape restores the draft from before the swipe session.
 
-- Fields follow the Buttons form in reading order. A Buttons session starts at the focused field when available. Use **Back** to reach earlier questions, or use **Start at field…** to jump directly to a field. Automation and state names use defaults or existing values. Edit a state name in Buttons after the session. Named states appear in CFBL as `state 2 "Reserve production" {`, and references still use state numbers.
-- The first list starts on the right on phones and on the left on desktop, with the selected choice centered. Each list shows at most five rows. Vertical pointer distance from the center controls scrolling speed. Only the visible rows are rendered. A 500 ms dwell reveals the next list on the opposite side. Crossing into that list selects the choice and immediately closes the previous list. The incoming list aligns its starting row with the previous selection's vertical position.
-- Each list ends with **Back**. Numbers use an increase/decrease control with the field's range and step. Desktop users can also click options, scroll with a wheel, or use arrow keys and Enter. Backspace returns to the previous choice.
-- Swipe authoring creates IF rules. To add or edit an ELSE branch, start a fresh session from **Add ELSE** or its target in Buttons. Existing rules and unrelated ELSE targets are preserved.
+- A default session starts at **State 1 · action**. New drafts use Continuous and Blank automation. Use **Back** to revisit the template and execution settings. A Buttons session opens at the focused field when available. Use **Start at field…** to jump directly to a field. Automation and state names use defaults or existing values. Edit a state name in Buttons after the session. Named states appear in CFBL as `state 2 "Reserve production" {`, and references still use state numbers.
+- The first list starts on the right on touch devices and on the left on desktop. A 500 ms desktop hover reveals the next list on the opposite side. Cross into that list to select the option. On touch devices, use the stick below the lists. Up and down browse or adjust a number, with more deflection moving faster. Right chooses the selection, left goes back and holding center for 500 ms previews the next list. Only the active list highlights a selection.
+- Each list shows up to four scrolling options and a pinned **Back** row. The first list shows **Exit** in that row. Numbers use an increase/decrease control with the field's range and step. Desktop users can also click options, scroll with a wheel, or use arrow keys and Enter. Backspace returns to the previous choice.
+- Choose **if** or **if not** in a single step when editing an IF expression. To add or edit an ELSE branch, start a fresh session from **Add ELSE** or its target in Buttons. Existing rules and unrelated ELSE targets are preserved.
 
 ## One-handed authoring
 
 TODO ID `IMP-38742fb963cc4ad7b48ecf8f51274e98`
 
-- The opaque panels share an edge. On phones they sit in the bottom-right corner and occupy at most half the viewport height. A list grows to fit its choices, up to half the available width and 184 px on phones or 246 px on desktop.
-- Click or tap a part of the live rule sentence to revisit its field. Buttons keeps the sentence above the scrolling form. During swipe mode the sentence sits above the panels. ELSE branches appear on their own lines.
-- Single-answer steps apply automatically until the next choice that needs input. New states retain the current start state. If continuing would finish the draft, the current list offers **Finish** directly. Crossing after dwelling on **Finish** applies the draft without another choice list.
+- The opaque panels share an edge. On phones they sit above the bottom-right navigation stick with a 16 px gap. They occupy at most half the viewport height. Each list is at most half the available width, capped at 184 px on phones and 246 px on desktop.
+- Click or tap a part of the live rule sentence to revisit its field. Buttons keeps the sentence above the scrolling form. During swipe mode the sentence sits above the panels. A transition names the destination before its action, for example “then go to state 2 to build a new Power plant and wait for completion.” ELSE branches appear on their own lines.
+- Single-answer steps apply automatically until the next choice that needs input. New states retain the current start state. The state’s next-step list offers **Add IF rule**, **Add state**, and **Finish** together, subject to availability. **Finish** applies the draft and **Exit** cancels the session directly.
 
 - While the swipe picker is open, the editor behind it transitions to a 5 px blur over one second. Closing the picker or choosing a field reverses the transition. The picker stays sharp, and questions and choices have no native hover tooltips.
 
 ## Verification
 
-Chromium tests exercise a continuous phone touch across alternating panels, and editing an action, a number, and an ELSE target in Buttons before inspecting the generated CFBL. The 60 FPS hardware acceptance check is pending on a device with a verified GPU.
+Chromium tests exercise the mobile stick, pinned navigation, active-only selection, the setup steps, merged IF choices, and editing a number and an ELSE target before inspecting the generated CFBL. The 75 FPS hardware acceptance check is pending on a device with a verified GPU.

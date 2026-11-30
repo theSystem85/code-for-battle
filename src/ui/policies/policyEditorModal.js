@@ -128,7 +128,7 @@ export function openPolicyEditor(options = {}) {
   let templateChoice = ''
   let swipeCollecting = false
   let swipeSession
-  let focusedSwipeKey
+  let focusedSwipeControl
   pauseSimulation()
 
   const backdrop = h('div', { class: 'policy-editor-backdrop' })
@@ -145,7 +145,10 @@ export function openPolicyEditor(options = {}) {
 
   const buttonsToggle = h('button', { type: 'button', class: 'policy-editor__tab', 'aria-label': 'Default automation view', text: 'Buttons', onClick: () => switchView('dav') })
   const textToggle = h('button', { type: 'button', class: 'policy-editor__tab', 'aria-label': 'Automation text view', text: 'CFBL', onClick: () => switchView('atv') })
-  const swipeLaunch = h('button', { type: 'button', class: 'policy-btn policy-editor__swipe-launch', text: 'Swipe to Code (experimental)', onClick: () => startSwipe(view === 'dav' ? focusedSwipeKey : null) })
+  const swipeLaunch = h('button', {
+    type: 'button', class: 'policy-btn policy-editor__swipe-launch', text: 'Swipe to Code (experimental)',
+    onClick: () => startSwipe(view === 'dav' && body.contains(focusedSwipeControl) ? focusedSwipeControl.dataset.swipeKey : null)
+  })
   const header = h('header', { class: 'policy-editor__header' },
     titleEl,
     h('div', { class: 'policy-editor__view-toggle', role: 'group', 'aria-label': 'Automation editor view' }, buttonsToggle, textToggle),
@@ -178,7 +181,7 @@ export function openPolicyEditor(options = {}) {
 
   function switchView(next) {
     if (swipeSession) return
-    focusedSwipeKey = null
+    focusedSwipeControl = null
     const result = view === 'dav' ? synchronize() : { ok: true }
     if (!result.ok) { reason.textContent = result.reason || 'Complete valid settings before changing view.'; return }
     controller.setView(next)
@@ -770,8 +773,9 @@ export function openPolicyEditor(options = {}) {
             onChange: e => {
               templateChoice = e.target.value
               const template = templatesForVariant(draft.variant).find(item => item.id === templateChoice)
-              const id = draft.id
+              const { id, execution } = draft
               draft = template ? template.create(id) : createBlankPolicy(id, draft.variant)
+              if (swipeCollecting) draft.execution = execution
               render()
             }
           }, option('', 'Blank automation', templateChoice === ''),
@@ -888,9 +892,9 @@ export function openPolicyEditor(options = {}) {
       assignSwipeNames(draft)
       const after = readSwipeFields(buildButtonsForm(), stage)
       if (!choice.skip) {
-        if (current.action === 'add-rule') {
+        if (choice.value === 'add-rule') {
           next = after.find(field => field.rule && !ruleIds.has(field.rule))
-        } else if (current.action === 'add-state') {
+        } else if (choice.value === 'add-state') {
           next = after.find(field => field.stateId && !stateIds.has(field.stateId))
         } else if (current.action === 'add-else') {
           next = after.find(field => field.rule === current.rule && field.label === 'ELSE target state')
@@ -915,7 +919,8 @@ export function openPolicyEditor(options = {}) {
     return inspectSwipe(stage.policy, stage.template, () => {
       const fields = readSwipeFields(buildButtonsForm(), stage)
       const position = fields.findIndex(field => field.key === stage.step?.key)
-      for (let i = (position < 0 ? fields.length : position) - 1; i >= 0; i--) {
+      const first = stage.explicitStart ? 0 : fields.findIndex(field => field.label === 'Execution')
+      for (let i = (position < 0 ? fields.length : position) - 1; i >= first && i >= 0; i--) {
         const step = swipeStep(fields[i])
         if (!forcedSwipeChoice(step)) return { ...stage, step }
       }
@@ -958,7 +963,7 @@ export function openPolicyEditor(options = {}) {
     }
     render()
     if (!accepted) body.scrollTop = scrollTop
-    focusedSwipeKey = null
+    focusedSwipeControl = null
     swipeLaunch.focus({ preventScroll: true })
   }
 
@@ -1029,12 +1034,14 @@ export function openPolicyEditor(options = {}) {
       const control = swipeControls(form).find(field => field.key === key)
       if (control?.action === 'add-else' || control?.label === 'ELSE target state') stage.elseRule = control.rule
       const fields = readSwipeFields(form, stage)
-      stage.step = swipeStep(fields.find(field => field.key === key) || fields[0])
+      const field = key && fields.find(field => field.key === key || field.startAlias === key)
+      const firstAction = fields.find(field => field.label === 'State 1 action')
+      stage.step = swipeStep(field || firstAction || fields[0])
     })
     textView.closeChoices()
     swipeSession ||= { stage, scrollTop: body.scrollTop }
     for (const element of [header, swipeLaunch, summary, footer]) element.inert = true
-    mountSwipePicker(skipForcedSwipeSteps(stage, advanceSwipe))
+    mountSwipePicker(key ? skipForcedSwipeSteps(stage, advanceSwipe) : stage)
   }
 
   function render() {
@@ -1096,7 +1103,7 @@ export function openPolicyEditor(options = {}) {
   const unsubscribePerks = subscribePerks(render)
   dialog.addEventListener('focusin', event => {
     if (swipeSession || event.target === swipeLaunch) return
-    focusedSwipeKey = body.contains(event.target) ? event.target.dataset.swipeKey : null
+    focusedSwipeControl = body.contains(event.target) ? event.target : null
   })
 
   closeButton.addEventListener('click', () => close(false))
@@ -1112,6 +1119,6 @@ export function openPolicyEditor(options = {}) {
   active = { api }
   const firstField = view === 'atv' ? textView.input : dialog.querySelector('input[type="text"]')
   if (firstField) firstField.focus()
-  focusedSwipeKey = null
+  focusedSwipeControl = null
   return api
 }

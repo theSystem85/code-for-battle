@@ -35,8 +35,8 @@
 
 .automation-phone .swipe-picker__dock {
   --swipe-column: 184px;
-  bottom: env(safe-area-inset-bottom, 0px);
-  right: env(safe-area-inset-right, 0px);
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  right: max(10px, env(safe-area-inset-right, 0px));
   left: auto;
   width: min(calc(100% - env(safe-area-inset-right, 0px)), 2 * var(--swipe-column));
   transform: none;
@@ -120,8 +120,7 @@
   touch-action: none;
 }
 
-.swipe-picker__panel,
-.swipe-picker__landing {
+.swipe-picker__panel {
   position: absolute;
   bottom: 0;
   width: max-content;
@@ -141,17 +140,68 @@
 }
 
 .swipe-picker__panel.is-preview,
-.swipe-picker__landing {
+.swipe-picker--stick .swipe-picker__bank {
   pointer-events: none;
 }
 
-.swipe-picker__landing {
-  display: grid;
-  align-content: center;
-  padding: 8px;
-  background: #243d52;
-  font-size: 13px;
+.swipe-picker--stick {
+  --swipe-stick-size: clamp(56px, 18vmin, 76px);
+  --swipe-stick-gap: 16px;
+  --swipe-edge-bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  --swipe-edge-right: max(10px, env(safe-area-inset-right, 0px));
 }
+
+.swipe-picker--stick .swipe-picker__dock {
+  --swipe-column: 184px;
+  --swipe-row: min(42px, calc((50dvh - var(--swipe-heading)) / 5), max(22px, calc((100dvh - 180px - var(--swipe-stick-size)) / 5)));
+  bottom: calc(var(--swipe-edge-bottom) + var(--swipe-stick-size) + var(--swipe-stick-gap));
+  right: var(--swipe-edge-right);
+  left: auto;
+  width: min(calc(100% - var(--swipe-edge-right)), 2 * var(--swipe-column));
+  transform: none;
+}
+
+.swipe-picker--stick .swipe-picker__panel {
+  width: 50%;
+  min-width: 0;
+}
+
+.swipe-picker__stick {
+  position: absolute;
+  right: var(--swipe-edge-right);
+  bottom: var(--swipe-edge-bottom);
+  width: var(--swipe-stick-size);
+  height: var(--swipe-stick-size);
+  touch-action: none;
+}
+
+.swipe-picker__stick .joystick-base {
+  box-sizing: border-box;
+}
+
+.swipe-picker__direction {
+  position: absolute;
+  z-index: 3;
+  color: #e8f1fa;
+  font-size: 9px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.swipe-picker__direction--up, .swipe-picker__direction--down {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.swipe-picker__direction--left, .swipe-picker__direction--right {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.swipe-picker__direction--up { top: 2px; }
+.swipe-picker__direction--down { bottom: 2px; }
+.swipe-picker__direction--left { left: 2px; }
+.swipe-picker__direction--right { right: 2px; }
 
 .swipe-picker__panel h3 {
   box-sizing: border-box;
@@ -182,7 +232,7 @@
 
 .swipe-picker__rows {
   display: grid;
-  grid-template-rows: repeat(5, var(--swipe-row));
+  grid-template-rows: repeat(4, var(--swipe-row));
   min-width: 0;
   background: #131c25;
   box-shadow: inset 0 0 0 1px #526b80;
@@ -208,6 +258,12 @@
 
 .swipe-picker__slot[hidden] {
   display: none;
+}
+
+.swipe-picker__navigation {
+  box-sizing: border-box;
+  height: var(--swipe-row);
+  border-top: 1px solid #526b80;
 }
 
 .swipe-picker__row {

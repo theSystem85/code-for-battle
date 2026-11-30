@@ -88,9 +88,9 @@ export function renderSwipeSummary(container, { policy, form, edit, currentKey }
   function branchParts(targetId, control) {
     const target = policy.states.find(state => state.id === targetId)
     const name = target?.displayName || label(control)
-    return target?.effect
-      ? [...actionParts(target), ' in ', link(name, control)]
-      : ['go to ', link(name, control)]
+    const parts = ['go to ', link(/^State \d+$/.test(name) ? lower(name) : name, control)]
+    if (target?.effect) parts.push(' to ', ...actionParts(target))
+    return parts
   }
 
   const sentences = []
