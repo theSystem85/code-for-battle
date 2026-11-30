@@ -17,6 +17,12 @@ TODO ID `IMP-38742fb963cc4ad7b48ecf8f51274e98`
 
 - While the swipe picker is open, the editor behind it transitions to a 5 px blur over one second. Closing the picker or choosing a field reverses the transition. The picker stays sharp, and questions and choices have no native hover tooltips.
 
+## Mobile stick selection
+
+TODO ID `BUG-b4affa28c0d74aa1b043103cf9f3e4eb`
+
+Safari text selection and touch callouts are disabled on the mobile stick and its arrows. The existing pointer gestures and center hold still work.
+
 ## Verification
 
 Chromium tests exercise the mobile stick, pinned navigation, active-only selection, the setup steps, merged IF choices, and editing a number and an ELSE target before inspecting the generated CFBL. The 75 FPS hardware acceptance check is pending on a device with a verified GPU.

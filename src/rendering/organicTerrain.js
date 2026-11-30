@@ -432,7 +432,7 @@ export class OrganicTerrain {
     const key = `${size}|${direction}|${coverage}|${phase}|${featherPixels}`
     if (this.biomeBlendMasks.has(key)) return this.biomeBlendMasks.get(key)
     const canvas = this.acquireRaster(this.biomeBlendMasks, key, size)
-    const context = canvas.getContext('2d')
+    const context = canvas?.getContext('2d')
     if (!context) return null
     const pixels = this.getMaskPixels(context, size)
     const threshold = (coverage / 8 - 0.5) * size * 1.35
@@ -456,7 +456,7 @@ export class OrganicTerrain {
     let alphaMask = this.biomeBlendMasks.get(key)
     if (alphaMask) return alphaMask
     alphaMask = this.acquireRaster(this.biomeBlendMasks, key, size)
-    const context = alphaMask.getContext('2d')
+    const context = alphaMask?.getContext('2d')
     if (!context) return null
     const pixels = this.getMaskPixels(context, size)
     for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
@@ -482,7 +482,7 @@ export class OrganicTerrain {
         : this.getBiomeTransitionMask(size, cornerWeights, blend.underlayWeights)
       if (!mask) return
       canvas = this.acquireRaster(this.biomeTransitionTileCache, key, size)
-      const blendContext = canvas.getContext('2d')
+      const blendContext = canvas?.getContext('2d')
       if (!blendContext) return
       this.drawBiome(blendContext, x, y, 0, 0, size, blend.biome)
       blendContext.globalCompositeOperation = 'destination-in'
@@ -499,7 +499,7 @@ export class OrganicTerrain {
     let alphaMask = this.biomeBlendMasks.get(key)
     if (alphaMask) return alphaMask
     alphaMask = this.acquireRaster(this.biomeBlendMasks, key, size)
-    const context = alphaMask.getContext('2d')
+    const context = alphaMask?.getContext('2d')
     if (!context) return null
     const pixels = this.getMaskPixels(context, size)
     for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
@@ -521,10 +521,12 @@ export class OrganicTerrain {
     let canvas = this.biomeTransitionTileCache.get(key)
     if (!canvas) {
       const patternVariant = biome === 'sand' ? terrainHash(x, y, 157) % SHORELINE_PATTERN_VARIATIONS.length : false
+      // BUG-fd1b1fff6e614f6686711ab875adace1: retry a missing raster before caching the composite.
       const alphaMask = this.getShorelineMask(size, mask, 0.2, patternVariant)
+      if (!alphaMask) return false
       canvas = this.acquireRaster(this.biomeTransitionTileCache, key, size)
-      const context = canvas.getContext('2d')
-      if (!context || !alphaMask) return
+      const context = canvas?.getContext('2d')
+      if (!context) return false
       this.drawBiome(context, x, y, 0, 0, size, biome)
       context.globalCompositeOperation = 'destination-in'
       context.drawImage(alphaMask, 0, 0)
@@ -540,7 +542,7 @@ export class OrganicTerrain {
     let canvas = this.biomeSotTileCache.get(key)
     if (!canvas) {
       canvas = this.acquireRaster(this.biomeSotTileCache, key, size)
-      const sotContext = canvas.getContext('2d')
+      const sotContext = canvas?.getContext('2d')
       if (!sotContext) return
       this.drawBiome(sotContext, x, y, 0, 0, size, biome)
       sotContext.globalCompositeOperation = 'destination-in'

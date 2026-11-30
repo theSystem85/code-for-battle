@@ -1688,7 +1688,7 @@ export class MapRenderer {
       const pageAssets = new Set()
       this.collectingPageAssets = pageAssets
       this.rasterBakeCount++
-      this.drawBaseLayer(
+      const drewGround = this.drawBaseLayer(
         chunk.ctx,
         mapGrid,
         chunk.startX,
@@ -1701,7 +1701,7 @@ export class MapRenderer {
         currentWaterFrame,
         { skipWaterBase, skipWaterSot, skipResourceOverlays: Boolean(chunk.preparedRaster) }
       )
-      if (chunk.contextLost || chunk.ctx.isContextLost?.()) {
+      if (drewGround === false || chunk.contextLost || chunk.ctx.isContextLost?.()) {
         chunk.everRendered = false
         return null
       }
@@ -2191,9 +2191,8 @@ export class MapRenderer {
       }
       // Coastline transitions are a ground underlay: they must cover water but
       // remain beneath organic rock/cliffs, tile decals and all entities.
-      if (useTexture && this.useOrganicTerrain(useTexture)) {
+      const completeShoreline = !useTexture || !this.useOrganicTerrain(useTexture) ||
         this.drawOrganicLandTransitions(ctx, mapGrid, startTileX, startTileY, endTileX, endTileY, offsetX, offsetY)
-      }
       if (useTexture && this.organicTerrain?.ready) {
         const organicGround = this.useOrganicTerrain(useTexture)
         const terracedCliffs = this.organicTerrain.cliffs?.complete && this.organicTerrain.cliffs.naturalWidth
@@ -2221,6 +2220,7 @@ export class MapRenderer {
         }
       }
       if (!skipResourceOverlays) this.drawResourceOverlays(ctx, mapGrid, startTileX, startTileY, endTileX, endTileY, offsetX, offsetY, useTexture)
+      return completeShoreline
     } finally {
       this.drawingDecorations = previousDrawingDecorations
       this.groupingMapGrid = previousGroupingMap
@@ -2286,18 +2286,19 @@ export class MapRenderer {
     for (const [dx, dy] of SHORE_SOURCE_OFFSETS) {
       const source = mapGrid[tileY + dy]?.[tileX + dx]
       if (!source?.airstripStreet && (source?.type === 'land' || source?.type === 'rock')) {
-        this.organicTerrain.drawBiomeShore(ctx, tileX, tileY, screenX, screenY, TILE_SIZE,
+        return this.organicTerrain.drawBiomeShore(ctx, tileX, tileY, screenX, screenY, TILE_SIZE,
           mask, source.shorelineBiome || source.biome || 'grass')
-        return
       }
     }
 
   }
 
   drawOrganicLandTransitions(ctx, mapGrid, startTileX, startTileY, endTileX, endTileY, offsetX, offsetY) {
+    let complete = true
     for (let y = startTileY; y < endTileY; y++) for (let x = startTileX; x < endTileX; x++) {
-      this.drawOrganicLandTransition(ctx, mapGrid, x, y, x * TILE_SIZE - offsetX, y * TILE_SIZE - offsetY)
+      if (this.drawOrganicLandTransition(ctx, mapGrid, x, y, x * TILE_SIZE - offsetX, y * TILE_SIZE - offsetY) === false) complete = false
     }
+    return complete
   }
 
   drawIntegratedTileImage(ctx, integratedTile, screenX, screenY) {

@@ -1,0 +1,6 @@
+{
+  "description": "Keep Safari text selection and touch callouts from interrupting the Swipe to Code stick.",
+  "todoIds": [
+    "BUG-b4affa28c0d74aa1b043103cf9f3e4eb"
+  ]
+}

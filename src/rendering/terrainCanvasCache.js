@@ -14,7 +14,11 @@ export class TerrainCanvasCache extends Map {
     if (bytes > this.maxBytes) throw new RangeError('Terrain canvas exceeds its byte budget')
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = size
-    canvas.getContext('2d')
+    const context = canvas.getContext('2d')
+    if (!context || context.isContextLost?.()) {
+      canvas.width = canvas.height = 0
+      return null
+    }
     this.stats.created++
     this.stats.bytes += bytes
     this.stats.peakBytes = Math.max(this.stats.peakBytes, this.stats.bytes)
@@ -33,7 +37,9 @@ export class TerrainCanvasCache extends Map {
     const capacity = Math.min(this.maxEntries, Math.floor(this.maxBytes / (size * size * 4)))
     for (let count = this.size + this.spares.length; count < capacity; count++) {
       if (this.stats.bytes + size * size * 4 > this.maxBytes) break
-      this.spares.push(this.create(size))
+      const canvas = this.create(size)
+      if (!canvas) break
+      this.spares.push(canvas)
       if ((count + 1) % 32 === 0) await yieldTask()
     }
   }
@@ -62,12 +68,16 @@ export class TerrainCanvasCache extends Map {
     if (canvas) {
       this.stats.poolHits++
       const context = canvas.getContext('2d')
+      if (!context || context.isContextLost?.()) {
+        this.release(canvas)
+        return null
+      }
       context.setTransform?.(1, 0, 0, 1, 0, 0)
       context.globalAlpha = 1
       context.globalCompositeOperation = 'source-over'
       context.clearRect(0, 0, size, size)
     } else canvas = this.create(size)
-    super.set(key, canvas)
+    if (canvas) super.set(key, canvas)
     return canvas
   }
 

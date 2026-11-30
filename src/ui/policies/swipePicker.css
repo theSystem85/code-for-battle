@@ -175,6 +175,14 @@
   touch-action: none;
 }
 
+/* BUG-b4affa28c0d74aa1b043103cf9f3e4eb: suppress Safari selection and callouts on the touch stick. */
+.swipe-picker__stick,
+.swipe-picker__stick * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .swipe-picker__stick .joystick-base {
   box-sizing: border-box;
 }

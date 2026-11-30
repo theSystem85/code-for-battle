@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "f1ca0deb74074543bd73e7fb182fbc13",
+  "at": "2026-11-30T23:10:35.679Z",
+  "text": "Fix missing coastal smoothing on the iPhone. Prevent the mobile Swipe to Code navigation stick from selecting text.",
+  "harness": "Codex desktop",
+  "todoIds": [
+    "BUG-fd1b1fff6e614f6686711ab875adace1",
+    "BUG-b4affa28c0d74aa1b043103cf9f3e4eb"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

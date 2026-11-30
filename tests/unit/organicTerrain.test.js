@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import { BLOB_MASKS, biomeTransitionCoverage, normalizeBlobMask, terrainMask, terrainHash, OrganicTerrain, roadVisualMask, roadFringeMask, isCliffChain, cliffConnections, cliffVariant, getSotDrawBounds } from '../../src/rendering/organicTerrain.js'
 
+import { TerrainCanvasCache } from '../../src/rendering/terrainCanvasCache.js'
+
 describe('organic terrain topology', () => {
   it('[U03197] publishes terrain readiness once after every required asset has decoded', async() => {
     const ready = vi.fn()
@@ -95,6 +97,37 @@ describe('organic terrain topology', () => {
 
     expect(output.drawImage).toHaveBeenCalledWith({ id: 'cached-sot' }, 0, 0, 32, 32, 95, 223, 33, 33)
   })
+  it('[U07418] retries a shoreline mask and composite after Safari refuses a canvas context', () => {
+    const terrain = Object.create(OrganicTerrain.prototype)
+    terrain.biomeBlendMasks = new TerrainCanvasCache()
+    terrain.biomeTransitionTileCache = new TerrainCanvasCache()
+    terrain.drawBiome = vi.fn()
+    const output = { drawImage: vi.fn() }
+    const context = {
+      createImageData: (width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
+      drawImage: vi.fn(),
+      putImageData: vi.fn()
+    }
+    const createElement = vi.spyOn(document, 'createElement')
+      .mockReturnValueOnce({ width: 0, height: 0, getContext: () => null })
+      .mockReturnValue({ width: 0, height: 0, getContext: () => context })
+    try {
+      expect(terrain.drawBiomeShore(output, 3, 7, 96, 224, 32, 3, 'grass')).toBe(false)
+      expect(terrain.biomeBlendMasks.size).toBe(0)
+      expect(terrain.biomeTransitionTileCache.size).toBe(0)
+      expect(output.drawImage).not.toHaveBeenCalled()
+
+      terrain.drawBiomeShore(output, 3, 7, 96, 224, 32, 3, 'grass')
+      terrain.drawBiomeShore(output, 3, 7, 96, 224, 32, 3, 'grass')
+      expect(terrain.biomeBlendMasks.size).toBe(1)
+      expect(terrain.biomeTransitionTileCache.size).toBe(1)
+      expect(context.putImageData).toHaveBeenCalledOnce()
+      expect(output.drawImage).toHaveBeenCalledTimes(2)
+    } finally {
+      createElement.mockRestore()
+    }
+  })
+
   it('[U03204] stitches the exposed side of every outward and inward SOT corner', () => {
     expect(['top-left', 'top-right', 'bottom-right', 'bottom-left'].map(orientation =>
       getSotDrawBounds(100, 200, 32, orientation)

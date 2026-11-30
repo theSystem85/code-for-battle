@@ -124,6 +124,21 @@ describe('prepared terrain residency', () => {
     return renderer
   }
 
+  it('[U07417] discards an incomplete ground bake and retries when the shoreline raster is ready', async() => {
+    const renderer = readyRenderer()
+    const grid = makeMap(16, 16)
+    const budget = createTerrainByteBudget({ residentBytes: 16 * 1024 * 1024, stagingBytes: 2 * 1024 * 1024 })
+    const options = { budget, yieldTask: async() => {} }
+    renderer.drawBaseLayer.mockReturnValueOnce(false)
+    expect(await renderer.prepareStaticTerrain(grid, options)).toBeNull()
+    expect(budget.usage.terrainResident).toBe(0)
+    expect(budget.usage.terrainStaging).toBe(0)
+
+    const pages = await renderer.prepareStaticTerrain(grid, options)
+    expect(pages.pages.get('0,0').everRendered).toBe(true)
+    pages.close()
+  })
+
   it('[U07063] retains prepared ground across overlay eviction, camera jumps and resource edits', async() => {
     const renderer = readyRenderer(), grid = makeMap(32, 32)
     const budget = createTerrainByteBudget({ residentBytes: 16 * 1024 * 1024, stagingBytes: 2 * 1024 * 1024 })

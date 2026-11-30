@@ -1,0 +1,6 @@
+{
+  "description": "Retry shoreline masks and terrain pages when Safari temporarily refuses a canvas context.",
+  "todoIds": [
+    "BUG-fd1b1fff6e614f6686711ab875adace1"
+  ]
+}

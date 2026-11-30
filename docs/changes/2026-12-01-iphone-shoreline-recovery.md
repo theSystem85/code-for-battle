@@ -1,0 +1,4 @@
+- [x] **Recover incomplete shoreline terrain on iPhone**
+  - Retry shoreline masks and terrain pages when Safari temporarily refuses a canvas context.
+  - TODO ID: `BUG-fd1b1fff6e614f6686711ab875adace1`
+  - Spec: [081-shoreline-water-land-layering](../../specs/081-shoreline-water-land-layering.md)
