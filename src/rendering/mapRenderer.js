@@ -398,6 +398,8 @@ export class MapRenderer {
       preparedTerrainBytes: 0,
       preparedTerrainPages: 0,
       organicRasterBytes: 0,
+      liveCacheCanvasCount: 0,
+      liveCacheCanvasPixels: 0,
       totalRasterBakes: 0,
       terrainResidentBytes: 0,
       terrainStagingBytes: 0
@@ -1141,11 +1143,51 @@ export class MapRenderer {
     return budget.reserve('terrainStaging', bytes)
   }
 
+  countLiveTerrainCanvases() {
+    let count = 0
+    let pixels = 0
+    const noteCanvas = canvas => {
+      if (!canvas || canvas.width <= 1 || canvas.height <= 1) return
+      count++
+      pixels += canvas.width * canvas.height
+    }
+    for (const chunk of this.chunkCache.values()) {
+      noteCanvas(chunk.canvas)
+      noteCanvas(chunk.decorativeCanvas)
+    }
+    for (const entry of this.decorativeWarmQueue.values()) noteCanvas(entry.canvas)
+    for (const cache of [
+      this.organicTerrain.biomeBlendMasks,
+      this.organicTerrain.biomeTransitionTileCache,
+      this.organicTerrain.biomeSotTileCache
+    ]) {
+      for (const canvas of cache.values()) noteCanvas(canvas)
+      for (const canvas of cache.spares || []) noteCanvas(canvas)
+    }
+    noteCanvas(this.organicTerrain.scratchMaskCanvas)
+    noteCanvas(this.organicTerrain.scratchCompositeCanvas)
+    return { count, pixels }
+  }
+
+  chunkTerrainCanvasUsable(chunk) {
+    if (!chunk?.canvas || !chunk.ctx) return false
+    if (chunk.contextLost || chunk.ctx.isContextLost?.()) return false
+    const tileWidth = chunk.endX - chunk.startX
+    const tileHeight = chunk.endY - chunk.startY
+    const density = chunk.preparedRaster?.density || 1
+    const width = Math.ceil((tileWidth * TILE_SIZE + chunk.padding * 2 + 1) * density)
+    const height = Math.ceil((tileHeight * TILE_SIZE + chunk.padding * 2 + 1) * density)
+    return chunk.canvas.width === width && chunk.canvas.height === height
+  }
+
   updateTerrainByteTelemetry() {
     const usage = this.terrainByteBudget.usage
     const organicBytes = (this.organicTerrain.biomeBlendMasks.stats?.bytes || 0) +
       (this.organicTerrain.biomeTransitionTileCache.stats?.bytes || 0) + (this.organicTerrain.biomeSotTileCache.stats?.bytes || 0) +
       (this.organicTerrain.maskPixels?.data?.byteLength || 0)
+    const liveCanvases = this.countLiveTerrainCanvases()
+    this.frameChunkStats.liveCacheCanvasCount = liveCanvases.count
+    this.frameChunkStats.liveCacheCanvasPixels = liveCanvases.pixels
     this.frameChunkStats.organicRasterBytes = organicBytes
     this.frameChunkStats.totalRasterBakes = this.rasterBakeCount
     this.frameChunkStats.terrainResidentBytes = usage.terrainResident + organicBytes + (this.preparedPages?.closed ? 0 : this.preparedPages?.bytes || 0)
@@ -1996,6 +2038,9 @@ export class MapRenderer {
         updateOptions.skipWaterBase = skipWaterBase
         updateOptions.skipWaterSot = skipWaterSot
         updateOptions.precomputedState = state
+        if (!chunk.preparedRaster && chunk.everRendered && !this.chunkTerrainCanvasUsable(chunk)) {
+          chunk.everRendered = false
+        }
         const rendered = this.updateChunkCache(chunk, mapGrid, useTexture, currentWaterFrame, updateOptions)
         if (rendered === null) {
           // Draw the complete current terrain at the selected quality instead

@@ -1,0 +1,3 @@
+- [x] **Harden iOS terrain canvas memory and shoreline fallback**
+  - Cap organic shoreline caches on iOS, draw uncached shoreline blends when raster allocation fails, reject released chunk canvases, and expose live terrain canvas bytes in the performance dialog.
+  - Spec: [terrain-cache-recovery](../../specs/terrain-cache-recovery.md)

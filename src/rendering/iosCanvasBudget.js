@@ -23,6 +23,27 @@ export function chunkCanvasBytes(logicalPixels, density) {
   return edge * edge * 4
 }
 
+export const IOS_ORGANIC_CACHE_MAX_BYTES = 768 * 1024
+export const IOS_ORGANIC_CACHE_MAX_ENTRIES = 192
+export const LOW_MEMORY_ORGANIC_CACHE_MAX_BYTES = 512 * 1024
+export const LOW_MEMORY_ORGANIC_CACHE_MAX_ENTRIES = 96
+
+export function isLowMemoryDevice(nav = globalThis.navigator) {
+  const deviceMemory = Number(nav?.deviceMemory)
+  return Number.isFinite(deviceMemory) && deviceMemory > 0 && deviceMemory <= 4
+}
+
+export function organicTerrainCacheLimits(nav = globalThis.navigator) {
+  if (!isIosWebKit(nav)) {
+    return { maxEntries: 512, maxBytes: 2 * 1024 * 1024 }
+  }
+  const lowMemory = isLowMemoryDevice(nav)
+  return {
+    maxEntries: lowMemory ? LOW_MEMORY_ORGANIC_CACHE_MAX_ENTRIES : IOS_ORGANIC_CACHE_MAX_ENTRIES,
+    maxBytes: lowMemory ? LOW_MEMORY_ORGANIC_CACHE_MAX_BYTES : IOS_ORGANIC_CACHE_MAX_BYTES
+  }
+}
+
 export function terrainCacheLimits({
   logicalChunkPixels,
   density = 1,

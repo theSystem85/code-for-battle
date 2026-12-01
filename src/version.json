@@ -1,4 +1,4 @@
 {
-  "commit": "cbc2670",
-  "message": "feat(audio): wire the ElevenLabs sound and voice pack"
+  "commit": "22fca975",
+  "message": "fix(ios): recover shoreline rendering and prevent stick selection"
 }

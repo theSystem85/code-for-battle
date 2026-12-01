@@ -5,9 +5,15 @@ import { MapRenderer } from '../../src/rendering/mapRenderer.js'
 import {
   IOS_CANVAS_MEMORY_LIMIT_BYTES,
   IOS_MAX_CANVAS_PIXEL_RATIO,
+  IOS_ORGANIC_CACHE_MAX_BYTES,
+  IOS_ORGANIC_CACHE_MAX_ENTRIES,
   IOS_TERRAIN_RESIDENT_BUDGET_BYTES,
+  LOW_MEMORY_ORGANIC_CACHE_MAX_BYTES,
+  LOW_MEMORY_ORGANIC_CACHE_MAX_ENTRIES,
   chunkCanvasBytes,
   isIosWebKit,
+  isLowMemoryDevice,
+  organicTerrainCacheLimits,
   terrainCacheLimits
 } from '../../src/rendering/iosCanvasBudget.js'
 
@@ -79,6 +85,32 @@ describe('iOS canvas budget', () => {
     } finally {
       if (descriptor) Object.defineProperty(navigator, 'userAgent', descriptor)
     }
+  })
+
+  it('[U07419] tightens organic shoreline caches on iOS WebKit and low-memory devices', () => {
+    const desktop = organicTerrainCacheLimits({ userAgent: 'Mozilla/5.0 (Windows NT 10.0)', platform: 'Win32', maxTouchPoints: 0 })
+    expect(desktop).toEqual({ maxEntries: 512, maxBytes: 2 * 1024 * 1024 })
+
+    const iphone = organicTerrainCacheLimits({
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',
+      platform: 'iPhone',
+      maxTouchPoints: 5,
+      deviceMemory: 6
+    })
+    expect(iphone).toEqual({ maxEntries: IOS_ORGANIC_CACHE_MAX_ENTRIES, maxBytes: IOS_ORGANIC_CACHE_MAX_BYTES })
+
+    const lowMemory = organicTerrainCacheLimits({
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',
+      platform: 'iPhone',
+      maxTouchPoints: 5,
+      deviceMemory: 4
+    })
+    expect(lowMemory).toEqual({
+      maxEntries: LOW_MEMORY_ORGANIC_CACHE_MAX_ENTRIES,
+      maxBytes: LOW_MEMORY_ORGANIC_CACHE_MAX_BYTES
+    })
+    expect(isLowMemoryDevice({ deviceMemory: 4 })).toBe(true)
+    expect(isLowMemoryDevice({ deviceMemory: 8 })).toBe(false)
   })
 
   it('[U07269] caps terrain and overlay backing stores on an iPhone even when the saved cap is 3', () => {

@@ -124,6 +124,29 @@ describe('prepared terrain residency', () => {
     return renderer
   }
 
+  it('[U07422] treats released chunk canvases as unusable and reports live terrain backing-store usage', () => {
+    const renderer = readyRenderer()
+    const chunk = renderer.createChunk(0, 0, 0, 0, 16, 16)
+    chunk.canvas.width = 517
+    chunk.canvas.height = 517
+    chunk.everRendered = true
+    expect(renderer.chunkTerrainCanvasUsable(chunk)).toBe(true)
+    chunk.canvas.width = 1
+    chunk.canvas.height = 1
+    expect(renderer.chunkTerrainCanvasUsable(chunk)).toBe(false)
+    renderer.chunkCache.set(chunk.key, chunk)
+    renderer.organicTerrain.biomeBlendMasks.stats = { bytes: 4096 }
+    renderer.organicTerrain.biomeTransitionTileCache.stats = { bytes: 0 }
+    renderer.organicTerrain.biomeSotTileCache.stats = { bytes: 0 }
+    renderer.updateTerrainByteTelemetry()
+    expect(renderer.frameChunkStats.liveCacheCanvasCount).toBe(0)
+    chunk.canvas.width = 517
+    chunk.canvas.height = 517
+    renderer.updateTerrainByteTelemetry()
+    expect(renderer.frameChunkStats.liveCacheCanvasCount).toBe(1)
+    expect(renderer.frameChunkStats.liveCacheCanvasPixels).toBe(517 * 517)
+  })
+
   it('[U07417] discards an incomplete ground bake and retries when the shoreline raster is ready', async() => {
     const renderer = readyRenderer()
     const grid = makeMap(16, 16)

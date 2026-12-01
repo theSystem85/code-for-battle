@@ -34,6 +34,21 @@ describe('bounded terrain canvas recycling', () => {
     expect(stats.created).toBe(4)
   })
 
+  it('[U07421] returns null instead of throwing when Safari refuses a new backing store', () => {
+    const create = document.createElement.bind(document)
+    let created = 0
+    vi.spyOn(document, 'createElement').mockImplementation(tag => {
+      if (tag !== 'canvas') return create(tag)
+      created++
+      if (created > 1) return { width: 0, height: 0, getContext: () => null }
+      const context = { setTransform: vi.fn(), clearRect: vi.fn(), globalAlpha: 1, globalCompositeOperation: 'source-over' }
+      return { width: 0, height: 0, getContext: () => context }
+    })
+    const cache = new TerrainCanvasCache({ maxEntries: 8, maxBytes: 32 * 32 * 4 * 2 })
+    expect(cache.acquire('first', 32)).toBeTruthy()
+    expect(cache.acquire('second', 32)).toBeNull()
+  })
+
   it('[U07071] releases all active and spare pixels on disposal and respects a controlled size change', async() => {
     installCanvases()
     const cache = new TerrainCanvasCache({ maxEntries: 4, maxBytes: 16384 })

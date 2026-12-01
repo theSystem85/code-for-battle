@@ -2,6 +2,7 @@ import { buildCliffDepth, cliffContourMask, cliffHeightClass, cliffMacroRect, cl
 import { loadPreparedImage } from './prepared/imagePreparation.js'
 import { TERRAIN_ASSET_MANIFEST } from './prepared/terrainAssetManifest.js'
 import { TerrainCanvasCache } from './terrainCanvasCache.js'
+import { organicTerrainCacheLimits } from './iosCanvasBudget.js'
 
 // These functions run during chunk baking, never per entity or simulation tick.
 export function terrainHash(x, y, seed = 0) {
@@ -248,9 +249,12 @@ export class OrganicTerrain {
     this.ready = false
     this.textureManager = textureManager
     this.biomeImages = {}
-    this.biomeBlendMasks = new TerrainCanvasCache()
-    this.biomeTransitionTileCache = new TerrainCanvasCache()
-    this.biomeSotTileCache = new TerrainCanvasCache()
+    const organicCacheLimits = organicTerrainCacheLimits()
+    this.biomeBlendMasks = new TerrainCanvasCache(organicCacheLimits)
+    this.biomeTransitionTileCache = new TerrainCanvasCache(organicCacheLimits)
+    this.biomeSotTileCache = new TerrainCanvasCache(organicCacheLimits)
+    this.scratchMaskCanvas = null
+    this.scratchCompositeCanvas = null
     this.maskPixels = null
     this.rasterBudgetToken = null
     this.rasterBudget = null
@@ -357,6 +361,10 @@ export class OrganicTerrain {
     this.details = null
     this.cliffs = null
     this.maskPixels = null
+    if (this.scratchMaskCanvas) this.scratchMaskCanvas.width = this.scratchMaskCanvas.height = 0
+    if (this.scratchCompositeCanvas) this.scratchCompositeCanvas.width = this.scratchCompositeCanvas.height = 0
+    this.scratchMaskCanvas = null
+    this.scratchCompositeCanvas = null
     this.rasterBudgetToken?.release()
     this.rasterBudgetToken = null
     this.rasterBudget = null
@@ -381,6 +389,51 @@ export class OrganicTerrain {
     await this.biomeSotTileCache.prepare(size, yieldTask)
     const context = this.biomeBlendMasks.spares[0]?.getContext('2d')
     if (context) this.getMaskPixels(context, size)
+  }
+
+  resetScratchCanvas(canvas, size) {
+    if (!canvas || canvas.width !== size || canvas.height !== size) {
+      if (canvas) canvas.width = canvas.height = 0
+      canvas = document.createElement('canvas')
+      canvas.width = canvas.height = size
+    }
+    const context = canvas.getContext('2d')
+    if (!context || context.isContextLost?.()) return null
+    context.setTransform?.(1, 0, 0, 1, 0, 0)
+    context.globalAlpha = 1
+    context.globalCompositeOperation = 'source-over'
+    context.clearRect(0, 0, size, size)
+    return { canvas, context }
+  }
+
+  paintShorelineMask(context, size, mask, featherWidth = 0.2, beachPattern = false) {
+    const pixels = this.getMaskPixels(context, size)
+    for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
+      pixels.data[(py * size + px) * 4 + 3] = Math.round(255 * shorelineCoverage(
+        mask,
+        px / (size - 1),
+        py / (size - 1),
+        featherWidth,
+        beachPattern
+      ))
+    }
+    context.putImageData(pixels, 0, 0)
+  }
+
+  drawBiomeShoreUncached(ctx, x, y, sx, sy, size, mask, biome, patternVariant) {
+    const maskScratch = this.resetScratchCanvas(this.scratchMaskCanvas, size)
+    if (!maskScratch) return false
+    this.scratchMaskCanvas = maskScratch.canvas
+    this.paintShorelineMask(maskScratch.context, size, mask, 0.2, patternVariant)
+    const compositeScratch = this.resetScratchCanvas(this.scratchCompositeCanvas, size)
+    if (!compositeScratch) return false
+    this.scratchCompositeCanvas = compositeScratch.canvas
+    this.drawBiome(compositeScratch.context, x, y, 0, 0, size, biome)
+    compositeScratch.context.globalCompositeOperation = 'destination-in'
+    compositeScratch.context.drawImage(maskScratch.canvas, 0, 0)
+    compositeScratch.context.globalCompositeOperation = 'source-over'
+    ctx.drawImage(compositeScratch.canvas, sx, sy)
+    return true
   }
 
   acquireRaster(cache, key, size) {
@@ -518,21 +571,26 @@ export class OrganicTerrain {
 
   drawBiomeShore(ctx, x, y, sx, sy, size, mask, biome) {
     const key = `shore|${size}|${x}|${y}|${mask}|${biome}`
+    const patternVariant = biome === 'sand' ? terrainHash(x, y, 157) % SHORELINE_PATTERN_VARIATIONS.length : false
     let canvas = this.biomeTransitionTileCache.get(key)
     if (!canvas) {
-      const patternVariant = biome === 'sand' ? terrainHash(x, y, 157) % SHORELINE_PATTERN_VARIATIONS.length : false
       // BUG-fd1b1fff6e614f6686711ab875adace1: retry a missing raster before caching the composite.
       const alphaMask = this.getShorelineMask(size, mask, 0.2, patternVariant)
-      if (!alphaMask) return false
+      if (!alphaMask) {
+        return this.drawBiomeShoreUncached(ctx, x, y, sx, sy, size, mask, biome, patternVariant)
+      }
       canvas = this.acquireRaster(this.biomeTransitionTileCache, key, size)
       const context = canvas?.getContext('2d')
-      if (!context) return false
+      if (!context) {
+        return this.drawBiomeShoreUncached(ctx, x, y, sx, sy, size, mask, biome, patternVariant)
+      }
       this.drawBiome(context, x, y, 0, 0, size, biome)
       context.globalCompositeOperation = 'destination-in'
       context.drawImage(alphaMask, 0, 0)
       this.biomeTransitionTileCache.set(key, canvas)
     }
     ctx.drawImage(canvas, sx, sy)
+    return true
   }
 
   drawBiomeSot(ctx, x, y, sx, sy, size, orientation, biome) {

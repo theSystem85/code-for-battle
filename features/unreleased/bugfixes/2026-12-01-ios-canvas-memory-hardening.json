@@ -1,0 +1,4 @@
+{
+  "description": "iPhone maps keep smooth shores under memory pressure: shoreline caches stay bounded, missing rasters fall back to direct blends, and stale terrain pages are skipped.",
+  "todoIds": ["BUG-fd1b1fff6e614f6686711ab875adace1"]
+}

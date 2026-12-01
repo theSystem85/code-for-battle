@@ -55,7 +55,7 @@ export class TerrainCanvasCache extends Map {
       const oldest = this.keys().next().value
       if (oldest === undefined) {
         const spare = this.spares.pop()
-        if (!spare) throw new Error('Terrain canvas byte accounting exhausted')
+        if (!spare) return null
         this.release(spare)
         continue
       }

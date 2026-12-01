@@ -97,6 +97,38 @@ describe('organic terrain topology', () => {
 
     expect(output.drawImage).toHaveBeenCalledWith({ id: 'cached-sot' }, 0, 0, 32, 32, 95, 223, 33, 33)
   })
+  it('[U07420] draws shoreline blending directly when cached rasters are unavailable', () => {
+    const terrain = Object.create(OrganicTerrain.prototype)
+    const blocked = { maxEntries: 0, maxBytes: 32 * 32 * 4 }
+    terrain.biomeBlendMasks = new TerrainCanvasCache(blocked)
+    terrain.biomeTransitionTileCache = new TerrainCanvasCache(blocked)
+    terrain.drawBiome = vi.fn()
+    const output = {
+      drawImage: vi.fn()
+    }
+    const context = {
+      createImageData: (width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
+      drawImage: vi.fn(),
+      putImageData: vi.fn(),
+      clearRect: vi.fn(),
+      setTransform: vi.fn(),
+      globalAlpha: 1,
+      globalCompositeOperation: 'source-over'
+    }
+    const createElement = vi.spyOn(document, 'createElement').mockImplementation(() => ({
+      width: 32,
+      height: 32,
+      getContext: () => context
+    }))
+    try {
+      expect(terrain.drawBiomeShore(output, 3, 7, 96, 224, 32, 3, 'grass')).toBe(true)
+      expect(terrain.biomeTransitionTileCache.size).toBe(0)
+      expect(output.drawImage).toHaveBeenCalled()
+    } finally {
+      createElement.mockRestore()
+    }
+  })
+
   it('[U07418] retries a shoreline mask and composite after Safari refuses a canvas context', () => {
     const terrain = Object.create(OrganicTerrain.prototype)
     terrain.biomeBlendMasks = new TerrainCanvasCache()
@@ -109,6 +141,7 @@ describe('organic terrain topology', () => {
       putImageData: vi.fn()
     }
     const createElement = vi.spyOn(document, 'createElement')
+      .mockReturnValueOnce({ width: 0, height: 0, getContext: () => null })
       .mockReturnValueOnce({ width: 0, height: 0, getContext: () => null })
       .mockReturnValue({ width: 0, height: 0, getContext: () => context })
     try {
