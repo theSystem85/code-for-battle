@@ -981,6 +981,19 @@ export function loadUnitPickerSettings() {
   if (speed !== null) setUnitPickerScrollSpeed(Number(speed))
 }
 
+export let SWIPE_MINI_LIST_SCALE = 0.5
+
+export function setSwipeMiniListScale(value) {
+  if (!Number.isFinite(value)) return
+  SWIPE_MINI_LIST_SCALE = Math.max(0.25, Math.min(1, value))
+  setStoredItem('rts_swipe_mini_list_scale', String(SWIPE_MINI_LIST_SCALE))
+}
+
+export function loadSwipeMiniListSettings() {
+  const scale = getStoredItem('rts_swipe_mini_list_scale')
+  if (scale !== null) setSwipeMiniListScale(Number(scale))
+}
+
 // Long-press duration to show production tooltips (in milliseconds)
 export let LONG_PRESS_MS = 250
 

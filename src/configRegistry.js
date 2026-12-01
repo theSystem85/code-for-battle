@@ -96,6 +96,8 @@ import {
   setMapActionLongPressMs,
   UNIT_PICKER_VISIBLE_ROWS,
   UNIT_PICKER_SCROLL_SPEED,
+  SWIPE_MINI_LIST_SCALE,
+  setSwipeMiniListScale,
   setUnitPickerVisibleRows,
   setUnitPickerScrollSpeed,
   setLongPressMs,
@@ -1112,6 +1114,18 @@ export const configRegistry = {
     min: 1,
     max: 40,
     step: 1,
+    category: 'Controls'
+  },
+
+  swipeMiniListScale: {
+    name: 'Swipe to Code Mini List Scale',
+    description: 'Width and height of the thumb lists relative to the full-size lists',
+    type: 'number',
+    get: () => SWIPE_MINI_LIST_SCALE,
+    set: setSwipeMiniListScale,
+    min: 0.25,
+    max: 1,
+    step: 0.05,
     category: 'Controls'
   },
 

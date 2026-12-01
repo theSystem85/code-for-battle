@@ -102,7 +102,8 @@ function rendererBackendSelectValue(value) {
 const CONTROL_NUMBER_INPUTS = [
   ['mapActionLongPressMs', 'settingsMapActionLongPressMs'],
   ['unitPickerVisibleRows', 'settingsUnitPickerVisibleRows'],
-  ['unitPickerScrollSpeed', 'settingsUnitPickerScrollSpeed']
+  ['unitPickerScrollSpeed', 'settingsUnitPickerScrollSpeed'],
+  ['swipeMiniListScale', 'settingsSwipeMiniListScale']
 ]
 
 const EXTRA_WATER_CONTROLS = [

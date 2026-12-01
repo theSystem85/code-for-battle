@@ -33,15 +33,6 @@
   transform: translateX(-50%);
 }
 
-.automation-phone .swipe-picker__dock {
-  --swipe-column: 184px;
-  bottom: max(10px, env(safe-area-inset-bottom, 0px));
-  right: max(10px, env(safe-area-inset-right, 0px));
-  left: auto;
-  width: min(calc(100% - env(safe-area-inset-right, 0px)), 2 * var(--swipe-column));
-  transform: none;
-}
-
 .swipe-picker__toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -139,58 +130,52 @@
   left: 50%;
 }
 
-.swipe-picker__panel.is-preview,
-.swipe-picker--stick .swipe-picker__bank {
+.swipe-picker__panel.is-preview {
   pointer-events: none;
 }
 
-.swipe-picker--stick {
-  --swipe-stick-size: clamp(56px, 18vmin, 76px);
-  --swipe-stick-gap: 16px;
-  --swipe-edge-bottom: max(10px, env(safe-area-inset-bottom, 0px));
-  --swipe-edge-right: max(10px, env(safe-area-inset-right, 0px));
-}
-
-.swipe-picker--stick .swipe-picker__dock {
+.swipe-picker--mini .swipe-picker__dock {
   --swipe-column: 184px;
-  --swipe-row: min(42px, calc((50dvh - var(--swipe-heading)) / 5), max(22px, calc((100dvh - 180px - var(--swipe-stick-size)) / 5)));
-  bottom: calc(var(--swipe-edge-bottom) + var(--swipe-stick-size) + var(--swipe-stick-gap));
+  --swipe-row: min(42px, calc((50dvh - var(--swipe-heading)) / 5), max(18px, calc(((100dvh - 150px) / (1 + var(--swipe-mini-scale)) - var(--swipe-heading)) / 5)));
+  --swipe-edge-right: max(10px, env(safe-area-inset-right, 0px));
   right: var(--swipe-edge-right);
   left: auto;
   width: min(calc(100% - var(--swipe-edge-right)), 2 * var(--swipe-column));
   transform: none;
 }
 
-.swipe-picker--stick .swipe-picker__panel {
+.swipe-picker--mini .swipe-picker__panel {
   width: 50%;
   min-width: 0;
 }
 
-.swipe-picker__stick {
-  position: absolute;
-  z-index: 5;
-  right: var(--swipe-edge-right);
-  bottom: var(--swipe-edge-bottom);
-  width: var(--swipe-stick-size);
-  height: var(--swipe-stick-size);
-  touch-action: none;
-}
-
-/* BUG-b4affa28c0d74aa1b043103cf9f3e4eb: suppress Safari selection and callouts on the touch stick. */
-.swipe-picker__stick,
-.swipe-picker__stick * {
+/* BUG-b4affa28c0d74aa1b043103cf9f3e4eb: suppress Safari selection and callouts during touch gestures. */
+.swipe-picker__bank,
+.swipe-picker__mini {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
 }
 
-.swipe-picker__stick .joystick-base {
-  box-sizing: border-box;
+.swipe-picker__mini {
+  overflow: clip;
+  width: calc(100% * var(--swipe-mini-scale));
+  height: calc(var(--swipe-height) * var(--swipe-mini-scale));
+  margin: 16px 0 0 auto;
+  touch-action: none;
 }
 
-/* IMP-ce38a88ea8564f479e9d077611eae70d: fingertip cursor driven by the stick. */
+.swipe-picker__mini-bank {
+  width: calc(100% / var(--swipe-mini-scale));
+  transform: scale(var(--swipe-mini-scale));
+  transform-origin: top left;
+}
+
+/* IMP-ce38a88ea8564f479e9d077611eae70d: mapped thumb position in the full-size lists. */
 .swipe-picker__finger {
   position: absolute;
+  top: 0;
+  left: 0;
   z-index: 4;
   box-sizing: border-box;
   width: 40px;

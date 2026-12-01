@@ -1,28 +1,21 @@
 import './swipePicker.css'
-import { UNIT_PICKER_SCROLL_SPEED } from '../../config.js'
+import { SWIPE_MINI_LIST_SCALE, UNIT_PICKER_SCROLL_SPEED } from '../../config.js'
 import { pointerScrollRate } from '../pointerScroll.js'
-import { createVirtualJoystick, positionJoystickThumb, vectorFromJoystickCenter } from '../virtualJoystick.js'
 import { h } from './policyDom.js'
-import {
-  SWIPE_FINGER_IDLE_MS,
-  clampFingerCenter,
-  deliverFingerContact,
-  elementUnderFinger,
-  moveFinger,
-  stickDeflectionVelocity
-} from './swipeFinger.js'
 
 // IMP-38742fb963cc4ad7b48ecf8f51274e98 keeps the panels and summary in one dock.
 const OPTION_ROWS = 4
 const MIDDLE = 2
 const DWELL_MS = 500
+const TAP_SLOP = 8
+const FINGER_IDLE_MS = 700
 const BACK = { label: 'Back', back: true }
 const EXIT = { label: 'Exit', back: true }
 const FINISH = { label: 'Finish', finish: true }
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 
 export function createSwipePicker(dialog, { first, advance, previous, show, finish, cancel, pickField }) {
-  const usesStick = Boolean(dialog.closest('.automation-phone') || window.matchMedia?.('(pointer: coarse)').matches)
+  const hasMiniLists = Boolean(dialog.closest('.automation-phone') || window.matchMedia?.('(pointer: coarse)').matches)
   const status = h('span', { class: 'swipe-picker__status', role: 'status' })
   const toolbar = h('div', { class: 'swipe-picker__toolbar' },
     h('button', { class: 'policy-btn', type: 'button', text: 'Done', onClick: () => complete() }),
@@ -30,8 +23,12 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
     h('button', { class: 'policy-btn', type: 'button', text: 'Cancel swipe', onClick: cancel }), status)
   const summary = h('section', { class: 'swipe-summary swipe-picker__summary', 'aria-label': 'Current swipe selections' })
   const bank = h('div', { class: 'swipe-picker__bank' })
-  const dock = h('div', { class: 'swipe-picker__dock' }, toolbar, summary, bank)
-  const layer = h('div', { class: `swipe-picker${usesStick ? ' swipe-picker--stick' : ''}`, role: 'group', 'aria-label': 'Swipe to Code' }, dock)
+  const miniBank = hasMiniLists && h('div', { class: 'swipe-picker__bank swipe-picker__mini-bank', inert: true })
+  const mini = hasMiniLists && h('div', { class: 'swipe-picker__mini', 'aria-hidden': 'true' }, miniBank)
+  const finger = hasMiniLists && h('div', { class: 'swipe-picker__finger', 'aria-hidden': 'true' })
+  const dock = h('div', { class: 'swipe-picker__dock' }, toolbar, summary, bank, mini)
+  const layer = h('div', { class: `swipe-picker${hasMiniLists ? ' swipe-picker--mini' : ''}`, role: 'group', 'aria-label': 'Swipe to Code' }, dock, finger)
+  if (mini) layer.style.setProperty('--swipe-mini-scale', SWIPE_MINI_LIST_SCALE)
   dialog.append(layer)
 
   let active
@@ -42,6 +39,8 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
   let rate = 0
   let steps = 0
   let pointer
+  let gesture
+  let fingerTimer
   const history = []
   const nextByStage = new WeakMap()
 
@@ -54,7 +53,7 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
 
   function discardPreview() {
     clearTimeout(dwellTimer)
-    preview?.panel?.panel.remove()
+    if (preview?.panel) removePanel(preview.panel)
     preview = null
   }
 
@@ -95,7 +94,26 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
       .map(button => h('div', { class: 'swipe-picker__row' }, button)))
     panel.append(h('h3', { text: step?.label || 'Apply automation draft' }), measure, rows,
       h('div', { class: 'swipe-picker__navigation' }, buttons.at(-1)))
-    return { stage, side, choices, numeric, value: numeric?.value, index, offset, back, backStage, panel, rows, buttons }
+    const mirror = miniBank ? panel.cloneNode(true) : null
+    mirror?.removeAttribute('tabindex')
+    return { stage, side, choices, numeric, value: numeric?.value, index, offset, back, backStage, panel, rows, buttons, mirror,
+      mirrorButtons: mirror?.querySelectorAll('[data-row]') }
+  }
+
+  function addPanel(panel) {
+    bank.append(panel.panel)
+    if (panel.mirror) miniBank.append(panel.mirror)
+  }
+
+  function removePanel(panel) {
+    panel.panel.remove()
+    panel.mirror?.remove()
+  }
+
+  function setPreview(panel, isPreview) {
+    panel.panel.classList.toggle('is-preview', isPreview)
+    panel.panel.inert = isPreview
+    panel.mirror?.classList.toggle('is-preview', isPreview)
   }
 
   function choiceAt(panel, row) {
@@ -115,15 +133,19 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
 
   function paint(panel) {
     const rowIndex = panel === active ? selectedRow(panel) : -1
-    panel.buttons.forEach((button, row) => {
-      const choice = choiceAt(panel, row)
+    function paintButton(button, row, choice, isMirror = false) {
       button.hidden = !choice
       button.disabled = Boolean(choice?.disabled)
       const label = choice?.label || ''
       if (button.textContent !== label) button.textContent = label
-      button.tabIndex = row === rowIndex || (row === OPTION_ROWS && panel === active) ? 0 : -1
+      button.tabIndex = !isMirror && (row === rowIndex || (row === OPTION_ROWS && panel === active)) ? 0 : -1
       if (row === rowIndex && choice) button.setAttribute('aria-current', 'true')
       else button.removeAttribute('aria-current')
+    }
+    panel.buttons.forEach((button, row) => {
+      const choice = choiceAt(panel, row)
+      paintButton(button, row, choice)
+      if (panel.mirrorButtons) paintButton(panel.mirrorButtons[row], row, choice, true)
     })
   }
 
@@ -137,14 +159,13 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
     if (panel === preview?.panel) {
       clearTimeout(dwellTimer)
       preview = null
-      panel.panel.classList.remove('is-preview')
-      panel.panel.inert = false
+      setPreview(panel, false)
     } else {
       discardPreview()
     }
-    active?.panel.remove()
+    if (active) removePanel(active)
     active = panel
-    if (!active.panel.isConnected) bank.append(active.panel)
+    if (!active.panel.isConnected) addPanel(active)
     paint(active)
     if (focus) active.panel.focus({ preventScroll: true })
     status.textContent = ''
@@ -155,21 +176,24 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
     return choice.back ? history.at(-1) || active.backStage : forward(active.stage, choice.source || choice)
   }
 
+  function preparePreview(choice) {
+    const next = nextStage(choice)
+    const side = active.side === 'left' ? 'right' : 'left'
+    const hasHistory = !choice.back || history.length > 1
+    const panel = next?.step && !choice.finish ? makePanel(next, side, hasHistory, selectedRow(active)) : null
+    return { choice, next, panel }
+  }
+
   function arm() {
     discardPreview()
     const choice = choiceAt(active, selectedRow(active))
     if (!choice) return
     dwellTimer = setTimeout(() => {
-      const next = nextStage(choice)
-      const side = active.side === 'left' ? 'right' : 'left'
-      const hasHistory = !choice.back || history.length > 1
-      const panel = next?.step && !choice.finish ? makePanel(next, side, hasHistory, selectedRow(active)) : null
-      preview = { choice, next, panel }
-      if (!panel) return
-      panel.panel.classList.add('is-preview')
-      panel.panel.inert = true
-      paint(panel)
-      bank.append(panel.panel)
+      preview = preparePreview(choice)
+      if (!preview.panel) return
+      setPreview(preview.panel, true)
+      paint(preview.panel)
+      addPanel(preview.panel)
     }, DWELL_MS)
   }
 
@@ -260,17 +284,19 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
     }
   }
 
-  function track(event, { commitSwipe = true } = {}) {
+  function track(event, { commitSwipe = true, immediate = false } = {}) {
     const { clientX: x, clientY: y } = event
     const bounds = active.panel.getBoundingClientRect()
     const towardNext = pointer && (active.side === 'left' ? x > pointer.x && x >= bounds.right : x < pointer.x && x <= bounds.left)
-    if (commitSwipe && preview && towardNext && y >= active.rows.getBoundingClientRect().top && y <= bounds.bottom) {
-      const destination = preview.panel?.panel.getBoundingClientRect()
-      if (!destination || x >= destination.left && x <= destination.right) {
+    if (commitSwipe && towardNext && y >= active.rows.getBoundingClientRect().top && y <= bounds.bottom) {
+      const choice = choiceAt(active, selectedRow(active))
+      const pending = preview || (immediate && pointer.onRow && choice && preparePreview(choice))
+      const destination = preview?.panel?.panel.getBoundingClientRect()
+      if (pending && (!destination || x >= destination.left && x <= destination.right)) {
         pointer = { x, y }
         const lastPanel = active
-        confirm(preview.choice, false, preview)
-        if (active !== lastPanel) arm()
+        confirm(pending.choice, false, pending)
+        if (layer.isConnected && active !== lastPanel) arm()
         return
       }
     }
@@ -292,143 +318,86 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
         ? row === 1 ? 1 + pointerScrollRate(-relative, 0, 8) : row === 3 ? -1 - pointerScrollRate(relative, 0, 8) : 0
         : row === OPTION_ROWS ? 0 : pointerScrollRate(relative, 0.62, UNIT_PICKER_SCROLL_SPEED))
     }
-    pointer = { x, y }
+    pointer = { x, y, onRow: !Number.isNaN(row) }
   }
 
-  function mountStick() {
-    const { base, thumb } = createVirtualJoystick(dialog.ownerDocument)
-    const stick = h('div', {
-      class: 'swipe-picker__stick', role: 'group',
-      'aria-label': 'Swipe finger stick. Deflect to move the finger. Release without moving to select. Move into the next list to swipe.'
-    }, base)
-    const fingerEl = h('div', { class: 'swipe-picker__finger', 'aria-hidden': 'true' })
-    layer.append(stick, fingerEl)
-    let pointerId = null
-    let nx = 0
-    let ny = 0
-    let finger = null
-    let moved = false
-    let loop = 0
-    let lastTime = 0
-    let idleTimer = 0
+  function resetPointer() {
+    stopScroll()
+    discardPreview()
+    pointer = null
+  }
 
-    function renderFinger() {
+  function listPoint(event, surface) {
+    const { clientX, clientY } = event
+    const source = surface.getBoundingClientRect()
+    if (clientX < source.left || clientX >= source.right || clientY < source.top || clientY >= source.bottom) return null
+    if (surface === bank) return { x: clientX, y: clientY }
+    const bounds = bank.getBoundingClientRect()
+    return {
+      x: bounds.left + (clientX - source.left) / source.width * bounds.width,
+      y: bounds.top + (clientY - source.top) / source.height * bounds.height
+    }
+  }
+
+  function trackGesture(event) {
+    const point = listPoint(event, gesture.surface)
+    if (!point) {
+      resetPointer()
+      if (gesture.surface === mini) finger.classList.remove('is-visible')
+      return
+    }
+    const { x, y } = point
+    const target = dialog.ownerDocument.elementFromPoint(x, y)
+    if (gesture.surface === mini) {
       const origin = layer.getBoundingClientRect()
-      fingerEl.style.left = `${finger.x - origin.left}px`
-      fingerEl.style.top = `${finger.y - origin.top}px`
+      finger.style.transform = `translate(${x - origin.left}px, ${y - origin.top}px)`
+      finger.classList.add('is-visible', 'is-pressed')
     }
+    track({ clientX: x, clientY: y, target }, { commitSwipe: gesture.moved, immediate: true })
+  }
 
-    function ensureFinger() {
-      if (finger && fingerEl.classList.contains('is-visible')) return
-      const button = active.buttons[selectedRow(active)]
-      const rect = button && !button.hidden ? button.getBoundingClientRect() : active.panel.getBoundingClientRect()
-      finger = clampFingerCenter(rect.left + rect.width / 2, rect.top + rect.height / 2, layer.getBoundingClientRect())
+  function endGesture(event) {
+    if (event.pointerId !== gesture?.id) return
+    const { surface, moved } = gesture
+    gesture = null
+    resetPointer()
+    if (surface === mini) {
+      finger.classList.remove('is-pressed')
+      fingerTimer = setTimeout(() => finger.classList.remove('is-visible'), FINGER_IDLE_MS)
     }
+    if (event.type !== 'pointerup' || moved) return
+    const point = listPoint(event, surface)
+    if (!point) return
+    const button = dialog.ownerDocument.elementFromPoint(point.x, point.y)?.closest('button[data-row]')
+    if (button && active.panel.contains(button)) chooseRow(Number(button.dataset.row), true)
+  }
 
-    function followFinger() {
-      if (!finger) return
-      const hit = elementUnderFinger(dialog.ownerDocument, finger.x, finger.y, bank)
-      if (!hit || stick.contains(hit)) {
-        track({ clientX: finger.x, clientY: finger.y, target: layer }, { commitSwipe: true })
-        return
-      }
-      deliverFingerContact(hit, 'drag', finger, { track, activate() {} })
-    }
-
-    function tapFinger() {
-      if (!finger) return
-      const hit = elementUnderFinger(dialog.ownerDocument, finger.x, finger.y, bank)
-      if (!hit || !fingerEl.isConnected || stick.contains(hit)) return
-      deliverFingerContact(hit, 'tap', finger, {
-        track() {},
-        activate: button => { if (layer.contains(button)) button.click() }
-      })
-    }
-
-    function readDeflection(event) {
-      const { dx, dy, radius, normalizedX, normalizedY } = vectorFromJoystickCenter(
-        base.getBoundingClientRect(), event.clientX, event.clientY)
-      nx = normalizedX
-      ny = normalizedY
-      const velocity = stickDeflectionVelocity(normalizedX, normalizedY)
-      if (velocity.x || velocity.y) moved = true
-      positionJoystickThumb(thumb, dx, dy, radius, Boolean(velocity.x || velocity.y))
-    }
-
-    function onFrame(now) {
-      const dt = lastTime ? (now - lastTime) / 1000 : 0
-      lastTime = now
-      const next = moveFinger(finger, stickDeflectionVelocity(nx, ny), dt, layer.getBoundingClientRect())
-      if (next.x !== finger.x || next.y !== finger.y) {
-        finger = next
-        renderFinger()
-        followFinger()
-      }
-      loop = requestAnimationFrame(onFrame)
-    }
-
-    function revealFinger() {
-      clearTimeout(idleTimer)
-      fingerEl.classList.add('is-visible', 'is-pressed')
-    }
-
-    function releaseFinger() {
-      if (!fingerEl.isConnected) return
-      fingerEl.classList.remove('is-pressed')
-      clearTimeout(idleTimer)
-      idleTimer = setTimeout(() => fingerEl.classList.remove('is-visible'), SWIPE_FINGER_IDLE_MS)
-    }
-
-    function endGesture(event) {
-      if (event.pointerId !== pointerId) return
-      pointerId = null
-      nx = 0
-      ny = 0
-      cancelAnimationFrame(loop)
-      loop = 0
-      positionJoystickThumb(thumb)
-      if (!moved) tapFinger()
-      releaseFinger()
-    }
-
-    base.addEventListener('pointerdown', event => {
-      if (pointerId !== null || event.button !== 0) return
+  // IMP-ce38a88ea8564f479e9d077611eae70d: either surface drives the same list tracker.
+  for (const surface of [bank, mini].filter(Boolean)) {
+    surface.addEventListener('pointerdown', event => {
+      if (gesture || event.button !== 0 || (surface === bank && event.pointerType === 'mouse')) return
       event.preventDefault()
-      pointerId = event.pointerId
-      base.setPointerCapture?.(event.pointerId)
-      moved = false
-      lastTime = 0
-      ensureFinger()
-      renderFinger()
-      revealFinger()
-      readDeflection(event)
-      followFinger()
-      if (!loop) loop = requestAnimationFrame(onFrame)
+      resetPointer()
+      gesture = { id: event.pointerId, surface, x: event.clientX, y: event.clientY, moved: false }
+      surface.setPointerCapture?.(event.pointerId)
+      clearTimeout(fingerTimer)
+      if (surface === bank) finger?.classList.remove('is-visible')
+      trackGesture(event)
     })
-    base.addEventListener('pointermove', event => {
-      if (event.pointerId !== pointerId) return
-      readDeflection(event)
-    })
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) base.addEventListener(type, endGesture)
-
-    return () => {
-      cancelAnimationFrame(loop)
-      clearTimeout(idleTimer)
-      fingerEl.remove()
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) surface.addEventListener(type, endGesture)
+  }
+  layer.addEventListener('pointermove', event => {
+    if (gesture) {
+      if (event.pointerId !== gesture.id) return
+      gesture.moved ||= Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) >= TAP_SLOP
+      trackGesture(event)
+    } else if (event.pointerType === 'mouse' && !mini?.contains(event.target)) {
+      track(event)
     }
-  }
-
-  const stopFinger = usesStick ? mountStick() : () => {}
-  if (!usesStick) {
-    layer.addEventListener('pointermove', event => {
-      if (event.pointerType !== 'touch') track(event)
-    })
-    layer.addEventListener('pointerleave', () => {
-      stopScroll()
-      discardPreview()
-      pointer = null
-    })
-  }
+  })
+  layer.addEventListener('pointerleave', () => {
+    if (!gesture) resetPointer()
+  })
   layer.addEventListener('contextmenu', event => event.preventDefault())
   layer.addEventListener('wheel', event => {
     if (!active.panel.contains(event.target)) return
@@ -440,7 +409,7 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
   }, { passive: false })
   layer.addEventListener('keydown', event => {
     if (!active.panel.contains(event.target)) return
-    const forward = usesStick || active.side === 'left' ? 'ArrowRight' : 'ArrowLeft'
+    const forward = hasMiniLists || active.side === 'left' ? 'ArrowRight' : 'ArrowLeft'
     if (![forward, 'ArrowUp', 'ArrowDown', 'Enter', ' ', 'Backspace'].includes(event.key)) return
     event.preventDefault()
     if (event.key === 'Backspace') { confirm(active.back, true); return }
@@ -454,9 +423,9 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
     arm()
   })
 
-  replace(makePanel(first, usesStick ? 'right' : 'left', false), true)
+  replace(makePanel(first, hasMiniLists ? 'right' : 'left', false), true)
   return () => {
-    stopFinger()
+    clearTimeout(fingerTimer)
     stopScroll()
     discardPreview()
     layer.remove()
