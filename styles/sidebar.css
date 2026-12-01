@@ -1522,14 +1522,62 @@ body.is-touch .money-tooltip__meta {
   container-type: inline-size;
 }
 
-/* IMP-227f750a648f4a6f80223083785c937e: three rows of two square buttons. */
+/* IMP-227f750a648f4a6f80223083785c937e: three rows of two square buttons.
+   BUG-80e927190a094298a3b4d4eeeda2f756: contain stops the browser from chaining a
+   touch into the sidebar; buildGridResize.js forwards that gesture at the edges.
+   IMP-eaab16dc029948799de15b959100d415: the player can drag a taller or shorter cap. */
 #sidebar.expanded-left-sidebar #productionTabContent .tab-content.active {
   --production-button-size: calc((100cqw - var(--production-grid-gap)) / 2);
   grid-auto-rows: var(--production-button-size);
-  max-height: calc(3 * var(--production-button-size) + 2 * var(--production-grid-gap));
+  max-height: var(--build-grid-max-height, calc(3 * var(--production-button-size) + 2 * var(--production-grid-gap)));
   overflow: hidden auto;
   overscroll-behavior-y: contain;
+  touch-action: pan-y;
   scrollbar-width: none;
+}
+
+#buildGridResizeHandle {
+  display: none;
+}
+
+#sidebar.expanded-left-sidebar #buildGridResizeHandle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 32px;
+  height: 32px;
+  margin: 2px 0 0;
+  padding: 0;
+  border: 1px solid #8fd6ff;
+  border-radius: 7px;
+  background: #16384a;
+  color: #e7f6ff;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+#sidebar.expanded-left-sidebar #buildGridResizeHandle.is-dragging,
+#sidebar.expanded-left-sidebar #buildGridResizeHandle:hover {
+  border-color: #e7f6ff;
+  background: #1e4d66;
+}
+
+#sidebar.expanded-left-sidebar #buildGridResizeHandle:focus-visible {
+  outline: 2px solid #e7f6ff;
+  outline-offset: 2px;
+}
+
+.build-grid-resize-handle__grip {
+  width: 64px;
+  height: 14px;
+  background:
+    linear-gradient(#e7f6ff, #e7f6ff) top / 64px 3px no-repeat,
+    linear-gradient(#e7f6ff, #e7f6ff) center / 64px 3px no-repeat,
+    linear-gradient(#e7f6ff, #e7f6ff) bottom / 64px 3px no-repeat;
 }
 
 #sidebar.expanded-left-sidebar #productionTabContent .tab-content.active::-webkit-scrollbar {

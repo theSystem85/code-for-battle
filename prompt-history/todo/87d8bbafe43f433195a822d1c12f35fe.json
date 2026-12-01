@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "87d8bbafe43f433195a822d1c12f35fe",
+  "at": "2026-12-01T01:02:20.627Z",
+  "text": "Bug + improvement in code-for-battle on dev. On mobile, in the expanded sidebar, the build button list does not let you scroll down to the content that comes after the build buttons. Fix the expanded sidebar so that content is always reachable by touch scrolling. The build list may keep its own inner scroll, but it must not trap the whole sidebar. Add a drag handle on the list's lower edge so the player can change its max height, with a large touch target, pointer capture, and touch-action: none. Persist the height in IndexedDB and re-clamp it on orientation or viewport changes. Add unit tests and an e2e test for a mobile viewport.",
+  "harness": "Cursor Cloud Agent using Grok 4.7",
+  "todoIds": [
+    "BUG-80e927190a094298a3b4d4eeeda2f756",
+    "IMP-eaab16dc029948799de15b959100d415",
+    "IMP-227f750a648f4a6f80223083785c937e"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": [
+    "d5207a9a039e4dfe855ff08ea29bf911"
+  ]
+}

@@ -99,7 +99,7 @@ Touch users holding the device in portrait orientation need the ability to recla
 ## Update 2026-02-12 (Modal + Sidebar Notch Safety)
 
 - **Modal Notch Clearance**: In mobile portrait mode, modal overlays/dialogs must preserve top safe-area clearance so modal content does not render underneath the notch.
-- **Expanded Build Grid** (IMP-227f750a648f4a6f80223083785c937e) — The expanded sidebar shows up to three rows of two build buttons. Additional buttons are reachable by scrolling the grid vertically, with the scrollbar hidden.
+- **Expanded Build Grid** (IMP-227f750a648f4a6f80223083785c937e) — The expanded sidebar starts at three rows of two build buttons. Additional buttons are reachable by scrolling the grid vertically, with the scrollbar hidden. A swipe past the end of that list continues through the sidebar (BUG-80e927190a094298a3b4d4eeeda2f756). The bar under the list changes its height (IMP-eaab16dc029948799de15b959100d415).
 - **Expanded Sidebar Top Clearance**: Expanded portrait sidebar content must start below the top safe-area inset to keep controls readable and touch-safe around the notch region.
 - **Notification History Controls**: The notification history bell toggle and opened history panel must anchor below `var(--safe-area-top)` in portrait layouts.
 - **Notification Stacking**: On portrait, including full-screen phone dialogs, the bell and history panel stay above the game canvas and behind every modal backdrop.

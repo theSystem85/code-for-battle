@@ -50,6 +50,7 @@ import { attachBenchmarkButton } from '../benchmark/benchmarkRunner.js'
 import { getPlayableViewportWidth, getPlayableViewportHeight } from '../utils/layoutMetrics.js'
 import { initMapEditorControls } from '../ui/mapEditorControls.js'
 import { bindSidebarAccordions } from '../ui/sidebarAccordion.js'
+import { bindBuildGridResize } from '../ui/buildGridResize.js'
 import { initializeSessionRNG } from '../network/deterministicRandom.js'
 import { resetHarvesterRuntimeState } from './harvesterLogic.js'
 import { clearTransientMapTraces } from './mapTraceReset.js'
@@ -1421,6 +1422,7 @@ class Game {
     })
 
     bindSidebarAccordions()
+    bindBuildGridResize()
 
     if (!settingsBtn) return
 
