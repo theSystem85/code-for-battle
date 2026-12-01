@@ -262,7 +262,7 @@ test('[E00295] Swipe to Code edits Buttons fields, spins values, and re-enters a
   await expect(source).toHaveValue(accepted)
 })
 
-test('[E00296] Swipe to Code uses a mobile stick and highlights only the active panel', async({ browser }) => {
+test('[E00296] Swipe to Code keeps the mobile stick below the lists and ignores a list swipe', async({ browser }) => {
   const context = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined })
   const page = await context.newPage()
   try {
@@ -271,7 +271,8 @@ test('[E00296] Swipe to Code uses a mobile stick and highlights only the active 
     await editor.getByRole('button', { name: 'Swipe to Code (experimental)' }).tap()
     const left = editor.locator('.swipe-picker__panel--left')
     const right = editor.locator('.swipe-picker__panel--right')
-    const stick = editor.getByRole('group', { name: /^Swipe navigation stick/ })
+    const stick = editor.getByRole('group', { name: /^Swipe finger stick/ })
+    const finger = editor.locator('.swipe-picker__finger')
     const back = right.getByRole('button', { name: 'Back', exact: true })
     const stickBox = await stick.boundingBox()
     const rightBox = await right.boundingBox()
@@ -282,6 +283,7 @@ test('[E00296] Swipe to Code uses a mobile stick and highlights only the active 
     expect(rightBox.height).toBeLessThanOrEqual(viewport.height / 2)
     expect(rightBox.width).toBeLessThanOrEqual(viewport.width / 2)
     await expect(right).toHaveAttribute('aria-label', 'State 1 · action')
+    await expect(finger).not.toHaveClass(/is-visible/)
     const current = panel => panel.locator('[aria-current="true"]')
     await expect(current(right)).toHaveText('Nothing (wait)')
 
@@ -295,36 +297,94 @@ test('[E00296] Swipe to Code uses a mobile stick and highlights only the active 
     await touch('touchEnd')
     await expect(left).toHaveCount(0)
     await expect(current(right)).toHaveText('Nothing (wait)')
+    await expect(finger).not.toHaveClass(/is-visible/)
+    expect(await back.boundingBox()).toEqual(backBox)
+    await editor.getByRole('button', { name: 'Cancel swipe', exact: true }).tap()
+    await expect(editor.getByLabel('State 1 action', { exact: true })).toHaveValue('')
+  } finally {
+    await context.close()
+  }
+})
 
+test('[E00298] Swipe to Code stick moves a virtual finger to highlight and swipe', async({ browser }) => {
+  const context = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined })
+  const page = await context.newPage()
+  try {
+    await startGame(page)
+    const editor = await newAutomation(page)
+    await editor.getByRole('button', { name: 'Swipe to Code (experimental)' }).tap()
+    const left = editor.locator('.swipe-picker__panel--left')
+    const right = editor.locator('.swipe-picker__panel--right')
+    const stick = editor.getByRole('group', { name: /^Swipe finger stick/ })
+    const finger = editor.locator('.swipe-picker__finger')
+    const stickBox = await stick.boundingBox()
+    const session = await context.newCDPSession(page)
+    const touch = (type, x, y) => session.send('Input.dispatchTouchEvent', {
+      type, touchPoints: type === 'touchEnd' ? [] : [{ x: Math.round(x), y: Math.round(y) }]
+    })
     const x = stickBox.x + stickBox.width / 2
     const y = stickBox.y + stickBox.height / 2
-    await touch('touchStart', x, y)
-    await expect(left).toHaveClass(/is-preview/)
-    await expect(current(left)).toHaveCount(0)
-    await expect(current(right)).toHaveCount(1)
-    await touch('touchMove', x, y + stickBox.height * 0.19)
-    await expect(current(right)).not.toHaveText('Nothing (wait)')
-    await expect(left).toHaveCount(0)
-    const firstMove = await current(right).textContent()
-    await touch('touchMove', x, y + stickBox.height * 0.46)
-    await expect(current(right)).not.toHaveText(firstMove)
-    expect(await back.boundingBox()).toEqual(backBox)
-    await touch('touchMove', x, y)
-    if (await current(right).textContent() === 'Back') {
-      await touch('touchMove', x, y - stickBox.height * 0.19)
-      await touch('touchMove', x, y)
+    const radius = stickBox.height / 2
+    const fingerCenter = async() => {
+      const box = await finger.boundingBox()
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
     }
-    await expect(left).toHaveClass(/is-preview/)
-    await expect(current(left)).toHaveCount(0)
-    await touch('touchMove', x + stickBox.width * 0.44, y)
-    await expect(left).not.toHaveClass(/is-preview/)
-    await expect(right).toHaveCount(0)
-    await expect(current(left)).toHaveCount(1)
+    const labelUnderFinger = () => finger.evaluate(node => {
+      const rect = node.getBoundingClientRect()
+      const bank = node.closest('.swipe-picker').querySelector('.swipe-picker__bank')
+      const previous = bank.style.pointerEvents
+      bank.style.pointerEvents = 'auto'
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+      bank.style.pointerEvents = previous
+      return hit?.closest('[data-row]')?.textContent || ''
+    })
+
+    await touch('touchStart', x, y)
+    await expect(finger).toHaveClass(/is-visible/)
+    await expect(finger).toHaveClass(/is-pressed/)
+    const look = await finger.evaluate(node => {
+      const style = window.getComputedStyle(node)
+      return { width: style.width, radius: style.borderRadius, border: style.borderTopWidth }
+    })
+    expect(look).toEqual({ width: '40px', radius: '50%', border: '2px' })
+    const parked = await fingerCenter()
+    await touch('touchMove', x, y + stickBox.height * 0.08)
+    await page.waitForTimeout(250)
+    const held = await fingerCenter()
+    expect(Math.hypot(held.x - parked.x, held.y - parked.y)).toBeLessThan(2)
+
+    await touch('touchMove', x, y + radius)
+    const before = await labelUnderFinger()
+    await expect.poll(async() => {
+      const center = await fingerCenter()
+      return center.y - parked.y > 28 && (await labelUnderFinger()) !== before
+    }).toBe(true)
+    await expect(right.locator('[aria-current="true"]')).toHaveText(await labelUnderFinger())
+
+    const rows = await right.locator('.swipe-picker__rows').boundingBox()
+    const targetY = rows.y + rows.height / 2
+    const steerDeadline = Date.now() + 4000
+    while (Date.now() < steerDeadline) {
+      const center = await fingerCenter()
+      const delta = center.y - targetY
+      if (Math.abs(delta) < 6) break
+      const offset = Math.max(-0.7, Math.min(0.7, -delta / 70))
+      await touch('touchMove', x, y + offset * radius)
+      await page.waitForTimeout(40)
+    }
     await touch('touchMove', x, y)
-    await touch('touchMove', x - stickBox.width * 0.44, y)
-    await expect(right).toHaveAttribute('aria-label', 'State 1 · action')
+    await expect(left).toHaveClass(/is-preview/, { timeout: 2000 })
+    await expect(left.locator('[aria-current="true"]')).toHaveCount(0)
+    await expect(right.locator('[aria-current="true"]')).toHaveCount(1)
+    await touch('touchMove', x - radius, y)
+    await expect.poll(async() => left.evaluate(node => node.classList.contains('is-preview'))).toBe(false)
+    await expect(right).toHaveCount(0)
+    await expect(left.locator('[aria-current="true"]')).toHaveCount(1)
     await touch('touchEnd')
-    await editor.getByRole('button', { name: 'Cancel swipe', exact: true }).tap()
+    await expect(finger).not.toHaveClass(/is-pressed/)
+    const picker = editor.getByRole('group', { name: 'Swipe to Code', exact: true })
+    await editor.getByRole('button', { name: 'Cancel swipe', exact: true }).click()
+    await expect(picker).toHaveCount(0)
     await expect(editor.getByLabel('State 1 action', { exact: true })).toHaveValue('')
   } finally {
     await context.close()

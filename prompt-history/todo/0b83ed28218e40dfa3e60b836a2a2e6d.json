@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "0b83ed28218e40dfa3e60b836a2a2e6d",
+  "at": "2026-12-01T01:16:30.370Z",
+  "text": "Improvement in code-for-battle on dev. The experimental Swipe to Code stick is far too sensitive. On mobile, the stick should move a virtual finger over the lists and make selections the way a real finger does, including swipes between lists. Render the finger as a colored semi-transparent circle about 40px with a subtle outline. Deflection moves it with velocity, a dead zone, and a gentle acceleration curve, clamped to the modal. Reuse the existing touch handlers. Remove the direct stick-to-selection mapping. Show the finger only while the stick is in use and fade it after a short idle. Real touches keep working. Add unit tests and an e2e test. Push directly to origin/dev.",
+  "harness": "Cursor cloud agent, Grok 4.7",
+  "todoIds": [
+    "IMP-ce38a88ea8564f479e9d077611eae70d",
+    "IMP-38742fb963cc4ad7b48ecf8f51274e98"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

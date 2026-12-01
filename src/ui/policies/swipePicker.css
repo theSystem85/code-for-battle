@@ -168,6 +168,7 @@
 
 .swipe-picker__stick {
   position: absolute;
+  z-index: 5;
   right: var(--swipe-edge-right);
   bottom: var(--swipe-edge-bottom);
   width: var(--swipe-stick-size);
@@ -187,29 +188,30 @@
   box-sizing: border-box;
 }
 
-.swipe-picker__direction {
+/* IMP-ce38a88ea8564f479e9d077611eae70d: fingertip cursor driven by the stick. */
+.swipe-picker__finger {
   position: absolute;
-  z-index: 3;
-  color: #e8f1fa;
-  font-size: 9px;
-  line-height: 1;
+  z-index: 4;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  margin-left: -20px;
+  margin-top: -20px;
+  border: 2px solid rgba(232, 241, 250, 0.92);
+  border-radius: 50%;
+  background: rgba(80, 176, 255, 0.42);
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 280ms ease;
 }
 
-.swipe-picker__direction--up, .swipe-picker__direction--down {
-  left: 50%;
-  transform: translateX(-50%);
+.swipe-picker__finger.is-visible {
+  opacity: 1;
 }
 
-.swipe-picker__direction--left, .swipe-picker__direction--right {
-  top: 50%;
-  transform: translateY(-50%);
+.swipe-picker__finger.is-pressed {
+  background: rgba(80, 176, 255, 0.66);
 }
-
-.swipe-picker__direction--up { top: 2px; }
-.swipe-picker__direction--down { bottom: 2px; }
-.swipe-picker__direction--left { left: 2px; }
-.swipe-picker__direction--right { right: 2px; }
 
 .swipe-picker__panel h3 {
   box-sizing: border-box;
