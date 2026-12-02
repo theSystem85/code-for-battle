@@ -1,6 +1,7 @@
+import { buildingData } from '../data/buildingData.js'
 import { gameState } from '../gameState.js'
 import { factories, mapGrid, units, getCurrentGame } from '../main.js'
-import { buildingData, canPlaceBuilding, createBuilding, placeBuilding, updatePowerSupply } from '../buildings.js'
+import { canPlaceBuilding, createBuilding, placeBuilding, updatePowerSupply } from '../buildings.js'
 import { initializeOccupancyMap, createUnit } from '../units.js'
 import { updateDangerZoneMaps } from '../game/dangerZoneMap.js'
 import { getTextureManager } from '../rendering.js'

@@ -1,3 +1,5 @@
+import { canSetCombatStance, canUseCombatStances, COMBAT_STANCES } from '../../game/combatStanceState.js'
+import { findOwnedUnitAtPoint } from '../../input/unitHitTest.js'
 import { patrolUnitAvailable, PATROL_PERK_ID } from '../../game/patrolRoutes.js'
 import { GROUND_ACTIONS, SUPPLY_TYPES, GROUND_COMMANDS, groundSelection, buildingActionOptions, availableSupply } from './groundActions.js'
 import { createMapOrderDraft } from './mapOrderDraft.js'
@@ -11,7 +13,7 @@ import { commandableSelection, applicableAutomations, mapActionOptions } from '.
 import { dispatchMapAction } from './mapActionDispatch.js'
 import { isLocalPartyAutomationLocked } from '../../network/multiplayerStore.js'
 import { fitMapActionLabels } from './mapActionLabels.js'
-import { ownsPerk, hasLivingCommandCenter, getPolicyLock } from '../../perks/perkState.js'
+import { isCommandPerkActive, hasLivingCommandCenter, getPolicyLock } from '../../perks/perkState.js'
 import { showNotification } from '../notifications.js'
 import './mapActionMenu.css'
 
@@ -34,7 +36,7 @@ function perkBuildingAt(point, owner) {
 
 const labels = {
   attackUnit: 'Attack', forceAttackUnit: 'Force attack', guardUnit: 'Guard', serveUnit: 'Serve', followUnit: 'Follow', landOnUnit: 'Land on', embarkUnit: 'Embark',
-  patrol: 'Patrol', retreatTo: 'Retreat to…', retreatToBase: 'Retreat to base', planPath: 'Plan path', callSupply: 'Call supply',
+  stance: 'Stance', patrol: 'Patrol', retreatTo: 'Retreat to…', retreatToBase: 'Retreat to base', planPath: 'Plan path', callSupply: 'Call supply',
   supplyAmmo: 'Ammo', supplyRepair: 'Repair', supplyGas: 'Gas', supplyCrew: 'Crew',
   defendBuilding: 'Defend building', repairAtBuilding: 'Get repair', fuelAtBuilding: 'Get fuel', crewAtBuilding: 'Get crew', ammoAtBuilding: 'Get ammo', unloadAtBuilding: 'Unload ore',
   c5Airdrop: 'Airdrop here', c5Unload: 'Unload / cancel',
@@ -53,6 +55,7 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
   let origin = null
   let targetUnit = null
   let targetBuilding = null
+  let stanceUnits = []
   let rightDown = null
   let heldPointer = null
   let pressCamera = null
@@ -98,7 +101,25 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
     if (accepted) handler.requestRenderFrame?.()
     return accepted
   }
-  function close() { menu.close(); targetUnit = null; targetBuilding = null }
+  function close() { menu.close(); targetUnit = null; targetBuilding = null; stanceUnits = [] }
+  function stanceUnitAt(point) {
+    if (!canUseCombatStances(owner())) return null
+    const unit = findOwnedUnitAtPoint(units, point.x, point.y, owner())
+    return canSetCombatStance(unit) ? unit : null
+  }
+  function stanceItems() {
+    return Object.entries(COMBAT_STANCES).map(([stance, label]) => ({
+      id: stance, label, text: label, customTooltip: true, ready: stanceUnits.every(unit => unit.combatStance === stance),
+      onSelect() {
+        const accepted = !locked() && canUseCombatStances(owner()) && dispatchMapAction(
+          { action: 'stance', stance, entityIds: stanceUnits.map(unit => unit.id) },
+          { units, buildings: gameState.buildings, commands, mapGrid: gameState.mapGrid }
+        )
+        if (!accepted) showOrderFailure()
+        close()
+      }
+    }))
+  }
   function optionsForTarget() {
     const tileOptions = mapActionOptions(selection, owner())
     const groundOptions = groundSelection(selection, owner()).length ? GROUND_ACTIONS : []
@@ -133,18 +154,23 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
       point.x >= building.x * TILE_SIZE && point.x < (building.x + building.width) * TILE_SIZE &&
       point.y >= building.y * TILE_SIZE && point.y < (building.y + building.height) * TILE_SIZE) || null
     targetUnit = units.find(unit => !selection.includes(unit) && unitContainsPoint(unit, point.x, point.y)) || null
+    const stanceUnit = stanceUnitAt(point)
+    stanceUnits = stanceUnit
+      ? (selection.includes(stanceUnit) ? commandableSelection(selection, owner()).filter(canSetCombatStance) : [stanceUnit])
+      : []
     const options = optionsForTarget()
+    if (stanceUnits.length) options.push('stance')
     if (!options.length) return false
     origin = { x: point.x, y: point.y }
     const items = options.map(id => ({
       id, label: labels[id], text: labels[id], customTooltip: true,
-      disabled: id === 'patrol' && !ownsPerk(owner(), PATROL_PERK_ID) || id === 'serveUnit' && !selection.some(unit => canServeUnit(unit, targetUnit, gameState.buildings, commands)),
+      disabled: id === 'patrol' && !isCommandPerkActive(owner(), PATROL_PERK_ID) || id === 'serveUnit' && !selection.some(unit => canServeUnit(unit, targetUnit, gameState.buildings, commands)),
       onDisabledSelect: id === 'patrol' ? () => {
         close()
         if (hasLivingCommandCenter(owner())) import('../perks/perkTree.js').then(({ openPerkTree }) => openPerkTree('command', PATROL_PERK_ID))
         else showNotification('Build a Command Center to unlock Patrol Routes (2 stars)', 2500)
       } : undefined,
-      children: id === 'callSupply' ? Object.keys(SUPPLY_TYPES).map(action => ({
+      children: id === 'stance' ? stanceItems() : id === 'callSupply' ? Object.keys(SUPPLY_TYPES).map(action => ({
         id: action, label: labels[action], text: labels[action], customTooltip: true,
         disabled: !availableSupply(selection, owner(), { units, buildings: gameState.buildings, commands }, action).length,
         onSelect() { if (!dispatch(action)) showOrderFailure(); close() }
@@ -194,8 +220,10 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
     rightDown = null
     if (event.target !== canvas || event.button !== 2 || locked() || menu.isOpen()) return
     const anchor = { x: event.clientX, y: event.clientY }
-    const building = perkBuildingAt(world(anchor), owner())
-    if (building) rightDown = { ...anchor, building }
+    const point = world(anchor)
+    const building = perkBuildingAt(point, owner())
+    const unit = !building && stanceUnitAt(point)
+    if (building || unit) rightDown = { ...anchor, building, unit }
   }, true)
   window.addEventListener('mouseup', event => {
     if (event.button !== 2 || !rightDown) return
@@ -203,7 +231,9 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
     rightDown = null
     if (event.target !== canvas || handler.rightWasDragging || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 3) return
     const anchor = { x: event.clientX, y: event.clientY }
-    if (perkBuildingAt(world(anchor), owner()) === down.building && openPerkBuilding(down.building, anchor)) {
+    const point = world(anchor)
+    if (down.building ? perkBuildingAt(point, owner()) === down.building && openPerkBuilding(down.building, anchor)
+      : stanceUnitAt(point) === down.unit && open(point)) {
       gameState.suppressRightClickDeselect = true
     }
   }, true)
@@ -219,7 +249,10 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
       return
     }
     if (event.target !== canvas || (event.pointerType !== 'touch' && event.button !== 0) || event.shiftKey || event.altKey || locked()) return
-    if (!mapActionOptions(selection, owner()).length && !perkBuildingAt(world({ x: event.clientX, y: event.clientY }), owner())) return
+    if (!mapActionOptions(selection, owner()).length) {
+      const point = world({ x: event.clientX, y: event.clientY })
+      if (!perkBuildingAt(point, owner()) && !stanceUnitAt(point)) return
+    }
     heldPointer = event.pointerId
     pressCamera = { ...gameState.scrollOffset }
     canvas.dataset.mapActionTracking = 'true'

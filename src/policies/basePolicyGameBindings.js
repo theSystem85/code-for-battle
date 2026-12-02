@@ -1,3 +1,7 @@
+import { createReplayEntityReference, recordReplayCommand } from '../replayCommandPrimitives.js'
+import { isSellableBuilding, sellOwnedBuilding } from '../buildingSellHandler.js'
+import { getSimulationTime } from '../game/time.js'
+import { broadcastGameCommand, COMMAND_TYPES, isHost } from '../network/gameCommandSync.js'
 import { failCompletionReceipt } from './completionReceipts.js'
 // Connects the base policy engine to the running game.
 // Kept apart from basePolicyEngine.js so the engine and its tests never import
@@ -9,7 +13,7 @@ import { failCompletionReceipt } from './completionReceipts.js'
 // it where canPlaceBuilding says no.
 
 import { gameState } from '../gameState.js'
-import { buildingData, canPlaceBuilding } from '../buildings.js'
+import { buildingData, canPlaceBuilding, getRepairableBuilding, startAutomationBuildingRepair } from '../buildings.js'
 import { findBuildingPosition } from '../ai/enemyBuilding.js'
 import { mapBlueprintsToFootprints } from '../planning/blueprintPlanning.js'
 import { productionQueue } from '../productionQueue.js'
@@ -103,6 +107,20 @@ function createBuildAdapter(context) {
       if (isReplayModeActive() || isReplayInteractionLocked()) return 'a replay is running'
       if (isLocalPartyAutomationLocked()) return 'an AI controls this party'
       return null
+    },
+    findMaintenanceTarget(command, type, owner) {
+      if (command === 'repairBuilding') return getRepairableBuilding(gameState, owner, type, getSimulationTime(gameState))
+      return context.buildings.find(building => building.type === type && isSellableBuilding(building, owner, gameState))
+    },
+    maintainBuilding(command, building, owner) {
+      if (command === 'sellBuilding') return sellOwnedBuilding(building, owner, gameState, { source: 'automation' })
+      if (!isHost()) {
+        broadcastGameCommand(COMMAND_TYPES.BUILDING_REPAIR, { buildingId: building.id }, owner)
+        return true
+      }
+      if (!startAutomationBuildingRepair(gameState, building, getSimulationTime(gameState))) return false
+      recordReplayCommand({ type: COMMAND_TYPES.BUILDING_REPAIR, owner, targetRef: createReplayEntityReference(building) }, { source: 'automation' })
+      return true
     },
     hasConstructionYard(owner) {
       const buildings = context.buildings || []

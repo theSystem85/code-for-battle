@@ -142,6 +142,8 @@ All zero-parameter effects require `()`. U-only except explicit D/B/P entries. â
 | `goToWorkshop`, `goToHospital`, `goToAmmoFactory` | none | idle / travel to selected service category |
 | `serviceNearestFriendly` | none | idle / service target using a service unit |
 | `buildBuilding` | `buildingType=powerPlant` | B only / normal construction queue |
+| `repairBuilding` | `buildingType=any` | B only / start repairing one damaged owned building when safe |
+| `sellBuilding` | `buildingType=powerPlant` | B only / sell one owned building of the selected type |
 | `buildUnits` | `unitType=tank,quantity=1,delivery=factoryRally`; quantity integer 1â€¦20 | P only / normal production queue with spawn delivery |
 | `holdFire` | none | D only / suppress firing; persistent intent until another defence action/direct order overrides it |
 | `resumeFire` | none | D only / clear automation fire suppression and restore normal defensive targeting |
@@ -221,6 +223,10 @@ build building {
 ```
 
 The delay starts when both comparisons become true; if either becomes false before ten simulation seconds, it cancels. The action uses normal costs, tech, time and placement. Category opt-in and enablement are required. Returning to state 1 starts another cycle; a continuous terminal state would otherwise remain terminal, not auto-restart.
+
+### Building maintenance
+
+Economy Blueprints unlocks `repairBuilding` and `sellBuilding`. A repair can target any type or a named type. It starts when an eligible building has finished the post-attack cooldown and is clear of fire. A sale requires a specific building type. Both actions affect one owned building per order. Use the independent Auto Repair Any Building switch to start repairs on every eligible building as soon as possible.
 
 ### Unit production: replace a lost Tank V1
 

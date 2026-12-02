@@ -287,7 +287,7 @@ function clearBlockedMovement(unit) {
   movement.currentSpeed = 0
 }
 
-export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [], gameState = globalGameState, factories = null, collisionIndex = null) {
+export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [], gameState = globalGameState, factories = null, collisionIndex = null, combatWaypoint = null) {
   initializeUnitMovement(unit)
 
   // Runs once per unit per simulation tick: direct references, no entity scans.
@@ -485,7 +485,15 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
     (isAirFlightUnit && !unit.remoteControlActive && hadFlightPlanAtStart) ||
     isF22RunwayControlled ||
     isF22CrashControlled
-  if (!skipPathHandlingForAirFlight && unit.path && unit.path.length > 0) {
+  if (combatWaypoint) {
+    const dx = combatWaypoint.x - unit.x
+    const dy = combatWaypoint.y - unit.y
+    const distance = Math.hypot(dx, dy)
+    movement.targetVelocity.x = dx / distance * effectiveMaxSpeed
+    movement.targetVelocity.y = dy / distance * effectiveMaxSpeed
+    movement.targetRotation = Math.atan2(dy, dx)
+    movement.isMoving = true
+  } else if (!skipPathHandlingForAirFlight && unit.path && unit.path.length > 0) {
     const nextTile = unit.path[0]
     const targetX = nextTile.x * TILE_SIZE
     const targetY = nextTile.y * TILE_SIZE
@@ -888,7 +896,7 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
     unit.restorationProtectedFromRecovery = false
   }
 
-  handleStuckUnit(unit, mapGrid, occupancyMap, units, gameState, factories)
+  if (!combatWaypoint) handleStuckUnit(unit, mapGrid, occupancyMap, units, gameState, factories)
 
   if (unit.returningFromWorkshop && (!unit.path || unit.path.length === 0) && !unit.moveTarget) {
     unit.returningFromWorkshop = false

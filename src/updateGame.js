@@ -1,3 +1,7 @@
+import { updateCombatStances } from './game/combatStances.js'
+import { isSellableBuilding, sellOwnedBuilding } from './buildingSellHandler.js'
+import { canCommandPolicy } from './policies/policyStore.js'
+import { beginCommandCenterTick, endCommandCenterTick, isCommandPerkActive } from './perks/perkState.js'
 import { updatePatrols } from './game/patrolRoutes.js'
 import { COMMAND_TYPES as C5_COMMAND_TYPES } from './network/commandTypes.js'
 import { AIRCRAFT_TYPES, findGalaxySpawnTile, isOperationalPlaneFactory } from './production/aircraftProduction.js'
@@ -29,7 +33,7 @@ import './game/stuckClusterNotification.js'
 import { noteVisibleEnemies } from './audio/announcerCues.js'
 import { closeRefuelPumpFrame, openRefuelPumpFrame } from './audio/serviceLoops.js'
 import { syncFireAudio } from './audio/fireAudio.js'
-import { updateBuildingsUnderRepair, updateBuildingsAwaitingRepair, buildingData, cacheBuildingSmokeScales, canPlaceBuilding } from './buildings.js'
+import { startAutomationBuildingRepair, updateBuildingsUnderRepair, updateBuildingsAwaitingRepair, buildingData, cacheBuildingSmokeScales, canPlaceBuilding } from './buildings.js'
 import { handleSelfRepair } from './utils.js'
 import { updateGuardBehavior } from './behaviours/guard.js'
 import { updateAirGuard } from './game/airWingOrders.js'
@@ -283,13 +287,18 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
               y
             }
           }, { source: 'remote-human', playerId: owner })
+        } else if (cmd.commandType === COMMAND_TYPES.BUILDING_REPAIR && cmd.payload) {
+          const owner = cmd.sourcePartyId
+          const building = gameState.buildings.find(item => item.id === cmd.payload.buildingId && canCommandPolicy(owner, item.owner))
+          if (isCommandPerkActive(owner, 'cc.base.do.economy') && startAutomationBuildingRepair(gameState, building, now)) {
+            recordReplayCommand({ type: COMMAND_TYPES.BUILDING_REPAIR, owner, targetRef: createReplayEntityReference(building) }, { source: 'automation' })
+          }
         } else if (cmd.commandType === COMMAND_TYPES.BUILDING_SELL && cmd.payload) {
-          // Apply building sell from client
-          const { buildingId, sellStartTime } = cmd.payload
-          const building = gameState.buildings.find(b => b.id === buildingId)
-          if (building && !building.isBeingSold) {
-            building.isBeingSold = true
-            building.sellStartTime = sellStartTime
+          const owner = cmd.sourcePartyId
+          const building = gameState.buildings.find(item => item.id === cmd.payload.buildingId)
+          if (isSellableBuilding(building, owner, gameState) &&
+              (cmd.payload.source !== 'automation' || isCommandPerkActive(owner, 'cc.base.do.economy'))) {
+            sellOwnedBuilding(building, owner, gameState, { source: cmd.payload.source || 'remote-human' })
           }
         } else if (cmd.commandType === COMMAND_TYPES.UNIT_SELL && cmd.payload) {
           const owner = cmd.sourcePartyId
@@ -573,6 +582,7 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
     // === HOST-ONLY GAME LOGIC ===
     // Remote clients skip all game simulation - they receive state from host
     if (!isRemoteClient) {
+      beginCommandCenterTick()
       // Rebuild spatial quadtree for efficient neighbor queries this frame
       rebuildSpatialQuadtree(units)
 
@@ -598,11 +608,12 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
         updateGuardBehavior(unit, mapGrid, occupancyMap, now)
         updateAirGuard(unit, units, now)
       })
+      updateCombatStances(units, gameState, mapGrid, unitCommands, now)
       updateNavalFleet(units, bullets, mapGrid, gameState, now, delta)
       updateAircraftDeliveries(units, gameState, mapGrid, occupancyMap, getSimulationTime(gameState), delta)
       updateC5GalaxySystem(units, mapGrid, gameState, gameState.frameCount || 0)
       framePhases.begin(FRAME_PHASE.movement)
-      updateUnitMovement(units, mapGrid, occupancyMap, gameState, now, factories)
+      updateUnitMovement(units, mapGrid, occupancyMap, gameState, now, factories, bullets)
       updateSpawnExit(units, factories, mapGrid, occupancyMap)
       framePhases.end(FRAME_PHASE.movement)
       framePhases.begin(FRAME_PHASE.combat)
@@ -833,6 +844,7 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
     console.trace() // Add stack trace to see exactly where the error occurs
     // Don't allow the game to completely crash
   } finally {
+    endCommandCenterTick()
     framePhases.end(FRAME_PHASE.sim)
   }
 }, false)

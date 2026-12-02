@@ -30,7 +30,7 @@ export function initializeHowitzerGun(unit) {
   unit.barrelDistanceFactor = 1
 }
 
-export function updateHowitzerGunState(unit, now) {
+export function updateHowitzerGunState(unit, now, gunHeading = unit?.direction) {
   if (!unit || unit.type !== 'howitzer') {
     return
   }
@@ -76,7 +76,7 @@ export function updateHowitzerGunState(unit, now) {
   }
 
   unit.targetBarrelWorldAngle = desiredWorldAngle
-  const rawElevation = normalizeAngle((unit.direction || 0) - desiredWorldAngle)
+  const rawElevation = normalizeAngle((gunHeading || 0) - desiredWorldAngle)
   desiredElevation = clamp(rawElevation, MIN_ELEVATION_RAD, MAX_ELEVATION_RAD)
   unit.targetBarrelElevation = desiredElevation
   unit.barrelDistanceFactor = distanceFactor
@@ -101,7 +101,7 @@ export function updateHowitzerGunState(unit, now) {
   }
 
   unit.barrelElevation = clamp(nextElevation, MIN_ELEVATION_RAD, MAX_ELEVATION_RAD)
-  unit.barrelWorldAngle = (unit.direction || 0) - unit.barrelElevation
+  unit.barrelWorldAngle = (gunHeading || 0) - unit.barrelElevation
 
   const elevationError = Math.abs(unit.barrelElevation - desiredElevation)
   unit.howitzerGunReady = hasTarget ? elevationError <= (1.5 * Math.PI) / 180 : elevationError <= (2 * Math.PI) / 180

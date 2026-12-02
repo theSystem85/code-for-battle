@@ -136,6 +136,13 @@ migrations[11] = state => ({ ...state })
 // Old saves have no patrol order. Preserve their existing movement and queues.
 migrations[12] = state => ({ ...state, units: Array.isArray(state.units) ? state.units.map(unit => ({ ...unit, patrol: unit.patrol || null })) : state.units })
 
+// Earlier saves have no stance selection or automatic building repair opt-in.
+migrations[13] = state => ({
+  ...state,
+  units: Array.isArray(state.units) ? state.units.map(unit => ({ combatStance: null, stanceTargetId: null, ...unit })) : state.units,
+  ...(state.automationSession && { automationSession: { autoRepairOptIn: [], ...state.automationSession } })
+})
+
 export function migrateLiveState(state, fromVersion, toVersion) {
   assertSchemaVersion(fromVersion, 'source version')
   assertSchemaVersion(toVersion, 'target version')

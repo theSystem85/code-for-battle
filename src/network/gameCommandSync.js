@@ -2,17 +2,20 @@ import { applyProductionCompletionAck } from '../policies/completionReceipts.js'
 import { units as automationEntities } from '../main.js'
 import { applyAutomationMutation, getPolicyDocument, subscribeAutomationMutations, setAutomationAuthoringGuard } from '../policies/policyStore.js'
 import { recordReplayCommand } from '../replayCommandPrimitives.js'
-import { applyPerkPurchase, canPurchasePerk, getPolicyLock, hasLivingCommandCenter, ownsPerk } from '../perks/perkState.js'
-import { START_PERK_BY_VARIANT } from '../perks/perkCatalog.js'
+import { applyPerkPurchase, canPurchasePerk, getPolicyLock, isCommandPerkActive, isPurchasedCommandPerkActive } from '../perks/perkState.js'
+import { AUTO_REPAIR_PERK_ID, START_PERK_BY_VARIANT } from '../perks/perkCatalog.js'
 import { applyC5Order } from '../game/c5GalaxySystem.js'
 
 export function isAutomationEditPerkAllowed(command) {
+  if (command?.operation === 'autoRepairOptIn' && command.payload?.enabled !== false) {
+    return isPurchasedCommandPerkActive(command.actorId, AUTO_REPAIR_PERK_ID)
+  }
   if (['buildOptIn', 'unitBuildOptIn'].includes(command?.operation) && command.payload?.enabled !== false) {
     const variant = command.operation === 'buildOptIn' ? 'build' : 'unitBuild'
-    return hasLivingCommandCenter(command.actorId) && ownsPerk(command.actorId, START_PERK_BY_VARIANT[variant])
+    return isCommandPerkActive(command.actorId, START_PERK_BY_VARIANT[variant])
   }
   if (!['enable', 'apply', 'applyBuilding'].includes(command?.operation) || command.payload?.enabled === false) return true
-  const policy = getPolicyDocument(command.payload?.policyId)?.policy
+  const policy = getPolicyDocument(command.payload?.policyId)
   return Boolean(policy) && !getPolicyLock(command.actorId, policy)
 }
 /**

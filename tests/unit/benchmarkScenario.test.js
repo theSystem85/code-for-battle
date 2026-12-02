@@ -58,15 +58,18 @@ vi.mock('../../src/main.js', () => ({
   }))
 }))
 
+const buildingDataMock = vi.hoisted(() => ({
+  constructionYard: { width: 4, height: 4 },
+  powerPlant: { width: 2, height: 2 },
+  refinery: { width: 3, height: 3 },
+  barracks: { width: 2, height: 2 },
+  vehicleFactory: { width: 4, height: 3 },
+  turret: { width: 1, height: 1 }
+}))
+
+vi.mock('../../src/data/buildingData.js', () => ({ buildingData: buildingDataMock }))
 vi.mock('../../src/buildings.js', () => ({
-  buildingData: {
-    constructionYard: { width: 4, height: 4 },
-    powerPlant: { width: 2, height: 2 },
-    refinery: { width: 3, height: 3 },
-    barracks: { width: 2, height: 2 },
-    vehicleFactory: { width: 4, height: 3 },
-    turret: { width: 1, height: 1 }
-  },
+  buildingData: buildingDataMock,
   canPlaceBuilding: vi.fn(() => true),
   createBuilding: vi.fn((type, x, y) => ({
     id: `building_${type}_${x}_${y}`,

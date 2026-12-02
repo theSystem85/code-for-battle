@@ -1,3 +1,4 @@
+import { trackCombatProjectile } from '../combatManeuvers.js'
 import { recordMusicAttack } from '../../audio/musicDirector.js'
 import { TILE_SIZE, TANK_BULLET_SPEED, HOWITZER_PROJECTILE_SPEED, HOWITZER_EXPLOSION_RADIUS_TILES } from '../../config.js'
 import { playWeaponSound } from '../../audio/worldSound.js'
@@ -231,6 +232,7 @@ export function handleTankFiring(unit, target, bullets, now, fireRate, targetCen
       }
 
       recordMusicAttack(unit, target, gameState)
+      trackCombatProjectile(bullet, target)
       bullets.push(bullet)
 
       // Deplete ammunition when firing (skip apache/f22 - handled in handleApacheVolley)
@@ -651,6 +653,7 @@ export function fireHowitzerShell(unit, aimTarget, bullets, now) {
   }
 
   recordMusicAttack(unit, unit.target, gameState)
+  trackCombatProjectile(projectile, unit.target)
   bullets.push(projectile)
 
   // Deplete ammunition when firing

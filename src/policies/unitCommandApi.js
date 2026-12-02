@@ -1,5 +1,5 @@
 import { beginPatrol, cancelPatrol, parsePatrolRoute, validPatrolPoints } from '../game/patrolRoutes.js'
-import { ownsPerk } from '../perks/perkState.js'
+import { isCommandPerkActive } from '../perks/perkState.js'
 // Unit command API: the one internal way policy code gives a unit an order.
 //
 // executeUnitCommand(name, unit, args, ctx) runs a command only when the engine
@@ -350,7 +350,7 @@ const COMMANDS = {
     check(unit, args, ctx) {
       const base = mobilityRefusal(unit)
       if (base && base !== 'the aircraft is on the ground') return base
-      if (!ownsPerk(unit.owner, 'cc.unit.do.patrol')) return 'Patrol Routes is locked'
+      if (!isCommandPerkActive(unit.owner, 'cc.unit.do.patrol')) return 'Patrol Routes is locked'
       if (!ctx.commands?.handleMovementCommand) return 'no command handler is available'
       return validPatrolPoints(unit, parsePatrolRoute(args.route), ctx.mapGrid) ? null : 'the patrol route is invalid or blocked'
     },

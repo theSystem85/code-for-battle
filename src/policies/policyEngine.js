@@ -29,7 +29,7 @@ import { recordAutomationRuntime } from './automationReplay.js'
 import { stepCompiledPolicy } from './policyCompiler.js'
 import { STEP_GATE } from './policyStep.js'
 import { executeUnitCommand, findServiceTarget } from './unitCommandApi.js'
-import { getAutomationPerkMode, hasLivingCommandCenter, ownsPerk } from '../perks/perkState.js'
+import { hasCommandLink, hasRequiredPerks } from '../perks/perkState.js'
 import { ENEMY_SCAN_TILES, findNearestEnemy, findNearestFriendly, isHostile, unitCenter } from './policyWorld.js'
 import {
   canCommandPolicy,
@@ -108,6 +108,7 @@ export function noteDirectOrder(units, now = getSimulationTime(gameState)) {
   for (let i = 0; i < units.length; i++) {
     const unit = units[i]
     if (!unit) continue
+    if (unit.stanceTargetId != null) unit.stanceTargetId = null
     if (unit.patrol) cancelPatrol(unit)
     unit.mapArrivalAction = null
     if (unit.mapHoldPosition) {
@@ -422,7 +423,7 @@ function processUnit(unit, context, now) {
     }
     const program = getCompiledPolicyProgram(binding.policyId)
     if (!program) continue // Invalid/unprepared revisions never execute partially.
-    if (getAutomationPerkMode() !== 'allUnlocked' && (!hasLivingCommandCenter(unit.owner) || [...program.requiredPerks].some(perkId => !ownsPerk(unit.owner, perkId)))) {
+    if (!hasRequiredPerks(unit.owner, program.requiredPerks)) {
       binding.active = false
       continue
     }
@@ -546,6 +547,14 @@ export function updateUnitPolicies(units, context, now = getSimulationTime(gameS
     const bindings = unit.policyBindings
     if (!bindings || bindings.length === 0) continue
     if (unit.factoryExit || !(unit.health > 0)) continue
+    if (!hasCommandLink(unit.owner)) {
+      if (unit.policyActive) {
+        for (const binding of bindings) binding.active = false
+        unit.policyActive = false
+        unit.policyActiveCount = 0
+      }
+      continue
+    }
     if (now < (unit.policyNextEval || 0)) continue
     unit.policyNextEval = now + POLICY_EVAL_INTERVAL_MS
     processUnit(unit, context, now)

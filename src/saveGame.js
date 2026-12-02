@@ -680,6 +680,8 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       path: u.path || [],
       commandQueue: Array.isArray(u.commandQueue) ? u.commandQueue.map(serializeUnitCommand) : [],
       currentCommand: serializeUnitCommand(u.currentCommand),
+      combatStance: u.combatStance || null,
+      stanceTargetId: u.stanceTargetId || null,
       patrol: u.patrol ? globalThis.structuredClone(u.patrol) : null,
       formationActive: Boolean(u.formationActive),
       formationOffset: u.formationOffset ? { ...u.formationOffset } : null,

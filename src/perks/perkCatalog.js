@@ -1,5 +1,9 @@
 import { RESEARCH_PERK_CATALOG } from './researchCatalog.js'
 
+export const AUTO_REPAIR_PERK_ID = 'cc.base.autoRepair'
+export const EVASIVE_MOVEMENT_PERK_ID = 'cc.unit.do.evade'
+export const STRAFE_PERK_ID = 'cc.unit.do.strafe'
+export const STANCE_PERK_ID = 'cc.unit.do.stance'
 export const CAPSTONE_PERK_ID = 'cc.def.capstone'
 export const START_PERK_BY_VARIANT = Object.freeze({ unit: 'cc.unit.start', defence: 'cc.def.start', build: 'cc.base.start', unitBuild: 'cc.prod.start' })
 
@@ -13,6 +17,9 @@ const definitions = [
   ['cc.unit.do.combat','Combat Doctrine','unit','unit','do',2,3,['cc.unit.do.service'],[],['attackNearestEnemy','autoAttackInRange','aimNearestEnemy','fireAtLocked','fireForward','turretLeft','turretRight','protectNearestFriendly'],[]],
   ['cc.unit.do.movement','Maneuver Drills','unit','unit','do',3,2,['cc.unit.do.combat'],[],['hold','retreat','moveForward','moveBackward','moveLeft','moveRight','turnLeft','turnRight'],[]],
   ['cc.unit.do.patrol','Patrol Routes','unit','unit','do',5,2,['cc.unit.start'],[],['patrol'],[]],
+  [EVASIVE_MOVEMENT_PERK_ID,'Move While Under Attack','unit','unit','do',6,2,['cc.unit.do.patrol'],[],[],[]],
+  [STRAFE_PERK_ID,'Move While Attacking','unit','unit','do',7,2,[EVASIVE_MOVEMENT_PERK_ID],[],[],[]],
+  [STANCE_PERK_ID,'Combat Stances','unit','unit','do',8,2,[STRAFE_PERK_ID],[],[],[]],
   ['cc.unit.do.air','Flight Control','unit','unit','do',4,1,['cc.unit.do.movement'],[],['takeoff','land'],[]],
   ['cc.def.start','Defence Grid Uplink','def','defence','start',0,2,[],[],[]],
   ['cc.def.if.sensing','Perimeter Sensors','def','defence','if',1,0,['cc.def.start'],['distance','enemyVisible','enemyInFireRange','enemyInRange','enemyDistance'],[],[]],
@@ -23,10 +30,11 @@ const definitions = [
   ['cc.def.do.lock','Target Lock','def','defence','do',3,2,['cc.def.do.engage'],[],['aimNearestEnemy','fireAtLocked'],[]],
   ['cc.def.do.manual','Manual Gunnery','def','defence','do',4,2,['cc.def.do.lock'],[],['turretLeft','turretRight','fireForward'],[]],
   ['cc.base.start','Base Planner','base','build','start',0,2,[],[],[]],
+  [AUTO_REPAIR_PERK_ID,'Auto Repair Any Building','base','build','early',0,3,[],[],[],[]],
   ['cc.base.if.economy','Treasury Feed','base','build','if',1,0,['cc.base.start'],['money','moneyPerMinute','power','always'],[],[]],
   ['cc.base.if.census','Base Census','base','build','if',2,1,['cc.base.if.economy'],['unitCount','buildingCount','burningBuildingCount'],[],[]],
   ['cc.base.if.enemies','Recon Uplink','base','build','if',3,2,['cc.base.if.census'],['enemyUnitCount','enemyBuildingCount'],[],[]],
-  ['cc.base.do.economy','Economy Blueprints','base','build','do',1,0,['cc.base.start'],[],[],[['buildBuilding','buildingType',['powerPlant','oreRefinery','concreteWall']]]],
+  ['cc.base.do.economy','Economy Blueprints','base','build','do',1,0,['cc.base.start'],[],['repairBuilding','sellBuilding'],[['buildBuilding','buildingType',['powerPlant','oreRefinery','concreteWall']]]],
   ['cc.base.do.support','Support Blueprints','base','build','do',2,1,['cc.base.do.economy'],[],[],[['buildBuilding','buildingType',['vehicleWorkshop','fireDepartment','hospital','gasStation','ammunitionFactory','radarStation','commandCenter']]]],
   ['cc.base.do.production','Production Blueprints','base','build','do',3,2,['cc.base.do.support'],[],[],[['buildBuilding','buildingType',['vehicleFactory','helipad','airstrip','constructionYard']]]],
   ['cc.base.do.defence','Fortification Blueprints','base','build','do',4,3,['cc.base.do.production'],[],[],[['buildBuilding','buildingType',['turretGunV1','turretGunV2','turretGunV3','rocketTurret','teslaCoil','artilleryTurret']]]],
@@ -43,7 +51,31 @@ const definitions = [
   [CAPSTONE_PERK_ID,'Turret Veterancy','def','defence','capstone',5,5,null,[],[],[]]
 ]
 
+const reusedBadges = {
+  [AUTO_REPAIR_PERK_ID]: 'cc.base.do.support',
+  'cc.unit.do.patrol': 'cc.unit.do.movement',
+  [EVASIVE_MOVEMENT_PERK_ID]: 'cc.unit.do.movement',
+  [STRAFE_PERK_ID]: 'cc.unit.do.combat',
+  [STANCE_PERK_ID]: 'cc.unit.do.combat'
+}
+
 const PERK_TEXTS = Object.freeze({
+  [AUTO_REPAIR_PERK_ID]: {
+    summary: 'Adds an automatic repair switch for all repairable buildings you own.',
+    howTo: 'Turn on Auto Repair Any Building under Base automations. Repairs begin once the building is clear of fire and the attack cooldown has elapsed.'
+  },
+  [EVASIVE_MOVEMENT_PERK_ID]: {
+    summary: 'Ground units automatically try to sidestep incoming fire.',
+    howTo: 'Applies to your ground units as soon as you unlock it.'
+  },
+  [STRAFE_PERK_ID]: {
+    summary: 'Ground units circle their attack target near the edge of their weapon range while firing.',
+    howTo: 'Applies to your armed ground units as soon as you unlock it.'
+  },
+  [STANCE_PERK_ID]: {
+    summary: 'Set how your combat units respond to enemies and incoming fire.',
+    howTo: 'Open the circle menu on your combat unit and choose Stance. If the unit is selected, the stance applies to the selected combat units.'
+  },
   'cc.unit.do.patrol': {
     summary: 'Unlocks looping patrol routes in unit circle menus and CFBL. Units engage nearby enemies while patrolling.',
     howTo: 'Plan a patrol from the circle menu, or use patrol(route="10,10;20,10;20,20") in a control-unit automation. A single point adds the current position.'
@@ -133,7 +165,7 @@ const PERK_TEXTS = Object.freeze({
     'howTo': 'E.g. IF enemyUnitCount > 5 → build turrets.'
   },
   'cc.base.do.economy': {
-    'summary': 'Economy blueprints: power plant, ore refinery and concrete wall.',
+    'summary': 'Economy blueprints, plus the ability to repair and sell buildings in CFBL.',
     'howTo': 'Pick them as buildingType in a build action.'
   },
   'cc.base.do.support': {
@@ -196,7 +228,7 @@ export const PERKS = Object.freeze(definitions.map(([id,name,tree,variant,lane,o
   howTo: conditions.length ? `Use ${conditions[0]} in an IF, WHILE or AFTER condition.` : effects.length ? `Choose ${effects[0]} as a DO action.` : options.length ? `Choose ${options[0][2][0]} for ${options[0][1]}.` : lane === 'capstone' ? 'Earn turret veterancy from combat kills.' : `Create a ${variant} automation from the Command Center.`,
   unlocks: Object.freeze({ conditions: Object.freeze(conditions), effects: Object.freeze(effects), options: Object.freeze(options.map(([effect,param,values]) => Object.freeze({ effect,param,values:Object.freeze(values) }))) }),
   ...(PERK_TEXTS[id] || {}),
-  badge: `images/perks/${id === 'cc.unit.do.patrol' ? 'cc.unit.do.movement' : id}.webp`, manualAnchor: `perk-${id}`
+  badge: `images/perks/${reusedBadges[id] || id}.webp`, manualAnchor: `perk-${id}`
 })))
 const byId = new Map([...PERKS, ...RESEARCH_PERK_CATALOG].map(perk => [perk.id, perk]))
 export const getPerk = id => byId.get(id)

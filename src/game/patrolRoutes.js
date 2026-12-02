@@ -1,3 +1,4 @@
+import { isCommandPerkActive } from '../perks/perkState.js'
 import { parsePatrolRoute } from '../utils/patrolRoute.js'
 export { parsePatrolRoute }
 import { TILE_SIZE, HOWITZER_MIN_RANGE } from '../config.js'
@@ -161,6 +162,21 @@ export function updatePatrols(units, ctx, now) {
     const unit = units[i]
     const patrol = unit.patrol
     if (!patrol) continue
+    if (!isCommandPerkActive(unit.owner, PATROL_PERK_ID)) {
+      if (patrol.moving) {
+        unit.path = []
+        unit.moveTarget = null
+        if (unit.flightPlan?.mode === 'move') unit.flightPlan = null
+        if (unit.c5Mission?.phase === 'outbound' && unit.c5Mission.drop === false) {
+          unit.c5Mission.phase = 'patrolHold'
+          unit.c5Mission.path = null
+        }
+        patrol.moving = false
+        patrol.retryAt = 0
+      }
+      if (unit.target?.id === patrol.targetId) unit.target = null
+      continue
+    }
     if (!patrolUnitAvailable(unit)) { cancelPatrol(unit); continue }
     let group = groups.get(patrol.groupId)
     if (!group) { group = { members: [], pending: [], targets: [] }; groups.set(patrol.groupId, group) }

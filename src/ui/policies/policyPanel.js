@@ -8,6 +8,8 @@ import './policies.css'
 import { gameState } from '../../gameState.js'
 import {
   deletePolicy,
+  isAutoRepairOptedIn,
+  setAutoRepairOptIn,
   isBuildAutomationOptedIn,
   isUnitBuildAutomationOptedIn,
   isPolicyEnabled,
@@ -26,14 +28,15 @@ import { describeRuleTrigger } from './conditionRows.js'
 import { attachPolicyTooltip } from './policyTooltip.js'
 import { openPolicyEditor } from './policyEditorModal.js'
 import { showNotification } from '../notifications.js'
-import { START_PERK_BY_VARIANT, getPerk } from '../../perks/perkCatalog.js'
-import { getAutomationPerkMode, hasLivingCommandCenter, ownsPerk, requiredPerksForPolicy, subscribePerks } from '../../perks/perkState.js'
+import { AUTO_REPAIR_PERK_ID, START_PERK_BY_VARIANT, getPerk } from '../../perks/perkCatalog.js'
+import { hasCommandLink, hasLivingCommandCenter, ownsPurchasedPerk, ownsPerk, requiredPerksForPolicy, subscribePerks } from '../../perks/perkState.js'
 
 let panel = null
 let list = null
 let button = null
 let automationSelect = null
 let refreshTimer = 0
+let renderedCommandLink = null
 const activityScratch = new Map()
 const automationLabels = {
   unitBuild: 'build unit',
@@ -49,8 +52,7 @@ function humanPlayer() {
 }
 
 function lockForPolicy(policy) {
-  if (getAutomationPerkMode() === 'allUnlocked') return null
-  if (!hasLivingCommandCenter(humanPlayer())) return 'Command link lost: rebuild the Command Center'
+  if (!hasCommandLink(humanPlayer())) return 'Command link lost: rebuild the Command Center'
   const missing = [...requiredPerksForPolicy(policy)].find(id => !ownsPerk(humanPlayer(), id))
   return missing ? `Locked: needs ${getPerk(missing)?.name || missing}` : null
 }
@@ -108,6 +110,10 @@ function activityCounts(policyId) {
 /** Update the count text nodes in place; no card is rebuilt. */
 export function refreshPolicyCounts() {
   if (!list) return
+  if (renderedCommandLink !== hasCommandLink(humanPlayer())) {
+    renderList()
+    return
+  }
   refreshBasePolicyStatus()
   countPolicyActivity([...(gameState.units || []), ...(gameState.buildings || [])], activityScratch)
   list.querySelectorAll('.policy-card').forEach(card => {
@@ -191,6 +197,7 @@ function automationStatusText(policy, enabled) {
   if (!enabled) return policy.variant === 'unitBuild' ? 'Not applied to unit production' : 'Not applied to my base'
   if (policy.variant === 'unitBuild' && !isUnitBuildAutomationOptedIn(humanPlayer())) return 'Waiting: unit build automation is off'
   if (policy.variant === 'build' && !isBuildAutomationOptedIn(humanPlayer())) return 'Waiting: base automation is off'
+  if (!hasCommandLink(humanPlayer())) return 'Paused · Command Center offline'
   return describeBasePolicyStatus(getBasePolicyStatus(policy.id))
 }
 
@@ -207,7 +214,7 @@ export function refreshBasePolicyStatus() {
 function baseAutomationSwitch() {
   const optedIn = isBuildAutomationOptedIn(humanPlayer())
   const perk = getPerk(START_PERK_BY_VARIANT.build)
-  const lock = getAutomationPerkMode() !== 'allUnlocked' && (!hasLivingCommandCenter(humanPlayer()) || !ownsPerk(humanPlayer(), perk.id)) ? (!hasLivingCommandCenter(humanPlayer()) ? 'needs an operational Command Center' : `needs ${perk.name} (${perk.cost}★)`) : null
+  const lock = !hasCommandLink(humanPlayer()) ? 'needs an operational Command Center' : !ownsPerk(humanPlayer(), perk.id) ? `needs ${perk.name} (${perk.cost}★)` : null
   return h('div', { class: `policy-base-optin${optedIn ? ' is-on' : ''}`, id: 'baseAutomationOptIn' },
     h('div', { class: 'policy-card__top' },
       h('span', { text: 'Base automation' }),
@@ -226,10 +233,31 @@ function baseAutomationSwitch() {
     h('p', { class: 'policy-card__meta', text: 'Build automations only act on your own base, and only while this is on. Every player chooses for their own base. The normal build queue still decides what is allowed.' }))
 }
 
+function autoRepairSwitch() {
+  const owner = humanPlayer()
+  const optedIn = isAutoRepairOptedIn(owner)
+  const online = hasLivingCommandCenter(owner)
+  return h('div', { class: `policy-base-optin${optedIn ? ' is-on' : ''}`, id: 'autoRepairAutomation' },
+    h('div', { class: 'policy-card__top' },
+      h('span', { text: 'Auto Repair Any Building' }),
+      h('button', {
+        class: 'policy-switch',
+        type: 'button',
+        role: 'switch',
+        id: 'autoRepairSwitch',
+        'aria-label': 'Auto Repair Any Building',
+        'aria-checked': String(optedIn),
+        disabled: !online,
+        onClick: () => setAutoRepairOptIn(owner, !optedIn)
+      }, h('span', { class: 'policy-switch__track', 'aria-hidden': 'true' }),
+      h('span', { class: 'policy-switch__label', text: !online ? 'Command Center offline' : optedIn ? 'On' : 'Off' }))),
+    h('p', { class: 'policy-card__meta', text: 'Automatically starts repairs on every eligible damaged building once it stops burning and the attack cooldown ends.' }))
+}
+
 function unitBuildAutomationSwitch() {
   const optedIn = isUnitBuildAutomationOptedIn(humanPlayer())
   const perk = getPerk(START_PERK_BY_VARIANT.unitBuild)
-  const lock = getAutomationPerkMode() !== 'allUnlocked' && (!hasLivingCommandCenter(humanPlayer()) || !ownsPerk(humanPlayer(), perk.id)) ? (!hasLivingCommandCenter(humanPlayer()) ? 'needs an operational Command Center' : `needs ${perk.name} (${perk.cost}★)`) : null
+  const lock = !hasCommandLink(humanPlayer()) ? 'needs an operational Command Center' : !ownsPerk(humanPlayer(), perk.id) ? `needs ${perk.name} (${perk.cost}★)` : null
   return h('div', { class: `policy-base-optin${optedIn ? ' is-on' : ''}`, id: 'unitBuildAutomationOptIn' },
     h('div', { class: 'policy-card__top' },
       h('span', { text: 'Unit build automation' }),
@@ -249,6 +277,7 @@ function sectionHeading(text, id) {
 
 function renderList() {
   if (!list) return
+  renderedCommandLink = hasCommandLink(humanPlayer())
   refreshAutomationOptions()
   const entries = listPolicies(humanPlayer())
   const unitEntries = entries.filter(entry => entry.policy.variant === 'unit')
@@ -256,7 +285,7 @@ function renderList() {
   const unitBuildEntries = entries.filter(entry => entry.policy.variant === 'unitBuild')
   const defenceEntries = entries.filter(entry => entry.policy.variant === 'defence')
   list.replaceChildren(
-    ...(getAutomationPerkMode() !== 'allUnlocked' && !hasLivingCommandCenter(humanPlayer())
+    ...(!renderedCommandLink
       ? [h('section', { class: 'policy-recovery policy-lock-banner' }, h('strong', { text: 'Command link lost: rebuild the Command Center' }))]
       : []),
     ...recoveryNotice(),
@@ -273,6 +302,7 @@ function renderList() {
       : [h('p', { class: 'policy-panel__empty', text: 'No unit build automations yet. Create one to automate production and delivery orders.' })]),
     sectionHeading('Base automations', 'basePoliciesHeading'),
     baseAutomationSwitch(),
+    ...(ownsPurchasedPerk(humanPlayer(), AUTO_REPAIR_PERK_ID) ? [autoRepairSwitch()] : []),
     ...(buildEntries.length
       ? buildEntries.map(policyCard)
       : [h('p', { class: 'policy-panel__empty', text: 'No build automations yet. Create one to automate your base.' })])

@@ -24,9 +24,62 @@ export function getPerkLedger(ownerId) {
   return { earned: value.earned, spent: value.spent, available: value.earned - value.spent, owned: [...value.owned].sort() }
 }
 export function ownsPerk(ownerId, perkId) { return getAutomationPerkMode() === 'allUnlocked' || mutableLedger(ownerId).owned.includes(perkId) }
+function isLivingCommandCenter(building) {
+  return building?.type === 'commandCenter' && building.health > 0 && !building.isBeingSold
+}
+
 export function hasLivingCommandCenter(ownerId) {
   const owner = normalizeOwner(ownerId)
-  return (gameState.buildings || []).some(building => building.type === 'commandCenter' && normalizeOwner(building.owner) === owner && building.health > 0)
+  return (gameState.buildings || []).some(building => isLivingCommandCenter(building) && normalizeOwner(building.owner) === owner)
+}
+
+// The simulation indexes Command Centers once per tick for per-entity checks.
+const commandCenters = new Map()
+let commandCenterIndexActive = false
+
+export function beginCommandCenterTick() {
+  commandCenters.clear()
+  for (const building of gameState.buildings || []) {
+    if (!isLivingCommandCenter(building)) continue
+    const owner = normalizeOwner(building.owner)
+    commandCenters.set(owner, building)
+  }
+  commandCenterIndexActive = true
+}
+
+export function endCommandCenterTick() {
+  commandCenterIndexActive = false
+}
+
+function commandCenterOnline(ownerId) {
+  if (!commandCenterIndexActive) return hasLivingCommandCenter(ownerId)
+  const owner = normalizeOwner(ownerId)
+  const building = commandCenters.get(owner)
+  if (!building || isLivingCommandCenter(building)) return Boolean(building)
+  const replacement = gameState.buildings.find(item => isLivingCommandCenter(item) && normalizeOwner(item.owner) === owner)
+  commandCenters.set(owner, replacement)
+  return Boolean(replacement)
+}
+
+export function hasCommandLink(ownerId) {
+  return globalThis.__AUTOMATION_PERK_MODE__ === 'allUnlocked' || commandCenterOnline(ownerId)
+}
+
+export function ownsPurchasedPerk(ownerId, perkId) {
+  return state().owners[normalizeOwner(ownerId)]?.owned.includes(perkId) === true
+}
+
+export function isPurchasedCommandPerkActive(ownerId, perkId) {
+  return commandCenterOnline(ownerId) && ownsPurchasedPerk(ownerId, perkId)
+}
+
+export function isCommandPerkActive(ownerId, perkId) {
+  return hasCommandLink(ownerId) && ownsPerk(ownerId, perkId)
+}
+
+export function hasRequiredPerks(ownerId, perkIds) {
+  for (const perkId of perkIds) if (!ownsPerk(ownerId, perkId)) return false
+  return true
 }
 export function hasLivingResearchCenter(ownerId) {
   return hasOperationalBuilding(gameState.buildings || [], 'technologyResearchCenter', ownerId)
@@ -129,8 +182,7 @@ export function getItemUnlockPerk(variant, kind, id, option) {
   return grantingPerks(variant, kind, id, option)[0] || getPerk(START_PERK_BY_VARIANT[variant])
 }
 export function getPolicyLock(ownerId, policy) {
-  if (getAutomationPerkMode() === 'allUnlocked') return null
-  if (!hasLivingCommandCenter(ownerId)) return 'needs an operational Command Center'
+  if (!hasCommandLink(ownerId)) return 'needs an operational Command Center'
   const missing = [...requiredPerksForPolicy(policy)].find(id => !ownsPerk(ownerId, id))
   const perk = getPerk(missing)
   return perk ? `needs ${perk.name} (${perk.cost}★)` : null
@@ -202,4 +254,4 @@ setStarGrantListener((entity, count) => {
   const bonus = entity?.type !== 'harvester' && hasOperationalBuilding(gameState.buildings, 'aiCenter', entity?.owner) ? 1 : 0
   grantPerkStars(entity, count + bonus)
 })
-setTurretVeterancyGate(ownerId => ownsPerk(ownerId, CAPSTONE_PERK_ID))
+setTurretVeterancyGate(ownerId => isCommandPerkActive(ownerId, CAPSTONE_PERK_ID))

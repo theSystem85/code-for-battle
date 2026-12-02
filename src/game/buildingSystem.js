@@ -1,3 +1,7 @@
+import { recordUnitHit } from './hitRecord.js'
+import { trackCombatProjectile } from './combatManeuvers.js'
+import { CAPSTONE_PERK_ID } from '../perks/perkCatalog.js'
+import { hasCommandLink, isCommandPerkActive } from '../perks/perkState.js'
 import { noteCompletionTargetDestroyed } from '../policies/unitCompletion.js'
 // Building System Module - Handles building updates, defensive buildings, and Tesla coils
 import { TILE_SIZE, TANK_TURRET_ROT, BUILDING_SELL_DURATION, LARGE_EXPLOSION_VISUAL_RADIUS } from '../config.js'
@@ -268,7 +272,8 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
   const _teslaCoils = buildings.filter(b => b.type === 'teslaCoil' && b.health > 0)
 
   buildings.forEach(building => {
-    if (veteranDefenceTypes.has(building.type) && building.selfRepair && building.health < building.maxHealth && !isBuildingBurning(building, gameState.mapGrid)) {
+    const veteranBonuses = (building.level || 0) > 0 && veteranDefenceTypes.has(building.type) && isCommandPerkActive(building.owner, CAPSTONE_PERK_ID)
+    if (veteranBonuses && building.selfRepair && building.health < building.maxHealth && !isBuildingBurning(building, gameState.mapGrid)) {
       if (!Number.isFinite(building.lastRepairTime)) building.lastRepairTime = now
       if (now - building.lastRepairTime >= 3000) {
         building.health = Math.min(building.maxHealth, building.health + building.maxHealth * 0.01)
@@ -280,7 +285,7 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
       if (building.holdFire) {
         return
       }
-      const intent = building.automationIntent
+      const intent = building.automationIntent && hasCommandLink(building.owner) ? building.automationIntent : null
       const automationDominant = intent && (!building.automationManualOverride || building.automationControl === intent.issuerId)
       const action = automationDominant ? intent.action : null
       if (action === 'holdFire') return
@@ -293,7 +298,7 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
       const centerX = (building.x + building.width / 2) * TILE_SIZE
       const centerY = (building.y + building.height / 2) * TILE_SIZE
       // Find closest enemy for all defensive buildings
-      const maxRange = building.fireRange * (building.rangeMultiplier || 1) * TILE_SIZE
+      const maxRange = building.fireRange * (veteranBonuses ? building.rangeMultiplier || 1 : 1) * TILE_SIZE
       const minRange = (building.minFireRange || 0) * TILE_SIZE
       let closestEnemy = null
       let closestDistance = Infinity
@@ -452,6 +457,7 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
 
               if (building.owner !== teslaTarget.owner) {
                 teslaTarget.lastDamageTime = now
+                recordUnitHit(teslaTarget, building, true, now)
                 teslaTarget.lastAttacker = building
                 if (teslaTarget.owner === 'enemy') {
                   teslaTarget.isBeingAttacked = true
@@ -471,7 +477,7 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
           return
         }
 
-        const effectiveCooldown = building.fireCooldown / (building.fireRateMultiplier || 1)
+        const effectiveCooldown = building.fireCooldown / (veteranBonuses ? building.fireRateMultiplier || 1 : 1)
         if ((!building.lastShotTime || now - building.lastShotTime >= effectiveCooldown) && closestEnemy) {
           playPositionalSound('teslacoil_loading', centerX, centerY, 1.0)
           building.teslaState = 'charging'
@@ -528,7 +534,7 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
           }
         } else {
           // Normal firing cooldown check
-          const effectiveCooldown = building.fireCooldown / (building.fireRateMultiplier || 1)
+          const effectiveCooldown = building.fireCooldown / (veteranBonuses ? building.fireRateMultiplier || 1 : 1)
           if (!building.lastShotTime || now - building.lastShotTime >= effectiveCooldown) {
             // We already have closestEnemy from the shared enemy detection code above
 
@@ -811,6 +817,7 @@ function fireTurretProjectile(building, target, centerX, centerY, now, bullets, 
     }
   }
 
+  trackCombatProjectile(projectile, target)
   bullets.push(projectile)
 
   // Trigger recoil and muzzle flash animations for turrets

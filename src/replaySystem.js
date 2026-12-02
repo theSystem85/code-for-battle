@@ -1,3 +1,7 @@
+import { setCombatStance } from './game/combatStances.js'
+import { getSimulationTime } from './game/time.js'
+import { startAutomationBuildingRepair } from './buildings.js'
+import { sellOwnedBuilding } from './buildingSellHandler.js'
 import { appendMoveWaypoint } from './game/moveWaypoints.js'
 import { beginPatrol } from './game/patrolRoutes.js'
 import { sellUnitAtWorkshop } from './game/sellUnitAtWorkshop.js'
@@ -623,6 +627,11 @@ function executeReplayUnitCommand(command) {
   }
 
   switch (command.command) {
+    case 'stance': {
+      let applied = false
+      for (const unit of selectedUnits) if (setCombatStance(unit, command.stance, gameState.units, getNowMs())) applied = true
+      return applied
+    }
     case 'patrol':
       return beginPatrol(selectedUnits, command.points, { commands: handler, mapGrid, now: getNowMs() })
     case 'move':
@@ -927,6 +936,12 @@ function executeReplayCommand(entry) {
     }
     if (command.type === 'automation-edit') {
       applyAutomationMutation(command.payload, [...(gameState.units || []), ...(gameState.buildings || [])])
+      return
+    }
+    if (command.type === COMMAND_TYPES.BUILDING_REPAIR || command.type === COMMAND_TYPES.BUILDING_SELL) {
+      const building = resolveReplayEntityReference(command.targetRef)
+      if (command.type === COMMAND_TYPES.BUILDING_REPAIR) startAutomationBuildingRepair(gameState, building, getSimulationTime(gameState))
+      else sellOwnedBuilding(building, command.owner, gameState, { replay: true })
       return
     }
     if (command.type === COMMAND_TYPES.UNIT_SELL) {

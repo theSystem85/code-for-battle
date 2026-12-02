@@ -117,4 +117,12 @@ describe('live game-state migrations', () => {
     expect(result.gameState.perks).toEqual({ automationPerkMode: 'allUnlocked', owners: {} })
     expect(result.perks).toEqual(result.gameState.perks)
   })
+
+  it('[U07441] initializes the automatic repair opt-in without touching existing policies', () => {
+    const automationSession = Object.freeze({ enabled: ['existing-policy'] })
+    const original = Object.freeze({ schemaVersion: 12, gameState: { money: 25 }, automationSession })
+    const migrated = migrateLiveState(original, 12, 13)
+    expect(migrated.automationSession).toEqual({ enabled: ['existing-policy'], autoRepairOptIn: [] })
+    expect(original.automationSession).toBe(automationSession)
+  })
 })

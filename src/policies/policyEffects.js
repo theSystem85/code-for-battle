@@ -65,6 +65,18 @@ export const BUILDABLE_TYPES = Object.freeze([
   { value: 'concreteWall', label: 'Concrete wall' }
 ])
 
+const MAINTAINABLE_TYPES = Object.freeze([
+  { value: 'any', label: 'Any owned building' },
+  ...BUILDABLE_TYPES,
+  { value: 'shipyard', label: 'Shipyard' },
+  { value: 'aiCenter', label: 'AI Center' },
+  { value: 'technologyResearchCenter', label: 'Technology Research Center' },
+  { value: 'droneFactory', label: 'Drone Factory' },
+  { value: 'rocketLaunchBase', label: 'Rocket Launch Base' },
+  { value: 'spaceshipFactory', label: 'Spaceship Factory' },
+  { value: 'planeFactory', label: 'Plane Factory' }
+])
+
 const TILES_PARAM = Object.freeze({ key: 'tiles', label: 'tiles', min: 1, max: 20, default: 2 })
 
 const RESOURCE_OPTIONS = Object.freeze([
@@ -115,6 +127,14 @@ export const EFFECTS = Object.freeze({
     command: 'buildBuilding',
     repeat: 'idle',
     params: [{ key: 'buildingType', label: 'building', options: BUILDABLE_TYPES, default: 'powerPlant' }]
+  },
+  repairBuilding: {
+    variant: 'build', group: 'construction', label: 'Repair a building', command: 'repairBuilding', repeat: 'idle',
+    params: [{ key: 'buildingType', label: 'building', options: MAINTAINABLE_TYPES, default: 'any' }]
+  },
+  sellBuilding: {
+    variant: 'build', group: 'construction', label: 'Sell a building', command: 'sellBuilding', repeat: 'idle',
+    params: [{ key: 'buildingType', label: 'building', options: MAINTAINABLE_TYPES.filter(({ value }) => value !== 'any'), default: 'powerPlant' }]
   },
   buildUnits: {
     variant: 'unitBuild',

@@ -22,15 +22,16 @@ export function isAirDefenceTarget(target) {
     !target.embarkedOnId && !target.carrierOperation)
 }
 
-export function updateDestroyerAirDefence(unit, airborneTargets, bullets, now) {
+export function updateDestroyerAirDefence(unit, airborneTargets, bullets, now, orderedTarget = null) {
   const previous = lastLaunch.get(unit)
   if (unit.canFire === false || (unit.crew && typeof unit.crew === 'object' && !unit.crew.loader) ||
       (typeof unit.ammunition === 'number' && unit.ammunition <= 0) ||
       (previous !== undefined && now - previous < DESTROYER_AIR_DEFENCE.cooldown)) return
 
-  let target = null
+  let target = isAirDefenceTarget(orderedTarget) && orderedTarget.owner !== unit.owner &&
+    (orderedTarget.x - unit.x) ** 2 + (orderedTarget.y - unit.y) ** 2 <= DESTROYER_AIR_DEFENCE.range ** 2 ? orderedTarget : null
   let nearestSquared = DESTROYER_AIR_DEFENCE.range ** 2
-  for (const candidate of airborneTargets) {
+  if (!target && airborneTargets) for (const candidate of airborneTargets) {
     if (candidate.owner === unit.owner || !isAirDefenceTarget(candidate)) continue
     const distanceSquared = (candidate.x - unit.x) ** 2 + (candidate.y - unit.y) ** 2
     if (distanceSquared <= nearestSquared) {

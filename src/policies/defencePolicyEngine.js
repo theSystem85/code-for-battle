@@ -1,5 +1,6 @@
 // Defence automation shares the compiled state-machine executor. This pass is
 // host/simulation only; authoring, parsing and compilation stay in the store.
+import { hasCommandLink, hasRequiredPerks } from '../perks/perkState.js'
 import { TILE_SIZE } from '../config.js'
 import { gameState } from '../gameState.js'
 import { recordAutomationRuntime, recordAutomationDefenceIntent } from './automationReplay.js'
@@ -107,6 +108,11 @@ export function updateDefencePolicies(buildings, context, now) {
       building.defenceAutomationOwner = building.owner
       building.policyActive = Boolean(building.policyBindings?.some(binding => binding.active))
     }
+    if (!hasCommandLink(building.owner)) {
+      building.policyActive = false
+      for (const binding of building.policyBindings || []) binding.active = false
+      continue
+    }
     if (!building.policyBindings?.length || now < (building.policyNextEval || 0)) continue
     building.policyNextEval = now + DEFENCE_EVAL_INTERVAL_MS
     if (!worldPrepared) { prepareDefenceWorld(context); worldPrepared = true }
@@ -118,6 +124,11 @@ export function updateDefencePolicies(buildings, context, now) {
     building.policyActive = false
     for (const binding of building.policyBindings) {
       const program = getCompiledPolicyProgram(binding.policyId)
+      if (program && !hasRequiredPerks(building.owner, program.requiredPerks)) {
+        clearDefenceIntent(building, binding.policyId)
+        binding.active = false
+        continue
+      }
       if (!program || binding.runtime.finished) {
         binding.active = building.automationIntent?.issuerId === binding.policyId && ['holdFire', 'aimNearestEnemy', 'turretLeft', 'turretRight'].includes(building.automationIntent.action)
         if (binding.active) building.policyActive = true

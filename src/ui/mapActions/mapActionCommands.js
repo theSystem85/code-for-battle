@@ -1,5 +1,7 @@
+import { canSetCombatStance, canUseCombatStances } from '../../game/combatStanceState.js'
+import { setCombatStance } from '../../game/combatStances.js'
 import { beginPatrol, patrolUnitAvailable } from '../../game/patrolRoutes.js'
-import { ownsPerk } from '../../perks/perkState.js'
+import { isCommandPerkActive } from '../../perks/perkState.js'
 import { getSimulationTime } from '../../game/time.js'
 import { createReplayUnitReferences, recordReplayCommand } from '../../replaySystem.js'
 import { applyC5Order } from '../../game/c5GalaxySystem.js'
@@ -47,8 +49,22 @@ export function mapActionOptions(selection, owner) {
 // Called both locally and by the authoritative multiplayer command processor.
 export function applyMapAction(payload, owner, context) {
   const { action, x, y, policyId, entityIds } = payload || {}
+  if (action === 'stance') {
+    if (!Array.isArray(entityIds) || !canUseCombatStances(owner)) return false
+    const ids = new Set(entityIds)
+    const now = getSimulationTime(gameState)
+    const appliedIds = []
+    for (const unit of context.units) {
+      if (ids.has(unit.id) && canCommandPolicy(owner, unit.owner) && canSetCombatStance(unit) &&
+          setCombatStance(unit, payload.stance, context.units, now)) appliedIds.push(unit.id)
+    }
+    if (!appliedIds.length) return false
+    recordReplayCommand({ type: 'unit_command', owner, command: 'stance', stance: payload.stance,
+      unitIds: appliedIds, unitRefs: createReplayUnitReferences(appliedIds) }, { source: 'human' })
+    return true
+  }
   if (action === 'patrol') {
-    if (!Array.isArray(entityIds) || !ownsPerk(owner, 'cc.unit.do.patrol')) return false
+    if (!Array.isArray(entityIds) || !isCommandPerkActive(owner, 'cc.unit.do.patrol')) return false
     const ids = new Set(entityIds)
     const selected = context.units.filter(unit => ids.has(unit.id) && canCommandPolicy(owner, unit.owner) && patrolUnitAvailable(unit))
     const accepted = withoutUnitCommandBroadcast(() => beginPatrol(selected, payload.points, { ...context, now: getSimulationTime(gameState) }))

@@ -19,6 +19,7 @@ export const COMMAND_TYPES = {
   C5_AIRDROP: 'c5-airdrop',
   C5_MOVE: 'c5-move',
   BUILDING_PLACE: 'building-place',
+  BUILDING_REPAIR: 'building-repair',
   BUILDING_SELL: 'building-sell',
   BUILDING_DAMAGE: 'building-damage',
   PRODUCTION_START: 'production-start',

@@ -1,3 +1,10 @@
+import { buildingData } from './data/buildingData.js'
+import { getSimulationTime } from './game/time.js'
+import { hasBuildingFire } from './game/fireQueries.js'
+import { isPurchasedCommandPerkActive, hasCommandLink } from './perks/perkState.js'
+import { AUTO_REPAIR_PERK_ID } from './perks/perkCatalog.js'
+import { hasAutoRepairSubscribers, isAutoRepairOptedIn } from './policies/policyStore.js'
+import { sameParty } from './policies/policyWorld.js'
 // Building configuration and management
 import { syncPowerAnnouncements } from './audio/announcerCues.js'
 import { playSound } from './sound.js'
@@ -29,7 +36,6 @@ import {
 
 // Re-export buildingData from the data module to maintain backwards compatibility
 export { buildingData } from './data/buildingData.js'
-import { buildingData } from './data/buildingData.js'
 
 // Re-export validation functions from the validation module to maintain backwards compatibility
 // The actual implementations are in src/validation/buildingPlacement.js
@@ -745,12 +751,69 @@ export function repairBuilding(building, gameState) {
   return { success: true, message: 'Building repair started', cost: repairCost }
 }
 
-// Function to mark a building for repair pausing (deferred processing)
-export function markBuildingForRepairPause(building) {
+// FEAT-0f2b9118d06849818c7b817a77f6c720. Automatic repair shares the normal attack cooldown.
+const BUILDING_REPAIR_COOLDOWN_MS = 10000
+const automationRepairTargets = new Set()
+
+function repairBlocked(building, grid, now) {
+  return Number.isFinite(building.lastAttackedTime) && now - building.lastAttackedTime < BUILDING_REPAIR_COOLDOWN_MS ||
+    hasBuildingFire(grid, building)
+}
+
+function canStartAutomationRepair(building, state, now) {
+  return building.health > 0 && building.health < building.maxHealth && !building.isBeingSold &&
+    buildingData[building.type]?.cost > 0 && !repairBlocked(building, state.mapGrid, now)
+}
+
+export function getRepairableBuilding(state, owner, type, now) {
+  return state.buildings.find(building => sameParty(building.owner, owner) &&
+    (type === 'any' || building.type === type) && isRepairableTarget(state, building, now))
+}
+
+function startBuildingRepair(state, building, currentTime, repairCost, healthToRepair, automation) {
+  state.buildingsUnderRepair ||= []
+  state.buildingsUnderRepair.push({
+    building, startTime: currentTime, duration: buildingData[building.type].cost * 4,
+    startHealth: building.health, targetHealth: building.maxHealth, healthToRepair,
+    cost: repairCost, costPaid: 0, automation
+  })
+}
+
+export function startAutomationBuildingRepair(state, building, now) {
+  if (!building || !isRepairableTarget(state, building, now)) return false
+  startBuildingRepair(state, building, now, calculateRepairCost(building), building.maxHealth - building.health, 'policy')
+  return true
+}
+
+function isRepairableTarget(state, building, now) {
+  return canStartAutomationRepair(building, state, now) &&
+    !state.buildingsUnderRepair?.some(repair => repair.building === building) &&
+    !state.buildingsAwaitingRepair?.some(repair => repair.building === building)
+}
+
+export function updateAutoBuildingRepairs(state, now) {
+  if (!hasAutoRepairSubscribers()) return
+  automationRepairTargets.clear()
+  for (const repair of state.buildingsUnderRepair || []) automationRepairTargets.add(repair.building)
+  for (const repair of state.buildingsAwaitingRepair || []) automationRepairTargets.add(repair.building)
+  for (const building of state.buildings) {
+    if (!isAutoRepairOptedIn(building.owner) || automationRepairTargets.has(building) ||
+      !canStartAutomationRepair(building, state, now) || !isPurchasedCommandPerkActive(building.owner, AUTO_REPAIR_PERK_ID)) continue
+    startBuildingRepair(state, building, now, calculateRepairCost(building), building.maxHealth - building.health, 'default')
+  }
+}
+
+function automationRepairActive(repair, building) {
+  return !repair.automation || (repair.automation === 'default'
+    ? isAutoRepairOptedIn(building.owner) && isPurchasedCommandPerkActive(building.owner, AUTO_REPAIR_PERK_ID)
+    : hasCommandLink(building.owner))
+}
+
+export function markBuildingForRepairPause(building, now = getSimulationTime(gameState)) {
   // Simply mark the building - actual pausing will happen in update cycle
   if (building) {
     building.needsRepairPause = true
-    building.lastAttackedTime = performance.now()
+    building.lastAttackedTime = now
   }
 }
 
@@ -772,6 +835,18 @@ export const updateBuildingsUnderRepair = logPerformance(function updateBuilding
   for (let i = gameState.buildingsUnderRepair.length - 1; i >= 0; i--) {
     const repairInfo = gameState.buildingsUnderRepair[i]
     const building = repairInfo.building
+    if (building.health <= 0 || building.isBeingSold) {
+      gameState.buildingsUnderRepair.splice(i, 1)
+      continue
+    }
+    if (!automationRepairActive(repairInfo, building)) {
+      repairInfo.suspendedAt ??= currentTime
+      continue
+    }
+    if (repairInfo.suspendedAt !== undefined) {
+      repairInfo.startTime += currentTime - repairInfo.suspendedAt
+      delete repairInfo.suspendedAt
+    }
     const budgetController = getBudgetControllerForBuilding(building)
     const isPlayerBuilding = isPlayerOwnedBuilding(building)
     let progress = (currentTime - repairInfo.startTime) / repairInfo.duration
@@ -829,7 +904,7 @@ function processPendingRepairPauses(gameState, currentTime) {
   // Check all buildings under repair for pause marks
   gameState.buildingsUnderRepair.forEach(repairInfo => {
     if (repairInfo.building.needsRepairPause) {
-      if (currentTime - repairInfo.building.lastAttackedTime < 10000) {
+      if (currentTime - repairInfo.building.lastAttackedTime < BUILDING_REPAIR_COOLDOWN_MS) {
         buildingsToProcess.push(repairInfo.building)
       } else {
         delete repairInfo.building.needsRepairPause
@@ -884,7 +959,8 @@ function actuallyPauseRepair(building, gameState, currentTime) {
           building: building,
           repairCost: remainingCost,
           healthToRepair: remainingHealthToRepair,
-          lastAttackedTime: building.lastAttackedTime || currentTime,
+          lastAttackedTime: building.lastAttackedTime ?? currentTime,
+          automation: activeRepair.automation,
           isFactory: isFactory,
           factoryCost: isFactory ? 5000 : undefined,
           initiatedByAI: !isPlayerOwnedBuilding(building)
@@ -901,6 +977,7 @@ function actuallyPauseRepair(building, gameState, currentTime) {
 
 // Update buildings that are awaiting repair (under attack cooldown)
 export const updateBuildingsAwaitingRepair = logPerformance(function updateBuildingsAwaitingRepair(gameState, currentTime) {
+  updateAutoBuildingRepairs(gameState, currentTime)
   if (!gameState.buildingsAwaitingRepair || gameState.buildingsAwaitingRepair.length === 0) {
     return
   }
@@ -909,14 +986,17 @@ export const updateBuildingsAwaitingRepair = logPerformance(function updateBuild
     const awaitingRepair = gameState.buildingsAwaitingRepair[i]
     const building = awaitingRepair.building
 
-    if (building.type === 'concreteWall') {
+    if (building.health <= 0 || building.isBeingSold || building.type === 'concreteWall' && !awaitingRepair.automation) {
       gameState.buildingsAwaitingRepair.splice(i, 1)
       continue
     }
 
+    if (!automationRepairActive(awaitingRepair, building)) continue
+    if (awaitingRepair.automation && hasBuildingFire(gameState.mapGrid, building)) continue
+
     // Check if building was attacked more recently than when we started waiting
     // This resets the countdown if the building gets attacked again
-    if (building.lastAttackedTime && building.lastAttackedTime > awaitingRepair.lastAttackedTime) {
+    if (Number.isFinite(building.lastAttackedTime) && building.lastAttackedTime > awaitingRepair.lastAttackedTime) {
       // Building was attacked again - reset the countdown
       awaitingRepair.lastAttackedTime = building.lastAttackedTime
       if (!awaitingRepair.initiatedByAI && isPlayerOwnedBuilding(building)) {
@@ -962,27 +1042,7 @@ export const updateBuildingsAwaitingRepair = logPerformance(function updateBuild
             playSound('repairStarted', 1.0, BUILDING_REPAIR_VOICE_COOLDOWN_SECONDS, true)
           }
         } else {
-          // Start building repair manually (don't use repairBuilding as it starts immediately)
-          if (!gameState.buildingsUnderRepair) {
-            gameState.buildingsUnderRepair = []
-          }
-
-          // Repair time is 2x of build time
-          const baseDuration = 1000
-          const buildingCost = buildingData[building.type].cost
-          const buildDuration = baseDuration * (buildingCost / 500)
-          const repairDuration = buildDuration * 2.0
-
-          gameState.buildingsUnderRepair.push({
-            building: building,
-            startTime: currentTime,
-            duration: repairDuration,
-            startHealth: building.health,
-            targetHealth: building.maxHealth,
-            healthToRepair: awaitingRepair.healthToRepair,
-            cost: awaitingRepair.repairCost,
-            costPaid: 0
-          })
+          startBuildingRepair(gameState, building, currentTime, awaitingRepair.repairCost, awaitingRepair.healthToRepair, awaitingRepair.automation)
 
           if (!awaitingRepair.initiatedByAI && isPlayerOwnedBuilding(building)) {
             showNotification(`Building repair started for $${awaitingRepair.repairCost}`)

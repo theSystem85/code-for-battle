@@ -1,3 +1,4 @@
+import { combatManeuverActive } from '../combatManeuvers.js'
 import { TILE_SIZE, TANK_FIRE_RANGE } from '../../config.js'
 import { smoothRotateTowardsAngle } from '../../logic.js'
 import { gameState } from '../../gameState.js'
@@ -270,7 +271,7 @@ export function updateRocketTankCombat(unit, units, bullets, mapGrid, now, occup
     // F22 heading belongs to the attack-run flight plan. Yawing the nose at the
     // target pulls the jet into a tight circle inside the minimum firing distance
     // and prevents the outbound leg from lining up the next pass.
-    if (!isF22 && distance <= rocketRange) {
+    if (!isF22 && !combatManeuverActive(unit) && distance <= rocketRange) {
       const unitCenterX = unit.x + TILE_SIZE / 2
       const unitCenterY = unit.y + TILE_SIZE / 2
       const angleToTarget = Math.atan2(targetCenterY - unitCenterY, targetCenterX - unitCenterX)

@@ -1,3 +1,4 @@
+import { canCommandPolicy } from './policies/policyStore.js'
 import { getSimulationTime } from './game/time.js'
 import { TILE_SIZE } from './config.js'
 import { playSound } from './sound.js'
@@ -30,6 +31,37 @@ function showPlanCancellationWarning(planCount) {
       notification.appendChild(icon)
     }
   })
+}
+
+export function isSellableBuilding(building, owner, state) {
+  return building?.health > 0 && !building.isBeingSold &&
+    canCommandPolicy(owner, building.owner) && buildingCosts[building.type] > 0 &&
+    !state.factories?.some(factory => factory === building)
+}
+
+export function sellOwnedBuilding(building, owner, state, { source, replay = false } = {}) {
+  if (!isSellableBuilding(building, owner, state)) return false
+  const sellValue = Math.floor(buildingCosts[building.type] * 0.7)
+  const local = canCommandPolicy(owner, state.humanPlayer)
+  if (local) {
+    state.money += sellValue
+    productionQueue?.tryResumeProduction?.()
+  }
+  building.isBeingSold = true
+  building.sellStartTime = getSimulationTime(state)
+  if (!replay) {
+    if (local) {
+      if (source) broadcastBuildingSell(building.id, sellValue, building.sellStartTime, source)
+      else broadcastBuildingSell(building.id, sellValue, building.sellStartTime)
+    }
+    if (state.replay?.recordingActive && !state.multiplayerSession?.isRemote) recordReplayCommand({ type: COMMAND_TYPES.BUILDING_SELL, owner, targetRef: createReplayEntityReference(building) }, { source })
+  }
+  if (local) {
+    updateMoneyBar()
+    playSound('deposit')
+    showNotification(`Building sold for $${sellValue}.`)
+  }
+  return true
 }
 
 /**
@@ -151,34 +183,7 @@ export function buildingSellHandler(e, gameState, gameCanvas, mapGrid, units, fa
         return false
       }
 
-      // Calculate sell value (70% of original cost)
-      const buildingType = building.type
-      const originalCost = buildingCosts[buildingType] || 0
-      const sellValue = Math.floor(originalCost * 0.7)
-
-      // Add money to player
-      gameState.money += sellValue
-      if (productionQueue && typeof productionQueue.tryResumeProduction === 'function') {
-        productionQueue.tryResumeProduction()
-      }
-      // Update money display
-      if (typeof updateMoneyBar === 'function') {
-        updateMoneyBar()
-      }
-
-      // Mark the building as being sold
-      building.isBeingSold = true
-      building.sellStartTime = getSimulationTime(gameState)
-
-      // Broadcast sell action to other players
-      broadcastBuildingSell(building.id, sellValue, building.sellStartTime)
-
-      // Play selling sound and show notification
-      playSound('deposit')
-      showNotification(`Building sold for $${sellValue}.`)
-
-      // Selling initiated successfully
-      return true
+      return sellOwnedBuilding(building, owner, gameState)
     }
   }
 

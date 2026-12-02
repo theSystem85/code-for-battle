@@ -17,6 +17,7 @@ async function prepare(page) {
     window.selectedUnitsRef.splice(0, window.selectedUnitsRef.length, r.tank)
     window.remoteControlApi.setLongPressDuration(400)
     const { setAutomationPerkMode } = await import('/src/perks/perkState.js')
+    r.building('commandCenter', r.human, 33, 33)
     setAutomationPerkMode('allUnlocked')
     const { savePolicy } = await import('/src/policies/policyStore.js')
     const { POLICY_TEMPLATES } = await import('/src/policies/policyTemplates.js')

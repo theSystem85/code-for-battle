@@ -242,14 +242,14 @@ export function broadcastBuildingDamage(buildingId, damage, newHealth) {
  * @param {number} sellValue - Money received from selling
  * @param {number} sellStartTime - Time when sell animation started
  */
-export function broadcastBuildingSell(buildingId, sellValue, sellStartTime) {
+export function broadcastBuildingSell(buildingId, sellValue, sellStartTime, source) {
   if (!hasActiveRemoteSession()) {
     return
   }
 
   broadcastGameCommand(
     COMMAND_TYPES.BUILDING_SELL,
-    { buildingId, sellValue, sellStartTime },
+    { buildingId, sellValue, sellStartTime, source },
     gameState.humanPlayer
   )
 }

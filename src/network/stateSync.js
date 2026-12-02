@@ -537,6 +537,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     attackTarget: unit.attackTarget ? { id: unit.attackTarget.id } : null,
     guardPosition: unit.guardPosition,
     guardOrderMode: unit.guardOrderMode,
+    combatStance: unit.combatStance || null,
     patrol: unit.patrol || null,
     formationActive: unit.formationActive,
     formationOffset: unit.formationOffset,

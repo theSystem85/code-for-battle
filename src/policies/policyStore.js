@@ -11,7 +11,8 @@ import { compilePolicyProgram } from './policyCompiler.js'
 import { reconcileAutomationIdentity } from '../automation/automationIdentity.js'
 import { createPolicyRuntime } from './policyStep.js'
 import { parseCFBL, printCFBL, toMachine, fromLegacyMachine } from '../automation/cfbl/index.js'
-import { getAutomationPerkMode, hasLivingCommandCenter, ownsPerk, requiredPerksForPolicy } from '../perks/perkState.js'
+import { AUTO_REPAIR_PERK_ID } from '../perks/perkCatalog.js'
+import { hasCommandLink, hasRequiredPerks, isCommandPerkActive, isPurchasedCommandPerkActive, requiredPerksForPolicy } from '../perks/perkState.js'
 
 const LEGACY_STORAGE_KEY = 'cfb-unit-policies-v1'
 const STORAGE_KEY = 'cfb-automations-v2'
@@ -27,7 +28,7 @@ const runtimeProviders = new Map()
 const compiledPrograms = new Map()
 const DEFENCE_TYPES = new Set(['turretGunV1', 'turretGunV2', 'turretGunV3', 'rocketTurret', 'teslaCoil', 'artilleryTurret'])
 function automationUnlocked(ownerId, policy) {
-  return getAutomationPerkMode() === 'allUnlocked' || (hasLivingCommandCenter(ownerId) && [...requiredPerksForPolicy(policy)].every(perkId => ownsPerk(ownerId, perkId)))
+  return hasCommandLink(ownerId) && hasRequiredPerks(ownerId, requiredPerksForPolicy(policy))
 }
 function clearDefenceIntent(policyId) {
   boundEntities.forEach(entity => {
@@ -61,6 +62,7 @@ let documents = new Map()
 let globalEnabled = new Set()
 let buildOptIn = new Set()
 let unitBuildOptIn = new Set()
+let autoRepairOptIn = new Set()
 let sequence = 0
 let version = 0
 let behaviorHash = 0
@@ -68,7 +70,7 @@ export function getAutomationBehaviorHash() { return behaviorHash }
 function refreshBehaviorHash() {
   const values = Array.from(documents.values()).sort((a, b) => a.id.localeCompare(b.id))
     .map(entry => [entry.id, entry.ownerId, entry.languageVersion, entry.behaviorRevision, entry.source])
-  const text = JSON.stringify([values, Array.from(globalEnabled).sort(), Array.from(buildOptIn).sort(), Array.from(unitBuildOptIn).sort()])
+  const text = JSON.stringify([values, Array.from(globalEnabled).sort(), Array.from(buildOptIn).sort(), Array.from(unitBuildOptIn).sort(), Array.from(autoRepairOptIn).sort()])
   let hash = 2166136261
   for (let index = 0; index < text.length; index++) hash = Math.imul(hash ^ text.charCodeAt(index), 16777619) >>> 0
   behaviorHash = hash
@@ -143,6 +145,7 @@ export function exportAutomationSession(entities = []) {
     enabled: Array.from(globalEnabled),
     buildOptIn: Array.from(buildOptIn),
     unitBuildOptIn: Array.from(unitBuildOptIn),
+    autoRepairOptIn: Array.from(autoRepairOptIn),
     sequence,
     ownerSequences: Array.from(receivedSequences),
     recovery: clone(recovery),
@@ -208,13 +211,14 @@ function recordFromSource(input) {
 
 export function restoreAutomationSession(payload, entities = [], { authority = 'save' } = {}) {
   if (!payload || payload.recordVersion !== 2 || (payload.records != null && !Array.isArray(payload.records))) return { ok: false, reason: 'unsupported-version' }
-  for (const key of ['enabled', 'buildOptIn', 'unitBuildOptIn', 'entityBindings', 'ownerSequences']) {
+  for (const key of ['enabled', 'buildOptIn', 'unitBuildOptIn', 'autoRepairOptIn', 'entityBindings', 'ownerSequences']) {
     if (payload[key] != null && !Array.isArray(payload[key])) return { ok: false, reason: 'invalid-session' }
   }
   const previousDocuments = documents
   const previousEnabled = globalEnabled
   const previousBuildOptIn = buildOptIn
   const previousUnitOptIn = unitBuildOptIn
+  const previousRepairOptIn = autoRepairOptIn
   const nextDocuments = payload.records == null ? new Map(documents) : new Map()
   const errors = []
   for (const entry of payload.records || []) {
@@ -236,6 +240,7 @@ export function restoreAutomationSession(payload, entities = [], { authority = '
   for (const id of compiledPrograms.keys()) if (!documents.has(id)) compiledPrograms.delete(id)
   globalEnabled = new Set((payload.enabled || []).filter(id => documents.has(id) && documents.get(id).policy.scope === 'global'))
   buildOptIn = new Set((payload.buildOptIn || []).filter(owner => typeof owner === 'string').map(normalizePolicyOwner))
+  autoRepairOptIn = new Set((payload.autoRepairOptIn || []).filter(owner => typeof owner === 'string').map(normalizePolicyOwner))
   unitBuildOptIn = new Set((payload.unitBuildOptIn || []).filter(owner => typeof owner === 'string').map(normalizePolicyOwner))
   const restoredSequence = Number.isSafeInteger(payload.sequence) && payload.sequence >= 0 ? payload.sequence : 0
   if (authority === 'host-snapshot') sequence = Math.max(sequence, restoredSequence)
@@ -279,7 +284,7 @@ export function restoreAutomationSession(payload, entities = [], { authority = '
   }
   const sameSet = (left, right) => left.size === right.size && Array.from(left).every(value => right.has(value))
   const changed = previousDocuments.size !== documents.size || Array.from(documents).some(([id, entry]) => previousDocuments.get(id) !== entry) ||
-    !sameSet(previousEnabled, globalEnabled) || !sameSet(previousBuildOptIn, buildOptIn) || !sameSet(previousUnitOptIn, unitBuildOptIn)
+    !sameSet(previousEnabled, globalEnabled) || !sameSet(previousBuildOptIn, buildOptIn) || !sameSet(previousUnitOptIn, unitBuildOptIn) || !sameSet(previousRepairOptIn, autoRepairOptIn)
   if (changed) {
     version += 1
     refreshBehaviorHash()
@@ -395,6 +400,7 @@ export function resetPolicyStore() {
   globalEnabled = new Set()
   buildOptIn = new Set()
   unitBuildOptIn = new Set()
+  autoRepairOptIn = new Set()
   sequence = 0
   resetUnitCompletionObjectives()
   boundEntities.clear()
@@ -472,7 +478,7 @@ export function isBuildAutomationOptedIn(ownerId) {
 export function setBuildAutomationOptIn(actorId, enabled, ownerId = actorId) {
   if (!restoring && !authoringAllowed()) return { ok: false, reason: 'replay-locked' }
   if (!actorId || !canCommandPolicy(actorId, ownerId)) return { ok: false, reason: 'not-owner' }
-  if (enabled && (getAutomationPerkMode() !== 'allUnlocked' && (!hasLivingCommandCenter(ownerId) || !ownsPerk(ownerId, 'cc.base.start')))) return { ok: false, reason: 'perk-locked' }
+  if (enabled && !isCommandPerkActive(ownerId, 'cc.base.start')) return { ok: false, reason: 'perk-locked' }
   const owner = normalizePolicyOwner(ownerId)
   if (enabled) buildOptIn.add(owner)
   else buildOptIn.delete(owner)
@@ -488,12 +494,32 @@ export function isUnitBuildAutomationOptedIn(ownerId) {
 export function setUnitBuildAutomationOptIn(actorId, enabled, ownerId = actorId) {
   if (!restoring && !authoringAllowed()) return { ok: false, reason: 'replay-locked' }
   if (!actorId || !canCommandPolicy(actorId, ownerId)) return { ok: false, reason: 'not-owner' }
-  if (enabled && (getAutomationPerkMode() !== 'allUnlocked' && (!hasLivingCommandCenter(ownerId) || !ownsPerk(ownerId, 'cc.prod.start')))) return { ok: false, reason: 'perk-locked' }
+  if (enabled && !isCommandPerkActive(ownerId, 'cc.prod.start')) return { ok: false, reason: 'perk-locked' }
   const owner = normalizePolicyOwner(ownerId)
   if (enabled) unitBuildOptIn.add(owner)
   else unitBuildOptIn.delete(owner)
   notify()
   mutation('unitBuildOptIn', actorId, { enabled, ownerId })
+  return { ok: true }
+}
+
+export function isAutoRepairOptedIn(ownerId) {
+  return autoRepairOptIn.has(normalizePolicyOwner(ownerId))
+}
+
+export function hasAutoRepairSubscribers() {
+  return autoRepairOptIn.size > 0
+}
+
+export function setAutoRepairOptIn(actorId, enabled, ownerId = actorId) {
+  if (!restoring && !authoringAllowed()) return { ok: false, reason: 'replay-locked' }
+  if (!canCommandPolicy(actorId, ownerId)) return { ok: false, reason: 'not-owner' }
+  if (enabled && !isPurchasedCommandPerkActive(ownerId, AUTO_REPAIR_PERK_ID)) return { ok: false, reason: 'perk-locked' }
+  const owner = normalizePolicyOwner(ownerId)
+  if (enabled) autoRepairOptIn.add(owner)
+  else autoRepairOptIn.delete(owner)
+  notify()
+  mutation('autoRepairOptIn', actorId, { enabled, ownerId })
   return { ok: true }
 }
 
@@ -564,6 +590,7 @@ export function applyAutomationMutation(command, entities = []) {
             source: payload.source, identityMap: payload.identityMap, behaviorRevision: payload.behaviorRevision, recordRevision: payload.revision })
         case 'enable': return setPolicyEnabled(command.actorId, payload.policyId, payload.enabled)
         case 'delete': return deletePolicy(command.actorId, payload.policyId)
+        case 'autoRepairOptIn': return setAutoRepairOptIn(command.actorId, payload.enabled, payload.ownerId)
         case 'buildOptIn': return setBuildAutomationOptIn(command.actorId, payload.enabled, payload.ownerId)
         case 'unitBuildOptIn': return setUnitBuildAutomationOptIn(command.actorId, payload.enabled, payload.ownerId)
         case 'applyBuilding': return applyPolicyToBuilding(command.actorId, entities.find(entity => entity.id === payload.entityId && entity.isBuilding && canCommandPolicy(command.actorId, entity.owner)), payload.policyId)

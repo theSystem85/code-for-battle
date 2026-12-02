@@ -10,7 +10,8 @@ import { bindDecorationCountInputs } from '../ui/decorationCountSync.js'
 import { setupInputHandlers, setRenderScheduler, selectedUnits } from '../inputHandler.js'
 import { unitCosts, initializeOccupancyMap, rebuildOccupancyMapWithTextures } from '../units.js'
 import { gameState, STARTING_BUILDING_TYPES } from '../gameState.js'
-import { buildingData, updatePowerSupply } from '../buildings.js'
+import { buildingData } from '../data/buildingData.js'
+import { updatePowerSupply } from '../buildings.js'
 import { productionQueue } from '../productionQueue.js'
 import {
   TILE_SIZE,

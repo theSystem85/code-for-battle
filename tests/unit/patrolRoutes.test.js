@@ -28,8 +28,16 @@ beforeEach(() => {
   nearby.air = []
 })
 
+function unlockFixturePatrol() {
+  gameState.buildings = [{ type: 'commandCenter', owner: 'player1', health: 100 }]
+  adjustPerkStars('player1', 7)
+  applyPerkPurchase('player1', 'cc.unit.start')
+  applyPerkPurchase('player1', 'cc.unit.do.patrol')
+}
+
 describe('patrol routes', () => {
   it('[U07380] loops to the first route point, maintaining stable route state between ticks', () => {
+    unlockFixturePatrol()
     const ctx = context()
     const tank = unit()
     expect(beginPatrol([tank], points, ctx)).toBe(true)
@@ -54,6 +62,7 @@ describe('patrol routes', () => {
     expect(tank.patrol.index).toBe(1)
   })
   it('[U07382] stagger-starts independent units by equal fractions of the closed route travel time', () => {
+    unlockFixturePatrol()
     const units = [unit('a'), unit('b'), unit('c')]
     const ctx = context()
     beginPatrol(units, points, ctx)
@@ -66,6 +75,7 @@ describe('patrol routes', () => {
     expect(ctx.commands.handleMovementCommand.mock.calls[0][0]).toEqual([units[0]])
   })
   it('[U07383] keeps a formation together and waits for every member at each waypoint', () => {
+    unlockFixturePatrol()
     const units = [unit('f1', { formationActive: true, groupNumber: 1, formationOffset: { x: -16, y: 0 } }), unit('f2', { formationActive: true, groupNumber: 1, formationOffset: { x: 16, y: 0 } }), unit('solo')]
     const ctx = context()
     beginPatrol(units, points, ctx)
@@ -81,6 +91,7 @@ describe('patrol routes', () => {
     expect(units.slice(0, 2).map(unit => unit.patrol.index)).toEqual([1, 1])
   })
   it('[U07384] acquires valid visible hostile units automatically while retaining the movement route', () => {
+    unlockFixturePatrol()
     const tank = unit('u', { canFire: false })
     const ctx = context()
     const friend = unit('friend', { x: 80 })
@@ -129,6 +140,7 @@ describe('patrol routes', () => {
     expect(transport.c5Mission.phase).toBe('return')
   })
   it('[U07387] parses, validates, prints and executes an arbitrary CFBL patrol route', () => {
+    gameState.buildings = [{ type: 'commandCenter', owner: 'player1', health: 100 }]
     setAutomationPerkMode('allUnlocked')
     const source = 'control unit { scope individual; run once; start 1; state 1 { do patrol(route="5,5;10,5;10,10"); } }'
     const parsed = parseCFBL(source)
@@ -143,6 +155,7 @@ describe('patrol routes', () => {
     expect(parsePatrolRoute('1,1;'.repeat(257))).toBeNull()
   })
   it('[U07394] uses bounded carrier wings for automatic strikes and respects artillery minimum range', () => {
+    unlockFixturePatrol()
     const ctx = context()
     ctx.canTarget = () => true
     ctx.onPatrolTarget = vi.fn()

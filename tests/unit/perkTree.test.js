@@ -27,7 +27,7 @@ describe('perk tree overlay', () => {
   })
   it('[U07291] renders every catalog node, ledger and purchasable state, and pauses single player', () => {
     openPerkTree()
-    expect(document.querySelectorAll('.perk-node')).toHaveLength(36)
+    expect(document.querySelectorAll('.perk-node')).toHaveLength(40)
     expect(document.querySelector('[data-perk-id="cc.base.start"]')?.classList.contains('is-available')).toBe(true)
     expect(document.querySelector('.perk-ledger').textContent).toContain('10 available')
     expect(gameState.gamePaused).toBe(true)

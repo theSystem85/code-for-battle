@@ -1,3 +1,4 @@
+import { isHoldingStance } from '../combatStanceState.js'
 import { TILE_SIZE } from '../../config.js'
 import { smoothRotateTowardsAngle } from '../../logic.js'
 import { gameState } from '../../gameState.js'
@@ -488,7 +489,12 @@ export function updateApacheCombat(unit, units, bullets, mapGrid, now, _occupanc
     }
   }
 
-  if (unit.mapHoldPosition) {
+  if (isHoldingStance(unit)) {
+    if (existingPlan) {
+      unit.flightPlan = null
+      unit.moveTarget = null
+    }
+  } else if (unit.mapHoldPosition) {
     unit.flightPlan = null
     unit.moveTarget = null
   } else if (inRange && !targetDirectlyBelow) {
@@ -674,7 +680,12 @@ export function updateF35Combat(unit, units, bullets, mapGrid, now, _occupancyMa
     unit.movement.targetRotation = newDirection
   }
 
-  if (!unit.helipadLandingRequested && !unit.mapHoldPosition) {
+  if (isHoldingStance(unit)) {
+    if (unit.flightPlan?.mode === 'combat') {
+      unit.flightPlan = null
+      unit.moveTarget = null
+    }
+  } else if (!unit.helipadLandingRequested && !unit.mapHoldPosition) {
     const overflyX = targetCenter.x
     const overflyY = targetCenter.y
     unit.flightPlan = {

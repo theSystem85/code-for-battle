@@ -4,6 +4,9 @@ const loadGameFromStateMock = vi.hoisted(() => vi.fn())
 const showNotificationMock = vi.hoisted(() => vi.fn())
 const terminateAllSoundsMock = vi.hoisted(() => vi.fn())
 
+vi.mock('../../src/game/combatStances.js', () => ({ setCombatStance: vi.fn() }))
+vi.mock('../../src/buildingSellHandler.js', () => ({ sellOwnedBuilding: vi.fn() }))
+
 vi.mock('../../src/gameState.js', () => ({
   gameState: {
     replayMode: false,
@@ -25,6 +28,7 @@ vi.mock('../../src/input/cheatSystem.js', () => ({ CheatSystem: class {} }))
 vi.mock('../../src/input/unitCommands.js', () => ({ UnitCommandsHandler: class {} }))
 vi.mock('../../src/buildings.js', () => ({
   createBuilding: vi.fn(),
+  startAutomationBuildingRepair: vi.fn(),
   canPlaceBuilding: vi.fn(() => true),
   placeBuilding: vi.fn(),
   updatePowerSupply: vi.fn()

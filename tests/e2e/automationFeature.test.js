@@ -11,6 +11,12 @@ async function startGame(page) {
   await waitForLoadingScreenHidden(page)
   await page.evaluate(async() => {
     const { setAutomationPerkMode } = await import('/src/perks/perkState.js')
+    const state = window.gameState
+    if (!state.buildings.some(building => building.type === 'commandCenter' && building.owner === state.humanPlayer)) {
+      state.cursorX = 22 * 32
+      state.cursorY = 22 * 32
+      window.cheatSystem.processCheatCode(`build commandCenter ${state.humanPlayer}`)
+    }
     setAutomationPerkMode('allUnlocked')
   })
 }

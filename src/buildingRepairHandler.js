@@ -1,3 +1,4 @@
+import { getSimulationTime } from './game/time.js'
 import { isHost } from './network/gameCommandSync.js'
 import { completeProductionItem } from './policies/completionReceipts.js'
 import { TILE_SIZE } from './config.js'
@@ -40,7 +41,7 @@ export function buildingRepairHandler(e, gameState, gameCanvas, mapGrid, units, 
         // If building already under repair, cancel it
         const existing = gameState.buildingsUnderRepair?.find(r => r.building === building)
         if (existing) {
-          const refund = existing.cost - existing.costPaid
+          const refund = existing.automation ? 0 : existing.cost - existing.costPaid
           gameState.money += refund
           gameState.buildingsUnderRepair = gameState.buildingsUnderRepair.filter(r => r !== existing)
           showNotification('Building repair cancelled')
@@ -56,7 +57,7 @@ export function buildingRepairHandler(e, gameState, gameCanvas, mapGrid, units, 
         const repairCost = calculateRepairCost(building)
 
         // Check if building was attacked recently (within 10 seconds)
-        const now = performance.now()
+        const now = getSimulationTime(gameState)
         const timeSinceLastAttack = building.lastAttackedTime ? (now - building.lastAttackedTime) / 1000 : Infinity
 
         if (timeSinceLastAttack < 10) {
@@ -109,7 +110,7 @@ export function buildingRepairHandler(e, gameState, gameCanvas, mapGrid, units, 
           building: building,
           repairCost: repairCost,
           healthToRepair: building.maxHealth - building.health,
-          lastAttackedTime: building.lastAttackedTime || 0,
+          lastAttackedTime: building.lastAttackedTime || -10000,
           isFactory: false,
           initiatedByAI: false
         })

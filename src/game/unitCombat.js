@@ -1,3 +1,4 @@
+import { activeCombatStance } from './combatStanceState.js'
 // unitCombat.js - Handles all unit combat and targeting logic
 import { logPerformance } from '../performanceUtils.js'
 import { gameState } from '../gameState.js'
@@ -70,9 +71,13 @@ export const updateUnitCombat = logPerformance(function updateUnitCombat(units, 
     } else if (unit.type === 'f35') {
       updateF35Combat(unit, units, bullets, mapGrid, now, occupancyMap)
     } else if (unit.type === 'destroyer') {
-      updateDestroyerAirDefence(unit, airborneTargets, bullets, now)
+      const stance = activeCombatStance(unit)
+      const airTarget = isAirDefenceTarget(unit.target)
+      const targets = stance && !['engage', 'pursueEnemies'].includes(stance) ? null : airborneTargets
+      updateDestroyerAirDefence(unit, targets, bullets, now, airTarget ? unit.target : null)
       // Air targets belong to the independent missile battery, not the cannon.
-      if (isAirDefenceTarget(unit.target)) unit.target = null
+      if (airTarget && !stance) unit.target = null
+      if (airTarget && stance) return
       updateTankCombat(unit, units, bullets, mapGrid, now, occupancyMap)
     } else if (unit.type === 'howitzer') {
       updateHowitzerCombat(unit, units, bullets, mapGrid, now, occupancyMap)

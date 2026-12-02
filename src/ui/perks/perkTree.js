@@ -202,17 +202,24 @@ function renderCommandTree(canvas, ledger) {
     column.className = `perk-branch perk-branch--${tree}`
     const start = perks.find(perk => perk.lane === 'start')
     column.innerHTML = `<h2>${{ base: 'Base build', prod: 'Unit build', unit: 'Unit control', def: 'Base defence' }[tree]}</h2><div class="perk-branch__start"></div><div class="perk-lanes"></div>`
-    column.querySelector('.perk-branch__start').appendChild(node(start, ledger))
+    const foundation = column.querySelector('.perk-branch__start')
+    foundation.appendChild(node(start, ledger))
+    for (const perk of perks.filter(item => item.lane === 'early')) foundation.appendChild(node(perk, ledger))
     const lanes = column.querySelector('.perk-lanes')
     for (const type of ['if', 'do']) {
       const lanePerks = perks.filter(perk => perk.lane === type).sort((a, b) => a.order - b.order)
       const independent = lanePerks.filter(perk => perk.order > 1 && perk.requires.all?.includes(start.id))
+      const sideLanes = independent.map(perk => {
+        const chain = [perk]
+        for (const successor of lanePerks) if (successor.requires.all?.includes(chain.at(-1).id)) chain.push(successor)
+        return chain
+      })
       const label = document.createElement('span')
       label.className = 'perk-lane__label'
       label.textContent = type.toUpperCase()
       label.style.gridColumnEnd = `span ${1 + independent.length}`
       lanes.appendChild(label)
-      for (const chain of [lanePerks.filter(perk => !independent.includes(perk)), ...independent.map(perk => [perk])]) {
+      for (const chain of [lanePerks.filter(perk => !sideLanes.some(chain => chain.includes(perk))), ...sideLanes]) {
         const lane = document.createElement('div')
         lane.className = 'perk-lane'
         for (const perk of chain) lane.appendChild(node(perk, ledger))
