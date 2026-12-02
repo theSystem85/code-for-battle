@@ -53,13 +53,15 @@ test('[E00297] mobile expanded sidebar reaches the content below the build list 
   await handle.scrollIntoViewIfNeeded()
   const handleBox = await handle.boundingBox()
   expect(handleBox.height).toBeGreaterThanOrEqual(32)
+  const knobClipWidth = 140
+  const knobClipHeight = 56
   await page.screenshot({
     path: '/opt/cursor/artifacts/build-grid-resize-handle.png',
     clip: {
-      x: Math.max(0, handleBox.x - 4),
-      y: Math.max(0, handleBox.y - 36),
-      width: Math.min(handleBox.width + 8, 390),
-      height: handleBox.height + 72
+      x: Math.max(0, handleBox.x + handleBox.width / 2 - knobClipWidth / 2),
+      y: Math.max(0, handleBox.y + handleBox.height / 2 - knobClipHeight / 2),
+      width: knobClipWidth,
+      height: knobClipHeight
     }
   })
 

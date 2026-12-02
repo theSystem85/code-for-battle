@@ -13,7 +13,7 @@ The list's lower edge is a drag handle. The player sets how tall the list may gr
 
 1. The default cap is three rows, the same cap as before this change.
 2. The minimum cap is one row of buttons. The maximum cap leaves the drag handle and at least 72px of the following sidebar content inside the sidebar scrollport when the list is aligned to the top of that scrollport.
-3. The handle is the full width of the list, at least 32px tall, with a light grip on the dark sidebar. Pointer and touch dragging use pointer capture. The handle sets `touch-action: none` and cancels the touch move so the page does not scroll during the drag.
+3. The handle looks like a thin divider across the list, with a small rounded knob and three thin grip strokes in the center. The painted control is slim. The hit target stays 32px tall so a finger can grab it. Pointer and touch dragging use pointer capture. The handle sets `touch-action: none` and cancels the touch move so the page does not scroll during the drag.
 4. The stored value is the player's chosen height. Orientation and viewport changes re-clamp the displayed height. Returning to a larger viewport restores the stored height when it fits.
 5. Portrait condensed mode does not show the handle. The horizontal build bar is unchanged.
 

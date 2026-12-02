@@ -65,9 +65,13 @@ describe('build grid height limits', () => {
     })).toBe(0)
   })
 
-  it('[U07427] styles a full-width drag handle that does not scroll with the page', () => {
+  it('[U07427] styles a slim divider grip with a 32px hit area that does not scroll with the page', () => {
     expect(sidebarCss).toMatch(/#buildGridResizeHandle[\s\S]*touch-action:\s*none/)
-    expect(sidebarCss).toMatch(/#sidebar\.expanded-left-sidebar #buildGridResizeHandle[\s\S]*min-height:\s*32px/)
+    expect(sidebarCss).toMatch(/#sidebar\.expanded-left-sidebar #buildGridResizeHandle \{[^}]*min-height:\s*32px/)
+    expect(sidebarCss).toMatch(/#sidebar\.expanded-left-sidebar #buildGridResizeHandle \{[^}]*background:\s*transparent/)
+    expect(sidebarCss).toMatch(/#buildGridResizeHandle::before \{[^}]*height:\s*1px/)
+    expect(sidebarCss).toMatch(/\.build-grid-resize-handle__grip \{[^}]*border-radius:\s*4px/)
+    expect(sidebarCss).toMatch(/\.build-grid-resize-handle__grip \{[^}]*background-size:\s*12px 1px/)
     expect(sidebarCss).toMatch(/--build-grid-max-height/)
     expect(sidebarCss).toMatch(/overscroll-behavior-y:\s*contain/)
   })

@@ -1541,29 +1541,38 @@ body.is-touch .money-tooltip__meta {
 }
 
 #sidebar.expanded-left-sidebar #buildGridResizeHandle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: relative;
+  display: block;
   box-sizing: border-box;
   flex: 0 0 auto;
   width: 100%;
   min-height: 32px;
   height: 32px;
-  margin: 2px 0 0;
+  margin: 0;
   padding: 0;
-  border: 1px solid #8fd6ff;
-  border-radius: 7px;
-  background: #16384a;
+  border: 0;
+  background: transparent;
   color: #e7f6ff;
   cursor: ns-resize;
   touch-action: none;
   user-select: none;
 }
 
-#sidebar.expanded-left-sidebar #buildGridResizeHandle.is-dragging,
-#sidebar.expanded-left-sidebar #buildGridResizeHandle:hover {
-  border-color: #e7f6ff;
-  background: #1e4d66;
+#sidebar.expanded-left-sidebar #buildGridResizeHandle::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: #b7d4e4;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+#sidebar.expanded-left-sidebar #buildGridResizeHandle.is-dragging::before,
+#sidebar.expanded-left-sidebar #buildGridResizeHandle:hover::before {
+  background: #e7f6ff;
 }
 
 #sidebar.expanded-left-sidebar #buildGridResizeHandle:focus-visible {
@@ -1572,12 +1581,31 @@ body.is-touch .money-tooltip__meta {
 }
 
 .build-grid-resize-handle__grip {
-  width: 64px;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 28px;
   height: 14px;
-  background:
-    linear-gradient(#e7f6ff, #e7f6ff) top / 64px 3px no-repeat,
-    linear-gradient(#e7f6ff, #e7f6ff) center / 64px 3px no-repeat,
-    linear-gradient(#e7f6ff, #e7f6ff) bottom / 64px 3px no-repeat;
+  border: 1px solid #d5edf8;
+  border-radius: 4px;
+  background-color: #2c3e48;
+  background-image:
+    linear-gradient(#e7f6ff, #e7f6ff),
+    linear-gradient(#e7f6ff, #e7f6ff),
+    linear-gradient(#e7f6ff, #e7f6ff);
+  background-size: 12px 1px, 12px 1px, 12px 1px;
+  background-position: center 3px, center 6px, center 9px;
+  background-repeat: no-repeat;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+#sidebar.expanded-left-sidebar #buildGridResizeHandle.is-dragging .build-grid-resize-handle__grip,
+#sidebar.expanded-left-sidebar #buildGridResizeHandle:hover .build-grid-resize-handle__grip {
+  border-color: #ffffff;
+  background-color: #3d5564;
 }
 
 #sidebar.expanded-left-sidebar #productionTabContent .tab-content.active::-webkit-scrollbar {
