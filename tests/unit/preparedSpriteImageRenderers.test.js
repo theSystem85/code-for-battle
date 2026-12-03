@@ -395,6 +395,18 @@ it('[U07320] draws four prepared canopies with four suspension lines per canopy'
   expect(Math.min(...canopyYs)).toBeGreaterThan(60 - 40)
 })
 
+it('[U07453] paints every suspension line before the canopies so the fabric covers the strings', () => {
+  publishPreparedSpriteRegistry(createPreparedSet([
+    { id: 'effect:c5:parachute', logicalWidth: 18, logicalHeight: 9, backingWidth: 36, backingHeight: 18 }
+  ]))
+  const order = []
+  const ctx = createCanvasContext()
+  ctx.stroke.mockImplementation(() => order.push('line'))
+  ctx.drawImage.mockImplementation(() => order.push('canopy'))
+  renderC5Airdrop(ctx, { c5Drop: { windX: 0, windY: 0 } }, 60, 60)
+  expect(order).toEqual(['line', 'line', 'line', 'line', 'canopy', 'canopy', 'canopy', 'canopy'])
+})
+
 it('[U07325] draws the prepared airborne silhouette below the Galaxy at the same heading', () => {
   publishPreparedSpriteRegistry(createPreparedSet([
     { id: 'aircraft:c5Galaxy:flight', logicalWidth: 112, logicalHeight: 112, backingWidth: 224, backingHeight: 224 },

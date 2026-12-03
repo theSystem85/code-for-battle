@@ -24,11 +24,9 @@ export function renderC5Airdrop(ctx, unit, x, y) {
     canopyY: y + cornerY * SPREAD_Y - TOP_DOWN_LIFT + windY
   }))
   ctx.save()
-  for (const placement of placements) {
-    drawPreparedSpriteCentered(ctx, canopy, placement.canopyX, placement.canopyY, CANOPY_SCALE)
-  }
   ctx.strokeStyle = '#5c5344'
   ctx.lineWidth = 1
+  // Cargo is already painted. Lines go down next, then every canopy covers them.
   for (const { cornerX, cornerY, canopyX, canopyY } of placements) {
     const anchorX = x + cornerX * TILE_SIZE * 0.28
     const anchorY = y + cornerY * TILE_SIZE * 0.18
@@ -43,6 +41,9 @@ export function renderC5Airdrop(ctx, unit, x, y) {
       ctx.lineTo(anchorX, anchorY)
     }
     ctx.stroke()
+  }
+  for (const placement of placements) {
+    drawPreparedSpriteCentered(ctx, canopy, placement.canopyX, placement.canopyY, CANOPY_SCALE)
   }
   ctx.restore()
 }
