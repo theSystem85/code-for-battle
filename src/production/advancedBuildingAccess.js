@@ -17,8 +17,11 @@ export function getAdvancedBuildingRequirement(type, buildings, owner) {
     if (!hasBuildingBlueprint(type, owner)) return `Research ${getPerk(data.researchPerk).name}`
     if (!hasOperationalBuilding(buildings, 'technologyResearchCenter', owner)) return 'Requires a Technology Research Center'
   }
-  if (data.operationalPrerequisite && !hasOperationalBuilding(buildings, data.operationalPrerequisite, owner)) {
-    return `Requires an operational ${buildingData[data.operationalPrerequisite].displayName}`
+  if (data.operationalPrerequisite) {
+    const alternatives = [data.operationalPrerequisite].flat()
+    if (!alternatives.some(required => hasOperationalBuilding(buildings, required, owner))) {
+      return `Requires an operational ${alternatives.map(required => buildingData[required].displayName).join(' or ')}`
+    }
   }
   return ''
 }

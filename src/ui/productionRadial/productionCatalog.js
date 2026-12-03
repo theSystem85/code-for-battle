@@ -34,6 +34,8 @@ export const PRODUCTION_BUILDING_TYPES = Object.freeze([
   'constructionYard',
   'vehicleFactory',
   'planeFactory',
+  'helipad',
+  'airstrip',
   'shipyard'
 ])
 
@@ -54,6 +56,8 @@ export function radialProductionButtonSize() {
 export function catalogForBuilding(type) {
   if (type === 'constructionYard') return { kind: 'building', types: null }
   if (type === 'vehicleFactory') return { kind: 'unit', types: VEHICLE_FACTORY_UNITS }
+  if (type === 'helipad') return { kind: 'unit', types: ['apache'] }
+  if (type === 'airstrip') return { kind: 'unit', types: ['apache', 'f22Raptor'] }
   if (type === 'planeFactory') return { kind: 'unit', types: AIRCRAFT_TYPES }
   if (type === 'shipyard') return { kind: 'unit', types: SHIPYARD_UNITS }
   return null

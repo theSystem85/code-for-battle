@@ -33,9 +33,10 @@ export function getBuildingRequirements(type) {
 export function getMissingBuildingRequirements(type, ownedTypes) {
   const missing = []
   for (const requirement of getBuildingRequirements(type)) {
-    if (ownedTypes.has(requirement.type)) continue
+    const alternatives = [requirement.type].flat()
+    if (alternatives.some(type => ownedTypes.has(type))) continue
     if (requirement.after && !requirement.after.every(prerequisite => ownedTypes.has(prerequisite))) continue
-    const name = buildingData[requirement.type].displayName
+    const name = alternatives.map(type => buildingData[type].displayName).join(' or ')
     if (!missing.includes(name)) missing.push(name)
   }
   return missing

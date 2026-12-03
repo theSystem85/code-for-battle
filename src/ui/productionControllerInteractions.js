@@ -458,6 +458,7 @@ export function updateMobileDragHover(controller, event, detail) {
       gameState.currentBuildingType = detail.type
       gameState.cursorX = event.clientX - rect.left + gameState.scrollOffset.x
       gameState.cursorY = event.clientY - rect.top + gameState.scrollOffset.y
+      if (detail.type === 'planeFactory') window.gameInstance?.eventHandlers?.handleBuildingPlacementOverlay(event)
     } else if (
       gameState.currentBuildingType === detail.type &&
       gameState.draggedBuildingType === detail.type

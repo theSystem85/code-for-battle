@@ -161,6 +161,8 @@ export function openPolicyEditor(options = {}) {
   backdrop.appendChild(dialog)
   document.body.appendChild(backdrop)
   const cleanupViewport = attachAutomationViewport(backdrop, dialog)
+  // BUG-61a3c475fd1547af8994e680fa15de08
+  const touchEditor = backdrop.classList.contains('automation-phone') || window.matchMedia?.('(pointer: coarse)').matches
 
   const isBuildDraft = () => draft.variant === 'build'
   const isUnitBuildDraft = () => draft.variant === 'unitBuild'
@@ -946,7 +948,7 @@ export function openPolicyEditor(options = {}) {
       body.scrollTop = viewportTop
       if (current && !picking) {
         current.classList.add('is-swipe-current')
-        current.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+        if (!touchEditor) current.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
       }
     })
   }
@@ -1117,8 +1119,8 @@ export function openPolicyEditor(options = {}) {
   render()
   const api = { close, getDraft: () => controller.getSnapshot().policy, controller, switchView }
   active = { api }
-  const firstField = view === 'atv' ? textView.input : dialog.querySelector('input[type="text"]')
-  if (firstField) firstField.focus()
+  const firstField = touchEditor ? swipeLaunch : view === 'atv' ? textView.input : dialog.querySelector('input[type="text"]')
+  firstField?.focus({ preventScroll: true })
   focusedSwipeControl = null
   return api
 }

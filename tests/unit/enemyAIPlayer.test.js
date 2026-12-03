@@ -393,7 +393,10 @@ describe('enemyAIPlayer updateAIPlayer', () => {
     expect(gameState.buildings.some(b => b.type === 'gasStation')).toBe(false)
   })
 
-  it('[U01348] produces Apache helicopters at the Plane Factory when helipad capacity exists', () => {
+  it.each([
+    { site: 'Helipad', hangar: false, duration: 10000 },
+    { site: 'Plane Factory', hangar: true, duration: 10000 / 3 }
+  ])('[U01348] produces an Apache from the $site', ({ hangar, duration }) => {
     const aiPlayerId = 'ai1'
     const aiFactory = {
       id: aiPlayerId,
@@ -424,7 +427,7 @@ describe('enemyAIPlayer updateAIPlayer', () => {
         { type: 'teslaCoil', owner: aiPlayerId, health: 100 },
         { type: 'artilleryTurret', owner: aiPlayerId, health: 100 },
         helipad,
-        planeFactory
+        ...(hangar ? [planeFactory] : [])
       ],
       enemyPowerSupply: 0,
       enemyBuildSpeedModifier: 1,
@@ -444,7 +447,8 @@ describe('enemyAIPlayer updateAIPlayer', () => {
     )
 
     expect(aiFactory.currentlyProducingUnit).toBe('apache')
-    expect(aiFactory.unitSpawnBuilding).toBe(planeFactory)
+    expect(aiFactory.unitSpawnBuilding).toBe(hangar ? planeFactory : helipad)
+    expect(aiFactory.unitBuildDuration).toBe(duration)
     expect(updateAIUnit).toHaveBeenCalled()
     expect(manageAICrewHealing).toHaveBeenCalled()
     expect(manageAITankerTrucks).toHaveBeenCalled()

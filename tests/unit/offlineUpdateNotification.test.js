@@ -59,7 +59,9 @@ describe('available update notification', () => {
       </div></div>`
       window.gameState = { gameStarted: true, gameOver: false }
       const worker = new window.EventTarget()
-      worker.postMessage = vi.fn()
+      worker.postMessage = vi.fn(({ type }, [port] = []) => {
+        if (type === 'GET_APP_VERSION') port({ data: { version: '999.0.0', commit: 'next' } })
+      })
       const registration = new window.EventTarget()
       registration.waiting = worker
       const serviceWorker = new window.EventTarget()
@@ -70,6 +72,10 @@ describe('available update notification', () => {
       const reload = vi.fn()
       const win = {
         document, navigator: { onLine: true, serviceWorker }, sessionStorage,
+        MessageChannel: class {
+          port1 = { close() {} }
+          port2 = event => this.port1.onmessage(event)
+        },
         location: { href: 'http://localhost/', reload },
         addEventListener: events.addEventListener.bind(events),
         removeEventListener: events.removeEventListener.bind(events)
@@ -83,7 +89,7 @@ describe('available update notification', () => {
       registration.dispatchEvent(new Event('updatefound'))
       await controller.refreshProbe()
       expect(document.querySelectorAll('.notification__inline-link')).toHaveLength(1)
-      expect(worker.postMessage).not.toHaveBeenCalled()
+      expect(worker.postMessage).not.toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
       let action
       if (target === 'sidebar') action = document.getElementById('offlineUpdateReload')
       else if (target === 'notification') action = document.querySelector('.notification__inline-link')
@@ -98,7 +104,7 @@ describe('available update notification', () => {
       action.click()
       action.click()
       expect(applyGameUpdate).toHaveBeenCalledOnce()
-      expect(worker.postMessage).not.toHaveBeenCalled()
+      expect(worker.postMessage).not.toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
       expect(reload).not.toHaveBeenCalled()
       completeUpdate()
       await vi.advanceTimersByTimeAsync(0)

@@ -174,7 +174,7 @@ export const buildingData = {
     displayName: 'Plane Factory',
     health: 500,
     armor: 2,
-    operationalPrerequisite: 'airstrip',
+    operationalPrerequisite: ['helipad', 'airstrip'],
     limit: 1,
     smokeSpots: []
   },

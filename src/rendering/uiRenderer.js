@@ -1,3 +1,4 @@
+import { getHangarStreetPreview } from '../planning/hangarStreetPreview.js'
 // rendering/uiRenderer.js
 import { TILE_SIZE, MAX_BUILDING_GAP_TILES } from '../config.js'
 import { buildingData, isTileValid, canPlaceBuilding, isBuildingFootprintInBuildRange, placementTileOverlayFill } from '../buildings.js'
@@ -235,6 +236,22 @@ export class UIRenderer {
           gameState.currentBuildingType !== 'shipyard' ||
           doesShipyardFootprintTouchCoast(tileX, tileY, buildingInfo.width, buildingInfo.height, mapGrid)
         )
+
+        if (gameState.currentBuildingType === 'planeFactory' && meetsFootprintRequirements) {
+          const preview = getHangarStreetPreview(gameState, tileX, tileY)
+          if (preview?.tiles.length) {
+            ctx.lineWidth = 2
+            ctx.strokeStyle = '#ffdb72'
+            const width = ctx.canvas.clientWidth
+            const height = ctx.canvas.clientHeight
+            for (const tile of preview.tiles) {
+              const x = tile.x * TILE_SIZE - scrollOffset.x
+              const y = tile.y * TILE_SIZE - scrollOffset.y
+              if (x + TILE_SIZE < 0 || y + TILE_SIZE < 0 || x >= width || y >= height) continue
+              ctx.strokeRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4)
+            }
+          }
+        }
 
         // Draw placement grid
         for (let y = 0; y < buildingInfo.height; y++) {

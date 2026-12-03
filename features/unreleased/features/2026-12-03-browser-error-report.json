@@ -1,0 +1,6 @@
+{
+  "description": "A local IndexedDB report shows recent browser errors and can be copied from the bottom of the sidebar.",
+  "todoIds": [
+    "FEAT-64a941a2ce224e7b8b02544551ff87ec"
+  ]
+}

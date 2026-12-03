@@ -35,8 +35,8 @@ import {
   writeForcedOffline
 } from './offlineState.js'
 import { formatPersistentStorageStatus, isStandaloneDisplayMode, requestPersistentStorage } from './persistentStorage.js'
+import { activateUpdateWorker, compareUpdateBuilds, readWorkerBuild, RUNNING_BUILD, UPDATE_RELOAD_GUARD } from './startupUpdate.js'
 
-const UPDATE_RELOAD_GUARD = 'cfb-sw-update-reload'
 const PROBE_INTERVAL_MS = 30000
 const FONT_STYLESHEET = 'https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&display=swap'
 
@@ -228,6 +228,7 @@ export function startOfflineMode(options = {}) {
   let dialogPhase = null
   let clearingCache = false
   let updateRegistration = null
+  let eligibleWorker = null
   let applyingUpdate = false
   let announcedWorker = null
   let stopped = false
@@ -354,7 +355,7 @@ export function startOfflineMode(options = {}) {
       tooltipWarning,
       fileCount: formatOfflineFileCount(assetDone, assetTotal, clearCopy.filesWord),
       tooltip: cacheTooltip(copy, clearCopy),
-      updateAvailable: !liveUpdateEnabled && Boolean(updateRegistration?.waiting) && Boolean(win.navigator.serviceWorker?.controller) && !applyingUpdate
+      updateAvailable: !liveUpdateEnabled && Boolean(eligibleWorker && updateRegistration?.waiting === eligibleWorker) && Boolean(win.navigator.serviceWorker?.controller) && !applyingUpdate
     }
     applyOfflineModeDom(elements(), view)
     if (view.updateAvailable && announcedWorker !== updateRegistration.waiting) {
@@ -790,30 +791,31 @@ export function startOfflineMode(options = {}) {
       }
       return
     }
-    if (updateRegistration?.waiting) applyWaitingWorker(updateRegistration, { userAccepted: true })
-    else win.location.reload()
-  }
-
-  function applyWaitingWorker(registration, { userAccepted = false } = {}) {
-    const waiting = registration?.waiting
-    if (!waiting || applyingUpdate) return
-    if (!userAccepted && battleInProgress()) {
-      updateRegistration = registration
-      publish()
-      return
-    }
+    const waiting = updateRegistration?.waiting
+    if (!waiting || eligibleWorker !== waiting || battleInProgress()) return
     applyingUpdate = true
     publish()
     try {
-      win.sessionStorage?.setItem(UPDATE_RELOAD_GUARD, '1')
-    } catch {
-      // The reload still proceeds. The guard only stops a second automatic reload.
-    }
-    const reloadOnce = () => {
+      if (!await activateUpdateWorker(win.navigator.serviceWorker, waiting, 8000)) return
+      try { win.sessionStorage?.setItem(UPDATE_RELOAD_GUARD, '1') } catch { /* Optional storage. */ }
       win.location.reload()
+    } finally {
+      applyingUpdate = false
+      publish()
     }
-    win.navigator.serviceWorker?.addEventListener('controllerchange', reloadOnce, { once: true })
-    waiting.postMessage({ type: 'SKIP_WAITING' })
+  }
+
+  async function inspectWaitingWorker(registration) {
+    const waiting = registration.waiting
+    if (!waiting || !win.navigator.serviceWorker.controller) return
+    const build = await readWorkerBuild(win, waiting, 500).catch(() => null)
+    if (stopped || registration.waiting !== waiting) return
+    eligibleWorker = compareUpdateBuilds(build, RUNNING_BUILD) > 0 ? waiting : null
+    if (!eligibleWorker && build?.commit === RUNNING_BUILD.commit && build.version === RUNNING_BUILD.version) {
+      // The network already loaded this build. Bring its cache up to date in place.
+      await activateUpdateWorker(win.navigator.serviceWorker, waiting, 8000)
+    }
+    publish()
   }
 
   async function registerServiceWorker() {
@@ -859,11 +861,7 @@ export function startOfflineMode(options = {}) {
       }
     }
 
-    if (registration.waiting && win.navigator.serviceWorker.controller && !guard && !battleInProgress()) {
-      applyWaitingWorker(registration)
-    } else if (registration.waiting && win.navigator.serviceWorker.controller) {
-      publish()
-    }
+    void inspectWaitingWorker(registration)
 
     const watch = (worker) => {
       if (!worker) return
@@ -877,7 +875,7 @@ export function startOfflineMode(options = {}) {
         }
         if (worker.state === 'installed' && win.navigator.serviceWorker.controller && registration.waiting) {
           updateRegistration = registration
-          publish()
+          void inspectWaitingWorker(registration)
         }
       })
     }

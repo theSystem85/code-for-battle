@@ -18,6 +18,7 @@ try {
   const versionInfo = {
     commit: commitHash,
     message: commitMessage,
+    builtAt: new Date().toISOString(),
   }
 
   const versionPath = resolve(__dirname, '..', 'src', 'version.json')

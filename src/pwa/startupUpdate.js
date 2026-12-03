@@ -1,3 +1,29 @@
+import { APP_VERSION } from '../version.js'
+import versionInfo from '../version.json' with { type: 'json' }
+import { compareVersions } from '../ui/releaseData.js'
+
+export const RUNNING_BUILD = { version: APP_VERSION, commit: versionInfo.commit, builtAt: versionInfo.builtAt }
+
+// BUG-f729e9219dea4947bf6deac068290212
+export function compareUpdateBuilds(candidate, running) {
+  if (!/^\d+\.\d+\.\d+$/.test(candidate?.version)) return -1
+  const difference = compareVersions(candidate.version, running.version)
+  return difference || (Date.parse(candidate.builtAt) - Date.parse(running.builtAt)) || 0
+}
+
+export async function readWorkerBuild(win, worker, timeoutMs) {
+  const channel = new win.MessageChannel()
+  try {
+    const response = new Promise(resolve => {
+      channel.port1.onmessage = event => resolve(event.data)
+    })
+    worker.postMessage({ type: 'GET_APP_VERSION' }, [channel.port2])
+    return await bounded(response, Math.min(500, timeoutMs))
+  } finally {
+    channel.port1.close()
+  }
+}
+
 // Keep this module independent of the game: no assets or world setup before preflight.
 export const UPDATE_RELOAD_GUARD = 'cfb-sw-update-reload'
 
@@ -27,7 +53,25 @@ function waitForInstall(registration, timeoutMs) {
   })
 }
 
-export async function checkStartupUpdate({ win = window, enabled = import.meta.env.PROD, timeoutMs = 12000, onStatus = () => {} } = {}) {
+export function activateUpdateWorker(serviceWorker, waiting, timeoutMs) {
+  return new Promise(resolve => {
+    const finish = activated => {
+      clearTimeout(timer)
+      serviceWorker.removeEventListener('controllerchange', changed)
+      resolve(activated)
+    }
+    const changed = () => finish(true)
+    const timer = setTimeout(() => finish(false), timeoutMs)
+    serviceWorker.addEventListener('controllerchange', changed)
+    try {
+      waiting.postMessage({ type: 'SKIP_WAITING' })
+    } catch {
+      finish(false)
+    }
+  })
+}
+
+export async function checkStartupUpdate({ win = window, enabled = import.meta.env.PROD, running = RUNNING_BUILD, timeoutMs = 12000, onStatus = () => {} } = {}) {
   const serviceWorker = win.navigator?.serviceWorker
   if (!enabled || !serviceWorker || win.navigator.onLine === false) return false
   try {
@@ -45,22 +89,12 @@ export async function checkStartupUpdate({ win = window, enabled = import.meta.e
     }
     const waiting = registration.waiting
     if (!waiting || !serviceWorker.controller) return false
+    const workerBuild = await readWorkerBuild(win, waiting, timeoutMs)
+    const order = compareUpdateBuilds(workerBuild, running)
+    const sameBuild = workerBuild?.commit && workerBuild.commit === running.commit && workerBuild.version === running.version
+    if ((!sameBuild && order <= 0) || registration.waiting !== waiting) return false
     onStatus('Installing update')
-    // This listener must exist before SKIP_WAITING to avoid missing fast activation.
-    const activated = new Promise(resolve => {
-      const changed = () => {
-        clearTimeout(timer)
-        serviceWorker.removeEventListener('controllerchange', changed)
-        resolve(true)
-      }
-      const timer = setTimeout(() => {
-        serviceWorker.removeEventListener('controllerchange', changed)
-        resolve(false)
-      }, timeoutMs)
-      serviceWorker.addEventListener('controllerchange', changed)
-      waiting.postMessage({ type: 'SKIP_WAITING' })
-    })
-    if (!await activated) return false
+    if (!await activateUpdateWorker(serviceWorker, waiting, timeoutMs) || sameBuild) return false
     try { win.sessionStorage?.setItem(UPDATE_RELOAD_GUARD, '1') } catch { /* Storage is optional. */ }
     win.location.reload()
     return true

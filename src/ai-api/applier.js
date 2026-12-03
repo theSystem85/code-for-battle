@@ -1,4 +1,4 @@
-import { AIRCRAFT_TYPES, isOperationalPlaneFactory } from '../production/aircraftProduction.js'
+import { AIRCRAFT_TYPES, findAircraftProducer, getAircraftProductionSpeed, isAircraftProducer } from '../production/aircraftProduction.js'
 import { TILE_SIZE } from '../config.js'
 import { gameState } from '../gameState.js'
 import { buildingData, canPlaceBuilding, repairBuilding } from '../buildings.js'
@@ -93,7 +93,7 @@ function resolveFactoryForUnit({ unitType, factoryId, buildings, factories, owne
     return explicit || null
   }
   if (AIRCRAFT_TYPES.includes(unitType)) {
-    return buildings.find(building => isOperationalPlaneFactory(building, owner)) || null
+    return findAircraftProducer(buildings, unitType, owner)
   }
   if (navalUnitTypes.includes(unitType)) {
     return allBuildings.find(b => b.type === 'shipyard' && b.owner === owner) || null
@@ -221,7 +221,7 @@ export function applyGameTickOutput(state = gameState, output, options = {}) {
           rejected.push({ actionId: action.actionId, reason: 'UNKNOWN_ENTITY' })
           return
         }
-        if (AIRCRAFT_TYPES.includes(unitType) && !isOperationalPlaneFactory(factory, owner)) {
+        if (AIRCRAFT_TYPES.includes(unitType) && !isAircraftProducer(factory, unitType, owner)) {
           rejected.push({ actionId: action.actionId, reason: 'WRONG_FACTORY' })
           return
         }
@@ -507,7 +507,7 @@ export function processLlmBuildQueue(state, owner, aiFactory, factories, mapGrid
       )
       if (
         requestedPositionIsSafe &&
-        canPlaceBuilding(item.buildingType, item.tilePosition.x, item.tilePosition.y, mapGrid, units, buildings, factories, owner, { aiPlaneFactory: true })
+        canPlaceBuilding(item.buildingType, item.tilePosition.x, item.tilePosition.y, mapGrid, units, buildings, factories, owner)
       ) {
         position = item.tilePosition
       }
@@ -583,7 +583,7 @@ export function processLlmUnitQueue(state, owner, aiFactory, factories, units, b
       factories,
       owner
     })
-    if (!spawnFactory) {
+    if (!spawnFactory || (AIRCRAFT_TYPES.includes(item.unitType) && !isAircraftProducer(spawnFactory, item.unitType, owner))) {
       item.status = 'failed'
       item.failReason = 'no_spawn_factory'
       aiFactory.budget += item.cost
@@ -595,7 +595,7 @@ export function processLlmUnitQueue(state, owner, aiFactory, factories, units, b
     item.status = 'building'
     aiFactory.currentlyProducingUnit = item.unitType
     aiFactory.unitBuildStartTime = now
-    aiFactory.unitBuildDuration = 10000 // Same base duration as local AI
+    aiFactory.unitBuildDuration = 10000 / getAircraftProductionSpeed(spawnFactory)
     // Slow production if enemy power is negative
     if (state.enemyPowerSupply < 0) {
       aiFactory.unitBuildDuration = aiFactory.unitBuildDuration / Math.max(state.enemyBuildSpeedModifier || 1, 0.01)

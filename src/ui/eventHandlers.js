@@ -1,3 +1,6 @@
+import { getHangarStreetPreview, setHangarStreetPreview } from '../planning/hangarStreetPreview.js'
+import { planHangarStreet } from '../planning/hangarStreet.js'
+import { offerHangarStreet } from './hangarStreetPrompt.js'
 import { isHost } from '../network/gameCommandSync.js'
 import { completeProductionItem } from '../policies/completionReceipts.js'
 // eventHandlers.js
@@ -761,6 +764,7 @@ export class EventHandlers {
             // Sync tech tree to unlock new units based on new buildings
             this.productionController.syncTechTreeWithBuildings()
           }
+          offerHangarStreet(newBuilding, gameState, this.units, this.factories, productionQueue)
         } else {
           // Play error sound for invalid placement
           playSound('constructionObstructed', 1.0, 0, true)
@@ -785,6 +789,13 @@ export class EventHandlers {
       // Update cursor position for the overlay renderer
       gameState.cursorX = mouseX
       gameState.cursorY = mouseY
+      if (gameState.currentBuildingType === 'planeFactory') {
+        const x = Math.floor(mouseX / TILE_SIZE)
+        const y = Math.floor(mouseY / TILE_SIZE)
+        if (!getHangarStreetPreview(gameState, x, y)) {
+          setHangarStreetPreview(gameState, x, y, planHangarStreet(gameState, { x, y }))
+        }
+      }
 
       // Force a redraw to show the overlay - this will be handled by the game loop
       // No need to manually trigger rendering here as the game loop handles it

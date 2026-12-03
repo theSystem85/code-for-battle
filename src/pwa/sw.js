@@ -1,5 +1,6 @@
 import { matchStagedUpdate } from './stagedUpdateRequest.js'
 /* global self */
+import versionInfo from '../version.json' with { type: 'json' }
 import { APP_VERSION } from '../version.js'
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precache, getCacheKeyForURL, matchPrecache } from 'workbox-precaching'
 import { Route, Router } from 'workbox-routing'
@@ -128,7 +129,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'GET_APP_VERSION') {
-    event.ports?.[0]?.postMessage({ version: APP_VERSION })
+    event.ports?.[0]?.postMessage({ version: APP_VERSION, commit: versionInfo.commit, builtAt: versionInfo.builtAt })
   }
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting()

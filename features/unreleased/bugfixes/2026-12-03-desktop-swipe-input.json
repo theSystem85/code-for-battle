@@ -1,0 +1,6 @@
+{
+  "description": "Mouse hover highlights the option under the pointer and list arrows stay inside Swipe to Code.",
+  "todoIds": [
+    "BUG-832946a26a444e8fb263b178872e98a5"
+  ]
+}

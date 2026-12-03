@@ -18,7 +18,7 @@ import { logPerformance } from '../performanceUtils.js'
 import { RECOVERY_TANK_RATIO, UNIT_COSTS } from '../config.js'
 import { isPartyUsingLlmStrategic } from './llmStrategicAccess.js'
 import { processLlmBuildQueue, processLlmUnitQueue, markLlmBuildComplete, markLlmUnitComplete } from '../ai-api/applier.js'
-import { AIRCRAFT_TYPES, findGalaxySpawnTile, isOperationalPlaneFactory } from '../production/aircraftProduction.js'
+import { AIRCRAFT_TYPES, findAircraftProducer, getAircraftSpawnBlock, getAircraftProductionSpeed, isAircraftProducer, isOperationalPlaneFactory } from '../production/aircraftProduction.js'
 import { buildAircraftStreet } from './aircraftStreets.js'
 import { handleStuckHarvester } from '../game/harvesterLogic.js'
 import { createReplayEntityReference, createReplayUnitReference, recordReplayCommand } from '../replaySystem.js'
@@ -607,7 +607,7 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
     ) {
       buildingType = 'helipad'
       cost = buildingData.helipad.cost
-    } else if (!planeFactory && (helipads.length > 0 || airstrips.length > 0) && aiFactory.budget >= buildingData.planeFactory.cost) {
+    } else if (!planeFactory && ((helipads.length > 0 && completedAiApaches.length > 0) || airstrips.length > 0) && aiFactory.budget >= buildingData.planeFactory.cost) {
       buildingType = 'planeFactory'
       cost = buildingData.planeFactory.cost
     } else if (
@@ -830,7 +830,7 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
       )
       if (
         placementRemainsSafe &&
-        canPlaceBuilding(buildingType, position.x, position.y, gameState.mapGrid || mapGrid, units, gameState.buildings, factories, aiPlayerId, { aiPlaneFactory: true })
+        canPlaceBuilding(buildingType, position.x, position.y, gameState.mapGrid || mapGrid, units, gameState.buildings, factories, aiPlayerId)
       ) {
         const newBuilding = createBuilding(buildingType, position.x, position.y)
         newBuilding.owner = aiPlayerId
@@ -892,8 +892,12 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
   if (aiFactory && aiFactory.currentlyProducingUnit && now - aiFactory.unitBuildStartTime > aiFactory.unitBuildDuration) {
     const unitType = aiFactory.currentlyProducingUnit
     const aircraft = AIRCRAFT_TYPES.includes(unitType)
-    const spawnFactory = aircraft ? planeFactory : aiFactory.unitSpawnBuilding || aiFactory
-    if (spawnFactory && unitType === 'c5Galaxy' && !findGalaxySpawnTile(spawnFactory, mapGrid, occupancyMap)) return
+    const assignedProducer = aiFactory.unitSpawnBuilding
+    const spawnFactory = aircraft
+      ? isAircraftProducer(assignedProducer, unitType, aiPlayerId) && aiBuildings.includes(assignedProducer)
+        ? assignedProducer : findAircraftProducer(aiBuildings, unitType, aiPlayerId, assignedProducer?.id)
+      : assignedProducer || aiFactory
+    if (aircraft && spawnFactory && getAircraftSpawnBlock(spawnFactory, unitType, mapGrid, occupancyMap)) return
 
     // If the spawn factory was destroyed before production completed, cancel the spawn
     if (!(!spawnFactory || spawnFactory.health <= 0 || !gameState.buildings.includes(spawnFactory))) {
@@ -996,7 +1000,7 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
       const f22CountInProduction = aiFactory.currentlyProducingUnit === 'f22Raptor' ? 1 : 0
       const f35CountInProduction = aiFactory.currentlyProducingUnit === 'f35' ? 1 : 0
       const apacheCapacity = helipadsForProduction.length
-      const needApache = planeFactory && apacheCapacity > 0 && (aiApaches.length + apacheCountInProduction) < apacheCapacity
+      const needApache = apacheCapacity > 0 && (aiApaches.length + apacheCountInProduction) < apacheCapacity
       const destroyerCapacity = shipyardsForProduction.length * 2
       const needDestroyer = aiApaches.length > 0 && destroyerCapacity > 0 &&
         (aiDestroyers.length + destroyerCountInProduction) < destroyerCapacity
@@ -1006,7 +1010,7 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
       const multiF22BudgetThreshold = 10000
       const f22PerAirstripTarget = aiFactory.budget > multiF22BudgetThreshold ? 2 : 1
       const f22Capacity = airstripsForProduction.length * f22PerAirstripTarget
-      const needF22 = planeFactory && f22Capacity > 0 && (aiF22s.length + f22CountInProduction) < f22Capacity
+      const needF22 = f22Capacity > 0 && (aiF22s.length + f22CountInProduction) < f22Capacity
       const totalF22Planned = aiF22s.length + f22CountInProduction
       const needF35 = planeFactory && totalF22Planned > 0 && (aiF35s.length + f35CountInProduction) < totalF22Planned
 
@@ -1017,6 +1021,8 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
       } else if (finishingOpeningDefense && !aiBuildings.some(b => b.type === 'concreteWall' || b.type === 'hospital')) {
         // Let the construction planner start the perimeter before resuming other production.
         unitType = 'none'
+      } else if (needApache && aiFactory.budget >= getUnitCost('apache')) {
+        unitType = 'apache'
       } else if (needsHarvesterHunter) {
         unitType = 'tank_v1'
         forceHarvesterHunter = true
@@ -1029,8 +1035,6 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
       } else if (hasHospital && aiAmbulances.length === 0) {
         // Always ensure at least one ambulance exists if hospital is available
         unitType = 'ambulance'
-      } else if (needApache && aiFactory.budget >= getUnitCost('apache')) {
-        unitType = 'apache'
       } else if (needDestroyer && aiFactory.budget >= getUnitCost('destroyer')) {
         unitType = 'destroyer'
       } else if (needSupplyShip && aiFactory.budget >= getUnitCost('supplyShip')) {
@@ -1098,7 +1102,7 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
             return
           }
         } else if (AIRCRAFT_TYPES.includes(unitType)) {
-          spawnFactory = planeFactory
+          spawnFactory = findAircraftProducer(aiBuildings, unitType, aiPlayerId)
         } else if (unitType === 'destroyer' || unitType === 'supplyShip') {
           if (shipyardsForProduction.length > 0) {
             const shipyardIndexKey = `next${aiPlayerId}ShipyardIndex`
@@ -1118,7 +1122,7 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
         aiFactory.currentlyProducingUnit = unitType
         aiFactory.unitBuildStartTime = now
         // Base unit production time
-        aiFactory.unitBuildDuration = 10000
+        aiFactory.unitBuildDuration = 10000 / getAircraftProductionSpeed(spawnFactory)
         // Slow production if enemy power is negative
         if (gameState.enemyPowerSupply < 0) {
           aiFactory.unitBuildDuration = aiFactory.unitBuildDuration / Math.max(gameState.enemyBuildSpeedModifier, 0.01)

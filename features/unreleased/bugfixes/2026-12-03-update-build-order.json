@@ -1,0 +1,6 @@
+{
+  "description": "The service worker and live updater compare build identity before offering an update or reloading.",
+  "todoIds": [
+    "BUG-f729e9219dea4947bf6deac068290212"
+  ]
+}

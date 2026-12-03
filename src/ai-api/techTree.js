@@ -1,4 +1,4 @@
-import { AIRCRAFT_TYPES, hasPlaneFactory } from '../production/aircraftProduction.js'
+import { AIRCRAFT_TYPES, findAircraftProducer } from '../production/aircraftProduction.js'
 import { advancedBuildingTypes, getAdvancedBuildingRequirement } from '../production/advancedBuildingAccess.js'
 import { UNIT_COSTS } from '../config.js'
 import { hasResearchCenterPrerequisites } from '../production/researchCenterRequirements.js'
@@ -41,7 +41,10 @@ const FULL_UNIT_TECH_TREE = [
   { type: 'recoveryTank', req: 'vehicleFactory+vehicleWorkshop', spawn: 'vehicleFactory' },
   { type: 'mineSweeper', req: 'vehicleFactory+vehicleWorkshop', spawn: 'vehicleFactory' },
   { type: 'mineLayer', req: 'vehicleFactory+vehicleWorkshop+ammunitionFactory', spawn: 'vehicleFactory' },
-  ...AIRCRAFT_TYPES.map(type => ({ type, req: 'planeFactory', spawn: 'planeFactory' })),
+  { type: 'apache', req: 'planeFactory|helipad|airstrip', spawn: 'planeFactory|helipad|airstrip' },
+  { type: 'f22Raptor', req: 'planeFactory|airstrip', spawn: 'planeFactory|airstrip' },
+  { type: 'f35', req: 'planeFactory', spawn: 'planeFactory' },
+  { type: 'c5Galaxy', req: 'planeFactory', spawn: 'planeFactory' },
   { type: 'destroyer', req: 'shipyard', spawn: 'shipyard' },
   { type: 'hovercraft', req: 'shipyard', spawn: 'shipyard' },
   { type: 'vehicleFerry', req: 'shipyard', spawn: 'shipyard' },
@@ -148,7 +151,9 @@ export function computeAvailableUnitTypes(buildings, factories, owner) {
     available.add('mineSweeper')
   }
   if (hasFactory && hasWorkshop && hasAmmunitionFactory) available.add('mineLayer')
-  if (hasPlaneFactory(owned, owner)) AIRCRAFT_TYPES.forEach(type => available.add(type))
+  for (const type of AIRCRAFT_TYPES) {
+    if (findAircraftProducer(owned, type, owner)) available.add(type)
+  }
   if (hasShipyard) {
     ;['destroyer', 'hovercraft', 'vehicleFerry', 'aircraftCarrier', 'navalMineLayer', 'battleship', 'submarine']
       .forEach(type => available.add(type))

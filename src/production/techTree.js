@@ -1,4 +1,4 @@
-import { AIRCRAFT_TYPES } from './aircraftProduction.js'
+import { AIRCRAFT_TYPES, HANGAR_PREREQUISITES } from './aircraftProduction.js'
 import { advancedBuildingTypes, hasBuildingBlueprint } from './advancedBuildingAccess.js'
 
 // A requirement is a building type, or a group of alternative building types.
@@ -14,7 +14,9 @@ export const productionUnlockRules = [
   { requires: ['hospital'], units: ['ambulance'] },
   { requires: ['vehicleFactory', 'vehicleWorkshop'], units: ['recoveryTank', 'mineSweeper'] },
   { requires: ['vehicleFactory', 'vehicleWorkshop', 'ammunitionFactory'], units: ['mineLayer'] },
-  { requires: ['airstrip'], buildings: ['planeFactory'], operational: true },
+  { requires: [HANGAR_PREREQUISITES], buildings: ['planeFactory'], operational: true },
+  { requires: ['helipad'], units: ['apache'], operational: true },
+  { requires: ['airstrip'], units: ['apache', 'f22Raptor'], operational: true },
   { requires: ['planeFactory'], units: AIRCRAFT_TYPES, operational: true },
   { requires: ['vehicleFactory'], count: 2, units: ['tank-v3'] },
   { requires: ['shipyard'], units: ['destroyer', 'hovercraft', 'vehicleFerry', 'aircraftCarrier', 'navalMineLayer', 'battleship', 'submarine'] },

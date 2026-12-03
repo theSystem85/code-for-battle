@@ -1,4 +1,3 @@
-import { TILE_SIZE } from '../config.js'
 import { getCachedPath } from '../game/pathfinding.js'
 import { getSimulationTime } from '../game/time.js'
 import { findClosestOre } from '../logic.js'
@@ -22,8 +21,9 @@ export function spawnEnemyUnit(spawnBuilding, unitType, units, mapGrid, gameStat
 
   unit.owner = aiPlayerId
   unit.spawnTime = getSimulationTime(gameState)
-  unit.spawnedInFactory = !unit.aircraftDelivery
-  unit.holdInFactory = !unit.aircraftDelivery
+  const parkedAircraft = unit.isAirUnit && unit.flightState === 'grounded'
+  unit.spawnedInFactory = !unit.aircraftDelivery && !parkedAircraft
+  unit.holdInFactory = unit.spawnedInFactory
   unit.factoryBuildEndTime = productionStartTime + 5000
   unit.lastPathCalcTime = 0
   unit.lastPositionCheckTime = 0
@@ -75,8 +75,6 @@ export function spawnEnemyUnit(spawnBuilding, unitType, units, mapGrid, gameStat
   if (!unit.aircraftDelivery && (unitType === 'apache' || unitType === 'f22Raptor') && unit.flightState === 'grounded') {
     unit.path = []
     unit.moveTarget = null
-    unit.x = Math.floor(unit.x / TILE_SIZE) * TILE_SIZE
-    unit.y = Math.floor(unit.y / TILE_SIZE) * TILE_SIZE
   }
 
   if (window.cheatSystem && window.cheatSystem.isGodModeActive()) {

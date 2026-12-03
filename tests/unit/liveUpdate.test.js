@@ -160,6 +160,21 @@ describe('dev live update', () => {
     expect(earlyUi.showBreaking).toHaveBeenCalledTimes(1)
   })
 
+  it('[U07445] ignores stale manifest responses before and after establishing the baseline', async() => {
+    const running = { ...base, builtAt: '2026-12-03T05:30:00Z' }
+    const older = { ...running, commit: 'older', version: '0.62.1' }
+    const earlier = { ...running, commit: 'earlier', builtAt: '2026-12-03T05:00:00Z' }
+    const ui = fakeUi()
+    const reload = vi.fn()
+    const updater = createLiveUpdater({ running, ui, reload, fetchImpl: fakeFetch([older, running, earlier]) })
+    expect(await updater.check()).toBe('none')
+    expect(await updater.check()).toBe('baseline')
+    expect(await updater.check()).toBe('none')
+    expect(await updater.applyBreakingUpdate(earlier)).toBe('none')
+    expect(ui.showBreaking).not.toHaveBeenCalled()
+    expect(reload).not.toHaveBeenCalled()
+  })
+
   it('[U05216] only treats network matches with other humans as multiplayer, never a local game against AI', () => {
     expect(isMultiplayerActive({ multiplayerSession: { isRemote: false, status: 'idle' }, humanPlayer: 'player1', partyStates: [{ partyId: 'player1', aiActive: false, lastConnectedAt: null }] })).toBe(false)
     expect(isMultiplayerActive({ multiplayerSession: { isRemote: false, status: 'disconnected' }, partyStates: [] })).toBe(false)

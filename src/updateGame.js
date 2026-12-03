@@ -4,7 +4,7 @@ import { canCommandPolicy } from './policies/policyStore.js'
 import { beginCommandCenterTick, endCommandCenterTick, isCommandPerkActive } from './perks/perkState.js'
 import { updatePatrols } from './game/patrolRoutes.js'
 import { COMMAND_TYPES as C5_COMMAND_TYPES } from './network/commandTypes.js'
-import { AIRCRAFT_TYPES, findGalaxySpawnTile, isOperationalPlaneFactory } from './production/aircraftProduction.js'
+import { AIRCRAFT_TYPES, getAircraftSpawnBlock, isAircraftProducer } from './production/aircraftProduction.js'
 import { updateAircraftDeliveries } from './game/aircraftDelivery.js'
 import { updateFireSystem } from './game/fireSystem.js'
 import { findCityBuildingById } from './game/cityBuildings.js'
@@ -252,7 +252,7 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
         } else if (cmd.commandType === COMMAND_TYPES.BUILDING_PLACE && cmd.payload) {
           const { buildingType, x, y, automationCompletion } = cmd.payload
           const owner = cmd.sourcePartyId
-          if ((buildingType === 'technologyResearchCenter' || buildingData[buildingType]?.researchPerk) && !canPlaceBuilding(buildingType, x, y, mapGrid, mainUnits, gameState.buildings, factories, owner)) {
+          if ((buildingType === 'technologyResearchCenter' || buildingType === 'planeFactory' || buildingData[buildingType]?.researchPerk) && !canPlaceBuilding(buildingType, x, y, mapGrid, mainUnits, gameState.buildings, factories, owner)) {
             if (automationCompletion) broadcastGameCommand(COMMAND_TYPES.AUTOMATION_COMPLETION_ACK, { ...automationCompletion, ownerId: owner, status: 'failed', reason: 'the authoritative placement was rejected' })
             return
           }
@@ -473,11 +473,10 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
           const unitCost = Number(unitCosts?.[unitType]) || 0
 
           const aircraft = AIRCRAFT_TYPES.includes(unitType)
-          const planeFactory = aircraft && gameState.buildings.find(building =>
-            building.id === factoryId && isOperationalPlaneFactory(building, partyId))
-          if (aircraft && (!planeFactory || (unitType === 'c5Galaxy' &&
-            !findGalaxySpawnTile(planeFactory, mapGrid, occupancyMap)))) {
-            completionAck('failed', 'an operational Plane Factory with a clear exit is required')
+          const aircraftProducer = aircraft && gameState.buildings.find(building =>
+            building.id === factoryId && isAircraftProducer(building, unitType, partyId))
+          if (aircraft && (!aircraftProducer || getAircraftSpawnBlock(aircraftProducer, unitType, mapGrid, occupancyMap))) {
+            completionAck('failed', 'an operational aircraft production building with room to spawn is required')
             return
           }
           if (!chargePartyProductionCost(partyId, unitCost)) {
@@ -487,7 +486,7 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
           }
 
           // Find the factory for spawning
-          let spawnFactory = planeFactory || null
+          let spawnFactory = aircraftProducer || null
           if (!spawnFactory && factoryId) {
             spawnFactory = gameState.buildings.find(b => b.id === factoryId && b.owner === partyId)
           }

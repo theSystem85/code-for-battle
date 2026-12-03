@@ -93,12 +93,12 @@ describe('advanced research buildings', () => {
     expect(manifest.entries.some(entry => entry.id === 'building:spaceshipFactory:base')).toBe(true)
   })
 
-  it('[U07339] unlocks all aircraft through the Plane Factory without changing production speed', () => {
+  it('[U07339] unlocks Apache and F-22 on an Airstrip and the complete aircraft roster with a Plane Factory', () => {
     const buildings = []
     expect(getAdvancedBuildingRequirement('planeFactory', buildings, owner)).toMatch(/Airstrip/)
     buildings.push(building('airstrip'))
     expect(getAdvancedBuildingRequirement('planeFactory', buildings, owner)).toBe('')
-    expect(AIRCRAFT_TYPES.some(type => computeAvailableUnitTypes(buildings, [], owner).has(type))).toBe(false)
+    expect(AIRCRAFT_TYPES.filter(type => computeAvailableUnitTypes(buildings, [], owner).has(type))).toEqual(['apache', 'f22Raptor'])
     buildings.push(building('planeFactory'))
     const available = computeAvailableUnitTypes(buildings, [], owner)
     for (const type of AIRCRAFT_TYPES) {

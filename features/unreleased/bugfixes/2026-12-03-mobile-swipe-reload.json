@@ -1,0 +1,6 @@
+{
+  "description": "Swipe to Code focuses its launch button and avoids full-editor backdrop filtering on touch devices.",
+  "todoIds": [
+    "BUG-61a3c475fd1547af8994e680fa15de08"
+  ]
+}

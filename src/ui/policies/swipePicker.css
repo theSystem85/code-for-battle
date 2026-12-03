@@ -1,4 +1,5 @@
-/* IMP-38742fb963cc4ad7b48ecf8f51274e98 keeps the filter within the editor. */
+/* Keep desktop blur. On touch layouts use a scrim instead of sampling a
+   full-editor backdrop surface over the game canvases. */
 .policy-editor::after {
   position: absolute;
   inset: 0;
@@ -11,6 +12,32 @@
 
 .policy-editor:has(> .swipe-picker)::after {
   backdrop-filter: blur(5px);
+}
+
+.automation-phone .policy-editor::after,
+.automation-phone .policy-editor:has(> .swipe-picker)::after {
+  backdrop-filter: none;
+}
+
+.automation-phone .policy-editor::after {
+  background: #101923bb;
+  opacity: 0;
+  transition: opacity 1s ease-in-out;
+}
+
+.automation-phone .policy-editor:has(> .swipe-picker)::after {
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .policy-editor::after,
+  .policy-editor:has(> .swipe-picker)::after { backdrop-filter: none; }
+  .policy-editor::after {
+    background: #101923bb;
+    opacity: 0;
+    transition: opacity 1s ease-in-out;
+  }
+  .policy-editor:has(> .swipe-picker)::after { opacity: 1; }
 }
 
 .swipe-picker {

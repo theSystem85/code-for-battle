@@ -1,4 +1,4 @@
-import { AIRCRAFT_TYPES, hasPlaneFactory } from '../production/aircraftProduction.js'
+import { AIRCRAFT_TYPES, aircraftProductionRequirement, findAircraftProducer } from '../production/aircraftProduction.js'
 import { getAdvancedBuildingRequirement, hasBuildingBlueprint } from '../production/advancedBuildingAccess.js'
 import { hasResearchCenterPrerequisites } from '../production/researchCenterRequirements.js'
 import { gameState } from '../gameState.js'
@@ -36,7 +36,6 @@ export function updateVehicleButtonStates(controller) {
     b => b.type === 'radarStation' && b.owner === gameState.humanPlayer && b.health > 0
   )
   const unitButtons = document.querySelectorAll('.production-button[data-unit-type]')
-  const hasAircraftProduction = hasPlaneFactory(gameState.buildings, gameState.humanPlayer)
   const hasShipyard = gameState.buildings.some(
     b => b.type === 'shipyard' && b.owner === gameState.humanPlayer && b.health > 0
   )
@@ -92,8 +91,9 @@ export function updateVehicleButtonStates(controller) {
         button.dataset.requirement = 'Requires Vehicle Factory & Hospital'
       }
     } else if (AIRCRAFT_TYPES.includes(unitType)) {
+      const hasAircraftProduction = Boolean(findAircraftProducer(gameState.buildings, unitType, gameState.humanPlayer))
       button.classList.toggle('disabled', !hasAircraftProduction)
-      button.dataset.requirement = hasAircraftProduction ? '' : 'Requires Plane Factory'
+      button.dataset.requirement = hasAircraftProduction ? '' : aircraftProductionRequirement(unitType)
     } else if (controller.navalUnitTypes.includes(unitType) && unitType !== 'supplyShip') {
       if (hasShipyard) {
         button.classList.remove('disabled')

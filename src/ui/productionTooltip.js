@@ -48,7 +48,7 @@ const buildingDescriptions = {
   aiCenter: 'Awards one extra star per combat veterancy level-up event.',
   rocketLaunchBase: 'Provides reconnaissance within 14 tiles.',
   spaceshipFactory: 'Accelerates building construction by 20%.',
-  planeFactory: 'Builds the Apache, F-22, F-35 and C-5 Galaxy.',
+  planeFactory: 'Builds aircraft at triple speed. Hangar-built F-22s and C-5 Galaxies need a street to the Airstrip.',
   commandCenter: 'Unlocks command perks and advanced battlefield automation.',
   hospital: 'Restores crew for damaged vehicles and supports medics.',
   helipad: 'Hosts and resupplies Apache helicopters with fuel and ammo.',

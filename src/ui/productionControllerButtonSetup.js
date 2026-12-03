@@ -1,4 +1,4 @@
-import { AIRCRAFT_TYPES, hasPlaneFactory } from '../production/aircraftProduction.js'
+import { AIRCRAFT_TYPES, aircraftProductionRequirement, findAircraftProducer } from '../production/aircraftProduction.js'
 import { advancedBuildingTypes, hasBuildingBlueprint } from '../production/advancedBuildingAccess.js'
 import { subscribePerks } from '../perks/perkState.js'
 import { setupProductionHoverCard } from './productionHoverCard.js'
@@ -237,8 +237,8 @@ export function setupUnitButtons(controller) {
           requirementText = 'Requires Vehicle Factory & Radar Station'
         }
       } else if (AIRCRAFT_TYPES.includes(unitType)) {
-        requirementsMet = hasPlaneFactory(gameState.buildings, gameState.humanPlayer)
-        requirementText = 'Requires Plane Factory'
+        requirementsMet = Boolean(findAircraftProducer(gameState.buildings, unitType, gameState.humanPlayer))
+        requirementText = aircraftProductionRequirement(unitType)
       } else if (['destroyer', 'hovercraft', 'vehicleFerry', 'aircraftCarrier', 'navalMineLayer', 'battleship', 'submarine'].includes(unitType)) {
         const hasShipyard = gameState.buildings.some(b => b.type === 'shipyard' && b.owner === gameState.humanPlayer)
         if (!hasShipyard) {

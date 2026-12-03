@@ -25,14 +25,22 @@ export const factoryExitVisibility = unit => {
 export const canInteractWithUnit = unit => Boolean(unit && !unit.factoryExit)
 export const factoryExitEase = progress => progress * progress * (3 - 2 * progress)
 
+export function hangarExitPosition(factory, width = Infinity, height = Infinity) {
+  let x = Math.max(0, factory.x - 1)
+  const y = Math.min(factory.y + 3, height - 1)
+  if (x === factory.x && y < factory.y + 3) x = factory.x + 3 < width ? factory.x + 3 : factory.x - 1
+  return { x, y }
+}
+
 export function beginFactoryExit(unit, factory, rallyPoint = null) {
   const planeFactory = factory.type === 'planeFactory'
   const startX = (factory.x + (planeFactory ? 0.91 : 1.3)) * TILE_SIZE
   const startY = (factory.y + (planeFactory ? 0.76 : 0.7)) * TILE_SIZE
+  const hangarExit = planeFactory ? hangarExitPosition(factory) : null
   unit.factoryExit = {
     factoryId: getBuildingIdentifier(factory), factoryX: factory.x, factoryY: factory.y,
-    startX, startY, endX: (planeFactory && factory.x > 0 ? factory.x - 1 : factory.x) * TILE_SIZE,
-    endY: (factory.y + (planeFactory ? 3.2 : FACTORY_EXIT_END_Y_OFFSET)) * TILE_SIZE,
+    startX, startY, endX: (hangarExit?.x ?? factory.x) * TILE_SIZE,
+    endY: (hangarExit ? hangarExit.y + 0.2 : factory.y + FACTORY_EXIT_END_Y_OFFSET) * TILE_SIZE,
     elapsed: 0, duration: FACTORY_EXIT_DURATION, phase: 'waiting', waited: 0,
     rallyPoint: rallyPoint ? { x: rallyPoint.x, y: rallyPoint.y } : null
   }

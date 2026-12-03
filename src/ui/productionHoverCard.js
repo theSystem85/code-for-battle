@@ -1,3 +1,4 @@
+import { AIRCRAFT_TYPES, findAircraftProducer, getAircraftProductionSpeed } from '../production/aircraftProduction.js'
 import { getAssemblySpeedMultiplier } from '../production/assemblyBonuses.js'
 import { UNIT_COSTS } from '../config.js'
 import { buildingData } from '../data/buildingData.js'
@@ -15,7 +16,7 @@ export function buildProductionUnlockIndex(buttons = document.querySelectorAll('
   }
   const index = new Map([...buildingTypes].map(type => [type, { units: new Set(), buildings: new Set() }]))
   const prerequisites = new Map(Object.keys(buildingData).map(type => [type,
-    new Set(getBuildingRequirements(type).map(requirement => requirement.type))
+    new Set(getBuildingRequirements(type).flatMap(requirement => requirement.type))
   ]))
   for (const rule of productionUnlockRules) {
     for (const type of rule.requires.flat()) {
@@ -75,6 +76,8 @@ export function getCardBuildTime(kind, type, state, queue) {
     multiplier = queue.getConstructionYardMultiplier()
   } else if (vehicleFactorySpeedUnitTypes.includes(type)) {
     multiplier = queue.getVehicleFactoryMultiplier()
+  } else if (AIRCRAFT_TYPES.includes(type)) {
+    multiplier = getAircraftProductionSpeed(findAircraftProducer(state.buildings || [], type, state.humanPlayer))
   }
   // A missing producer shows the baseline estimate, rather than infinity.
   const assemblySpeed = isBuilding ? 1 : getAssemblySpeedMultiplier(type, state.buildings, state.humanPlayer)

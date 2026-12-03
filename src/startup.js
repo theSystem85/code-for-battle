@@ -1,3 +1,4 @@
+import { installSessionErrorReport } from './pwa/sessionErrors.js'
 import { showUpdateRecovery } from './pwa/updateRecovery.js'
 import { checkStartupUpdate } from './pwa/startupUpdate.js'
 import { showLoadingScreen, updateLoadingScreen, waitForLoadingPaint } from './ui/loadingScreen.js'
@@ -31,6 +32,7 @@ async function start() {
     await import('./benchmark/graphicsTunerSandbox.js')
     return
   }
+  installSessionErrorReport()
   showLoadingScreen({ phase: 'update-check', detail: 'Checking for updates', progress: null })
   await waitForLoadingPaint()
   await rememberInstalledVersion().catch(() => {})

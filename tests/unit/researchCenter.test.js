@@ -65,7 +65,7 @@ describe('Technology Research Center', () => {
     expect(canPurchasePerk(owner, 'tc.autonomy').reason).toBe('noResearchCenter')
   })
 
-  it('[U07312] shows the Plane Factory with an Airstrip, without changing research blueprint artwork', () => {
+  it('[U07312] unlocks the Plane Factory with either aviation facility and preserves research blueprint artwork', () => {
     document.body.innerHTML = '<button class="production-button unlocked" data-building-type="planeFactory"></button>'
     gameState.buildings = ['constructionYard', 'powerPlant', 'oreRefinery', 'vehicleFactory']
       .map(type => ({ type, owner, health: 400 }))
@@ -75,6 +75,11 @@ describe('Technology Research Center', () => {
     refresh()
     expect(card.style.display).toBe('none')
     expect(card.dataset.requirement).toMatch(/Airstrip/)
+    gameState.buildings.push({ type: 'helipad', owner, health: 400 })
+    refresh()
+    expect(card.style.display).toBe('')
+    expect(card.classList.contains('disabled')).toBe(false)
+    gameState.buildings.pop()
     gameState.buildings.push({ type: 'airstrip', owner, health: 400 })
     refresh()
     expect(card.style.display).toBe('')

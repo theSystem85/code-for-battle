@@ -1,3 +1,4 @@
+import { offerHangarStreet } from './ui/hangarStreetPrompt.js'
 import { getAssemblySpeedMultiplier, getConstructionAssemblySpeedMultiplier } from './production/assemblyBonuses.js'
 import { getAdvancedBuildingRequirement } from './production/advancedBuildingAccess.js'
 import { bindStackedPlacementCancellation } from './ui/productionPlacementBridge.js'
@@ -19,7 +20,7 @@ import { constructPlayerBuilding } from './game/playerBuildingLifecycle.js'
 import { broadcastUnitSpawn, isHost } from './network/gameCommandSync.js'
 import { gameRandom } from './utils/gameRandom.js'
 import { mapBlueprintsToFootprints } from './planning/blueprintPlanning.js'
-import { AIRCRAFT_TYPES, findGalaxySpawnTile, hasPlaneFactory, isOperationalPlaneFactory } from './production/aircraftProduction.js'
+import { AIRCRAFT_TYPES, aircraftProductionRequirement, findAircraftProducer, getAircraftSpawnBlock, getAircraftProductionSpeed } from './production/aircraftProduction.js'
 import { getSimulationTime } from './game/time.js'
 import { isLocalPartyAutomationLocked } from './network/multiplayerStore.js'
 import { isReplayInteractionLocked, isReplayModeActive, recordReplayCommand } from './replaySystem.js'
@@ -75,7 +76,7 @@ export const productionQueue = {
     let candidates = []
     let nextIndex = 0
     if (AIRCRAFT_TYPES.includes(current.type)) {
-      candidates = buildings.filter(building => isOperationalPlaneFactory(building, gameState.humanPlayer))
+      return findAircraftProducer(buildings, current.type, gameState.humanPlayer, current.factoryId)
     } else if (navalUnitTypes.includes(current.type)) {
       candidates = buildings.filter(b => b.type === 'shipyard' && b.owner === gameState.humanPlayer && b.health > 0)
       nextIndex = gameState.nextShipyardIndex ?? 0
@@ -454,9 +455,11 @@ export const productionQueue = {
     // Reset paid tracker for this production
     this.unitPaid = 0
 
-    if (AIRCRAFT_TYPES.includes(item.type) && !hasPlaneFactory(gameState.buildings || [], gameState.humanPlayer)) {
-      showNotification('Aircraft production requires an operational Plane Factory.')
-      failCompletionReceipt(item.completionReceiptId, 'the required Plane Factory is unavailable')
+    const aircraft = AIRCRAFT_TYPES.includes(item.type)
+    const producer = aircraft && findAircraftProducer(gameState.buildings || [], item.type, gameState.humanPlayer, item.factoryId)
+    if (aircraft && !producer) {
+      showNotification(aircraftProductionRequirement(item.type))
+      failCompletionReceipt(item.completionReceiptId, 'the required aircraft production building is unavailable')
       this.refundSuspendedProduction(item)
       this.unitItems.shift()
       this.updateBatchCounter(item.button, this.unitItems.filter(queued => queued.button === item.button).length)
@@ -511,7 +514,7 @@ export const productionQueue = {
     }
 
     const assemblySpeed = getAssemblySpeedMultiplier(item.type, gameState.buildings, gameState.humanPlayer)
-    const duration = getProductionDuration(cost, false, vehicleMultiplier * assemblySpeed,
+    const duration = getProductionDuration(cost, false, vehicleMultiplier * assemblySpeed * getAircraftProductionSpeed(producer),
       gameState.playerPowerSupply < 0 ? gameState.playerBuildSpeedModifier : 1)
 
 
@@ -523,7 +526,7 @@ export const productionQueue = {
       duration: duration,
       isBuilding: item.isBuilding, // Should always be false here
       rallyPoint: item.rallyPoint || null,
-      factoryId: item.factoryId || null,
+      factoryId: producer?.id || item.factoryId || null,
       completionReceiptId: item.completionReceiptId || null,
       completionItemId: item.completionItemId || null,
       automationDelivery: item.automationDelivery || null
@@ -705,10 +708,11 @@ export const productionQueue = {
         if (AIRCRAFT_TYPES.includes(item.type)) {
           const factory = this.productionProgressBuilding
           if (!factory) return
-          if (item.type === 'c5Galaxy' && !findGalaxySpawnTile(factory, gameState.mapGrid, gameState.occupancyMap)) {
-            if (!this.currentUnit.apronBlockedNotified) {
-              this.currentUnit.apronBlockedNotified = true
-              showNotification('C-5 Galaxy is waiting for a clear apron in front of the Plane Factory.')
+          const block = getAircraftSpawnBlock(factory, item.type, gameState.mapGrid, gameState.occupancyMap)
+          if (block) {
+            if (!this.currentUnit.aircraftSpawnBlockedNotified) {
+              this.currentUnit.aircraftSpawnBlockedNotified = true
+              showNotification(`Aircraft production is waiting for ${block}.`)
             }
             return
           }
@@ -958,6 +962,7 @@ export const productionQueue = {
         const constructed = constructPlayerBuilding(this.currentBuilding.type, blueprint.x, blueprint.y, gameState, gameState.mapGrid, this.productionController, this.currentBuilding.completionReceiptId)
         if (constructed?.health > 0 && constructed.owner === gameState.humanPlayer) {
           if (isHost() || !gameState.multiplayerSession?.isRemote) completeProductionItem(this.currentBuilding.completionReceiptId, `${this.currentBuilding.completionReceiptId}:building`)
+          offerHangarStreet(constructed, gameState, units, factories, this)
         }
         else failCompletionReceipt(this.currentBuilding.completionReceiptId, 'the building was not finalized')
       } else {

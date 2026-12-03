@@ -847,9 +847,10 @@ describe('Production Queue System', () => {
       expect(multiplier).toBe(0)
     })
 
-    it('[U03534] keeps F-22 production at base speed even with multiple Vehicle Factories', () => {
+    it('[U03534] builds F-22s three times as fast in a Hangar as on an Airstrip, independently of Vehicle Factories', () => {
       gameState.buildings = [
-        { type: 'planeFactory', owner: 'player', health: 1000 },
+        { id: 'hangar', type: 'planeFactory', owner: 'player', health: 1000 },
+        { id: 'strip', type: 'airstrip', owner: 'player', health: 1000 },
         { type: 'vehicleFactory', owner: 'player', health: 100 },
         { type: 'vehicleFactory', owner: 'player', health: 100 }
       ]
@@ -857,6 +858,11 @@ describe('Production Queue System', () => {
       productionQueue.startNextUnitProduction()
 
       expect(productionQueue.currentUnit).not.toBeNull()
+      expect(productionQueue.currentUnit.factoryId).toBe('hangar')
+      expect(productionQueue.currentUnit.duration).toBe(16000)
+      productionQueue.unitItems[0].factoryId = 'strip'
+      productionQueue.startNextUnitProduction()
+      expect(productionQueue.currentUnit.factoryId).toBe('strip')
       expect(productionQueue.currentUnit.duration).toBe(48000)
     })
   })

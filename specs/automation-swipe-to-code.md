@@ -30,3 +30,11 @@ Safari text selection and touch callouts are disabled during gestures on both li
 ## Verification
 
 Chromium tests exercise direct touch, mini list mirroring, the virtual fingertip and the scale setting, pinned navigation, active-only selection, the setup steps, merged IF choices, and editing a number and an ELSE target before inspecting the generated CFBL. The 60 FPS hardware acceptance check is pending on a device with a verified GPU. Pointer events update one DOM cursor while the thumb is on the mini lists. The mirrored rows update only when the picker state changes.
+
+## Desktop input and touch startup
+
+BUG-832946a26a444e8fb263b178872e98a5 · BUG-61a3c475fd1547af8994e680fa15de08
+
+A desktop mouse highlights the row under the pointer. The game camera does not receive arrow keys sent to the picker. The mobile editor opens with its Swipe to Code button focused, so opening the editor doesn't focus a text entry field and invite iOS AutoFill. On touch layouts a scrim dims the editor during Swipe to Code without sampling a full-screen backdrop. The touch picker keeps the editor form and summary synchronized without scrolling the background field into view on each selection.
+
+The original white-flash reload still needs confirmation on the physical iPhone 13 Pro Max. JavaScript errors observed before a reload can be inspected with the [Browser error report](browser-error-report.md).

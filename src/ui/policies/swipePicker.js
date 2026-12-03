@@ -155,6 +155,7 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
   }
 
   function replace(panel, focus) {
+    const keepListFocus = active?.panel.contains(dialog.ownerDocument.activeElement)
     stopScroll()
     if (panel === preview?.panel) {
       clearTimeout(dwellTimer)
@@ -167,7 +168,7 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
     active = panel
     if (!active.panel.isConnected) addPanel(active)
     paint(active)
-    if (focus) active.panel.focus({ preventScroll: true })
+    if (focus || keepListFocus) active.panel.focus({ preventScroll: true })
     status.textContent = ''
     show(active.stage, summary)
   }
@@ -386,6 +387,14 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
     })
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) surface.addEventListener(type, endGesture)
   }
+  // BUG-832946a26a444e8fb263b178872e98a5
+  layer.addEventListener('pointerover', event => {
+    if (!gesture && event.pointerType === 'mouse' && active.panel.contains(event.target) &&
+        event.target.closest('button[data-row]')) {
+      if (!active.panel.contains(dialog.ownerDocument.activeElement)) active.panel.focus({ preventScroll: true })
+      track(event, { commitSwipe: false })
+    }
+  })
   layer.addEventListener('pointermove', event => {
     if (gesture) {
       if (event.pointerId !== gesture.id) return
@@ -408,10 +417,16 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
     arm()
   }, { passive: false })
   layer.addEventListener('keydown', event => {
+    if (event.key.startsWith('Arrow')) {
+      event.stopPropagation()
+      event.preventDefault()
+    }
     if (!active.panel.contains(event.target)) return
     const forward = hasMiniLists || active.side === 'left' ? 'ArrowRight' : 'ArrowLeft'
     if (![forward, 'ArrowUp', 'ArrowDown', 'Enter', ' ', 'Backspace'].includes(event.key)) return
     event.preventDefault()
+    event.stopPropagation()
+    stopScroll()
     if (event.key === 'Backspace') { confirm(active.back, true); return }
     const row = event.target.closest('[data-row]')?.dataset.row
     if (event.key === forward || event.key === 'Enter' || event.key === ' ') {

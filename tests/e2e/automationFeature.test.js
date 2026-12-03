@@ -274,6 +274,26 @@ function touchInput(session) {
   })
 }
 
+test('[E00302] Swipe to Code desktop hover and arrows change only the active list selection', async({ page }) => {
+  await startGame(page)
+  const editor = await newAutomation(page, 'unitBuild')
+  await editor.getByRole('button', { name: 'Swipe to Code (experimental)' }).click()
+  const panel = editor.getByRole('region', { name: 'State 1 · action' })
+  const build = panel.getByRole('button', { name: 'Build units', exact: true })
+  await build.hover()
+  await expect(build).toHaveAttribute('aria-current', 'true')
+
+  await page.evaluate(() => {
+    document.addEventListener('keydown', event => {
+      if (event.key.startsWith('Arrow')) window.__swipeArrowLeaked = true
+    })
+  })
+  await page.keyboard.press('ArrowUp')
+  await expect(panel.locator('[aria-current="true"]')).toHaveText('Nothing (wait)')
+  await page.keyboard.press('ArrowLeft')
+  expect(await page.evaluate(() => window.__swipeArrowLeaked)).toBeUndefined()
+})
+
 test('[E00296] Swipe to Code supports direct taps and swipes on the full-size phone lists', async({ browser }) => {
   const context = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined })
   const page = await context.newPage()
@@ -281,7 +301,10 @@ test('[E00296] Swipe to Code supports direct taps and swipes on the full-size ph
     await startGame(page)
     const editor = await newAutomation(page, 'unitBuild')
     const picker = editor.getByRole('group', { name: 'Swipe to Code', exact: true })
-    await editor.getByRole('button', { name: 'Swipe to Code (experimental)' }).tap()
+    const launch = editor.getByRole('button', { name: 'Swipe to Code (experimental)' })
+    await expect(launch).toBeFocused()
+    await launch.tap()
+    expect(await editor.evaluate(node => window.getComputedStyle(node, '::after').backdropFilter)).toBe('none')
     await picker.getByRole('button', { name: 'Build units', exact: true }).tap()
     await expect(picker.getByRole('region', { name: 'State 1 · unit' })).toBeVisible()
     await picker.getByRole('button', { name: 'Back', exact: true }).tap()

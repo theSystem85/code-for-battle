@@ -169,7 +169,7 @@ export function liveUpdateBuildInfoPlugin({ root, version, enabled, stateSchemaV
         version,
         commit: commitInfo.commit || 'unknown',
         message: commitInfo.message || '',
-        builtAt: new Date().toISOString(),
+        builtAt: commitInfo.builtAt || new Date().toISOString(),
         liveUpdate: Boolean(enabled),
         stateSchemaVersion,
         update: readUpdateDecision(readHeadCommitBody(root)),

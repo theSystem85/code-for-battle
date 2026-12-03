@@ -870,13 +870,13 @@ export function spawnUnit(factory, type, units, mapGrid, rallyPointTarget = null
   const isPlaneFactory = factory.type === 'planeFactory' && AIRCRAFT_TYPES.includes(type)
   const isGalaxyAtFactory = isPlaneFactory && type === 'c5Galaxy'
   const isHelipadApache = factory.type === 'helipad' && type === 'apache'
-  const isPadF35 = (factory.type === 'helipad' || factory.type === 'airstrip') && type === 'f35'
-  const isAirstripF22 = factory.type === 'airstrip' && (type === 'f22Raptor' || type === 'c5Galaxy')
+  const isHelipadF35 = factory.type === 'helipad' && type === 'f35'
+  const isAirstripAircraft = factory.type === 'airstrip' && AIRCRAFT_TYPES.includes(type)
   const isShipyardNavalUnit = factory.type === 'shipyard' && isNavalUnitType(type)
 
   if (isGalaxyAtFactory) {
     spawnPosition = findGalaxySpawnTile(factory, mapGrid, occupancyMap)
-  } else if (isHelipadApache || (isPadF35 && factory.type === 'helipad')) {
+  } else if (isHelipadApache || isHelipadF35) {
     const landingTopLeft = getHelipadLandingTopLeft(factory)
     const landingTile = getHelipadLandingTile(factory)
     if (landingTopLeft && landingTile) {
@@ -895,7 +895,7 @@ export function spawnUnit(factory, type, units, mapGrid, rallyPointTarget = null
         }
       }
     }
-  } else if (isAirstripF22 || (isPadF35 && factory.type === 'airstrip')) {
+  } else if (isAirstripAircraft) {
     ensureAirstripOperations(factory)
     gameState.nextAirstripSpawnPointIndex = gameState.nextAirstripSpawnPointIndex ?? 0
     const preferredSlot = gameState.nextAirstripSpawnPointIndex % factory.f22ParkingSpots.length
@@ -952,7 +952,7 @@ export function spawnUnit(factory, type, units, mapGrid, rallyPointTarget = null
     return newUnit
   }
   if (factory.type === 'vehicleFactory') beginFactoryExit(newUnit, factory, type === 'harvester' ? null : rallyPointTarget)
-  if (occupancyMap && !newUnit.factoryExit && !isHelipadApache && !isAirstripF22 && !isPadF35 && !isShipyardNavalUnit) {
+  if (occupancyMap && !newUnit.factoryExit && !isHelipadApache && !isAirstripAircraft && !isHelipadF35 && !isShipyardNavalUnit) {
     // Use center coordinates for occupancy map consistency
     const centerTileX = Math.floor((newUnit.x + TILE_SIZE / 2) / TILE_SIZE)
     const centerTileY = Math.floor((newUnit.y + TILE_SIZE / 2) / TILE_SIZE)
@@ -965,7 +965,7 @@ export function spawnUnit(factory, type, units, mapGrid, rallyPointTarget = null
     }
   }
 
-  if (isHelipadApache || (isPadF35 && factory.type === 'helipad')) {
+  if (isHelipadApache || isHelipadF35) {
     const helipadId = getBuildingIdentifier(factory)
     newUnit.flightPlan = null
     newUnit.autoHoldAltitude = false
@@ -1022,7 +1022,7 @@ export function spawnUnit(factory, type, units, mapGrid, rallyPointTarget = null
     }
   }
 
-  if (isAirstripF22 || (isPadF35 && factory.type === 'airstrip')) {
+  if (isAirstripAircraft) {
     const airstripId = getBuildingIdentifier(factory)
     ensureAirstripOperations(factory)
     const parkingSlotIndex = Number.isInteger(options.airstripParkingSlotIndex) ? options.airstripParkingSlotIndex : 0
@@ -1091,7 +1091,7 @@ export function spawnUnit(factory, type, units, mapGrid, rallyPointTarget = null
   // This allows each factory to have its own individual assembly point.
   // Harvesters handle their own initial path logic in productionQueue.js
   // Apache helicopters spawned on helipads and F22 Raptors spawned on airstrips should not immediately move to rally points - they should stay landed
-  if (!newUnit.factoryExit && rallyPointTarget && type !== 'harvester' && !isHelipadApache && !isAirstripF22 && !isPadF35) {
+  if (!newUnit.factoryExit && rallyPointTarget && type !== 'harvester' && !isHelipadApache && !isAirstripAircraft && !isHelipadF35) {
     const path = findPath(
       { x: spawnPosition.x, y: spawnPosition.y, owner: newUnit.owner, type: newUnit.type },
       { x: rallyPointTarget.x, y: rallyPointTarget.y },
