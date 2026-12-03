@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   disposePreparedSpriteRegistry,
   getPreparedSprite,
+  preloadRemainingPreparedSprites,
   prepareSpriteRegistry,
-  publishPreparedSpriteRegistry
+  publishPreparedSpriteRegistry,
+  updatePreparedSpriteDemand
 } from '../../src/rendering/prepared/preparedSpritePipeline.js'
 
 function fixture() {
@@ -40,6 +42,34 @@ function fixture() {
 afterEach(() => disposePreparedSpriteRegistry())
 
 describe('deferred prepared sprite loading', () => {
+  it('[U07454] handles superseded renderer lookups and background preloads, then loads renewed demand', async() => {
+    const { options, requested } = fixture()
+    const prepared = await prepareSpriteRegistry(options)
+    const turns = []
+    vi.stubGlobal('requestIdleCallback', callback => { turns.push(callback) })
+    try {
+      publishPreparedSpriteRegistry(prepared)
+      const harvester = 'unit:harvester:base'
+      expect(getPreparedSprite(harvester)).toBeNull()
+      const preloading = preloadRemainingPreparedSprites(['ambulance'])
+      updatePreparedSpriteDemand({ capturedAt: 1000 })
+      updatePreparedSpriteDemand({ capturedAt: 1100 })
+      await expect(preloading).resolves.toEqual([null])
+      expect(requested).toEqual(['/constructionYard@2x.webp'])
+
+      expect(getPreparedSprite(harvester)).toBeNull()
+      turns.shift()({ didTimeout: true, timeRemaining: () => 10 })
+      await vi.waitFor(() => {
+        expect(turns).toHaveLength(1)
+      })
+      turns.shift()({ didTimeout: true, timeRemaining: () => 10 })
+      expect(getPreparedSprite(harvester)).not.toBeNull()
+      expect(requested.filter(url => url === '/harvester@2x.webp')).toHaveLength(1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('[U02345] boots without unit requests and deduplicates a high priority on-demand load', async() => {
     const { options, requested } = fixture()
     const prepared = await prepareSpriteRegistry(options)

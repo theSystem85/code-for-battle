@@ -1,9 +1,16 @@
 # Browser error report
 
 FEAT-64a941a2ce224e7b8b02544551ff87ec
+IMP-d696109c78d142f1a15a7b5c23a8f295
 
 The bottom of the sidebar has a **Browser error report** button after **About the Game**. It opens a local report with timestamps, the build version, messages, and available stacks. **Copy report** copies the text. If clipboard access is unavailable, the text is selected for manual copying.
 
-Capture starts before game initialization. The report retains up to two sessions that recorded errors, with 80 distinct entries per session and a count for consecutive identical entries. It records `console.error`, uncaught JavaScript and resource errors, and unhandled promise rejections. Errors are written to IndexedDB as they occur. They are never uploaded. A WebKit process termination can only leave records that committed before termination.
+Capture starts before game initialization. The report retains up to two sessions that recorded errors, with 80 entries per session. Consecutive identical entries include their count and last observed time. It records `console.error`, uncaught JavaScript and resource errors, unhandled promise rejections, and rendering context loss. It preserves the error name and message when the browser's stack contains only frames.
 
-To verify, emit a console error, reload the page, open the report, and copy it. Confirm the previous session's message and timestamp appear after pasting.
+The session header includes the build commit, browser identity, viewport and DPR, navigation type, and whether the game launched as a Home Screen app. Error entries include the source location when available and a snapshot of loading progress, simulation state, renderer, renderer-accounted terrain bytes, and whether the Swipe to Code picker is open. Terrain bytes describe the game's terrain allocations and do not measure the WebKit process.
+
+A separate timeline retains the 24 most recent document starts, visibility and page-cache events, and loading-screen opens, closes and failures, even in sessions without errors. Each event includes the document start time so an in-game loading screen can be distinguished from a new document. Loading screens record milestone transitions only, never individual progress frames.
+
+Errors are written locally to IndexedDB as they occur. A WebKit process termination can only leave records that committed before termination. The report does not collect native crash stacks or operating-system process exit reasons.
+
+To verify, emit a rejection with a Safari-style stack, reload, open the report, and copy it. Confirm that the previous session's error name, message, stack, build and game context appear after pasting.

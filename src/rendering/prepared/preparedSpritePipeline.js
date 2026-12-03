@@ -32,6 +32,20 @@ const PREPARED_DEMAND_SETTLE_REFRESH_MS = 240
 let lastPreparedDemand = null
 const pendingVisibleDemand = []
 const pendingVisibleDemandIds = new Set()
+const observedDeferredRequests = new WeakSet()
+
+// BUG-d658867ba79a41839b3d80f052377e4f: renderer lookups and prewarming
+// do not await these requests. A camera cancellation is an ordinary outcome.
+function reportDeferredSpriteFailure(error) {
+  if (error?.name !== 'AbortError') console.error('Deferred sprite request failed', error)
+}
+
+function observeDeferredSpriteRequest(request) {
+  if (!request || observedDeferredRequests.has(request)) return request
+  observedDeferredRequests.add(request)
+  request.catch(reportDeferredSpriteFailure)
+  return request
+}
 
 function assertDensity(density) {
   if (!Number.isFinite(density) || density <= 0) throw new RangeError('Invalid prepared sprite density')
@@ -570,7 +584,10 @@ export async function prepareSpriteRegistry({
       preloadRemaining: (priorityTypes = []) => {
         const candidates = deferred.filter(entry => priorityTypes.includes(entry.id.split(':')[1])).map(entry => entry.id)
         scheduler.update({ revision: ++preparedDemandRevision, generations, optional: selectEntries(candidates, optional) })
-        return Promise.all(candidates.map(id => queue.request(id, { priority: 3, generations })))
+        return Promise.all(candidates.map(id => queue.request(id, { priority: 3, generations }).catch(error => {
+          if (error?.name !== 'AbortError') throw error
+          return null
+        })))
       }
     }
   } catch (error) {
@@ -615,7 +632,7 @@ export function publishPreparedSpriteRegistry(prepared) {
   activeDensity = prepared.density
   activeLookup = lookup
   activeBuildingLayers = buildingLayers
-  if (backgroundPriorities !== null) prepared.preloadRemaining?.(backgroundPriorities)
+  if (backgroundPriorities !== null) observeDeferredSpriteRequest(prepared.preloadRemaining?.(backgroundPriorities))
   if (previous && previous !== activeRegistry) previous.dispose()
   return activeRegistry
 }
@@ -648,7 +665,7 @@ export function disposePreparedSpriteRegistry() {
 
 export function preloadRemainingPreparedSprites(priorityTypes = []) {
   backgroundPriorities = priorityTypes
-  return activePrepared?.preloadRemaining?.(priorityTypes)
+  return observeDeferredSpriteRequest(activePrepared?.preloadRemaining?.(priorityTypes))
 }
 
 /** Builds exactly one demand snapshot after visibility culling, never from an
@@ -728,8 +745,8 @@ export function getPreparedSprite(id) {
     if (!pendingVisibleDemandIds.has(id)) {
       pendingVisibleDemandIds.add(id)
       pendingVisibleDemand.push(id)
+      observeDeferredSpriteRequest(activePrepared?.request?.(id))
     }
-    activePrepared?.request?.(id)
     return null
   }
   return sprite

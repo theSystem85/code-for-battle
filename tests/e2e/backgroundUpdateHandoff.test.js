@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test'
 
+async function nextUpdateVersion(page) {
+  const version = await page.evaluate(async() => {
+    const versionModule = '/src/version.js'
+    return (await import(versionModule)).APP_VERSION
+  })
+  const [major, minor, patch] = version.split('.').map(Number)
+  return `${major}.${minor}.${patch + 1}`
+}
+
 test('[E00238] downloads while playing, preserves the paused battlefield across restart, restores the save, and leaves manual reload loading intact', async({ page }) => {
   await page.goto('/?seed=41&size=64&players=2&oreFields=8')
   await page.waitForFunction(() => window.gameState?.gameStarted && window.gameInstance?.gameLoop)
@@ -11,7 +20,7 @@ test('[E00238] downloads while playing, preserves the paused battlefield across 
     const entries = performance.getEntriesByType.bind(performance)
     performance.getEntriesByType = type => type === 'navigation' ? [{ type: 'reload' }] : entries(type)
   })
-  await page.evaluate(async() => {
+  await page.evaluate(async version => {
     const [{ createLiveUpdater }, { prepareRunningGameUpdate }] = await Promise.all([
       import('/src/pwa/liveUpdate.js'), import('/src/pwa/updateHandoff.js')
     ])
@@ -28,8 +37,8 @@ test('[E00238] downloads while playing, preserves the paused battlefield across 
         window.__updateSaved = true
       }
     })
-    window.__updater.applyBreakingUpdate({ commit: 'bbbbbbb', version: '0.64.1' })
-  })
+    window.__updater.applyBreakingUpdate({ commit: 'bbbbbbb', version })
+  }, await nextUpdateVersion(page))
   expect(await page.evaluate(() => ({ paused: window.gameState.gamePaused, saved: window.__updateSaved }))).toEqual({ paused: false, saved: false })
   await expect(page.locator('#gameUpdateFrame')).toHaveCount(0)
 
@@ -72,7 +81,7 @@ test('[E00239] preserves the paused view after a startup error and recovers the 
     contentType: 'application/javascript',
     body: 'export async function initializeApp() { throw new Error("Simulated updated startup failure") }'
   }))
-  await page.evaluate(async() => {
+  await page.evaluate(async version => {
     const [{ createLiveUpdater }, { prepareRunningGameUpdate }, { setSeamlessUpdateEnabled }] = await Promise.all([
       import('/src/pwa/liveUpdate.js'), import('/src/pwa/updateHandoff.js'), import('/src/pwa/seamlessUpdateSettings.js')
     ])
@@ -83,8 +92,8 @@ test('[E00239] preserves the paused view after a startup error and recovers the 
       stageUpdate: async() => {}, activateServiceWorker: async() => {},
       prepareReload: prepareRunningGameUpdate
     })
-    void updater.applyBreakingUpdate({ commit: 'ccccccc', version: '0.65.1' })
-  })
+    void updater.applyBreakingUpdate({ commit: 'ccccccc', version })
+  }, await nextUpdateVersion(page))
   await page.waitForURL(/cfb-update=ccccccc/)
   await expect(page.locator('#gameUpdateRecovery')).toBeVisible()
   await expect(page.locator('#gameUpdateFrame img').first()).toBeVisible()
@@ -112,7 +121,7 @@ test('[E00245] restores a running match seamlessly when full-resolution snapshot
       return original.call(this, key, value)
     }
   })
-  await page.evaluate(async() => {
+  await page.evaluate(async version => {
     const [{ createLiveUpdater }, { prepareRunningGameUpdate }, { setSeamlessUpdateEnabled }] = await Promise.all([
       import('/src/pwa/liveUpdate.js'), import('/src/pwa/updateHandoff.js'), import('/src/pwa/seamlessUpdateSettings.js')
     ])
@@ -126,8 +135,8 @@ test('[E00245] restores a running match seamlessly when full-resolution snapshot
       activateServiceWorker: async() => {},
       prepareReload: prepareRunningGameUpdate
     })
-    await updater.applyBreakingUpdate({ commit: 'ddddddd', version: '0.65.2' })
-  })
+    await updater.applyBreakingUpdate({ commit: 'ddddddd', version })
+  }, await nextUpdateVersion(page))
   await page.waitForURL(/cfb-update=ddddddd/)
   const meta = await page.evaluate(() => JSON.parse(sessionStorage.getItem('cfb-update-frame-test-meta') || 'null'))
   expect(meta?.attempts).toBeGreaterThan(1)
