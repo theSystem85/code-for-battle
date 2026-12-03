@@ -951,7 +951,8 @@ export class KeyboardHandler {
         typeof unit === 'object' && // is an object
         units.includes(unit) && // is in the game units array
         unit.health > 0 && // is alive (factory exits remain selectable)
-        unit.owner === gameState.humanPlayer // belongs to player (safety check)
+        unit.owner === gameState.humanPlayer && // belongs to player (safety check)
+        this.selectionManager?.isSelectableUnit(unit) !== false
       )
 
       // Update the control group to only include alive units

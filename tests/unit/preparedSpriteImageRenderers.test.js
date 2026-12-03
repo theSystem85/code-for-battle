@@ -381,11 +381,18 @@ it('[U07320] draws four prepared canopies with four suspension lines per canopy'
     { id: 'effect:c5:parachute', logicalWidth: 18, logicalHeight: 9, backingWidth: 36, backingHeight: 18 }
   ]))
   const ctx = createCanvasContext()
-  renderC5Airdrop(ctx, { altitude: 72, direction: 0, c5Drop: { altitude: 144, windX: 1, windY: 0 } }, 60, 60)
+  renderC5Airdrop(ctx, { altitude: 72, direction: 0, c5Drop: { altitude: 144, windX: 0, windY: 0 } }, 60, 60)
   expect(ctx.drawImage).toHaveBeenCalledTimes(4)
   expect(ctx.moveTo).toHaveBeenCalledTimes(16)
   expect(ctx.lineTo).toHaveBeenCalledTimes(16)
-  expect(ctx.scale).toHaveBeenLastCalledWith(0.5, 0.5)
+  const canopyScale = ctx.scale.mock.calls.at(-1)
+  expect(canopyScale[0]).toBeGreaterThan(1)
+  expect(canopyScale[1]).toBeGreaterThan(0.5)
+  const canopyYs = ctx.translate.mock.calls.map(call => call[1]).filter(y => y !== 60)
+  expect(canopyYs.length).toBe(4)
+  expect(Math.max(...canopyYs) - Math.min(...canopyYs)).toBeGreaterThan(8)
+  expect(Math.max(...canopyYs)).toBeLessThan(60)
+  expect(Math.min(...canopyYs)).toBeGreaterThan(60 - 40)
 })
 
 it('[U07325] draws the prepared airborne silhouette below the Galaxy at the same heading', () => {

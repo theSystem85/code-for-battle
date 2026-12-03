@@ -5,19 +5,20 @@ import { gameState } from '../gameState.js'
 import { getSimulationTime } from '../game/time.js'
 import { normalizeServiceOwner } from '../game/serviceUnitIndex.js'
 import { TILE_SIZE } from '../config.js'
+import { getC5GalaxyRenderedSize } from '../rendering/c5GalaxyImageRenderer.js'
 import masks from './navalImageMasks.json'
 import { getNavalRenderLengthTiles, hasNativeNavalSprite, NAVAL_SPRITE_NATIVE_DENSITY } from '../utils/navalUtils.js'
 
 // Source-alpha runs are prepared offline. Pointer queries allocate no canvas or mask.
 export function unitContainsPoint(unit, worldX, worldY, radius = TILE_SIZE / 2) {
-  if (!unit || unit.health <= 0 || unit.factoryExit || unit.embarkedOnId || unit.transportTransfer || (unit.c5Drop && unit.owner === gameState.humanPlayer)) return false
+  const ownsAnimatingCargo = unit?.c5Boarding || (unit?.c5Drop && (unit.owner === gameState.humanPlayer || (gameState.humanPlayer === 'player1' && unit.owner === 'player')))
+  if (!unit || unit.health <= 0 || unit.factoryExit || unit.embarkedOnId || unit.transportTransfer || ownsAnimatingCargo) return false
   const dx = worldX - unit.x - TILE_SIZE / 2
   let dy = worldY - unit.y - TILE_SIZE / 2
-  if (unit.c5Drop) dy += (unit.altitude || 0) * 0.4
-  if (unit.type === 'c5Galaxy') return Math.hypot(dx, dy + (unit.altitude || 0) * 0.4) < TILE_SIZE * 1.5
+  if (unit.type === 'c5Galaxy') return Math.hypot(dx, dy + (unit.altitude || 0) * 0.4) < getC5GalaxyRenderedSize(unit) / 2
   const mask = masks[unit.type]
   if (!mask) {
-    if (unit.isAirUnit || ['apache', 'f22Raptor', 'f35'].includes(unit.type)) dy += (unit.altitude || 0) * 0.4
+    if (unit.c5Drop || unit.isAirUnit || ['apache', 'f22Raptor', 'f35'].includes(unit.type)) dy += (unit.altitude || 0) * 0.4
     return Math.hypot(dx, dy) < radius
   }
   if (unit.type === 'battleship' && battleshipPartsContainPoint(unit, dx, dy)) return true

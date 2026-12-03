@@ -103,8 +103,10 @@ export class Renderer {
     this.frameLayers = {
       groundedUnits: [],
       airborneUnits: [],
+      descendingUnits: [],
       visibleGroundedUnits: [],
       visibleAirborneUnits: [],
+      visibleDescendingUnits: [],
       visibleBuildings: [],
       visibleFactories: [],
       exitingUnits: [],
@@ -218,14 +220,16 @@ export class Renderer {
   }
 
   partitionUnitsByRenderLayer(units) {
-    const { groundedUnits, airborneUnits, exitingUnits } = this.frameLayers
+    const { groundedUnits, airborneUnits, exitingUnits, descendingUnits } = this.frameLayers
     exitingUnits.length = 0
     groundedUnits.length = 0
     airborneUnits.length = 0
+    descendingUnits.length = 0
 
     ;(units || []).forEach(unit => {
       if (unit.factoryExit) { exitingUnits.push(unit); return }
-      if (unit.type === 'c5Galaxy' || unit.c5Drop || isAirborneUnit(unit) || unit.carrierId || unit.carrierOperation?.carrierId) {
+      if (unit.c5Drop) { descendingUnits.push(unit); return }
+      if (unit.type === 'c5Galaxy' || isAirborneUnit(unit) || unit.carrierId || unit.carrierOperation?.carrierId) {
         airborneUnits.push(unit)
         return
       }
@@ -694,8 +698,10 @@ export class Renderer {
     const {
       groundedUnits,
       airborneUnits,
+      descendingUnits,
       visibleGroundedUnits,
       visibleAirborneUnits,
+      visibleDescendingUnits,
       visibleBuildings,
       visibleFactories,
       exitingUnits,
@@ -711,6 +717,7 @@ export class Renderer {
     this.unitRenderer.collectVisibleUnits(gameCtx, exitingUnits, scrollOffset, visibleExitingUnits)
     this.unitRenderer.collectVisibleUnits(gameCtx, groundedUnits, scrollOffset, visibleGroundedUnits)
     this.unitRenderer.collectVisibleUnits(gameCtx, airborneUnits, scrollOffset, visibleAirborneUnits)
+    this.unitRenderer.collectVisibleUnits(gameCtx, descendingUnits, scrollOffset, visibleDescendingUnits)
     this.buildingRenderer.collectVisibleBuildings(gameCtx, buildings, scrollOffset, visibleBuildings)
     this.buildingRenderer.collectVisibleBuildings(gameCtx, factories, scrollOffset, visibleFactories)
 
@@ -836,8 +843,12 @@ export class Renderer {
     this.unitRenderer.renderOverlays(gameCtx, visibleGroundedUnits, scrollOffset, this.frameEntityIndex, units, true)
     gameCtx.save()
     gameCtx.globalAlpha *= entityImageAlpha
+    // Cargo and canopies paint before the aircraft, so a release at the tail stays behind the fuselage.
+    this.unitRenderer.renderBases(gameCtx, visibleDescendingUnits, scrollOffset, true)
+    this.unitRenderer.renderC5Canopies(gameCtx, visibleDescendingUnits, scrollOffset)
     this.unitRenderer.renderBases(gameCtx, visibleAirborneUnits, scrollOffset, true)
     gameCtx.restore()
+    this.unitRenderer.renderOverlays(gameCtx, visibleDescendingUnits, scrollOffset, this.frameEntityIndex, units, true)
     this.unitRenderer.renderOverlays(gameCtx, visibleAirborneUnits, scrollOffset, this.frameEntityIndex, units, true)
     renderProfiler.endSpan(entityOverlaysSpan)
     entitiesMs += framePhases.end(FRAME_PHASE.entities)

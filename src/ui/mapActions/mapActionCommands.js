@@ -4,6 +4,7 @@ import { beginPatrol, patrolUnitAvailable } from '../../game/patrolRoutes.js'
 import { isCommandPerkActive } from '../../perks/perkState.js'
 import { getSimulationTime } from '../../game/time.js'
 import { createReplayUnitReferences, recordReplayCommand } from '../../replaySystem.js'
+import { isC5CargoAnimating } from '../../game/c5Cargo.js'
 import { applyC5Order } from '../../game/c5GalaxySystem.js'
 import { gameState } from '../../gameState.js'
 import { applyUnitAction } from './unitActions.js'
@@ -20,7 +21,7 @@ import { GROUND_ACTIONS, GROUND_COMMANDS, groundSelection, applyGroundAction } f
 const MAP_COMBAT_TYPES = new Set([...COMBAT_UNIT_TYPES, 'destroyer'])
 
 export function commandableSelection(selection, owner) {
-  return selection.filter(entity => entity?.health > 0 && !entity.factoryExit &&
+  return selection.filter(entity => entity?.health > 0 && !entity.factoryExit && !isC5CargoAnimating(entity) &&
     canCommandPolicy(owner, entity.owner) && (!entity.isBuilding || isDefenceReady(entity)))
 }
 

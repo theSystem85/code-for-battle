@@ -46,6 +46,7 @@ vi.mock('../../src/rendering/unitRenderer.js', () => ({
       return output
     }),
     renderBases: vi.fn(),
+    renderC5Canopies: vi.fn(),
     renderOverlays: vi.fn()
   })
 }))
@@ -181,6 +182,50 @@ describe('Renderer airborne layering', () => {
     expect(result.airborneUnits.map(unit => unit.id)).toEqual(['air-1', 'deck-1'])
   })
 
+  it('[U07450] draws parachuting cargo before the Galaxy so the aircraft stays on top', () => {
+    const renderer = new Renderer()
+    const cargo = { id: 'cargo', type: 'tank_v1', c5Drop: { tile: { x: 1, y: 1 } } }
+    const galaxy = { id: 'galaxy', type: 'c5Galaxy', flightState: 'airborne', altitude: 100 }
+    const result = renderer.partitionUnitsByRenderLayer([galaxy, cargo])
+    expect(result.descendingUnits.map(unit => unit.id)).toEqual(['cargo'])
+    expect(result.airborneUnits.map(unit => unit.id)).toEqual(['galaxy'])
+
+    const order = []
+    renderer.unitRenderer.renderBases.mockImplementation((_ctx, entities) => {
+      order.push(entities.map(entity => entity.id).join(',') || 'none')
+    })
+    renderer.unitRenderer.renderC5Canopies.mockImplementation((_ctx, entities) => {
+      order.push(`canopies:${entities.map(entity => entity.id).join(',')}`)
+    })
+    const gameCtx = {
+      canvas: { width: 200, height: 200 },
+      getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+      drawImage: vi.fn(),
+      globalAlpha: 1,
+      save: vi.fn(),
+      restore: vi.fn(),
+      setTransform: vi.fn(),
+      clearRect: vi.fn(),
+      fillRect: vi.fn(),
+      strokeRect: vi.fn(),
+      beginPath: vi.fn(),
+      rect: vi.fn(),
+      clip: vi.fn(),
+      closePath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      stroke: vi.fn(),
+      setLineDash: vi.fn(),
+      arc: vi.fn(),
+      fill: vi.fn(),
+      fillText: vi.fn(),
+      measureText: vi.fn(() => ({ width: 8 }))
+    }
+    renderer.renderGame(gameCtx, { width: 200, height: 200 }, [[{ type: 'land' }]], [], [galaxy, cargo], [], [], { x: 0, y: 0 }, false, { x: 0, y: 0 }, { x: 0, y: 0 }, { unitWrecks: [] })
+    expect(order.indexOf('cargo')).toBeLessThan(order.indexOf('canopies:cargo'))
+    expect(order.indexOf('canopies:cargo')).toBeLessThan(order.indexOf('galaxy'))
+  })
+
   it('[U03714] reuses frame lists and only builds the shared ID index when a target needs it', () => {
     const renderer = new Renderer()
     const first = renderer.partitionUnitsByRenderLayer([{ id: 'one', type: 'tank_v1' }])
@@ -281,7 +326,7 @@ describe('Renderer airborne layering', () => {
       { entityImageOpacityLevel: 0, unitWrecks: [] }
     )
 
-    expect(renderer.unitRenderer.renderOverlays.mock.calls).toHaveLength(2)
+    expect(renderer.unitRenderer.renderOverlays.mock.calls).toHaveLength(3)
     for (const [, , , index] of renderer.unitRenderer.renderOverlays.mock.calls) {
       expect(index).toBe(renderer.frameEntityIndex)
     }

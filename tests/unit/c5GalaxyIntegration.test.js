@@ -136,4 +136,24 @@ describe('C-5 real simulation wiring', () => {
     expect(cargo.embarkedOnId).toBe(galaxy.id)
   })
 
+  it('[U07449] moves a released vehicle from the tail toward its landing tile', () => {
+    const galaxy = { id: 'galaxy', type: 'c5Galaxy', owner: 'player1', health: 300, flightState: 'airborne',
+      altitude: 144, x: 320, y: 320, direction: 0, c5Mission: { phase: 'dropping' },
+      embarkedUnitIds: [], embarkedUnitTypes: [] }
+    const cargo = { id: 'cargo', type: 'tank_v1', owner: 'player1', health: 100, weight: 42, selected: true }
+    const units = [galaxy, cargo]
+    embarkC5Vehicle(galaxy, cargo, units)
+    const mapGrid = Array.from({ length: 20 }, () => Array.from({ length: 20 }, () => ({ type: 'land' })))
+    const state = { mapGrid, occupancyMap: mapGrid.map(row => row.map(() => 0)), buildings: [] }
+    beginC5Airdrop(galaxy, { x: 10, y: 10 }, 1)
+    updateC5GalaxySystem(units, mapGrid, state, 1)
+    const releasedX = cargo.x
+    expect(releasedX).toBeLessThan(galaxy.x - TILE_SIZE)
+    expect(cargo.selected).toBe(false)
+    updateC5GalaxySystem(units, mapGrid, state, 1 + C5_DROP_DESCENT_TICKS / 2)
+    expect(cargo.c5Drop).not.toBeNull()
+    expect(cargo.x).toBeGreaterThan(releasedX)
+    expect(cargo.x).toBeLessThan(10 * TILE_SIZE)
+  })
+
 })

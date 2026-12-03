@@ -121,6 +121,7 @@ function queueBoarding(galaxy, vehicle, units, state) {
   vehicle.currentCommand = null
   vehicle.path = staging.path
   vehicle.moveTarget = { ...staging.tile }
+  vehicle.selected = false
   vehicle.c5Boarding = { galaxyId: galaxy.id, tile: staging.tile, loading: false }
   return true
 }
@@ -378,9 +379,14 @@ function updateDescendingCargo(unit, mapGrid, occupancy, tick) {
     return
   }
   const remaining = Math.max(0, (drop.landTick - tick) / (drop.landTick - drop.startTick))
+  const landX = drop.tile.x * TILE_SIZE
+  const landY = drop.tile.y * TILE_SIZE
+  const originX = Number.isFinite(drop.releaseX) ? drop.releaseX : landX
+  const originY = Number.isFinite(drop.releaseY) ? drop.releaseY : landY
   unit.altitude = drop.altitude * remaining
-  unit.x = drop.tile.x * TILE_SIZE - (drop.windX || 0) * remaining * 12
-  unit.y = drop.tile.y * TILE_SIZE - (drop.windY || 0) * remaining * 12
+  unit.x = originX + (landX - originX) * (1 - remaining) - (drop.windX || 0) * remaining * 12
+  unit.y = originY + (landY - originY) * (1 - remaining) - (drop.windY || 0) * remaining * 12
+  unit.selected = false
 }
 
 export function playC5TransitionSound(unit, previousFlightState, wasDescending = false) {

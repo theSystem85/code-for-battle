@@ -1,4 +1,5 @@
 import { renderC5Airdrop } from './c5AirdropRenderer.js'
+import { getC5GalaxyRenderedSize } from './c5GalaxyImageRenderer.js'
 import { C5_MAX_PAYLOAD_TONS } from '../config.js'
 import { drawPreparedSpriteCentered, getPreparedSprite } from './prepared/preparedSpritePipeline.js'
 // rendering/unitRenderer.js
@@ -250,6 +251,8 @@ export class UnitRenderer {
   }
 
   renderSelection(ctx, unit, centerX, centerY) {
+    // Cargo under a parachute or walking into the Galaxy is not a selectable unit.
+    if (unit.c5Drop || unit.c5Boarding) return
     // Draw selection corner indicators if unit is selected (like buildings)
     if (unit.selected) {
       if (this.isDonutSelectionHud()) {
@@ -317,6 +320,7 @@ export class UnitRenderer {
   }
 
   getHudVisualSize(unit) {
+    if (unit?.type === 'c5Galaxy') return getC5GalaxyRenderedSize(unit)
     return unit && (unit.isNaval || isNavalUnitType(unit.type))
       ? TILE_SIZE * (getNavalRenderLengthTiles(unit.type) + 0.2)
       : TILE_SIZE
@@ -1875,10 +1879,7 @@ export class UnitRenderer {
 
     const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
     let centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y
-    if (unit.c5Drop) {
-      centerY -= (unit.altitude || 0) * 0.4
-      renderC5Airdrop(ctx, unit, centerX, centerY)
-    }
+    if (unit.c5Drop) centerY -= (unit.altitude || 0) * 0.4
 
     // Check if this is a tank type and if image rendering is enabled
     const isTank = ['tank_v1', 'tank-v2', 'tank-v3', 'tank_v2', 'tank_v3', 'lightTank'].includes(unit.type)
@@ -2122,6 +2123,15 @@ export class UnitRenderer {
       if (this.shouldRenderUnit(unit, scrollOffset, viewportWidth, viewportHeight)) output.push(unit)
     }
     return output
+  }
+
+  renderC5Canopies(ctx, units, scrollOffset) {
+    for (const unit of units) {
+      if (!unit.c5Drop) continue
+      const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
+      const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y - (unit.altitude || 0) * 0.4
+      renderC5Airdrop(ctx, unit, centerX, centerY)
+    }
   }
 
   renderBases(ctx, units, scrollOffset, alreadyVisible = false) {

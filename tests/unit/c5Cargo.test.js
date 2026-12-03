@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { C5_MAX_PAYLOAD_TONS, UNIT_PROPERTIES } from '../../src/config.js'
+import { C5_MAX_PAYLOAD_TONS, TILE_SIZE, UNIT_PROPERTIES } from '../../src/config.js'
 import {
   advanceC5Airdrop,
   beginC5Airdrop,
+  C5_TAIL_RELEASE_OFFSET,
   embarkC5Vehicle,
   evaluateC5Load,
   findC5DropTile,
@@ -67,6 +68,26 @@ describe('C-5 Galaxy cargo', () => {
     beginC5Airdrop(transport, { x: 8, y: 9 }, 123)
     expect(JSON.parse(JSON.stringify(transport))).toEqual(transport)
   })
+})
+
+it('[U07448] releases cargo behind the Galaxy tail instead of on the landing tile', () => {
+  const transport = galaxy()
+  transport.x = 320
+  transport.y = 320
+  transport.direction = 0
+  transport.altitude = 144
+  const unit = vehicle('tank', 'tank_v1', 42)
+  unit.selected = true
+  const units = new Map([[unit.id, unit]])
+  embarkC5Vehicle(transport, unit, units)
+  beginC5Airdrop(transport, { x: 10, y: 10 }, 5)
+  advanceC5Airdrop(transport, 5, units, () => true)
+  expect(unit.selected).toBe(false)
+  expect(unit.c5Drop.releaseX).toBeCloseTo(320 - C5_TAIL_RELEASE_OFFSET)
+  expect(unit.c5Drop.releaseY).toBeCloseTo(320)
+  expect(unit.x).toBeCloseTo(unit.c5Drop.releaseX)
+  expect(unit.x).toBeLessThan(transport.x - TILE_SIZE)
+  expect(unit.c5Drop.tile).toEqual({ x: 10, y: 10 })
 })
 
 it('[U07328] advances deterministic takeoff and landing altitude state', async() => {

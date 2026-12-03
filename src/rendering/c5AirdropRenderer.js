@@ -2,40 +2,47 @@ import { TILE_SIZE } from '../config.js'
 import { drawPreparedSpriteCentered, getPreparedSprite } from './prepared/preparedSpritePipeline.js'
 
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
-const MOUNTS = [[-7.5, 1.5], [-4, 3.5], [4, 3.5], [7.5, 1.5]]
+// Larger than the prepared 18px art, spread over the load and lifted so the view is slightly top-down.
+const CANOPY_SCALE = 2.15
+const SPREAD_X = TILE_SIZE * 0.55
+const SPREAD_Y = TILE_SIZE * 0.28
+const TOP_DOWN_LIFT = TILE_SIZE * 0.55
 
 export function renderC5Airdrop(ctx, unit, x, y) {
   const canopy = getPreparedSprite('effect:c5:parachute')
-  if (!canopy) return
-
   const drop = unit.c5Drop
-  const progress = 1 - Math.max(0, Math.min(1, (unit.altitude || 0) / drop.altitude))
-  const heading = unit.direction || 0
-  const angle = heading + progress * Math.PI / 2
-  const headingCos = Math.cos(heading)
-  const headingSin = Math.sin(heading)
-  const cos = Math.cos(angle)
-  const sin = Math.sin(angle)
+  if (!canopy || !drop) return
+
+  const halfW = canopy.logicalWidth * CANOPY_SCALE / 2
+  const halfH = canopy.logicalHeight * CANOPY_SCALE / 2
   const windX = (drop.windX || 0) * 3
   const windY = (drop.windY || 0) * 3
+  const placements = CORNERS.map(([cornerX, cornerY]) => ({
+    cornerX,
+    cornerY,
+    canopyX: x + cornerX * SPREAD_X + windX,
+    canopyY: y + cornerY * SPREAD_Y - TOP_DOWN_LIFT + windY
+  }))
   ctx.save()
-  ctx.strokeStyle = '#d7d2b7'
+  for (const placement of placements) {
+    drawPreparedSpriteCentered(ctx, canopy, placement.canopyX, placement.canopyY, CANOPY_SCALE)
+  }
+  ctx.strokeStyle = '#5c5344'
   ctx.lineWidth = 1
-
-  for (const [cornerX, cornerY] of CORNERS) {
-    const localX = cornerX * TILE_SIZE * 0.25
-    const localY = cornerY * TILE_SIZE * 0.2
-    const anchorX = x + localX * headingCos - localY * headingSin
-    const anchorY = y + localX * headingSin + localY * headingCos
-    const canopyX = x + (cornerX * cos - cornerY * sin) * TILE_SIZE * 0.53 + windX
-    const canopyY = y - TILE_SIZE * 0.95 + (cornerX * sin + cornerY * cos) * TILE_SIZE * 0.25 + windY
+  for (const { cornerX, cornerY, canopyX, canopyY } of placements) {
+    const anchorX = x + cornerX * TILE_SIZE * 0.28
+    const anchorY = y + cornerY * TILE_SIZE * 0.18
     ctx.beginPath()
-    for (const [mountX, mountY] of MOUNTS) {
-      ctx.moveTo(canopyX + mountX, canopyY + mountY)
+    for (const [edgeX, edgeY] of [
+      [canopyX - halfW, canopyY],
+      [canopyX + halfW, canopyY],
+      [canopyX, canopyY - halfH],
+      [canopyX, canopyY + halfH]
+    ]) {
+      ctx.moveTo(edgeX, edgeY)
       ctx.lineTo(anchorX, anchorY)
     }
     ctx.stroke()
-    drawPreparedSpriteCentered(ctx, canopy, canopyX, canopyY)
   }
   ctx.restore()
 }

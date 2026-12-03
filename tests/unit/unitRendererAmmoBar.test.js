@@ -159,6 +159,18 @@ describe('UnitRenderer ammo HUD consistency', () => {
     expect(destroyerBounds.width).toBeGreaterThan(standardBounds.width)
   })
 
+  it('[U07452] sizes the Galaxy selection HUD to the rendered aircraft, like a ship', () => {
+    const renderer = new UnitRenderer()
+    const tankBounds = renderer.getSelectedHudBounds(100, 100, { type: 'tank_v1' })
+    const galaxyBounds = renderer.getSelectedHudBounds(100, 100, { type: 'c5Galaxy', flightState: 'grounded', altitude: 0 })
+    const flightBounds = renderer.getSelectedHudBounds(100, 100, { type: 'c5Galaxy', flightState: 'airborne', altitude: 144, maxAltitude: 144 })
+
+    expect(galaxyBounds.width).toBe(galaxyBounds.height)
+    expect(galaxyBounds.width).toBeGreaterThan(tankBounds.width * 2)
+    expect(galaxyBounds.width).toBeGreaterThanOrEqual(84)
+    expect(flightBounds.width).toBeGreaterThan(galaxyBounds.width)
+  })
+
   it('[U04792] summarizes embarked vehicle types in the transport loading tooltip', () => {
     const renderer = new UnitRenderer()
     const ferry = {

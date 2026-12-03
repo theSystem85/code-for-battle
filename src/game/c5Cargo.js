@@ -4,6 +4,12 @@ import { addFixedOccupancy, addMovableOccupancy } from './occupancyTags.js'
 export const C5_DROP_RADIUS = 3
 export const C5_DROP_INTERVAL_TICKS = 30
 export const C5_DROP_DESCENT_TICKS = 270
+// Release behind the rendered fuselage. The tail sits about one and a half tiles aft of the center.
+export const C5_TAIL_RELEASE_OFFSET = TILE_SIZE * 1.7
+
+export function isC5CargoAnimating(unit) {
+  return Boolean(unit?.c5Drop || unit?.c5Boarding)
+}
 
 const lookup = (units, id) => units instanceof Map ? units.get(id) : Array.isArray(units) ? units.find(unit => unit.id === id) : units?.[id]
 
@@ -102,10 +108,17 @@ export function advanceC5Airdrop(galaxy, tick, units, isPassable, notify = () =>
     tile = findC5DropTile(state.target, isPassable)
     if (tile) {
       placeC5Cargo(unit, tile)
+      const heading = galaxy.direction || 0
+      const releaseX = galaxy.x - Math.cos(heading) * C5_TAIL_RELEASE_OFFSET
+      const releaseY = galaxy.y - Math.sin(heading) * C5_TAIL_RELEASE_OFFSET
+      unit.x = releaseX
+      unit.y = releaseY
       unit.altitude = galaxy.altitude || TILE_SIZE * 4.5
+      unit.selected = false
       unit.c5Drop = {
         tile, target: state.target, startTick: tick, landTick: tick + C5_DROP_DESCENT_TICKS,
-        altitude: galaxy.altitude || TILE_SIZE * 4.5, windX: wind?.x || 0, windY: wind?.y || 0
+        altitude: galaxy.altitude || TILE_SIZE * 4.5, windX: wind?.x || 0, windY: wind?.y || 0,
+        releaseX, releaseY
       }
       const manifestIndex = galaxy.embarkedUnitIds.indexOf(unit.id)
       galaxy.embarkedUnitIds.splice(manifestIndex, 1)

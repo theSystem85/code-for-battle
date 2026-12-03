@@ -112,6 +112,27 @@ describe('selectionManager', () => {
     expect(selected).toEqual([unit])
   })
 
+  it('[U07451] keeps parachuting and boarding cargo out of selection and commands', () => {
+    const dropping = { id: 'drop', owner: 'player1', type: 'tank_v1', health: 100, x: 32, y: 32, selected: true, c5Drop: { tile: { x: 1, y: 1 } } }
+    const boarding = { id: 'board', owner: 'player1', type: 'tank_v1', health: 100, x: 64, y: 64, selected: true, c5Boarding: { galaxyId: 'c5', loading: false } }
+    const landed = { id: 'landed', owner: 'player1', type: 'tank_v1', health: 100, x: 96, y: 96 }
+    const selected = [dropping, boarding]
+    expect(manager.isSelectableUnit(dropping)).toBe(false)
+    expect(manager.isSelectableUnit(boarding)).toBe(false)
+    expect(manager.isCommandableUnit(dropping)).toBe(false)
+    expect(manager.isCommandableUnit(boarding)).toBe(false)
+    expect(manager.isSelectableUnit(landed)).toBe(true)
+    expect(manager.isCommandableUnit(landed)).toBe(true)
+    manager.selectAllOfType('tank_v1', [dropping, boarding, landed], selected)
+    expect(selected).toEqual([landed])
+    expect(dropping.selected).toBe(false)
+    selected.push(dropping)
+    dropping.selected = true
+    manager.cleanupDestroyedSelectedUnits(selected)
+    expect(selected).toEqual([landed])
+    expect(dropping.selected).toBe(false)
+  })
+
   let manager
   let getElementByIdSpy
 
