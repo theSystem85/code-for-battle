@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "3e1bcce428ab48c09e7c05ceb9720400",
+  "at": "2026-12-04T23:06:33.244Z",
+  "text": "Patrick (repo owner) approved an e2e cost-reduction plan. This agent owned the infrastructure part. Two other cloud agents were concurrently fixing failing e2e specs and adding tags inside tests/e2e/*.test.js, so e2e spec files were not to be edited except for one duplicate-ID fix.\n\nDuplicate test IDs called out for step 1 were already unique on origin/dev (E00304, U07463, U07464 in ebc34128). Step 2 adds the tag convention docs, smoke/changed/nightly scripts, the affected-spec mapper, Playwright CI workers/retries/timeouts, the nightly GitHub workflow, removal of test:smoke from the Netlify build, and the release-skill check against that nightly run. Push directly to origin/dev. No pull request.",
+  "harness": "Cursor Cloud Agent, Grok 4.7",
+  "todoIds": [
+    "TEST-fe7e7646a7764942b85cf2bba9f0f8e6"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

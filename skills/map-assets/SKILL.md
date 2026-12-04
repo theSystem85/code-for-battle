@@ -78,7 +78,7 @@ After packing, **visually inspect** the sheet and write accurate tags/footprints
 4. Pack native-size pixels into expanded footprints/canvas. Record `source.packing: { scale: 1, padding: 2 }`, original `bbox`, target `renderRect`, `tileSpan` and `placedAt`. Tag every cell and propLayout entry with biome, decorative, passability, category and matching `group_N`; preserve source sprite IDs. Cities use grass/soil, sand or snow, rather than universal vegetation. Do not invent seasonal variants absent from the supplied art.
 5. Encode WebP q85 with alpha quality 100. Inspect the resulting sheet, compare every imported width/height and alpha silhouette with the SSE extraction, and verify non-overlapping footprints and bounds. Run `npx vitest run tests/unit/mapSourceSheets.test.js tests/unit/defaultDtvPlacementCoverage.test.js` for all bundled sprites. When repacking an existing atlas, bump its `layoutVersion` and registry stale-metadata guard so saved SSE coordinates cannot override the new layout.
 6. Validate actual map generation across grass, soil, sand, snow and mixed. Large city structures should occupy central street lots; smaller buildings should favour outskirts. Test that every bundled sprite has a placement path instead of silently omitting oversized art.
-7. Keep `package-lock.json`; Netlify build stays `npm ci --include=dev && npm run build && npm run test:smoke`.
+7. Keep `package-lock.json`; Netlify build stays `npm ci --include=dev && npm run build`. The browser smoke check runs in GitHub Actions on `main`, not during the site build.
 
 ## Runtime integration
 - Integrated mode selects decorative tiles by `tile.biome` + `decorative`, with `universal` + `decorative` eligible on any land biome.

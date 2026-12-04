@@ -1,0 +1,4 @@
+{
+  "description": "The full browser suite runs nightly. Site builds no longer repeat the smoke check.",
+  "todoIds": ["TEST-fe7e7646a7764942b85cf2bba9f0f8e6"]
+}

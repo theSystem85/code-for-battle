@@ -2,7 +2,7 @@
   # Keep the committed lockfile. Deleting it and running a floating `npm install`
   # crashes current npm/arborist while resolving vitest optional peers
   # (`Cannot read properties of null (reading 'edgesOut')`) and fails the deploy.
-  command = "npm ci --include=dev && npm run build && npm run test:smoke"
+  command = "npm ci --include=dev && npm run build"
   publish = "dist"
   # Build production, the dev branch deploy, and all PR deploy previews
   # (including PRs into dev). Other branch deploys are skipped.

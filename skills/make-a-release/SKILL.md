@@ -12,7 +12,7 @@ Read the Deployment and Versioning sections of `AGENTS.md` first. Nothing is pus
    - `git switch -c release/next origin/dev`, `npm ci`.
 2. **Preview**: `npm run release -- --dry-run`. Show Patrick the new version and the full changelog (features, improvements, bugfixes, breaking entries). If there are no unreleased entries, stop and tell him.
 3. **Wait for Patrick's OK.**
-4. **Local checks**: `npm run lint`, `npm run test`, `npm run test:e2e` (or report what could not run).
+4. **Local checks**: `npm run lint` and `npm run test`. For the browser suite, confirm the latest `e2e-nightly` run on `dev` is green (`gh run list --workflow e2e-nightly.yml --branch dev`). If there is no green run for the current `origin/dev`, trigger one with `gh workflow run e2e-nightly.yml --ref dev` and wait until it finishes. Only run the full `npm run test:e2e` locally if Patrick asks.
 5. **Create the release**: `npm run release`. It writes `features/X.Y.Z.json`, deletes the entry files, bumps `package.json` and `package-lock.json`, commits `chore(release): X.Y.Z` and creates a local tag `vX.Y.Z`. Rename the branch to `release/vX.Y.Z`. Do not push the tag yet.
 6. **Release commit into dev** (dev mode): push `release/vX.Y.Z`, open a PR into `dev` with the changelog and a manual test plan table, and rebase-merge it right away (auto-merge into dev is allowed). Update `DEV_SHA` to the new `origin/dev`.
    In main mode skip this step and open the PR from `release/vX.Y.Z` into `main` in step 7.

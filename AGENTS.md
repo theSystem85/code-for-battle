@@ -46,17 +46,17 @@ Patrick switches between the two modes in chat ("work on dev now", "back to main
 
 ### Checks before every push
 
-There is no CI on `dev` and deploys are not gated, so the agent that pushes is the safety net. Before **every** push (any branch, both modes) run locally and fix all failures:
+Pushes to `dev` are not gated and deploys are not gated, so the agent that pushes is the safety net. The nightly browser workflow is not a push check. Before **every** push (any branch, both modes) run locally and fix all failures:
 
 1. `npm run lint` (ESLint plus the test ID check)
 2. `npm run test` (unit and integration tests)
-3. `npm run test:e2e` (Playwright, Chromium). If the full suite cannot run in your environment, run the e2e tests that cover the changed area and say exactly what was skipped in the PR description.
+3. `npm run test:e2e:smoke` and `npm run test:e2e:changed`. Never run the full `npm run test:e2e` unless Patrick asks or you are making a release. Say which specs ran in the commit notes. Tag rules and both commands are documented in `docs/e2e-strategy.md`.
 
-If Playwright reports a missing browser, check `command -v chromium` before trying a download. When the system browser is present, run `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH="$(command -v chromium)" npm run test:e2e -- --project=chromium` and add affected test paths when using the targeted fallback. This uses the browser already installed even when the Playwright CDN is blocked. For older checkouts, verify that `playwright.config.js` reads `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.
+If Playwright reports a missing browser, check `command -v chromium` before trying a download. When the system browser is present, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH="$(command -v chromium)"` and run the smoke and changed commands above. Do not add `--project=chromium`: `@slow` specs run in the `chromium-slow` project and `@flaky` specs run in `chromium-flaky`. This uses the browser already installed even when the Playwright CDN is blocked. For older checkouts, verify that `playwright.config.js` reads `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.
 
-A docs-only change skips the test commands in this list. Run `npm run lint` only, then push straight to `dev` (rule 21). A strict TODO-only commit uses the lightweight validation and push workflow below.
+A docs-only change skips the test commands in this list, including smoke and changed. Run `npm run lint` only, then push straight to `dev` (rule 21). A strict TODO-only commit uses the lightweight validation and push workflow below.
 
-GitHub Actions (`.github/workflows/ci.yml`) only runs for PRs into `main` and pushes to `main`. Do not add CI jobs for `dev`.
+GitHub Actions (`.github/workflows/ci.yml`) only runs for PRs into `main` and pushes to `main`. The only workflow allowed on `dev` is `.github/workflows/e2e-nightly.yml` (02:00 UTC and `workflow_dispatch`). Do not add any other CI job for `dev`.
 
 ### Docs-only changes
 
@@ -65,7 +65,7 @@ A change is docs-only when **every** file it adds or edits is a documentation Ma
 
 For a docs-only change:
 
-- Do not run any tests. Skip `npm run test:unit`, `npm run test`, `npm run test:e2e`, Playwright, and every other test command. Rule 1, rule 10, and test items 2 and 3 under "Checks before every push" do not apply.
+- Do not run any tests. Skip `npm run test:unit`, `npm run test`, `npm run test:e2e`, `npm run test:e2e:smoke`, `npm run test:e2e:changed`, Playwright, and every other test command. Rule 1, rule 10, and test items 2 and 3 under "Checks before every push" do not apply.
 - Rules 3, 4, 15, 19, and 20 still apply. Run `npm run lint` before the commit and fix every reported issue. Lint is not a test. Still add the `docs/changes/` note and the English `prompt-history/` entry.
 - Commit and push **straight onto `dev`**. Do not create a feature branch and do not open a pull request. Do not push to `main`. The Dev mode line "never push directly to `dev`" does not apply.
 - Push a fast-forward to `origin/dev`. If `origin/dev` moved, rebase onto it and push again. Do not merge, and do not force-push `dev` (the release reset is the only authorized force-push of `dev`).

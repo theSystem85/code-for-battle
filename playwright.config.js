@@ -12,6 +12,14 @@ const webServerCommand = process.env.PLAYWRIGHT_WEB_SERVER_COMMAND || (useNetlif
     : 'npm run dev')
 const launchArgs = !runHeaded ? ['--mute-audio'] : []
 const storageState = headlessE2eMuteAudio ? './tests/e2e/headlessMutedStorageState.json' : undefined
+const onCi = !!process.env.CI
+// Non-simulation specs stay inside a minute. @slow keeps the previous 120s
+// budget; @flaky gets that same budget and one extra CI retry. Specs may
+// still call test.setTimeout when they need longer. TEST-fe7e7646a7764942b85cf2bba9f0f8e6
+export const E2E_DEFAULT_TIMEOUT_MS = 60 * 1000
+export const E2E_SLOW_TIMEOUT_MS = 120 * 1000
+const outputDir = process.env.PLAYWRIGHT_OUTPUT_DIR || 'test-results'
+const desktopChrome = { ...devices['Desktop Chrome'] }
 
 /**
  * Playwright Configuration for RTS Game E2E Tests
@@ -25,12 +33,13 @@ export default defineConfig({
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code */
   forbidOnly: !!process.env.CI,
-  /* Retry on CI only */
-  retries: process.env.CI ? 2 : 0,
-  /* Opt out of parallel tests on CI */
-  workers: process.env.CI ? 1 : undefined,
-  /* Reporter to use */
-  reporter: 'html',
+  /* One CI retry. @flaky uses two, via the chromium-flaky project. */
+  retries: onCi ? 1 : 0,
+  /* Two workers on CI. Local runs keep Playwright's default. */
+  workers: onCi ? 2 : undefined,
+  /* Blob reports on CI so the nightly job can merge shards. */
+  reporter: onCi ? [['blob'], ['line']] : 'html',
+  outputDir,
   /* Shared settings for all the projects below */
   use: {
     /* Base URL to use in actions like `await page.goto('/')` */
@@ -51,11 +60,31 @@ export default defineConfig({
     }
   },
 
-  /* Configure projects for major browsers */
+  /* Configure projects for major browsers.
+     Do not pass --project=chromium when a spec may be @slow or @flaky:
+     those tags run in their own projects so the timeout and retry stay correct. */
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] }
+      use: desktopChrome,
+      grepInvert: /@slow|@flaky/,
+      timeout: E2E_DEFAULT_TIMEOUT_MS,
+      retries: onCi ? 1 : 0
+    },
+    {
+      name: 'chromium-slow',
+      use: desktopChrome,
+      grep: /@slow/,
+      grepInvert: /@flaky/,
+      timeout: E2E_SLOW_TIMEOUT_MS,
+      retries: onCi ? 1 : 0
+    },
+    {
+      name: 'chromium-flaky',
+      use: desktopChrome,
+      grep: /@flaky/,
+      timeout: E2E_SLOW_TIMEOUT_MS,
+      retries: onCi ? 2 : 0
     }
   ],
 
@@ -67,8 +96,8 @@ export default defineConfig({
     timeout: useNetlifyDev ? 180 * 1000 : 120 * 1000
   },
 
-  /* Global timeout for each test */
-  timeout: 120 * 1000,
+  /* Global timeout for each test. @slow and @flaky projects raise this. */
+  timeout: E2E_DEFAULT_TIMEOUT_MS,
 
   /* Expect timeout for assertions */
   expect: {
