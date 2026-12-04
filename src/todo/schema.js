@@ -31,6 +31,17 @@ export function parseRecords(raw) {
   return raw.split('\n').filter(Boolean).map(line => JSON.parse(line))
 }
 
+function validQuestion(question) {
+  if (!isObject(question) || typeof question.id !== 'string' || !/^[a-z][a-z0-9-]{0,39}$/.test(question.id) || !isText(question.prompt)) return false
+  switch (question.type) {
+    case 'choice': return isTextList(question.options) && question.options.length >= 2 &&
+      new Set(question.options).size === question.options.length
+    case 'number': return Number.isFinite(question.min) && Number.isFinite(question.max) && question.min <= question.max
+    case 'text': return true
+    default: return false
+  }
+}
+
 function validPlan(plan) {
   return isObject(plan) && isTextList(plan.prerequisites) && isTextList(plan.setup) &&
     isTextList(plan.regressionChecks) && isTextList(plan.platforms) && isOptionalText(plan.scenario) &&
@@ -53,6 +64,14 @@ export function validateRecord(record) {
   for (const field of ['title', 'description', 'subsystem']) check(isText(record[field]), field)
   for (const field of ['acceptanceCriteria', 'questions', 'references', 'implementationRefs', 'dependencies', 'promptIds', 'clarificationPromptIds']) {
     check(isTextList(record[field]), field)
+  }
+  check(record.index === undefined || (Number.isSafeInteger(record.index) && record.index > 0), 'index')
+  if (record.questionInputs !== undefined) {
+    check(Array.isArray(record.questionInputs) && record.questionInputs.length === record.questions.length &&
+      record.questionInputs.every((question, index) => validQuestion(question) && question.prompt === record.questions[index]),
+    'question inputs')
+    const questionIds = record.questionInputs.map(question => question.id)
+    check(new Set(questionIds).size === questionIds.length, 'unique question IDs')
   }
   for (const field of ['tags', 'legacyIds', 'implementationNotes', 'verificationNotes']) {
     check(record[field] === undefined || isTextList(record[field]), field)

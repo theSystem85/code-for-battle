@@ -13,7 +13,7 @@ test('[E00290] browses archived TODOs and current playtest plans without losing 
   page.on('request', request => {
     if (request.url().endsWith('/_dev/todos')) requests++
   })
-  await page.goto('/?seed=28')
+  await page.goto('/?seed=28&size=32&players=2')
   await waitForLoadingScreenHidden(page)
   const previousFrame = await page.evaluate(() => window.gameState.frameCount)
   await page.locator('#releaseNotesBtn').evaluate(button => button.click())
@@ -116,4 +116,114 @@ test('[E00290] browses archived TODOs and current playtest plans without losing 
   await expect(panel.getByText('Manual test plan · 3 min')).toBeVisible()
   await modal.getByRole('button', { name: 'Close release notes' }).tap()
   expect(await page.evaluate(() => window.gameState.gameStarted && !window.gameInstance.gameLoop.battlefieldCovered)).toBe(true)
+})
+
+test('[E00305] persists TODO access and steps through requirements, approval and manual QA @slow', async({ page }) => {
+  page.setDefaultTimeout(10000)
+  await page.setViewportSize({ width: 412, height: 820 })
+  await page.addInitScript(() => {
+    localStorage.setItem('tutorial-settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
+  })
+  const results = {}
+  let writes = 0
+  await page.route('**/api/todo-state', async route => {
+    const request = route.request()
+    if (request.headers().authorization !== 'Bearer todo-test-token') {
+      await route.fulfill({ status: 401, json: { error: 'A valid TODO access token is required.' } })
+      return
+    }
+    if (request.method() === 'GET') {
+      await route.fulfill({ json: { records: results, canWrite: true } })
+      return
+    }
+    const input = request.postDataJSON()
+    const previous = results[input.id]
+    const feedback = { ...previous, version: (previous?.version ?? 0) + 1 }
+    if (input.action === 'answer') {
+      feedback.requirements = {
+        spec: input.spec,
+        answers: { ...previous?.requirements?.answers, [input.question]: input.value },
+        approved: false
+      }
+    } else if (input.action === 'approve') {
+      feedback.requirements.approved = true
+    } else {
+      feedback.qa = { revision: input.revision, status: input.status, notes: input.notes, at: '2026-12-05T00:00:00.000Z' }
+    }
+    results[input.id] = feedback
+    writes++
+    await route.fulfill({ json: { feedback } })
+  })
+
+  async function openTodos() {
+    await page.locator('#releaseNotesModal[data-bound="true"]').waitFor({ state: 'attached', timeout: 60000 })
+    await page.locator('#releaseNotesBtn').evaluate(button => button.click())
+    const modal = page.getByRole('dialog', { name: 'Release notes' })
+    await modal.getByRole('tab', { name: 'TODO' }).click()
+    return modal.getByRole('tabpanel', { name: 'TODO' })
+  }
+
+  await page.goto('/?seed=28&size=32&players=2')
+  await waitForLoadingScreenHidden(page)
+  let panel = await openTodos()
+  await expect(panel.getByRole('combobox', { name: 'View', exact: true })).toHaveValue('Not implemented')
+  await expect(panel.getByRole('button', { name: 'Answer open questions' })).toBeDisabled()
+  await panel.getByLabel('Search TODOs').fill('#2')
+  await expect(panel.getByRole('article')).toHaveCount(1)
+  await expect(panel.getByText('#2', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Close release notes' }).click()
+
+  await page.locator('#helpBtn').evaluate(button => button.click())
+  const settings = page.getByRole('dialog', { name: 'Settings' })
+  const runtime = settings.getByRole('tab', { name: 'Runtime Config' })
+  await runtime.click()
+  await expect(runtime).toHaveAttribute('aria-selected', 'true')
+  await settings.getByLabel('TODO access token').fill('todo-test-token')
+  await settings.getByRole('button', { name: 'Save token' }).click()
+  await expect(settings.getByText('TODO editing enabled on this device.')).toBeVisible()
+  await settings.locator('.config-modal__close').click()
+
+  panel = await openTodos()
+  const questionLauncher = panel.getByRole('button', { name: 'Answer open questions' })
+  await expect(questionLauncher).toBeEnabled()
+  await questionLauncher.click()
+  const questionDialog = page.getByRole('dialog', { name: /^#1 ·/ })
+  await expect(questionDialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(questionDialog).toBeHidden()
+  await expect(panel).toBeVisible()
+
+  const attack = panel.getByRole('article').filter({ hasText: 'Add a sound for when party A attacks party B' })
+  await attack.locator('summary').click()
+  await attack.getByRole('button', { name: 'Review answers' }).click()
+  const form = page.locator('.todo-panel__question-dialog')
+  await form.getByLabel('What should count as the first attack?').selectOption('First hit that deals damage')
+  await form.getByRole('button', { name: 'Save and continue' }).click()
+  await form.getByLabel('Who should hear the alert?').selectOption('The human player if attacked')
+  await form.getByRole('button', { name: 'Save and continue' }).click()
+  await expect(form.getByRole('heading', { name: 'Review complete' })).toBeVisible()
+  await form.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(attack.getByText('Answer: First hit that deals damage')).toBeVisible()
+  await attack.getByRole('button', { name: 'Mark ready for implementation' }).click()
+  await expect(attack.getByRole('button', { name: 'Withdraw approval' })).toBeEnabled()
+
+  await page.reload()
+  await waitForLoadingScreenHidden(page)
+  panel = await openTodos()
+  await panel.getByLabel('Search TODOs').fill('#2')
+  await panel.locator('article summary').click()
+  await expect(panel.getByText('Answer: The human player if attacked')).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Withdraw approval' })).toBeEnabled()
+
+  await panel.getByLabel('Search TODOs').fill('FEAT-77361c9a334540aebba139bd2302efb5')
+  await panel.getByRole('button', { name: 'Awaiting QA' }).click()
+  await panel.locator('article summary').click()
+  await panel.getByLabel('Playtest notes or steps to reproduce').fill('Open this tab and rotate the phone.')
+  await panel.getByRole('button', { name: 'Report bug' }).click()
+  await expect(panel.getByText('No matching TODOs.')).toBeVisible()
+  await panel.getByRole('combobox', { name: 'View', exact: true }).selectOption('Failed QA')
+  await expect(panel.getByLabel('Playtest notes or steps to reproduce')).toHaveValue('Open this tab and rotate the phone.')
+  await panel.getByRole('button', { name: 'Mark done' }).click()
+  await expect(panel.getByText('No matching TODOs.')).toBeVisible()
+  expect(writes).toBe(5)
 })

@@ -1,3 +1,4 @@
+import { initTodoTokenSettings } from './todoTokenSettings.js'
 import { renderGyroSettings } from '../input/gyro.js'
 import { isSeamlessUpdateEnabled, setSeamlessUpdateEnabled } from '../pwa/seamlessUpdateSettings.js'
 import { createUnitShadowCanvas, rebuildUnitShadowCaches } from '../rendering/unitShadow.js'
@@ -599,6 +600,7 @@ export function initSettingsModal() {
     setConfigValue('coastalShallowsLength', Number(event.target.value))
     syncWaterGraphicsControls(modal)
   })
+  initTodoTokenSettings(modal)
   initLlmSettingsPanel()
 
   if (closeBtn) {

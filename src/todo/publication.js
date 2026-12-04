@@ -26,6 +26,8 @@ function decode(raw, shard) {
 
 function snapshot(records, commit) {
   if (new Set(records.map(record => record.id)).size !== records.length) throw new Error('Duplicate TODO IDs')
+  const indices = records.flatMap(record => record.index === undefined ? [] : [record.index])
+  if (new Set(indices).size !== indices.length) throw new Error('Duplicate TODO indices')
   return { commit, records }
 }
 

@@ -16,9 +16,9 @@ Examples include “$to-do-list Show the open aircraft bugs”, “$to-do-list A
 
 | Fields | Meaning |
 |---|---|
-| `schemaVersion`, `id` | Schema version and immutable ID. The prefix reflects initial classification and the suffix is a random UUID in compact hexadecimal form for new records. |
+| `schemaVersion`, `id`, `index` | Schema version and immutable ID. The prefix reflects initial classification and the suffix is a random UUID in compact hexadecimal form for new records. The CLI allocates an immutable integer for short player references. |
 | `type`, `title`, `description`, `subsystem`, `priority`, `complexity`, `tags?` | Type prefixes are BUG, FEAT, IMP, REF, PERF, TEST, and DOC. Priority is critical, high, normal, low, or untriaged. Complexity is XS–XL or unknown. |
-| `acceptanceCriteria`, `questions`, `dependencies`, `references`, `blocker?` | Lists of conditions, questions, canonical dependency IDs and source references. Missing or circular dependencies fail validation. |
+| `acceptanceCriteria`, `questions`, `questionInputs?`, `dependencies`, `references`, `blocker?` | Conditions, question text for existing clients, typed questionnaire definitions, canonical dependency IDs and source references. Missing or circular dependencies fail validation. |
 | `createdAt`, `updatedAt`, `status`, `revision`, `batchId?`, `implementationRefs`, `implementationNotes?` | UTC timestamps, implementation lifecycle and revision, optional batch and implementation provenance. |
 | `verificationStatus`, `lastVerifiedRevision`, `verificationHistory`, `verificationNotes?` | Separate manual QA lifecycle. History preserves result, revision, date and optional observations. |
 | `manualTestPlan?` | Prerequisites, setup, regression checks, platforms/input methods, estimated minutes, optional scenario, and steps with stable IDs, actions and expected results. |
@@ -42,7 +42,7 @@ node scripts/todo.mjs apply < /tmp/todo-interaction.json
 node scripts/todo.mjs staged
 ```
 
-`apply` reads one JSON interaction from stdin. Its fields are `operation` (create, refine, cancel, verify or reconcile), `text` (reviewed original prompt for text interactions), optional `harness`, `previousPromptIds`, `clarification` and `voice`, plus `changes`. Each change is an `{ "id": "<canonical-id>", "create": { ... } }` or `{ "id": "<canonical-id>", "expectedToken": "<editToken from get>", "patch": { ... } }`. Supply title, description, type and subsystem on creation. Set at least one question for NEEDS_CLARIFICATION. On patch, `advanceRevision: true` starts a new tested implementation revision. A manual result uses `verification: { "status": "PASSED", "revision": 2, "notes": "Optional observation" }`. The CLI detects exact normalized title duplicates and requires `confirmDistinct: true` for an intentional duplicate. Use search and spec review for overlapping ideas with different titles.
+`apply` reads one JSON interaction from stdin. Its fields are `operation` (create, refine, cancel, verify or reconcile), `text` (reviewed original prompt for text interactions), optional `harness`, `previousPromptIds`, `clarification` and `voice`, plus `changes`. Each change is an `{ "id": "<canonical-id>", "create": { ... } }` or `{ "id": "<canonical-id>", "expectedToken": "<editToken from get>", "patch": { ... } }`. Supply title, description, type and subsystem on creation. Set at least one structured question for NEEDS_CLARIFICATION. A choice is `{"id":"layout","prompt":"Where should it go?","type":"choice","options":["Left","Right"]}`. Text uses `type: "text"`. Numbers use `type: "number"` and inclusive `min` and `max`. The ID is independent of the question’s position in the list. On patch, `advanceRevision: true` starts a new tested implementation revision. A manual result uses `verification: { "status": "PASSED", "revision": 2, "notes": "Optional observation" }`. The CLI detects exact normalized title duplicates and requires `confirmDistinct: true` for an intentional duplicate. Use search and spec review for overlapping ideas with different titles.
 
 Text changes append one UUID-named JSON record per interaction under `prompt-history/todo/`. Each entry holds the original redacted text, timestamp, agent identifier when known, operation, affected TODOs and previous prompt references. Use `voice: true` when saving an agreed voice draft. History is public Git data. Review content before committing. Pattern-based masking is a second pass for common credentials. Individual prompt files stay off the in-game surface.
 
@@ -70,7 +70,7 @@ The top of the TODO tab shows an example of using `$to-do-list` to save a new it
 
 The View filter includes **Not implemented**. It lists every TODO whose implementation status is not `IMPLEMENTED` and not `CANCELLED`. `IN_PROGRESS`, `PARTIALLY_IMPLEMENTED`, `BLOCKED`, `READY` and `NEEDS_CLARIFICATION` stay in the list because that work is not finished. Cancelled items stay out because they were closed. The same set is the Outstanding view and the Outstanding count. The choice is kept in the TODO panel for the session, including when Release notes is closed and reopened, the same way the other view choices are. The option has no browser title tooltip.
 
-The in-game view is read-only. The next phase can add authenticated QA writing and scenario launching using the existing record and step IDs.
+The default view, indexed references, interactive requirements, and authenticated QA are defined in [In-game TODO requirements and QA](in-game-todo-requirements.md).
 
 ### Keeping the game running behind the modal
 

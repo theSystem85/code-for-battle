@@ -26,7 +26,7 @@ function emptyApache(overrides = {}) {
 }
 
 describe('Apache out-of-gas helipad landing', () => {
-  it('[U07481] keeps a pad landing that was already requested', () => {
+  it('[U07490] keeps a pad landing that was already requested', () => {
     const previous = gameState.mapGrid
     gameState.mapGrid = [[{ type: 'grass' }]]
     const unit = emptyApache()
@@ -39,7 +39,7 @@ describe('Apache out-of-gas helipad landing', () => {
     }
   })
 
-  it('[U07482] still stops an empty apache that is not landing on a pad', () => {
+  it('[U07491] still stops an empty apache that is not landing on a pad', () => {
     const previous = gameState.mapGrid
     gameState.mapGrid = [[{ type: 'grass' }]]
     const unit = emptyApache({ helipadTargetId: null })

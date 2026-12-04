@@ -70,8 +70,7 @@ describe('not implemented TODO filter', () => {
     expect([...select.options].some(option => option.hasAttribute('title'))).toBe(false)
     expect(panel.querySelector('[title]')).toBeNull()
 
-    select.value = 'Not implemented'
-    select.dispatchEvent(new Event('change'))
+    expect(select.value).toBe('Not implemented')
     expect([...panel.querySelectorAll('article strong')].map(node => node.textContent)).toEqual([
       'Needs a rule',
       'Ready to build',

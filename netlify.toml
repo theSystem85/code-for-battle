@@ -16,6 +16,11 @@
   directory = "netlify/functions"
   node_bundler = "esbuild"
 
+[[redirects]]
+  from = "/api/todo-state"
+  to = "/.netlify/functions/todo-state"
+  status = 200
+
 # API routes handled by Netlify Function
 [[redirects]]
   from = "/api/*"

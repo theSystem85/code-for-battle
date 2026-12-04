@@ -1,6 +1,13 @@
+// FEAT-688373f6582848aa8c1a41f88a94f29e — authenticated requirements and QA.
 import { TYPES, STATUSES, VERIFICATION } from '../todo/schema.js'
 import { loadTodos } from '../todo/publication.js'
-import { VIEWS, filterTodos, todoCounts, availableToTest } from '../todo/views.js'
+import { VIEWS, filterTodos, todoCounts, availableToTest, isNotImplemented } from '../todo/views.js'
+import { fetchTodoFeedback, writeTodoFeedback } from '../todo/feedbackClient.js'
+import {
+  approvedForImplementation, canApprove, hasEnoughSpecification, isStructuredQuestion, QA_NOTE_LIMIT,
+  questionText, requirementAnswers, todoQuestions, unansweredQuestions
+} from '../todo/requirements.js'
+import { createTodoQuestionDialog } from './todoQuestionDialog.js'
 
 const pageSize = 35
 const label = value => value.toLowerCase().replaceAll('_', ' ').replace(/^./, char => char.toUpperCase())
@@ -23,8 +30,8 @@ function implementationPrompt(id) {
   return [
     `Implement TODO ${id} in the Code for Battle repository (theSystem85/code-for-battle).`,
     `Read AGENTS.md and run node scripts/todo.mjs get ${id} from the repository root to load the current record.`,
-    'Check its status, dependencies, acceptance criteria and linked specs. Ask for clarification if requirements or blockers prevent implementation.',
-    'Implement any remaining work, run the required checks, and reconcile the TODO, manual test plan and release notes according to AGENTS.md.'
+    'For in-game approvals, read saved answers with node scripts/todo.mjs queue.',
+    'Check dependencies and linked specs, implement the remaining work, and run and reconcile the required checks.'
   ].join('\n\n')
 }
 
@@ -153,6 +160,7 @@ function details(record, titles, revisions) {
   const body = element('div', '', 'todo-panel__details')
   body.append(element('p', record.description, 'todo-panel__description'),
     element('p', [...(record.legacyIds ?? []), label(record.type), `${label(record.priority)} priority`, record.complexity].filter(Boolean).join(' · ')),
+    element('p', record.id, 'todo-panel__canonical-id'),
     element('p', `Implementation: ${label(record.status)} · Manual verification: ${label(record.verificationStatus)}`))
   if (record.revision && record.status === 'IMPLEMENTED' && record.verificationStatus !== 'NOT_APPLICABLE') {
     const availability = revisions === null ? 'Local build · deployed availability unknown' :
@@ -161,7 +169,6 @@ function details(record, titles, revisions) {
   }
   if (record.blocker) body.append(element('p', `Blocked: ${record.blocker}`))
   listSection(body, 'Acceptance criteria', record.acceptanceCriteria)
-  listSection(body, 'Clarification questions', record.questions)
   listSection(body, 'Dependencies', record.dependencies.map(id => titles.has(id) ? `${titles.get(id)} (${id})` : id))
   if (record.manualTestPlan) addTestPlan(body, record.manualTestPlan)
   listSection(body, 'Implementation notes', record.implementationNotes)
@@ -173,14 +180,47 @@ function details(record, titles, revisions) {
   return body
 }
 
+function addRequirements(body, record, feedback) {
+  const answers = requirementAnswers(record, feedback)
+  const list = element('ul', '', 'todo-panel__questions')
+  for (const question of todoQuestions(record)) {
+    const row = element('li', questionText(question))
+    if (question.type === 'choice') {
+      const choices = element('ul')
+      choices.append(...question.options.map(option => element('li', option)))
+      row.append(choices)
+    } else if (question.type === 'number') {
+      row.append(element('p', `Range ${question.min}–${question.max}`))
+    }
+    if (isStructuredQuestion(question) && Object.hasOwn(answers, question.id)) {
+      row.append(element('p', `Answer: ${answers[question.id]}`))
+    }
+    list.append(row)
+  }
+  if (list.childElementCount) body.append(element('h4', 'Clarification questions'), list)
+}
+
 /** FEAT-77361c9a334540aebba139bd2302efb5 — render backlog activity outside the game loop. */
-export function createTodoPanel(panel, { load = loadTodos, revisions = import.meta.env.DEV ? null : __TODO_REVISIONS__ } = {}) {
+export function createTodoPanel(panel, {
+  load = loadTodos,
+  revisions = import.meta.env.DEV ? null : __TODO_REVISIONS__,
+  loadFeedback = fetchTodoFeedback,
+  writeFeedback = writeTodoFeedback
+} = {}) {
   let snapshot
   let inFlight
   let listPage = 0
   let titles = new Map()
+  let implemented = new Set()
+  let feedback = {}
+  let feedbackError = ''
+  let canWrite = false
+  let revisionToRender = 0
+  const feedbackFor = id => feedback[id]
+  const readOnlyMessage = 'To save answers, approvals, or QA, enter a TODO access token in Settings → Runtime Config.'
+  const isApproved = record => approvedForImplementation(record, feedbackFor(record.id), implemented)
   const expanded = new Set()
-  const state = { view: 'Open & QA', search: '', type: '', status: '', verification: '', subsystem: '', order: 'priority' }
+  const state = { view: 'Not implemented', search: '', type: '', status: '', verification: '', subsystem: '', specification: '', order: 'priority' }
   panel.classList.add('todo-panel')
   const overview = element('div', '', 'todo-panel__overview')
   const filters = element('div', '', 'todo-panel__filters')
@@ -189,6 +229,8 @@ export function createTodoPanel(panel, { load = loadTodos, revisions = import.me
   example.append('Example prompt to add a TODO', element('code', '$to-do-list Save this improvement to the backlog: Add a setting to hide the minimap.'))
   const status = element('p', '', 'todo-panel__status')
   status.setAttribute('role', 'status')
+  const feedbackStatus = element('p', '', 'todo-panel__feedback-status')
+  feedbackStatus.setAttribute('role', 'status')
   const listing = element('div', '', 'todo-panel__list')
   const pageNav = element('nav', '', 'todo-panel__quick')
   pageNav.setAttribute('aria-label', 'TODO pages')
@@ -210,12 +252,14 @@ export function createTodoPanel(panel, { load = loadTodos, revisions = import.me
   }
   const search = field('Search TODOs', 'search')
   const view = field('View', 'view', Object.keys(VIEWS).map(name => [name, name]))
+  view.value = state.view
   const all = (values, show = label) => [['', 'All'], ...values.map(value => [value, show(value)])]
   field('Implementation', 'status', all(STATUSES))
   field('Verification', 'verification', all(VERIFICATION))
+  field('Specification', 'specification', [['', 'All'], ['missing', 'Missing details'], ['enough', 'Enough detail'], ['approved', 'Approved for implementation']])
   const subsystem = field('Subsystem', 'subsystem', all([]))
   field('Type', 'type', all(Object.keys(TYPES)))
-  field('Sort by', 'order', [['priority', 'Priority'], ['created', 'Created'], ['updated', 'Last updated']])
+  field('Sort by', 'order', [['priority', 'Priority'], ['created', 'Created'], ['updated', 'Last updated'], ['index', 'Index']])
 
   const refreshButton = button('Refresh')
   refreshButton.addEventListener('click', () => refresh())
@@ -224,13 +268,132 @@ export function createTodoPanel(panel, { load = loadTodos, revisions = import.me
     view.value = 'Awaiting QA'
     change('view', view.value)
   })
-  quick.append(awaiting, refreshButton)
-  panel.append(example, quick, overview, filters, status, listing, pageNav)
+  const ask = button('Answer open questions')
+  ask.addEventListener('click', () => openQuestions(openSteps(), ask))
+  quick.append(awaiting, refreshButton, ask)
+  panel.append(example, quick, overview, filters, status, feedbackStatus, listing, pageNav)
+
+  async function save(record, update) {
+    const previous = feedbackFor(record.id)
+    const result = await writeFeedback({ id: record.id, version: previous?.version ?? 0, ...update })
+    feedback[record.id] = result
+    revisionToRender++
+  }
+
+  function openSteps() {
+    return snapshot?.records.filter(isNotImplemented)
+      .sort((a, b) => a.index - b.index)
+      .flatMap(record => unansweredQuestions(record, feedbackFor(record.id))
+        .filter(isStructuredQuestion).map(question => ({ record, question }))) ?? []
+  }
+
+  const openQuestions = createTodoQuestionDialog(panel, save, feedbackFor, trigger => {
+    const rowId = trigger.closest('[data-todo-id]')?.dataset.todoId
+    renderList()
+    const replacement = rowId && listing.querySelector(`[data-todo-id="${rowId}"] [data-edit-answers]`)
+    if (replacement && !replacement.disabled) replacement.focus()
+    else if (!ask.disabled && trigger === ask) ask.focus()
+    else refreshButton.focus()
+  })
+
+  function renderFeedbackControls(body, record) {
+    const current = feedbackFor(record.id)
+    const status = element('p', '', 'todo-panel__feedback-status')
+    status.setAttribute('role', 'status')
+    if (isNotImplemented(record)) {
+      addRequirements(body, record, current)
+      if (current?.requirements && current.requirements.spec !== record.updatedAt) {
+        body.append(element('p', 'The repository specification changed. Review these requirements again.'))
+      }
+      const controls = element('div', '', 'todo-panel__quick')
+      const editable = todoQuestions(record).filter(isStructuredQuestion)
+      if (editable.length) {
+        const edit = button('Review answers')
+        edit.dataset.editAnswers = ''
+        edit.disabled = !canWrite
+        edit.addEventListener('click', () => openQuestions(editable.map(question => ({ record, question })), edit))
+        controls.append(edit)
+      }
+      if (canApprove(record, current, implemented)) {
+        const approved = isApproved(record)
+        const ready = button(approved ? 'Withdraw approval' : 'Mark ready for implementation')
+        ready.disabled = !canWrite
+        ready.addEventListener('click', async() => {
+          ready.disabled = true
+          try {
+            await save(record, { action: approved ? 'withdraw' : 'approve', spec: record.updatedAt })
+            renderList()
+            const updated = listing.querySelector(`[data-todo-id="${record.id}"] summary`)
+            ;(updated ?? refreshButton).focus()
+          } catch (error) {
+            status.textContent = error.message
+            ready.disabled = false
+          }
+        })
+        controls.append(ready)
+      } else if (hasEnoughSpecification(record, current) &&
+          record.dependencies.some(id => !implemented.has(id))) {
+        body.append(element('p', 'Dependencies must be implemented before approval.'))
+      }
+      if (controls.childElementCount) body.append(controls, status)
+      return
+    }
+
+    if (record.status !== 'IMPLEMENTED' || !record.revision ||
+        !availableToTest(record, revisions) || record.verificationStatus === 'NOT_APPLICABLE') return
+    const qa = current?.qa
+    if (qa?.revision === record.revision) {
+      body.append(element('p', `Latest in-game QA: ${label(qa.status)} · ${qa.at.slice(0, 10)}`))
+    }
+    const wrapper = element('label', 'Playtest notes or steps to reproduce', 'todo-panel__qa-notes')
+    const notes = element('textarea')
+    notes.maxLength = QA_NOTE_LIMIT
+    notes.rows = 3
+    notes.disabled = !canWrite
+    notes.value = qa?.revision === record.revision ? qa.notes : ''
+    wrapper.append(notes)
+    const pass = button('Mark done')
+    const fail = button('Report bug')
+    pass.disabled = !canWrite
+    fail.disabled = !canWrite
+    const controls = element('div', '', 'todo-panel__quick')
+    controls.append(pass, fail)
+    body.append(wrapper, controls, status)
+    async function recordResult(result) {
+      if (result === 'FAILED' && !notes.value.trim()) {
+        status.textContent = 'Describe what happened and how to reproduce it.'
+        notes.focus()
+        return
+      }
+      pass.disabled = fail.disabled = notes.disabled = true
+      try {
+        await save(record, { action: 'qa', revision: record.revision, status: result, notes: notes.value })
+        renderList()
+        const updated = listing.querySelector(`[data-todo-id="${record.id}"] summary`)
+        ;(updated ?? awaiting).focus()
+      } catch (error) {
+        status.textContent = error.message
+        pass.disabled = fail.disabled = notes.disabled = false
+      }
+    }
+    pass.addEventListener('click', () => recordResult('PASSED'))
+    fail.addEventListener('click', () => recordResult('FAILED'))
+  }
 
   function renderList() {
     awaiting.setAttribute('aria-pressed', String(state.view === 'Awaiting QA'))
     if (!snapshot) return
-    const matches = filterTodos(snapshot.records, state, revisions)
+    const records = snapshot.records.map(record => {
+      const saved = feedbackFor(record.id)
+      return saved?.qa && saved.qa.revision === record.revision && record.status === 'IMPLEMENTED'
+        ? { ...record, verificationStatus: saved.qa.status } : record
+    })
+    const approved = record => isApproved(record)
+    const spec = record => hasEnoughSpecification(record, feedbackFor(record.id))
+    const matches = filterTodos(records, state, revisions, { approved, spec })
+    overview.replaceChildren(...todoCounts(records, revisions, { approved, spec }).map(([name, count]) => element('span', `${name} ${count}`)))
+    ask.disabled = !canWrite || !openSteps().length
+    feedbackStatus.textContent = feedbackError || (canWrite ? '' : readOnlyMessage)
     const pages = Math.ceil(matches.length / pageSize)
     listPage = Math.max(0, Math.min(listPage, pages - 1))
     listing.replaceChildren()
@@ -238,14 +401,25 @@ export function createTodoPanel(panel, { load = loadTodos, revisions = import.me
     if (!matches.length) listing.append(element('p', 'No matching TODOs.'))
     for (const record of matches.slice(listPage * pageSize, (listPage + 1) * pageSize)) {
       const row = element('article', '', 'todo-panel__entry')
+      row.dataset.todoId = record.id
       const entry = element('details')
       const summary = element('summary')
+      const specLabel = isNotImplemented(record)
+        ? isApproved(record) ? 'Approved for implementation' : spec(record) ? 'Enough detail' : 'Missing details'
+        : label(record.verificationStatus)
       summary.append(element('strong', record.title),
-        element('span', `${record.subsystem} · ${label(record.status)}`, 'todo-panel__entry-meta'))
+        element('span', `${record.subsystem} · ${label(record.status)} · ${specLabel}`, 'todo-panel__entry-meta'))
+      if (record.index) {
+        summary.append(element('span', `#${record.index}`, 'todo-panel__entry-index'))
+      }
       entry.append(summary)
       entry.open = expanded.has(record.id)
       const renderDetails = () => {
-        if (entry.open && entry.childElementCount === 1) entry.append(details(record, titles, revisions))
+        if (entry.open && entry.childElementCount === 1) {
+          const body = details(record, titles, revisions)
+          renderFeedbackControls(body, record)
+          entry.append(body)
+        }
       }
       renderDetails()
       entry.addEventListener('toggle', () => {
@@ -277,18 +451,31 @@ export function createTodoPanel(panel, { load = loadTodos, revisions = import.me
     if (inFlight) return inFlight
     refreshButton.disabled = true
     status.textContent = snapshot ? 'Checking for TODO updates…' : 'Loading TODOs…'
-    inFlight = load(snapshot).then(next => {
+    const previousRender = revisionToRender
+    const feedbackRequest = loadFeedback().then(result => {
+      if (previousRender !== revisionToRender) return
+      feedback = result.records
+      canWrite = result.canWrite
+      feedbackError = ''
+    }).catch(error => {
+      if (previousRender !== revisionToRender) return
+      feedback = {}
+      canWrite = false
+      feedbackError = error.message
+    })
+    inFlight = Promise.all([load(snapshot), feedbackRequest]).then(([next]) => {
       if (next !== snapshot) {
         snapshot = next
         titles = new Map(next.records.map(record => [record.id, record.title]))
+        implemented = new Set(next.records.filter(record => record.status === 'IMPLEMENTED').map(record => record.id))
         const systems = [...new Set(next.records.map(record => record.subsystem))].sort()
         options(subsystem, all(systems, name => name))
         state.subsystem = subsystem.value
-        overview.replaceChildren(...todoCounts(next.records, revisions).map(([name, count]) => element('span', `${name} ${count}`)))
-        renderList()
       }
       status.textContent = next.records.length ? '' : 'The backlog is empty.'
+      renderList()
     }).catch(() => {
+      if (snapshot) renderList()
       status.textContent = snapshot ? 'Could not refresh TODOs. Showing the last loaded data.' : 'Could not load TODOs. Try Refresh.'
     }).finally(() => {
       refreshButton.disabled = false
@@ -303,7 +490,7 @@ export function createTodoPanel(panel, { load = loadTodos, revisions = import.me
     for (const select of filters.querySelectorAll('select')) {
       if (select !== view && select.options[0]?.value === '') select.value = ''
     }
-    Object.assign(state, { view: 'All', search: id, status: '', verification: '', subsystem: '', type: '' })
+    Object.assign(state, { view: 'All', search: id, status: '', verification: '', subsystem: '', type: '', specification: '' })
     expanded.add(id)
     listPage = 0
     renderList()

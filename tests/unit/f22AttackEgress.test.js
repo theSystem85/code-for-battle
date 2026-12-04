@@ -206,7 +206,7 @@ describe('F22 re-attack egress distance', () => {
     }
   })
 
-  it('[U07483] finishes an airborne crash on the simulation clock', () => {
+  it('[U07492] finishes an airborne crash on the simulation clock', () => {
     const previous = {
       mapGrid: gameState.mapGrid,
       units: gameState.units,

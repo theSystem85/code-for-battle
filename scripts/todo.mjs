@@ -4,6 +4,8 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { ID_PATTERN, PROMPT_PATTERN, SCHEMA_VERSION, SHARDS, TYPES, PRIORITIES, isText, isTimestamp, shardFor, parseRecords, validateRecord } from '../src/todo/schema.js'
+import { approvedForImplementation, isStructuredQuestion, requirementAnswers, todoQuestions } from '../src/todo/requirements.js'
+import { isNotImplemented } from '../src/todo/views.js'
 import { todoPathsOnly } from './todo-paths.mjs'
 
 export const idFor = type => {
@@ -18,19 +20,26 @@ export const serialize = records => records.sort((a, b) => a.id.localeCompare(b.
 const now = () => new Date().toISOString()
 export const editToken = record => createHash('sha256').update(JSON.stringify(record)).digest('hex')
 
+// Keep text prompts readable by older in-game panels that consume the live shards.
+function withQuestionInputs(data) {
+  const { questions } = data
+  if (!Array.isArray(questions) || !questions.every(isStructuredQuestion)) return data
+  return { ...data, questions: questions.map(question => question.prompt), questionInputs: questions }
+}
+
 export function makeRecord(data, id = idFor(data.type), at = now()) {
   return validateRecord({
     priority: 'untriaged', complexity: null, acceptanceCriteria: [], questions: [], references: [],
     dependencies: [], implementationRefs: [], promptIds: [], clarificationPromptIds: [],
     status: 'NEEDS_CLARIFICATION', verificationStatus: 'NOT_TESTED', revision: 0,
     lastVerifiedRevision: null, verificationHistory: [],
-    ...data, id, schemaVersion: SCHEMA_VERSION, createdAt: at, updatedAt: at
+    ...withQuestionInputs(data), id, schemaVersion: SCHEMA_VERSION, createdAt: at, updatedAt: at
   })
 }
 
 export function patchRecord(old, patch, at = now()) {
-  const { advanceRevision, verification, ...fields } = patch
-  for (const key of ['id', 'schemaVersion', 'createdAt', 'updatedAt', 'revision', 'lastVerifiedRevision', 'verificationHistory', 'promptIds', 'clarificationPromptIds', 'editToken']) {
+  const { advanceRevision, verification, ...fields } = withQuestionInputs(patch)
+  for (const key of ['id', 'index', 'schemaVersion', 'createdAt', 'updatedAt', 'revision', 'lastVerifiedRevision', 'verificationHistory', 'promptIds', 'clarificationPromptIds', 'editToken']) {
     if (Object.hasOwn(fields, key)) throw new Error(`Cannot patch ${key} directly`)
   }
   if (['PASSED', 'FAILED', 'RETEST_REQUIRED'].includes(fields.verificationStatus)) {
@@ -82,6 +91,7 @@ function validatePrompt(prompt) {
 export function validateTodos(records, newPrompt) {
   const byId = new Map()
   const legacy = new Set()
+  const indices = new Set()
   const checkPrompt = id => {
     if (id !== newPrompt?.id && !existsSync(promptFile(id))) throw new Error(`Missing prompt record ${id}`)
   }
@@ -90,6 +100,10 @@ export function validateTodos(records, newPrompt) {
     validateRecord(record)
     if (byId.has(record.id)) throw new Error(`Duplicate TODO ID ${record.id}`)
     byId.set(record.id, record)
+    if (record.index !== undefined) {
+      if (indices.has(record.index)) throw new Error(`Duplicate TODO index #${record.index}`)
+      indices.add(record.index)
+    }
     for (const alias of record.legacyIds ?? []) {
       if (legacy.has(alias)) throw new Error(`Duplicate legacy ID ${alias}`)
       legacy.add(alias)
@@ -111,18 +125,23 @@ export function validateTodos(records, newPrompt) {
 }
 
 const normalize = value => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replaceAll(/\s+/g, ' ')
-export function findTodos(records, { text = '', status, type, subsystem, verificationStatus, ready = false, sort = 'priority' } = {}) {
+export function findTodos(records, { text = '', status, type, subsystem, verificationStatus, ready = false, unimplemented = false, sort = 'priority' } = {}) {
   const implemented = new Set(records.filter(record => record.status === 'IMPLEMENTED').map(record => record.id))
   const terms = normalize(text).split(' ').filter(Boolean)
+  const index = /^#?(\d+)$/.exec(text.trim())
+  const matchIndex = index && records.some(record => record.index === Number(index[1]))
   const matching = records.filter(record => {
     if (status && record.status !== status || type && record.type !== type || subsystem && record.subsystem !== subsystem ||
         verificationStatus && record.verificationStatus !== verificationStatus) return false
+    if (unimplemented && !isNotImplemented(record)) return false
     if (ready && (record.status !== 'READY' || !record.dependencies.every(dep => implemented.has(dep)))) return false
+    if (matchIndex) return record.index === Number(index[1])
     if (!terms.length) return true
     const searchable = normalize([record.id, record.title, record.description, record.subsystem, record.type, ...record.references, ...(record.tags ?? []), ...(record.legacyIds ?? [])].join(' '))
     return terms.every(term => searchable.includes(term))
   })
-  return matching.sort((a, b) => (sort === 'created' ? b.createdAt.localeCompare(a.createdAt) :
+  return matching.sort((a, b) => (sort === 'index' ? (a.index ?? Infinity) - (b.index ?? Infinity) :
+    sort === 'created' ? b.createdAt.localeCompare(a.createdAt) :
     sort === 'updated' ? b.updatedAt.localeCompare(a.updatedAt) :
       PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority)) || a.id.localeCompare(b.id))
 }
@@ -134,6 +153,7 @@ function apply({ operation, text, voice = false, harness, previousPromptIds = []
   const touched = new Set()
   const ids = new Set()
   const at = now()
+  let lastIndex = Math.max(0, ...records.map(record => record.index ?? 0))
   const interaction = voice ? null : randomUUID().replaceAll('-', '')
   for (const change of changes) {
     const { id, create, patch } = change
@@ -144,13 +164,19 @@ function apply({ operation, text, voice = false, harness, previousPromptIds = []
       const duplicate = [...next.values()].find(existing => normalize(existing.title) === candidate && existing.status !== 'CANCELLED')
       if (duplicate && change.confirmDistinct !== true) throw new Error(`Matching title on ${duplicate.id}. Refine it or confirm the distinction.`)
       if (id && !id.startsWith(`${TYPES[create.type]}-`)) throw new Error('New TODO ID prefix must match its type')
-      record = makeRecord({ ...create, promptIds: [], clarificationPromptIds: [] }, id, at)
+      record = makeRecord({ ...create, index: ++lastIndex, promptIds: [], clarificationPromptIds: [] }, id, at)
+      if (!todoQuestions(record).every(isStructuredQuestion)) {
+        throw new Error('New TODOs require structured clarification questions.')
+      }
       if (next.has(record.id)) throw new Error(`TODO already exists: ${record.id}`)
     } else {
       const old = next.get(id)
       if (!old) throw new Error(`Unknown TODO ${id}`)
       if (change.expectedToken !== editToken(old)) throw new Error(`Concurrent update to ${id}. Read the latest record before retrying.`)
       record = patchRecord(old, patch, at)
+      if (patch.questions && !todoQuestions(record).every(isStructuredQuestion)) {
+        throw new Error('Updated clarification questions must be structured.')
+      }
       if (JSON.stringify({ ...record, updatedAt: old.updatedAt }) === JSON.stringify(old)) continue
     }
     if (ids.has(record.id)) throw new Error(`Multiple operations on ${record.id}`)
@@ -187,7 +213,7 @@ function verifyStaged() {
       const next = new Map(parseRecords(readFileSync(path, 'utf8')).map(record => [record.id, record]))
       for (const old of parseRecords(previous)) {
         const record = next.get(old.id)
-        if (!record || record.createdAt !== old.createdAt || record.revision < old.revision ||
+        if (!record || record.createdAt !== old.createdAt || record.index !== old.index || record.revision < old.revision ||
             !['promptIds', 'clarificationPromptIds', 'verificationHistory'].every(field =>
               JSON.stringify(record[field].slice(0, old[field].length)) === JSON.stringify(old[field]))) {
           throw new Error(`Preserve identity and history for ${old.id}. Use CANCELLED to remove an item from active views.`)
@@ -233,14 +259,56 @@ function validateRepository(promptNames) {
   return records.length
 }
 
+const feedbackUrl = 'https://dev--code-for-battle.netlify.app/api/todo-state'
+
+async function readFeedback() {
+  const token = process.env['TODO_READ_TOKEN'] || process.env['TODO_ACCESS_TOKEN']
+  if (!token) throw new Error('Set TODO_READ_TOKEN in the runner’s secret environment.')
+  const response = await fetch(feedbackUrl, {
+    headers: { Authorization: `Bearer ${token}` },
+    redirect: 'error',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(15000)
+  })
+  if (!response.ok) throw new Error(`Could not load TODO feedback (HTTP ${response.status})`)
+  const { records } = await response.json()
+  if (!records || typeof records !== 'object' || Array.isArray(records)) throw new Error('Invalid TODO feedback response')
+  return records
+}
+
+export function implementationQueue(records, feedback) {
+  const implemented = new Set(records.filter(record => record.status === 'IMPLEMENTED').map(record => record.id))
+  return findTodos(records).filter(record => approvedForImplementation(record, feedback[record.id], implemented))
+    .map(record => {
+      const answers = requirementAnswers(record, feedback[record.id])
+      return {
+        ...record,
+        editToken: editToken(record),
+        requirementAnswers: todoQuestions(record).map(question => ({ question: question.prompt, answer: answers[question.id] }))
+      }
+    })
+}
+
+export function failedQa(records, feedback) {
+  return records.flatMap(record => {
+    const qa = feedback[record.id]?.qa
+    return record.status === 'IMPLEMENTED' && qa?.status === 'FAILED' && qa.revision === record.revision
+      ? [{ id: record.id, index: record.index, title: record.title, ...qa }] : []
+  })
+}
+
 function run([command, ...args]) {
   switch (command) {
     case 'id': return idFor(args[0])
+    case 'queue': return readFeedback().then(feedback => implementationQueue(readTodos(), feedback))
+    case 'failed-qa': return readFeedback().then(feedback => failedQa(readTodos(), feedback))
     case 'get': {
       const [id] = args
-      if (!id) throw new Error('Provide a TODO ID or legacy ID')
+      if (!id) throw new Error('Provide a TODO ID, legacy ID or index')
       const records = ID_PATTERN.test(id) ? readShard(shardFor(id)) : readTodos()
-      const record = records.find(record => record.id === id || record.legacyIds?.includes(id))
+      const index = /^#?(\d+)$/.exec(id)
+      const record = records.find(record => record.id === id || record.legacyIds?.includes(id) ||
+        (index && record.index === Number(index[1])))
       if (!record) throw new Error(`Unknown TODO ${id}`)
       return { ...record, editToken: editToken(record) }
     }
@@ -249,13 +317,13 @@ function run([command, ...args]) {
     case 'prompt': return readPrompt(args[0])
     case 'validate': return { records: validateRepository(allPromptNames()) }
     case 'staged': return { records: validateRepository(verifyStaged()) }
-    default: throw new Error('Usage: node scripts/todo.mjs id|query|get|prompt|apply|validate|staged')
+    default: throw new Error('Usage: node scripts/todo.mjs id|query|get|queue|failed-qa|prompt|apply|validate|staged')
   }
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   try {
-    const result = run(process.argv.slice(2))
+    const result = await run(process.argv.slice(2))
     console.log(typeof result === 'string' ? result : JSON.stringify(result, null, 2))
   } catch (error) {
     console.error(error.message)

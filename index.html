@@ -1585,6 +1585,18 @@
               <summary class="config-modal__subsection-summary"><h4 class="config-modal__section-title">Ollama</h4><span class="config-modal__hint">coming soon!</span></summary>
             </details>
           </div>
+          <div class="config-modal__section" data-todo-token-settings hidden>
+            <h3 class="config-modal__section-title">TODO access</h3>
+            <label class="config-modal__field" for="settingsTodoAccessToken">
+              <span>TODO access token</span>
+              <input id="settingsTodoAccessToken" type="password" maxlength="512" autocomplete="off" spellcheck="false">
+            </label>
+            <div class="config-modal__actions">
+              <button class="config-modal__button" type="button">Save token</button>
+              <button class="config-modal__button" type="button" disabled>Remove token</button>
+            </div>
+            <p class="config-modal__hint" role="status"></p>
+          </div>
         </div>
         <div class="config-modal__content" data-config-tab-panel="graphics" hidden>
           <div class="config-modal__actions">

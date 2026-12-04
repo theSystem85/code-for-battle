@@ -30,7 +30,7 @@ const seed = (data = {}) => ({
   description: 'The second waypoint is skipped.',
   type: 'bug',
   subsystem: 'Units',
-  questions: ['Which waypoint?'],
+  questions: [{ id: 'waypoint', type: 'text', prompt: 'Which waypoint?' }],
   ...data
 })
 const historyId = '22'.repeat(16)
