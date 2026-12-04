@@ -366,11 +366,15 @@ export function createSwipePicker(dialog, { first, advance, previous, show, fini
       finger.classList.remove('is-pressed')
       fingerTimer = setTimeout(() => finger.classList.remove('is-visible'), FINGER_IDLE_MS)
     }
-    if (event.type !== 'pointerup' || moved) return
+    if (event.type !== 'pointerup') return
     const point = listPoint(event, surface)
     if (!point) return
     const button = dialog.ownerDocument.elementFromPoint(point.x, point.y)?.closest('button[data-row]')
-    if (button && active.panel.contains(button)) chooseRow(Number(button.dataset.row), true)
+    if (button && active.panel.contains(button)) {
+      const row = Number(button.dataset.row)
+      const choice = choiceAt(active, row)
+      if (!moved || choice?.finish || choice?.source?.skip) chooseRow(row, true)
+    }
   }
 
   // IMP-ce38a88ea8564f479e9d077611eae70d: either surface drives the same list tracker.

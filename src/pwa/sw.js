@@ -136,6 +136,15 @@ self.addEventListener('message', (event) => {
   }
 })
 
+// These lazy chunks are downloaded by offline sync rather than the boot precache.
+registerRoute(
+  ({ url, request }) => request.method === 'GET'
+    && url.origin === self.location.origin
+    && !isOfflineAssetFillRequest(request)
+    && /\/audioCatalogue[^/]*\.(?:js|css)$/.test(url.pathname),
+  new CacheFirst({ cacheName: OFFLINE_ASSETS_CACHE, plugins: [new CacheableResponsePlugin({ statuses: [200] })] })
+)
+
 registerRoute(
   ({ url, request }) => request.method === 'GET'
     && url.origin === self.location.origin
@@ -146,7 +155,8 @@ registerRoute(
     cacheName: SPRITE_DERIVATIVE_CACHE,
     plugins: [
       new CacheableResponsePlugin({ statuses: [200] }),
-      new ExpirationPlugin({ maxEntries: SPRITE_DERIVATIVE_CACHE_MAX_ENTRIES, purgeOnQuotaError: true })
+      new ExpirationPlugin({ maxEntries: SPRITE_DERIVATIVE_CACHE_MAX_ENTRIES, purgeOnQuotaError: true }),
+      { handlerDidError: async({ request }) => (await (await caches.open(OFFLINE_ASSETS_CACHE)).match(request, { ignoreSearch: true })) || undefined }
     ]
   })
 )

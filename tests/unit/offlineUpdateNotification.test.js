@@ -5,11 +5,53 @@ const previousGameState = window.gameState
 afterEach(() => {
   controller?.stop()
   window.gameState = previousGameState
+  vi.unstubAllGlobals()
   vi.unstubAllEnvs()
   vi.useRealTimers()
 })
 
 describe('available update notification', () => {
+  it('[U07466] starts offline sync after an early startup notification while the loading overlay is still visible', async() => {
+    vi.resetModules()
+    vi.stubEnv('PROD', true)
+    vi.useFakeTimers()
+    document.body.innerHTML = '<div id="loadingScreen" class="loading-screen"></div>'
+    const entries = new Map()
+    const cache = {
+      keys: async() => [],
+      match: async key => entries.get(key)?.clone(),
+      put: async(key, response) => entries.set(key, response.clone())
+    }
+    vi.stubGlobal('caches', { keys: async() => ['cfb-offline-assets-v1'], open: async() => cache })
+    const registration = new window.EventTarget()
+    const serviceWorker = new window.EventTarget()
+    serviceWorker.controller = {}
+    serviceWorker.register = vi.fn(async() => registration)
+    serviceWorker.ready = Promise.resolve(registration)
+    const events = new window.EventTarget()
+    const win = {
+      document, navigator: { onLine: true, serviceWorker }, sessionStorage,
+      location: { href: 'http://localhost/', reload: vi.fn() },
+      addEventListener: events.addEventListener.bind(events),
+      removeEventListener: events.removeEventListener.bind(events)
+    }
+    const fetchImpl = vi.fn(async url => {
+      if (url === '/offline-assets-manifest.json') return {
+        ok: true, json: async() => ({ cache: 'cfb-offline-assets-v1', boot: [], assets: [{ url: '/unit.webp', revision: 'v1', size: 6 }] })
+      }
+      return new Response('sprite', { status: 200 })
+    })
+    const { startOfflineMode } = await import('../../src/pwa/offlineController.js')
+    controller = startOfflineMode({ window: win, fetchImpl })
+    await controller.refreshProbe()
+    await vi.advanceTimersByTimeAsync(2100)
+    expect(fetchImpl.mock.calls.some(([url]) => url === '/unit.webp')).toBe(false)
+    document.getElementById('loadingScreen').classList.add('loading-screen--hidden')
+    await vi.advanceTimersByTimeAsync(2100)
+    expect(fetchImpl.mock.calls.some(([url]) => url === '/unit.webp')).toBe(true)
+    expect(entries.has('/unit.webp')).toBe(true)
+  })
+
   it('[U05400] leaves a waiting worker silent when live updates own deploy notices', async() => {
     vi.resetModules()
     vi.stubEnv('PROD', true)
