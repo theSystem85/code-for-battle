@@ -1,3 +1,4 @@
+import { initializeGyro, toggleGyro, setGyroEngaged, bindGyroActions } from '../input/gyro.js'
 import { gameState } from '../gameState.js'
 import { positionJoystickThumb, vectorFromJoystickCenter } from './virtualJoystick.js'
 
@@ -18,10 +19,14 @@ function getSelectedUnits() {
 import { getMobileJoystickMapping, isTurretTankUnitType } from '../config.js'
 import {
   setRemoteControlAction,
+  syncRemoteControlAction,
   clearRemoteControlSource,
   setRemoteControlAbsolute,
   clearRemoteControlAbsoluteSource
 } from '../input/remoteControlState.js'
+
+let lastRightTap = -Infinity
+let rightTapTimer = null
 
 const JOYSTICK_SIDES = ['left', 'right']
 const TAP_SOURCES = {
@@ -397,6 +402,7 @@ function clearTapState(side) {
 }
 
 function triggerTapActions(side) {
+  setGyroEngaged(isJoystickEnabled())
   const profile = determineCurrentProfile()
   if (!profile) {
     return
@@ -469,6 +475,7 @@ function startProfileWatcher() {
 
   const tick = () => {
     profileWatcherHandle = null
+    setGyroEngaged(isJoystickEnabled())
     const profile = determineCurrentProfile()
     applyJoystickMappings(false, profile)
     if (isContainerActive()) {
@@ -482,6 +489,10 @@ function startProfileWatcher() {
 }
 
 function stopProfileWatcher() {
+  setGyroEngaged(false)
+  if (rightTapTimer !== null) window.clearTimeout(rightTapTimer)
+  rightTapTimer = null
+  lastRightTap = -Infinity
   if (profileWatcherHandle !== null && typeof window !== 'undefined') {
     window.clearTimeout(profileWatcherHandle)
     profileWatcherHandle = null
@@ -489,6 +500,7 @@ function stopProfileWatcher() {
 }
 
 function handlePointerDown(side, event) {
+  initializeGyro(joystickState.right.base)
   if (!isJoystickEnabled()) {
     return
   }
@@ -579,6 +591,22 @@ function handlePointerEnd(side, event) {
   resetJoystick(side)
   applyJoystickMappings(true)
 
+  if (isTap && side === 'right') {
+    const now = performance.now()
+    if (now - lastRightTap < 320) {
+      window.clearTimeout(rightTapTimer)
+      rightTapTimer = null
+      void toggleGyro()
+      lastRightTap = -Infinity
+      return
+    }
+    lastRightTap = now
+    rightTapTimer = window.setTimeout(() => {
+      rightTapTimer = null
+      if (isJoystickEnabled()) triggerTapActions('right')
+    }, 320)
+    return
+  }
   if (isTap) {
     triggerTapActions(side)
   }
@@ -644,6 +672,8 @@ export function handleMobileJoystickLayoutChange(detail) {
 }
 
 export function initializeJoysticks() {
+  bindGyroActions(clearRemoteControlSource, syncRemoteControlAction)
+  initializeGyro()
   if (typeof document === 'undefined') {
     return
   }
@@ -667,6 +697,7 @@ export function initializeJoysticks() {
     const state = joystickState[side]
     state.element = container.querySelector(`[data-joystick="${side}"]`)
     state.base = state.element ? state.element.querySelector('.joystick-base') : null
+    if (side === 'right') initializeGyro(state.base)
     state.thumb = state.element ? state.element.querySelector('.joystick-thumb') : null
     state.pointerId = null
     state.startTime = 0

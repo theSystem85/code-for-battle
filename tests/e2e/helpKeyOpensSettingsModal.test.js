@@ -22,6 +22,7 @@ test.describe('Help shortcut routing', () => {
     await expect(settingsModal).toHaveAttribute('aria-hidden', 'false')
     await expect(page.locator('[data-config-tab="keybindings"]')).toHaveClass(/config-modal__tab--active/)
     await expect(page.locator('#helpOverlay')).toHaveCount(0)
+    await expect(page.getByText('Gyro control — double tap right stick to toggle', { exact: true })).toBeVisible()
   })
 
   test('[E00052] clicking sidebar info button opens settings modal on keybindings tab', async({ page }) => {
@@ -31,6 +32,7 @@ test.describe('Help shortcut routing', () => {
     await expect(settingsModal).toHaveClass(/config-modal--open/)
     await expect(page.locator('[data-config-tab="keybindings"]')).toHaveClass(/config-modal__tab--active/)
     await expect(page.locator('#helpOverlay')).toHaveCount(0)
+    await expect(page.getByText('Gyro control — double tap right stick to toggle', { exact: true })).toBeVisible()
   })
 
   test('[E00291] saves ship shadow controls independently of the ground shadow controls', async({ page }) => {

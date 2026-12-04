@@ -1,3 +1,4 @@
+import { renderGyroSettings } from '../input/gyro.js'
 // keybindingsEditor.js
 // Renders the keybindings editor tab and wires capture/export/import controls
 
@@ -309,6 +310,7 @@ export function renderKeybindingsEditor(modalBody) {
   intro.className = 'keybinding-intro'
   intro.textContent = 'Click a binding to capture new keys, mouse buttons, or touch gestures. Custom mappings are highlighted so you can spot overrides at a glance.'
   editor.appendChild(intro)
+  renderGyroSettings(editor)
 
   renderDeviceSection(editor, 'keyboard', keybindingManager.getBindingsByDevice('keyboard'))
   renderDeviceSection(editor, 'mouse', keybindingManager.getBindingsByDevice('mouse'))

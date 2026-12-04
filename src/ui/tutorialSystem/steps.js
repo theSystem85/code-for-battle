@@ -95,7 +95,7 @@ export function buildTutorialSteps() {
     },
     {
       id: 'tank-control', additionalGuidance: 'Click the active Units tab to focus produced units from newest to oldest.', title: 'Command & Remote Control Tanks',
-      text: { desktop: 'Select a tank and order it to move. Use the Arrow keys to remote control it and Space to fire.', mobile: 'Select a tank and order it to move. Use the on-screen joystick and fire controls to drive it manually.' },
+      text: { desktop: 'Select a tank and order it to move. Use the Arrow keys to remote control it and Space to fire.', mobile: 'Select a tank and order it to move. Use the on-screen joystick and fire controls to drive it manually. Double tap the right stick to toggle gyro control (see its on/off icon). Hold the device comfortably when enabling: this calibrates neutral. Pitch forward/back to drive/reverse, roll to steer, and yaw to aim turrets or drift an Apache. Remap or invert axes in Settings → Key bindings; adjust air and smoke parallax in Graphics.' },
       hint: 'Move a tank and use manual control to continue.', demo: ctx => ctx.guideMove('tank'),
       completion: ctx => ctx.stepState.tankMoved && (gameState.units || []).some(unit => isHumanOwner(unit.owner) && unit.type?.startsWith('tank') && unit.hasUsedRemoteControl)
     },

@@ -1,3 +1,4 @@
+import { renderGyroSettings } from '../input/gyro.js'
 import { isSeamlessUpdateEnabled, setSeamlessUpdateEnabled } from '../pwa/seamlessUpdateSettings.js'
 import { createUnitShadowCanvas, rebuildUnitShadowCaches } from '../rendering/unitShadow.js'
 import { getRocketTankBaseImage, preloadRocketTankImage } from '../rendering/rocketTankImageRenderer.js'
@@ -355,6 +356,8 @@ function bindTabs(modal) {
 
 function openModal(modal, defaultTab = 'keybindings') {
   setActiveTab(modal, defaultTab)
+  const graphics = modal.querySelector('[data-config-tab-panel="graphics"]')
+  if (graphics) renderGyroSettings(graphics, true)
   const seamless = modal.querySelector('#settingsSeamlessUpdates')
   if (seamless) seamless.checked = isSeamlessUpdateEnabled()
   for (const [name, id] of [['autoActivate', 'settingsAutoActivatePlacement'], ['autoAdvance', 'settingsAutoAdvancePlacement']]) {

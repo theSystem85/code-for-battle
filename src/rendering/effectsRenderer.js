@@ -1,3 +1,4 @@
+import { gyroSettings, tiltOffset } from '../input/gyroSettings.js'
 import { ImpactVfx, isLowImpactQuality } from './vfx/impactVfx.js'
 // rendering/effectsRenderer.js
 import { SMOKE_RENDERING_ENABLED, TILE_SIZE } from '../config.js'
@@ -21,6 +22,7 @@ export class EffectsRenderer {
     this.impactVfx = new ImpactVfx()
     this.blackBlendAnimations = []
     this.alphaBlendAnimations = []
+    this.smokeScroll = { x: 0, y: 0 }
     this.gpuSmoke = new PreparedSmokeBatch()
   }
   renderBullets(ctx, bullets, scrollOffset) {
@@ -181,6 +183,9 @@ export class EffectsRenderer {
   renderSmoke(ctx, gameState, scrollOffset) {
     if (!gameState?.smokeParticles || gameState.smokeParticles.length === 0) return
 
+    this.smokeScroll.x = scrollOffset.x - (gyroSettings.smoke ? tiltOffset.x : 0)
+    this.smokeScroll.y = scrollOffset.y - (gyroSettings.smoke ? tiltOffset.y : 0)
+    scrollOffset = this.smokeScroll
     const visibilityMap = gameState?.visibilityMap
     const shadowEnabled = Boolean(gameState?.shadowOfWarEnabled && visibilityMap && visibilityMap.length)
     const { width: canvasWidth, height: canvasHeight } = getCanvasLogicalSize(ctx.canvas)
