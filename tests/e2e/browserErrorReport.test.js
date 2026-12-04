@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('[E00303] preserves a Safari-style rejection message and incident context across reload', async({ page }) => {
+test('[E00303] preserves a Safari-style rejection message and incident context across reload', { tag: ['@smoke'] }, async({ page }) => {
   await page.route('**/error-report-fixture', route => route.fulfill({
     contentType: 'text/html',
     body: `

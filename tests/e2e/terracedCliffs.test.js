@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 
 test.use({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 })
 
-test('[E00120] dense cliff scrolling performance at DPR 2', async({ page }, testInfo) => {
+test('[E00120] dense cliff scrolling performance at DPR 2', { tag: ['@perf'] }, async({ page }, testInfo) => {
   test.skip(process.env.CLIFF_BENCHMARK !== '1', 'Opt in with CLIFF_BENCHMARK=1')
   await page.route('**/__cliff-benchmark', route => route.fulfill({ contentType: 'text/html', body: '<html><body style="margin:0"></body></html>' }))
   await page.goto('/__cliff-benchmark')
@@ -55,6 +55,7 @@ test('[E00121] terraced cliff preview and alpha atlas', async({ page }, testInfo
     const manager = new TextureManager()
     await new Promise(resolve => manager.preloadAllTextures(resolve))
     const renderer = new MapRenderer(manager)
+    await renderer.organicTerrain.readiness
     await Promise.all([renderer.organicTerrain.image.decode(), renderer.organicTerrain.details.decode(), renderer.organicTerrain.cliffs.decode()])
     const grid = Array.from({ length: 32 }, (_, y) => Array.from({ length: 44 }, (_, x) => ({
       type: (Math.abs(x - 19 - Math.sin(y / 6) * 4) < (y > 10 && y < 24 ? 7 : 2.6) || (y > 5 && y < 11 && x > 2 && x < 37) || (Math.abs(x + y - 41) < 2.2 && y < 18) || (y >= 25 && y <= 27 && x >= 36 && x <= 39)) ? 'rock' : 'land'
@@ -153,6 +154,7 @@ test('[E00122] plateau ground stays on rock while its irregular face fringe blen
   const result = await page.evaluate(async() => {
     const { OrganicTerrain } = await import('/src/rendering/organicTerrain.js')
     const terrain = new OrganicTerrain(() => {})
+    await terrain.readiness
     await Promise.all([terrain.image.decode(), terrain.details.decode(), terrain.cliffs.decode()])
     const grid = Array.from({ length: 7 }, (_, y) => Array.from({ length: 7 }, (_, x) => ({
       type: x >= 2 && x <= 4 && y >= 2 && y <= 4 ? 'rock' : 'land'
@@ -184,6 +186,7 @@ test('[E00123] narrow chains render only the ordinary boulder pool', async({ pag
   const result = await page.evaluate(async() => {
     const { OrganicTerrain } = await import('/src/rendering/organicTerrain.js')
     const terrain = new OrganicTerrain(() => {})
+    await terrain.readiness
     await Promise.all([terrain.image.decode(), terrain.details.decode(), terrain.cliffs.decode()])
     const grid = Array.from({ length: 7 }, (_, y) => Array.from({ length: 9 }, (_, x) => ({
       type: y === 3 && x >= 2 && x <= 6 ? 'rock' : 'land'

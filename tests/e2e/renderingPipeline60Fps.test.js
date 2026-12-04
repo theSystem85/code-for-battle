@@ -101,7 +101,7 @@ async function collectRouteEvidence(page, route, speedPxPerFrame, durationMs) {
 test.describe('Rendering pipeline strict 60 FPS diagnostics', () => {
   test.skip(!RUN_BENCHMARK, 'Set PERF_RENDERING_PIPELINE=1 to run the opt-in rendering pipeline benchmark.')
 
-  test('[E00095] captures cold traversal, repeat route, tails, capabilities and resize evidence', async({ browser, baseURL }, testInfo) => {
+  test('[E00095] captures cold traversal, repeat route, tails, capabilities and resize evidence', { tag: ['@perf'] }, async({ browser, baseURL }, testInfo) => {
     testInfo.setTimeout(Math.max(180000, DURATION_MS * 20))
     const browserSession = await browser.newBrowserCDPSession()
     const { gpu } = await browserSession.send('SystemInfo.getInfo')

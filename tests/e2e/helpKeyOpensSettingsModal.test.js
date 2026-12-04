@@ -14,7 +14,7 @@ test.describe('Help shortcut routing', () => {
     await waitForLoadingScreenHidden(page)
   })
 
-  test('[E00051] pressing i opens settings modal on keybindings tab and never shows legacy help overlay', async({ page }) => {
+  test('[E00051] pressing i opens settings modal on keybindings tab and never shows legacy help overlay', { tag: ['@smoke'] }, async({ page }) => {
     await page.keyboard.press('i')
 
     const settingsModal = page.locator('#configSettingsModal')
@@ -25,7 +25,7 @@ test.describe('Help shortcut routing', () => {
     await expect(page.getByText('Gyro control — double tap right stick to toggle', { exact: true })).toBeVisible()
   })
 
-  test('[E00052] clicking sidebar info button opens settings modal on keybindings tab', async({ page }) => {
+  test('[E00052] clicking sidebar info button opens settings modal on keybindings tab', { tag: ['@smoke'] }, async({ page }) => {
     await page.click('#helpBtn')
 
     const settingsModal = page.locator('#configSettingsModal')

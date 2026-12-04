@@ -8,14 +8,17 @@ async function loadReadyGame(page) {
 
   await page.goto('/?seed=11')
   await page.waitForSelector('#gameCanvas', { state: 'visible' })
-  await page.waitForFunction(() => window.gameState?.gameStarted === true)
+  // gameStarted flips before the sidebar listeners attach. Wait until the
+  // loading overlay is gone so the speed slider is wired.
+  await page.locator('#loadingScreen').waitFor({ state: 'hidden', timeout: 90000 })
+  await page.waitForFunction(() => window.gameState?.gameStarted === true && window.gameInstance?.gameLoop)
   await page.evaluate(() => {
     window.gameState.gamePaused = false
   })
 }
 
 test.describe('Game speed control', () => {
-  test('[E00048] updates simulation rate from the sidebar input without freezing render cadence', async({ page }) => {
+  test('[E00048] updates simulation rate from the sidebar input without freezing render cadence', { tag: ['@slow'] }, async({ page }) => {
     await loadReadyGame(page)
 
     const speedInput = page.locator('#speedMultiplier')
@@ -31,8 +34,11 @@ test.describe('Game speed control', () => {
       }
     })
 
-    await speedInput.fill('2')
-    await speedInput.dispatchEvent('input')
+    await speedInput.evaluate(input => {
+      input.value = '2'
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })
 
     const boosted = await page.evaluate(async() => {
       const startGameTime = window.gameState.gameTime

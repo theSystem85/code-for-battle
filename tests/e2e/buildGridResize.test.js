@@ -38,7 +38,7 @@ async function swipeBuildList(page, deltaY) {
   await client.detach()
 }
 
-test('[E00297] mobile expanded sidebar reaches the content below the build list and keeps a dragged height', async({ page }) => {
+test('[E00297] mobile expanded sidebar reaches the content below the build list and keeps a dragged height', async({ page }, testInfo) => {
   await prepareRegressionScenario(page, '419', 64)
   await expect(page.locator('body')).toHaveClass(/mobile-portrait/)
   await page.locator('#mobileSidebarExpandBtn').click()
@@ -56,7 +56,7 @@ test('[E00297] mobile expanded sidebar reaches the content below the build list 
   const knobClipWidth = 140
   const knobClipHeight = 56
   await page.screenshot({
-    path: '/opt/cursor/artifacts/build-grid-resize-handle.png',
+    path: testInfo.outputPath('build-grid-resize-handle.png'),
     clip: {
       x: Math.max(0, handleBox.x + handleBox.width / 2 - knobClipWidth / 2),
       y: Math.max(0, handleBox.y + handleBox.height / 2 - knobClipHeight / 2),
@@ -86,7 +86,7 @@ test('[E00297] mobile expanded sidebar reaches the content below the build list 
   })).toBe(true)
   const speedBox = await speed.boundingBox()
   await page.screenshot({
-    path: '/opt/cursor/artifacts/build-grid-sidebar-below.png',
+    path: testInfo.outputPath('build-grid-sidebar-below.png'),
     clip: {
       x: 0,
       y: Math.max(0, speedBox.y - 24),

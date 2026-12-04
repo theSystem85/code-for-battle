@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('[E00271] switches minimap terrain using the image prepared for each map', async({ page }) => {
+test('[E00271] switches minimap terrain using the image prepared for each map', { tag: ['@slow'] }, async({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('cfb-story-intro-v1', 'seen')
     localStorage.setItem('rts_tutorial_settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))

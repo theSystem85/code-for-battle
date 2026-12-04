@@ -73,7 +73,7 @@ function expectRadarMatch(playback) {
   expect(playback.overlay.y + playback.overlay.height / 2).toBeGreaterThan(playback.height / 2)
 }
 
-test('[E00260] condensed portrait milestone slides in below the safe area before playback', async({ page }) => {
+test('[E00260] condensed portrait milestone slides in below the safe area before playback', { tag: ['@slow'] }, async({ page }) => {
   await page.route('**/milestone-entrance-test', route => route.fulfill({
     contentType: 'text/html',
     body: '<meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -130,7 +130,7 @@ test('[E00260] condensed portrait milestone slides in below the safe area before
   expect(result.final).toEqual({ x: 8, y: 62, width: 250, height: 150 })
 })
 
-test('[E00261] portrait collapsed milestone video uses the collapsed radar anchor', async({ page }, testInfo) => {
+test('[E00261] portrait collapsed milestone video uses the collapsed radar anchor', { tag: ['@slow'] }, async({ page }, testInfo) => {
   await openPortraitGame(page)
   await page.evaluate(() => {
     document.body.classList.remove('sidebar-condensed')

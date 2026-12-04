@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 
 test.describe('Save game import/export from sidebar', () => {
-  test('[E00102] exports saves, supports multi-import without auto-load, and auto-loads single import', async({ page }, testInfo) => {
+  test('[E00102] exports saves, supports multi-import without auto-load, and auto-loads single import', { tag: ['@smoke','@slow'] }, async({ page }, testInfo) => {
     await page.goto('/')
     await page.waitForFunction(() => document.getElementById('recordBtn')?.dataset.boundReplay === 'true', null, { timeout: 60000 })
     await page.waitForSelector('#saveLoadToggle', { state: 'visible' })

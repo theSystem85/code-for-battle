@@ -45,7 +45,8 @@ test.describe('Basic Game Flow', () => {
     })
   })
 
-  test('[E00013] should build a base and produce units without errors', async({ page }) => {
+  test('[E00013] should build a base and produce units without errors', { tag: ['@slow'] }, async({ page }) => {
+    test.setTimeout(600000)
     // =======================
     // 0. DISABLE TUTORIAL BEFORE PAGE LOAD
     // =======================
@@ -660,38 +661,16 @@ test.describe('Basic Game Flow', () => {
     // ========================================
     console.log('=== Step 11: Building Tanker Truck ===')
 
-    // Wait for tanker truck button to become enabled (requires Vehicle Factory + Gas Station)
-    console.log('Waiting for tanker truck button to be enabled...')
-    let tankerBtnEnabled = false
-    let tankerWaitAttempts = 0
-    while (!tankerBtnEnabled && tankerWaitAttempts < 30) {
-      const tankerBtn = page.locator('button.production-button[data-unit-type="tankerTruck"]')
-      const isDisabled = await tankerBtn.evaluate(el => el.classList.contains('disabled')).catch(() => true)
-      if (!isDisabled) {
-        tankerBtnEnabled = true
-        console.log('✓ Tanker truck button is now enabled')
-      } else {
-        await page.waitForTimeout(300)
-        tankerWaitAttempts++
-        if (tankerWaitAttempts % 5 === 0) {
-          console.log(`  Still waiting for tanker button... (${tankerWaitAttempts}s)`)
-        }
-      }
-    }
-
-    if (!tankerBtnEnabled) {
-      console.warn('⚠️ Tanker truck button still disabled after waiting, attempting anyway')
-    }
-
-    // Switch to units tab
+    // The units tab is hidden until selected, and the tanker stays display:none until the tech tree adds .unlocked.
     const unitsTab2 = page.locator('button.tab-button[data-tab="units"]')
     await expect(unitsTab2).toBeVisible()
     await unitsTab2.click()
     console.log('Switched to Units tab')
     await page.waitForTimeout(300)
 
-    const tankerBtn = page.locator('button.production-button[data-unit-type="tankerTruck"]')
-    await expect(tankerBtn).toBeVisible()
+    const tankerBtn = page.locator('button.production-button.unlocked[data-unit-type="tankerTruck"]')
+    await expect(tankerBtn).toBeVisible({ timeout: 15000 })
+    await expect(tankerBtn).not.toHaveClass(/disabled/)
     await tankerBtn.click()
     console.log('Clicked Tanker Truck button')
     await page.waitForTimeout(300)

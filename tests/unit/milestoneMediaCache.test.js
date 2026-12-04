@@ -77,14 +77,14 @@ describe('milestone media preload and fade', () => {
       expect(cache.isMilestoneMediaPreloaded('first_factory')).toBe(true)
       const entry = cache.takePreloadedMilestoneMedia('first_factory')
       expect(entry.video).not.toBeNull()
-      expect(entry.video.getAttribute('src')).toBe('video/first_factory.mp4')
+      expect(entry.video.getAttribute('src')).toBe('/video/first_factory.mp4')
       expect(entry.audio).toBeNull()
       expect(entry.audioFailed).toBe(false)
 
       cache.preloadMilestoneMedia('first_tank')
       const withMp3 = cache.takePreloadedMilestoneMedia('first_tank')
       expect(withMp3.audio).not.toBeNull()
-      expect(withMp3.audio.getAttribute('src')).toBe('video/first_tank.mp3')
+      expect(withMp3.audio.getAttribute('src')).toBe('/video/first_tank.mp3')
       cache.clearMilestoneMediaPreload()
     } finally {
       canPlay.mockRestore()

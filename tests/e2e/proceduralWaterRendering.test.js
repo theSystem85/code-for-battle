@@ -89,7 +89,7 @@ async function readWaterPixel(page) {
 }
 
 test.describe('Procedural WebGL water rendering', () => {
-  test('[E00091] animates the loaded battlefield water without rebuilding its geometry', async({ page }) => {
+  test('[E00091] animates the loaded battlefield water without rebuilding its geometry', { tag: ['@slow'] }, async({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('tutorial-settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
       localStorage.setItem('rts_graphics_settings', JSON.stringify({ rendererBackendChoice: 'webgl' }))
@@ -129,7 +129,7 @@ test.describe('Procedural WebGL water rendering', () => {
     expect(result.uploadDelta).toBe(0)
   })
 
-  test('[E00092] settings modal persists procedural water color sliders', async({ page, browserName }) => {
+  test('[E00092] settings modal persists procedural water color sliders', { tag: ['@slow'] }, async({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Water settings rendering checks run on Chromium only')
 
     await page.addInitScript(() => {

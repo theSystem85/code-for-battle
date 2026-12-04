@@ -31,6 +31,13 @@ import {
   playMilestoneVideoWithAudioPolicy,
   resolveMilestonePlaybackVolume
 } from './milestoneAudioMode.js'
+import {
+  milestoneAudioPublicPath,
+  milestoneMediaFailureIsUnsupported,
+  milestoneResponseStatus,
+  milestoneVideoIsPending,
+  milestoneVideoPublicPath
+} from './milestoneVideoAssets.js'
 
 function waitForMediaEvent(media, eventName, timeoutMs) {
   if (!media) return Promise.reject(new Error('missing media'))
@@ -464,6 +471,10 @@ export class VideoOverlay {
    * Play a milestone video with synchronized audio
    */
   async playMilestoneVideo(videoFile, audioFile, milestoneInfo = {}) {
+    if (milestoneVideoIsPending(videoFile)) {
+      window.logger?.info?.('Milestone video is not generated yet:', videoFile)
+      return
+    }
     if (shouldSkipMilestoneVideo(isEffectivelyOffline())) {
       await this.playNarrationWithoutVideo(audioFile, milestoneInfo)
       return
@@ -552,7 +563,7 @@ export class VideoOverlay {
       let videoLoaded = usedPreloadedVideo
       if (!videoLoaded) {
         const videoPaths = [
-          `video/${videoFile}`
+          milestoneVideoPublicPath(videoFile)
         ]
         for (const path of videoPaths) {
           try {
@@ -567,7 +578,18 @@ export class VideoOverlay {
       }
 
       if (!videoLoaded) {
-        console.error('Failed to load milestone video:', videoFile)
+        const failedVideo = this.overlayElement.querySelector('.milestone-video')
+        const status = milestoneResponseStatus(
+          failedVideo?.currentSrc || failedVideo?.src,
+          typeof performance !== 'undefined' && performance.getEntriesByType
+            ? performance.getEntriesByType('resource')
+            : []
+        )
+        const detail = `Failed to load milestone video: ${videoFile}`
+        // A 200/206 that still cannot decode is an unsupported codec. A missing
+        // file stays a console error so a real 404 is visible.
+        if (milestoneMediaFailureIsUnsupported(status)) window.logger?.warn?.(detail)
+        else console.error(detail)
         this.stopCurrentVideo()
         return
       }
@@ -1031,9 +1053,7 @@ export class VideoOverlay {
 
   loadCompanionAudio(audioFile) {
     const audioPaths = [
-      `video/${audioFile}`,
-      `/video/${audioFile}`,
-      `./video/${audioFile}`
+      milestoneAudioPublicPath(audioFile)
     ]
     const tryPath = (path) => new Promise((resolve, reject) => {
       const audio = new Audio()

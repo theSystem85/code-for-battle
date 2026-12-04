@@ -53,7 +53,7 @@ async function finishTouch(page, point) {
   }
 }
 
-test('[E00286] locked patrol focuses its two-star perk; one-point mobile patrol loops and engages enemies', async({ page }) => {
+test('[E00286] locked patrol focuses its two-star perk; one-point mobile patrol loops and engages enemies', { tag: ['@flaky'] }, async({ page }) => {
   const point = await unlock(page)
   await choosePatrol(page, point)
   await expect(page.locator('#gameCanvas')).toHaveAttribute('data-map-order-draft', 'patrol')
@@ -77,7 +77,7 @@ test('[E00286] locked patrol focuses its two-star perk; one-point mobile patrol 
   await expect.poll(() => page.evaluate(() => window.__patrol.tank.patrol?.index), { timeout: 45000 }).toBe(1)
 })
 
-test('[E00287] desktop right-click starts staggered patrols while formation members depart together', async({ page }) => {
+test('[E00287] desktop right-click starts staggered patrols while formation members depart together', { tag: ['@flaky'] }, async({ page }) => {
   const point = await unlock(page)
   await page.evaluate(() => {
     const { human, unit } = window.__regression
@@ -103,7 +103,7 @@ test('[E00287] desktop right-click starts staggered patrols while formation memb
   expect(routes[0].points).toEqual(routes[3].points)
 })
 
-test('[E00288] CFBL patrol routes run through the unit command API after unlocking', async({ page }) => {
+test('[E00288] CFBL patrol routes run through the unit command API after unlocking', { tag: ['@flaky'] }, async({ page }) => {
   await unlock(page)
   const result = await page.evaluate(async() => {
     const { saveAutomationSource, applyPolicyToUnit } = await import('/src/policies/policyStore.js')

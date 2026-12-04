@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { waitForLoadingScreenHidden } from './helpers/loadingScreen.js'
 
-test('[E00277] stars flyout stays visible above the build controls', async({ page }) => {
+test('[E00277] stars flyout stays visible above the build controls', { tag: ['@smoke'] }, async({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('tutorial-settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
     localStorage.setItem('tutorial-progress', JSON.stringify({ completed: true, stepIndex: 0 }))
@@ -36,13 +36,28 @@ test('[E00277] stars flyout stays visible above the build controls', async({ pag
   await automation.click()
   await expect(page.getByRole('heading', { name: 'Automation Perks' })).toBeVisible()
   await expectCenteredTree()
-  await expect(page.locator('.perk-tree__connectors path')).toHaveCount(39)
+  await expect(page.locator('.perk-tree__connectors path')).toHaveCount(await connectorCount(page, 'command'))
   await page.getByRole('button', { name: 'Close perk tree' }).click()
   await chip.click()
   await research.click()
   await expect(page.getByRole('heading', { name: 'Research Perks' })).toBeVisible()
   await expectCenteredTree()
-  await expect(page.locator('.perk-tree__connectors path')).toHaveCount(2)
+  await expect(page.locator('.perk-tree__connectors path')).toHaveCount(await connectorCount(page, 'research'))
+
+  async function connectorCount(page, tree) {
+    return page.evaluate(async(treeName) => {
+      const catalog = await import('/src/perks/perkCatalog.js')
+      const research = await import('/src/perks/researchCatalog.js')
+      const perks = treeName === 'research' ? research.RESEARCH_PERKS : catalog.PERKS
+      const ids = new Set(perks.map(perk => perk.id))
+      let count = 0
+      for (const perk of perks) {
+        const requirements = perk.requires.all || perk.requires.any || []
+        for (const requirement of requirements) if (ids.has(requirement)) count += 1
+      }
+      return count
+    }, tree)
+  }
 
   async function expectCenteredTree() {
     const tree = await page.locator('.perk-tree__canvas').boundingBox()

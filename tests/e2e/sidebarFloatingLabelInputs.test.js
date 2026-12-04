@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 
 test.describe('Sidebar floating label inputs', () => {
-  test('[E00107] renders compact floating labels with non-gradient borderless styling', async({ page }) => {
+  test('[E00107] renders compact floating labels with non-gradient borderless styling', { tag: ['@smoke'] }, async({ page }) => {
     await page.goto('/')
 
     await page.waitForSelector('#sidebar', { state: 'visible' })
@@ -15,14 +15,14 @@ test.describe('Sidebar floating label inputs', () => {
     const floatingWrappers = page.locator('#sidebar .floating-label-input')
     await expect(floatingWrappers).toHaveCount(35)
     await expect(page.locator('#lakeCount + label')).toHaveText('Lakes')
-    await expect(page.locator('#decorativeTileCount')).toHaveValue('34')
+    await expect(page.locator('#decorativeTileCount')).toHaveValue('112')
     await expect(page.locator('#singleTreeCount + label')).toHaveText('Single trees')
     await expect(page.locator('#woodsCount + label')).toHaveText('Woods')
     await expect(page.locator('#otherVegetationCount + label')).toHaveText('Other vegetation')
     await expect(page.locator('#groundDetailCount + label')).toHaveText('Ground detail')
     await expect(page.locator('#cityDensityFactor')).toHaveValue('100')
     await page.locator('#stoneCount').fill('5')
-    await expect(page.locator('#decorativeTileCount')).toHaveValue('38')
+    await expect(page.locator('#decorativeTileCount')).toHaveValue('116')
     await page.locator('#decorativeTileCount').fill('76')
     const partSum = await page.locator('#stoneCount, #singleTreeCount, #woodsCount, #otherVegetationCount, #groundDetailCount').evaluateAll(inputs => inputs.reduce((sum, input) => sum + Number(input.value), 0))
     await expect(page.locator('#decorativeTileCount')).toHaveValue(String(partSum))

@@ -40,6 +40,16 @@ it('[U00278] pure step freezes rules and one-time completion until the accepted 
   expect(stepPolicy(p, entered.runtime, {}).runtime.finished).toBe(true)
 })
 
+it('[U07481] a stop anywhere on the destination tile completes the move', () => {
+  const actor = {
+    health: 1, owner: OWNER, x: 86 * TILE_SIZE - 7.25, y: 7 * TILE_SIZE,
+    path: [], moveTarget: null,
+    policyControl: { dominant: { kind: 'policy', policyId: 'p', seq: 1 } }
+  }
+  const objective = { ownerId: OWNER, kind: 'arrival', tileX: 86, tileY: 7, issuerId: 'p', activationSeq: 1 }
+  expect(unitCompletionStatus(actor, objective, { units: [], buildings: [] }, 0).status).toBe('completed')
+})
+
 it('[U00279] an exact movement waits for stopped arrival, never unrelated idle, and is not reissued', () => {
   const p = machine('move', { type: 'moveForward', tiles: 2 })
   expect(savePolicy(OWNER, p).ok).toBe(true)

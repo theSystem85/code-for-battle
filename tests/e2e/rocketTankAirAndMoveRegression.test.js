@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { prepareRegressionScenario, observeSimulation, pollRegressionState } from './helpers/regressionScenario.js'
 
-test('[E00098] rocket tank hits an airborne Apache and fires no rockets after an ordinary move order', async({ page }) => {
+test('[E00098] rocket tank hits an airborne Apache and fires no rockets after an ordinary move order', { tag: ['@smoke'] }, async({ page }) => {
   await prepareRegressionScenario(page, 212, 64)
   await page.evaluate(() => {
     const r = window.__regression

@@ -223,7 +223,7 @@ test('[E00084] shoreline water is composited before the terrain transition pass'
   expect(result.mixedCorner).toBeNull()
 })
 
-test('[E00085] terrain combat performance at DPR 2', async({ page }, testInfo) => {
+test('[E00085] terrain combat performance at DPR 2', { tag: ['@perf'] }, async({ page }, testInfo) => {
   test.skip(process.env.TERRAIN_BENCHMARK !== '1', 'Opt in with TERRAIN_BENCHMARK=1')
   if (process.env.TERRAIN_MIXED_BIOME === '1') {
     await page.goto('/?seed=4')

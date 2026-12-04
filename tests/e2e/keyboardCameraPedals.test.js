@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test'
 
-test('[E00056] arrow keys accelerate, auto-brake and expose live runtime Controls tuning', async({ page }) => {
+test('[E00056] arrow keys accelerate, auto-brake and expose live runtime Controls tuning', { tag: ['@slow'] }, async({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('rts_tutorial_settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
   })
   await page.goto('/?seed=41&size=96&players=2&oreFields=8')
   await page.waitForFunction(() => window.gameState?.gameStarted && window.gameInstance?.gameLoop)
-  await page.keyboard.press('k')
+  await page.keyboard.press('Shift+K')
   await page.getByRole('button', { name: 'Controls', exact: true }).click()
   await expect(page.locator('#config-keyboardScrollAcceleration')).toHaveValue('1200')
   await expect(page.locator('#config-keyboardScrollDeceleration')).toHaveValue('2400')
@@ -20,7 +20,7 @@ test('[E00056] arrow keys accelerate, auto-brake and expose live runtime Control
   await page.waitForFunction(() => !window.gameState.runtimeConfigDialogOpen)
   await page.evaluate(() => {
     const state = window.gameState
-    state.gamePaused = true
+    state.gamePaused = false
     state.scrollOffset.x = 500
     state.scrollOffset.y = 500
     state.dragVelocity.x = 0

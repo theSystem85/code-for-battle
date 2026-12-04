@@ -1,0 +1,4 @@
+{
+  "description": "A move that waits until done finishes when the unit stops on the destination tile.",
+  "todoIds": ["BUG-a770eb70a6534b51a73db92a7eb41827"]
+}

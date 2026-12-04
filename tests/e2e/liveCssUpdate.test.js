@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('[E00200] a CSS-only deploy swaps styles without reloading or losing game state', async({ page }) => {
+test('[E00200] a CSS-only deploy swaps styles without reloading or losing game state', { tag: ['@smoke'] }, async({ page }) => {
   const oldBuild = {
     version: '0.63.0',
     commit: 'eaefa6e',

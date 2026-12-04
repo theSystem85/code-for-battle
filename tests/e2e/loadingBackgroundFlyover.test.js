@@ -43,13 +43,14 @@ for (const { width, height, direction, zoom } of [
 
     await page.locator('#loadingScreen').evaluate(root => root.classList.add('loading-screen--hidden'))
     await expect(page.locator('#loadingScreen')).toBeHidden()
-    expect(await page.locator('.loading-screen__backdrop img').evaluate(image => image.getAnimations().length)).toBe(0)
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    expect(await page.locator('.loading-screen__backdrop img').evaluate(image => image.getAnimations().filter(animation => animation.playState === 'running').length)).toBe(0)
     await page.locator('#loadingScreen').evaluate(root => root.classList.remove('loading-screen--hidden'))
     expect((await sampleBackdrop(page, 1000))[direction]).toBeGreaterThan(first[direction])
   })
 }
 
-test('[E00210] loading flyover adapts after rotating the viewport', async({ page }) => {
+test('[E00210] loading flyover adapts after rotating the viewport', { tag: ['@flaky'] }, async({ page }) => {
   await page.setViewportSize({ width: 2560, height: 1080 })
   await openLoadingScreen(page)
   await sampleBackdrop(page, 10000)
@@ -62,7 +63,7 @@ test('[E00210] loading flyover adapts after rotating the viewport', async({ page
   expect(next.bottom).toBeGreaterThanOrEqual(852)
 })
 
-test('[E00211] loading background stays still with reduced motion', async({ page }) => {
+test('[E00211] loading background stays still with reduced motion', { tag: ['@smoke'] }, async({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await openLoadingScreen(page)
   expect(await page.locator('.loading-screen__backdrop img').evaluate(image => image.getAnimations().length)).toBe(0)

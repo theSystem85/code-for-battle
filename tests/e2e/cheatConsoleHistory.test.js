@@ -6,7 +6,7 @@ test.describe('Cheat console history navigation', () => {
       localStorage.setItem('tutorial-settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
       localStorage.setItem('tutorial-progress', JSON.stringify({ completed: true, stepIndex: 0 }))
       localStorage.removeItem('rts-cheat-console-history')
-      localStorage.setItem('rts-config-overrides', JSON.stringify({ CHEAT_CONSOLE_HISTORY_LIMIT: 3 }))
+      localStorage.setItem('rts-config-overrides', JSON.stringify({ cheatConsoleHistoryLimit: 3 }))
     })
   })
 
@@ -17,6 +17,12 @@ test.describe('Cheat console history navigation', () => {
       const gs = window.gameState
       return Boolean(gs?.gameStarted && !gs?.gamePaused && window.cheatSystem)
     }, { timeout: 30000 })
+
+    await page.evaluate(async() => {
+      const config = await import('/src/config.js')
+      await config.ensureConfigOverridesLoaded()
+      if (config.CHEAT_CONSOLE_HISTORY_LIMIT !== 3) config.setCheatConsoleHistoryLimit(3)
+    })
 
     await page.keyboard.press('c')
     await page.waitForSelector('#cheat-input', { state: 'visible', timeout: 10000 })
@@ -46,11 +52,15 @@ test.describe('Cheat console history navigation', () => {
     await page.keyboard.press('ArrowDown')
     await expect(input).toHaveValue('draft value')
 
-    const storedHistory = await page.evaluate(() => JSON.parse(localStorage.getItem('rts-cheat-console-history') || '[]'))
+    const storedHistory = await page.evaluate(async() => {
+      const { flushGameStorageWrites, getStoredItem } = await import('/src/storage/indexedDbStorage.js')
+      await flushGameStorageWrites()
+      return JSON.parse(getStoredItem('rts-cheat-console-history') || '[]')
+    })
     expect(storedHistory).toEqual(['give 999', 'godmode on', 'money 1'])
   })
 
-  test('[E00294] displays cheat feedback above the open console and unlocks perks for the current party', async({ page }) => {
+  test('[E00294] displays cheat feedback above the open console and unlocks perks for the current party', { tag: ['@smoke'] }, async({ page }) => {
     await page.goto('/?seed=11')
     await page.waitForFunction(() => window.gameState?.gameStarted && window.cheatSystem)
     await page.keyboard.press('c')
@@ -70,7 +80,7 @@ test.describe('Cheat console history navigation', () => {
     await expect(banner).toContainText('Unknown cheat code')
   })
 
-  test('[E00304] inserts a cheat template and fills a placeholder from the picker', async({ page }) => {
+  test('[E00304] inserts a cheat template and fills a placeholder from the picker', { tag: ['@smoke'] }, async({ page }) => {
     await page.goto('/?seed=11')
     await page.waitForFunction(() => window.gameState?.gameStarted && window.cheatSystem, null, { timeout: 30000 })
     await page.keyboard.press('c')
@@ -99,11 +109,11 @@ test.describe('Cheat console history navigation', () => {
     await expect(page.locator('.notification', { hasText: 'Spawned' })).toHaveCount(0)
   })
 
-  test('[E00275] the single sidebar star badge sits left of Online and reflects signed account cheats', async({ page }) => {
+  test('[E00275] the single sidebar star badge sits left of Online and reflects signed account cheats', { tag: ['@smoke'] }, async({ page }) => {
     await page.goto('/?seed=11')
     await page.waitForFunction(() => window.gameState?.gameStarted && !window.gameState.gamePaused && window.cheatSystem)
 
-    const badge = page.locator('#sidebarStatusRow > #perkStarChip')
+    const badge = page.locator('#sidebarStatusRow > .perk-star-control > #perkStarChip')
     const online = page.locator('#offlineModeButton')
     await expect(badge).toHaveText('★ 0')
     await expect(page.locator('.perk-star-chip')).toHaveCount(1)

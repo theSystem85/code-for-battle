@@ -4,7 +4,7 @@ const iphone = { ...devices['iPhone 13'] }
 delete iphone.defaultBrowserType
 test.use({ ...iphone, viewport: { width: 390, height: 844 }, storageState: undefined })
 
-test('[E00129] portrait PWA money and power bars fill the status bar above the home indicator', async({ page }) => {
+test('[E00129] portrait PWA money and power bars fill the status bar above the home indicator', { tag: ['@slow'] }, async({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window.navigator, 'standalone', { get: () => true })
     localStorage.setItem('tutorial-settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
