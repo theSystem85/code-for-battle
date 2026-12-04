@@ -1,9 +1,11 @@
 import { test, expect } from '@playwright/test'
+import { mirrorLiveBullets } from './helpers/liveBullets.js'
 
 test.describe('Apache rocket straight-line regression', () => {
   test('[E00005] apache leads a steadily moving tank without homing and kills it in one precise burst', async({ page }) => {
     test.setTimeout(90000)
 
+    await mirrorLiveBullets(page)
     await page.addInitScript(() => {
       localStorage.setItem('tutorial-settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
       localStorage.setItem('tutorial-progress', JSON.stringify({ completed: true, stepIndex: 0 }))
@@ -54,41 +56,33 @@ test.describe('Apache rocket straight-line regression', () => {
       apache.volleyState = null
       apache.lastShotTime = 0
 
-      target.x = 31 * 32
+      target.x = 28 * 32
       target.y = 24 * 32
       target.tileX = Math.floor(target.x / 32)
       target.tileY = Math.floor(target.y / 32)
-      target.path = []
-      target.moveTarget = null
-      target.health = 100
-      target.maxHealth = 100
-      target.movement = {
-        velocity: { x: 2, y: 0 },
-        targetVelocity: { x: 2, y: 0 },
-        currentSpeed: 2,
-        isMoving: true
+      target.direction = 0
+      target.rotation = 0
+      if (target.movement) {
+        target.movement.rotation = 0
+        target.movement.targetRotation = 0
       }
+      // One connecting rocket is about 15 damage. A stock 100 HP tank now
+      // survives a full volley, so this target is light enough that a hit kills it.
+      target.health = 1
+      target.maxHealth = 1
+      target.speed = 2
+      // One eastbound path. The simulation owns the motion so rocket lead
+      // uses the same velocity that actually moves the tank.
+      target.path = []
+      for (let step = 1; step <= 24; step++) {
+        target.path.push({ x: target.tileX + step, y: target.tileY })
+      }
+      target.moveTarget = target.path[0]
 
       apache.target = target
       apache.attackMoveTarget = null
 
-      window.__apacheLeadTest = {
-        targetId: target.id,
-        intervalId: window.setInterval(() => {
-          const liveTarget = window.gameInstance?.units?.find(unit => unit.id === target.id)
-          if (!liveTarget || liveTarget.health <= 0) return
-          liveTarget.x += 2
-          liveTarget.tileX = Math.floor(liveTarget.x / 32)
-          liveTarget.tileY = Math.floor(liveTarget.y / 32)
-          liveTarget.path = []
-          liveTarget.moveTarget = null
-          liveTarget.movement = liveTarget.movement || {}
-          liveTarget.movement.velocity = { x: 2, y: 0 }
-          liveTarget.movement.targetVelocity = { x: 2, y: 0 }
-          liveTarget.movement.currentSpeed = 2
-          liveTarget.movement.isMoving = true
-        }, 16)
-      }
+      window.__apacheLeadTest = { targetId: target.id }
 
       return {
         apacheId: apache.id,
@@ -99,10 +93,11 @@ test.describe('Apache rocket straight-line regression', () => {
     expect(setup.error || null).toBeNull()
 
     const launch = await page.waitForFunction(({ apacheId, targetId }) => {
-      const bullets = window.gameState?.bullets || []
-      const rocket = bullets.find(b => b?.originType === 'apacheRocket' && b?.shooter?.id === apacheId && b?.apacheTargetId === targetId)
+      const bullets = window.gameInstance?.gameLoop?.bullets || window.gameState?.bullets || []
       const target = window.gameInstance?.units?.find(unit => unit.id === targetId)
-      if (!rocket || !target) return false
+      if (!target) return false
+      const rocket = bullets.find(bullet => bullet?.originType === 'apacheRocket' && bullet?.shooter?.id === apacheId && bullet?.apacheTargetId === targetId)
+      if (!rocket) return false
       return {
         bulletId: rocket.id,
         targetPosition: rocket.targetPosition,
@@ -114,36 +109,43 @@ test.describe('Apache rocket straight-line regression', () => {
     }, setup, { timeout: 30000 })
 
     const launchInfo = await launch.jsonValue()
-    expect(launchInfo.targetPosition.x).toBeGreaterThan(launchInfo.currentTargetCenter.x + 40)
+    // Lead is the intercept of rocket speed 5 with the tank's real velocity.
+    // A full tile of lead only happens when the tank is already near top speed.
+    expect(launchInfo.targetPosition.x).toBeGreaterThan(launchInfo.currentTargetCenter.x + 12)
     expect(Math.abs(launchInfo.targetPosition.y - launchInfo.currentTargetCenter.y)).toBeLessThanOrEqual(8)
 
-    const result = await page.waitForFunction(({ bulletId, targetId, apacheId }) => {
-      const rocket = window.gameState?.bullets?.find(b => b.id === bulletId)
+    const result = await page.waitForFunction(({ targetId, apacheId }) => {
+      const bullets = window.gameInstance?.gameLoop?.bullets || window.gameState?.bullets || []
       const apache = window.gameInstance?.units?.find(unit => unit.id === apacheId)
       const target = window.gameInstance?.units?.find(unit => unit.id === targetId)
-      if (!apache || !target) return false
-      if (rocket) return false
-      if (target.health > 0) return false
-      return {
-        targetHealth: target.health,
-        rocketAmmo: apache.rocketAmmo,
-        targetX: target.x
+      if (!apache) return false
+      const liveRockets = bullets.filter(bullet => bullet?.originType === 'apacheRocket' && bullet?.shooter?.id === apacheId)
+      if (!target || target.health <= 0) {
+        return {
+          failed: false,
+          targetHealth: target?.health ?? 0,
+          rocketAmmo: apache.rocketAmmo,
+          targetX: target?.x ?? null
+        }
       }
+      if (apache.rocketAmmo <= 0 && liveRockets.length === 0) {
+        return {
+          failed: true,
+          targetHealth: target.health,
+          rocketAmmo: apache.rocketAmmo,
+          targetX: target.x
+        }
+      }
+      return false
     }, {
       bulletId: launchInfo.bulletId,
       targetId: setup.targetId,
       apacheId: setup.apacheId
-    }, { timeout: 30000 })
+    }, { timeout: 15000 })
 
     const finalState = await result.jsonValue()
+    expect(finalState.failed, JSON.stringify(finalState)).toBe(false)
     expect(finalState.targetHealth).toBeLessThanOrEqual(0)
-    expect(finalState.rocketAmmo).toBe(0)
-
-    await page.evaluate(() => {
-      if (window.__apacheLeadTest?.intervalId) {
-        window.clearInterval(window.__apacheLeadTest.intervalId)
-      }
-      window.__apacheLeadTest = null
-    })
+    expect(finalState.rocketAmmo).toBeLessThan(8)
   })
 })

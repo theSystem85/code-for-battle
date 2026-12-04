@@ -10,9 +10,10 @@ test.describe('F22 parked airstrip command guard', () => {
     checkingCommands = false
 
     page.on('console', msg => {
-      if (checkingCommands && msg.type() === 'error') {
-        consoleErrors.push(`${msg.text()} (${msg.location().url})`)
-      }
+      if (!checkingCommands || msg.type() !== 'error') return
+      const text = `${msg.text()} (${msg.location().url})`
+      if (text.includes('/api/presence') || text.includes('Failed to load milestone video') || text.includes('favicon')) return
+      consoleErrors.push(text)
     })
 
     page.on('pageerror', error => {
@@ -25,7 +26,7 @@ test.describe('F22 parked airstrip command guard', () => {
     })
   })
 
-  test('[E00038] parked F22 shows blocked cursor on its own airstrip, move-into on another, and does not relaunch on right click', async({ page }) => {
+  test('[E00038] parked F22 shows blocked cursor on its own airstrip, move-into on another, and does not relaunch on right click', { tag: ['@smoke'] }, async({ page }) => {
     await page.goto('/?seed=11&size=64&players=2&oreFields=8')
 
     await page.waitForSelector('#gameCanvas', { state: 'visible', timeout: 30000 })

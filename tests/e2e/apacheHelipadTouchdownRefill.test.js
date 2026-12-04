@@ -86,14 +86,34 @@ test.describe('Apache helipad touchdown refill gating', () => {
     expect(midLanding.rocketAmmo).toBe(0)
     expect(midLanding.gas).toBe(0)
 
-    await page.evaluate(({ apacheId }) => {
+    await page.evaluate(({ apacheId, helipadId }) => {
       const apache = window.gameInstance.units.find(unit => unit.id === apacheId)
-      if (!apache) return
+      const helipad = window.gameState.buildings.find(building => building.id === helipadId)
+      if (!apache || !helipad) return
+      const originX = helipad.x * 32
+      const originY = helipad.y * 32
+      // Landing pad is offset from the building center (25, 44).
+      apache.x = originX + 25 - 16
+      apache.y = originY + 44 - 16
+      apache.tileX = Math.floor((apache.x + 16) / 32)
+      apache.tileY = Math.floor((apache.y + 16) / 32)
       apache.flightState = 'grounded'
       apache.altitude = 0
+      apache.targetAltitude = 0
+      apache.manualFlightState = 'land'
+      apache.helipadLandingRequested = true
+      apache.helipadTargetId = helipad.id
+      apache.flightPlan = null
+      apache.path = []
+      apache.moveTarget = null
+      apache.autoHoldAltitude = false
       apache.movement.isMoving = false
       apache.movement.currentSpeed = 0
       apache.movement.velocity = { x: 0, y: 0 }
+      if (apache.movement.targetVelocity) {
+        apache.movement.targetVelocity.x = 0
+        apache.movement.targetVelocity.y = 0
+      }
     }, setup)
 
     await page.waitForFunction(({ apacheId, helipadId }) => {

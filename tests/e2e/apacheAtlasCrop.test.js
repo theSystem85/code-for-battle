@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('[E00264] worker-cropped Apache poses preserve atlas pixels and release staging memory', async({ page }) => {
+test('[E00264] worker-cropped Apache poses preserve atlas pixels and release staging memory', { tag: ['@smoke'] }, async({ page }) => {
   await page.goto('/?seed=11&size=80&tutorial=0')
   const result = await page.evaluate(async() => {
     const { createAtlasCropClient } = await import('/src/rendering/prepared/atlasCropClient.js')

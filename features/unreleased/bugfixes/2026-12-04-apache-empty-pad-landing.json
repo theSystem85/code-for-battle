@@ -1,0 +1,4 @@
+{
+  "description": "An Apache that is already landing stays on the helipad when its fuel is empty, so the pad can rearm and refuel it.",
+  "todoIds": ["BUG-bdc607ec5f014511a17a80451619b1dd"]
+}

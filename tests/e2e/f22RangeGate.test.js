@@ -1,9 +1,11 @@
 import { test, expect } from '@playwright/test'
+import { mirrorLiveBullets } from './helpers/liveBullets.js'
 
 test.describe('F22 firing range gate', () => {
-  test('[E00039] F22 only fires when target is inside range and never exceeds 20-tile range cap', async({ page }) => {
+  test('[E00039] F22 only fires when target is inside range and never exceeds 20-tile range cap', { tag: ['@smoke'] }, async({ page }) => {
     test.setTimeout(90000)
 
+    await mirrorLiveBullets(page)
     await page.addInitScript(() => {
       localStorage.setItem('tutorial-settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
       localStorage.setItem('tutorial-progress', JSON.stringify({ completed: true, stepIndex: 0 }))
@@ -55,6 +57,9 @@ test.describe('F22 firing range gate', () => {
       f22.maxRocketAmmo = Math.max(4, f22.maxRocketAmmo || 4)
       f22.lastShotTime = 0
       f22.volleyState = null
+      f22.allowedToAttack = true
+      const bullets = window.gameInstance?.gameLoop?.bullets || gs.bullets || []
+      gs.bullets = bullets
 
       target.health = 500
       target.maxHealth = 500

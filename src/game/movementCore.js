@@ -327,7 +327,14 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
       if (unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35') {
         unit.flightPlan = null
         unit.autoHoldAltitude = false
-        unit.helipadLandingRequested = false
+        // An Apache already committed to a pad must keep that request, or an
+        // empty tank never settles and the pad never refills it.
+        const keepHelipadLanding = unit.type === 'apache' &&
+          unit.helipadLandingRequested &&
+          unit.helipadTargetId
+        if (!keepHelipadLanding) {
+          unit.helipadLandingRequested = false
+        }
         if (unit.flightState !== 'grounded') {
           unit.manualFlightState = 'land'
         }

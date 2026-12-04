@@ -586,7 +586,9 @@ export function cleanupDestroyedUnits(units, gameState) {
       }
 
       if ((unit.type === 'f22Raptor' || unit.type === 'f35') && unit.flightState !== 'grounded' && unit.f22State !== 'crashed') {
-        const crashTriggered = beginF22CrashSequence(unit, performance.now())
+        // Crash progress is advanced with the same simulation clock as
+        // updateF22FlightState. A wall-clock stamp never reaches the impact.
+        const crashTriggered = beginF22CrashSequence(unit, now)
         if (crashTriggered) {
           unit.health = Math.max(1, unit.health)
           continue

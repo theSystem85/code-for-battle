@@ -1,0 +1,4 @@
+{
+  "description": "A destroyed F-22 finishes its crash glide on the simulation clock instead of hanging in the air.",
+  "todoIds": ["BUG-a70ce3ab484c41819436ec63953bee27"]
+}

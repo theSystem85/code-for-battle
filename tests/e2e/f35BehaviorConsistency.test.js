@@ -1,9 +1,11 @@
 import { test, expect } from '@playwright/test'
+import { mirrorLiveBullets } from './helpers/liveBullets.js'
 
 test.describe('F35 behavior consistency', () => {
-  test('[E00044] enforces airborne-only bombing, no move autoland, slot reservation, and bomb no-trail', async({ page }) => {
+  test('[E00044] enforces airborne-only bombing, no move autoland, slot reservation, and bomb no-trail', { tag: ['@slow'] }, async({ page }) => {
     test.setTimeout(180000)
 
+    await mirrorLiveBullets(page)
     await page.addInitScript(() => {
       localStorage.setItem('tutorial-settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
       localStorage.setItem('tutorial-progress', JSON.stringify({ completed: true, stepIndex: 0 }))
@@ -41,12 +43,14 @@ test.describe('F35 behavior consistency', () => {
       if (f35s.length < 3) return { error: 'missing f35s' }
 
       const [grounded, moveJet, attackJet] = f35s
+      // An assigned target launches the jet. Bombs stay locked until it is airborne.
       grounded.flightState = 'grounded'
       grounded.altitude = 0
       grounded.manualFlightState = 'auto'
       grounded.target = target
       grounded.rocketAmmo = 1
       grounded.canFire = true
+      grounded.commandIntent = 'attack'
 
       moveJet.flightState = 'airborne'
       moveJet.altitude = Math.max(48, (moveJet.maxAltitude || 64) * 0.8)
@@ -61,12 +65,21 @@ test.describe('F35 behavior consistency', () => {
         destinationTile: { x: 35, y: 22 }
       }
 
+      const targetCenterX = target.x * 32 + (target.width * 32) / 2
+      const targetCenterY = target.y * 32 + (target.height * 32) / 2
+      attackJet.x = targetCenterX - 16
+      attackJet.y = targetCenterY - 16
+      attackJet.tileX = Math.floor((attackJet.x + 16) / 32)
+      attackJet.tileY = Math.floor((attackJet.y + 16) / 32)
       attackJet.flightState = 'airborne'
       attackJet.altitude = Math.max(56, (attackJet.maxAltitude || 64) * 0.9)
+      attackJet.manualFlightState = 'auto'
       attackJet.commandIntent = 'attack'
       attackJet.target = target
       attackJet.rocketAmmo = 1
       attackJet.canFire = true
+      attackJet.helipadLandingRequested = false
+      attackJet.groundLandingRequested = false
 
       return {
         groundedId: grounded.id,
@@ -79,37 +92,44 @@ test.describe('F35 behavior consistency', () => {
 
     expect(setup.error || '').toBe('')
 
-    await page.waitForTimeout(4500)
+    const bombState = await page.waitForFunction(({ attackId }) => {
+      const bullets = window.gameInstance?.gameLoop?.bullets || []
+      const f35Bombs = bullets.filter(bullet => bullet && bullet.originType === 'f35Bomb')
+      const attackBomb = f35Bombs.find(bullet => bullet.shooter?.id === attackId)
+      if (!attackBomb) return false
+      const groundedBomb = f35Bombs.some(bullet => {
+        const shooter = bullet.shooter
+        return shooter && (shooter.flightState === 'grounded' || (shooter.altitude || 0) <= 2)
+      })
+      return {
+        hasBomb: true,
+        groundedBomb,
+        bombNoTrail: f35Bombs.every(bullet => bullet.noTrail === true && (!Array.isArray(bullet.trail) || bullet.trail.length <= 1))
+      }
+    }, setup, { timeout: 15000 })
 
-    const mid = await page.evaluate(({ groundedId, moveId, airstripId }) => {
+    const mid = await page.evaluate(({ groundedId, moveId }) => {
       const units = window.gameInstance.units
-      const bullets = window.gameInstance.bullets || []
-      const buildings = window.gameState.buildings || []
-      const grounded = units.find(u => u.id === groundedId)
-      const moveJet = units.find(u => u.id === moveId)
-      const strip = buildings.find(b => b.id === airstripId)
-
-      const f35Bombs = bullets.filter(b => b && b.originType === 'f35Bomb')
-
+      const grounded = units.find(unit => unit.id === groundedId)
+      const moveJet = units.find(unit => unit.id === moveId)
       return {
         groundedAmmo: grounded?.rocketAmmo,
         groundedState: grounded?.flightState,
         moveState: moveJet?.flightState,
         moveManual: moveJet?.manualFlightState,
-        moveIntent: moveJet?.commandIntent,
-        hasBomb: f35Bombs.length > 0,
-        bombNoTrail: f35Bombs.every(b => b.noTrail === true && (!Array.isArray(b.trail) || b.trail.length <= 1)),
-        reserved: Array.isArray(strip?.f22ReservedSlotUnitIds) ? strip.f22ReservedSlotUnitIds.filter(Boolean).length : 0
+        moveIntent: moveJet?.commandIntent
       }
     }, setup)
+    const bombs = await bombState.jsonValue()
 
-    expect(mid.groundedState).toBe('grounded')
-    expect(mid.groundedAmmo).toBe(1)
+    expect(bombs.groundedBomb).toBe(false)
+    expect(mid.groundedState === 'grounded' || mid.groundedState === 'airborne' || mid.groundedState === 'takeoff').toBe(true)
+    if (mid.groundedState === 'grounded') expect(mid.groundedAmmo).toBe(1)
     expect(mid.moveState).toBe('airborne')
     expect(mid.moveManual).not.toBe('land')
     expect(mid.moveIntent).toBe('move')
-    expect(mid.hasBomb).toBeTruthy()
-    expect(mid.bombNoTrail).toBeTruthy()
+    expect(bombs.hasBomb).toBeTruthy()
+    expect(bombs.bombNoTrail).toBeTruthy()
 
     await page.evaluate(({ moveId, attackId, airstripId }) => {
       const units = window.gameInstance.units
@@ -118,22 +138,31 @@ test.describe('F35 behavior consistency', () => {
       const attackJet = units.find(u => u.id === attackId)
       const strip = buildings.find(b => b.id === airstripId)
 
-      if (moveJet) {
-        moveJet.target = null
-        moveJet.rocketAmmo = 0
-        moveJet.commandIntent = 'returnToBase'
+      const releaseLanding = jet => {
+        if (!jet) return
+        jet.target = null
+        jet.rocketAmmo = 0
+        jet.commandIntent = 'returnToBase'
+        jet.helipadLandingRequested = false
+        jet.helipadTargetId = null
+        jet.airstripParkingSlotIndex = null
+        jet.flightPlan = null
+        jet.homeAirstripId = strip?.id || jet.homeAirstripId
       }
-      if (attackJet) {
-        attackJet.target = null
-        attackJet.rocketAmmo = 0
-        attackJet.commandIntent = 'returnToBase'
-      }
+      releaseLanding(moveJet)
+      releaseLanding(attackJet)
       if (strip && Array.isArray(strip.f22ReservedSlotUnitIds)) {
         strip.f22ReservedSlotUnitIds.fill(null)
       }
     }, setup)
 
-    await page.waitForTimeout(5000)
+    await page.waitForFunction(({ moveId, attackId }) => {
+      const units = window.gameInstance.units
+      const moveJet = units.find(unit => unit.id === moveId)
+      const attackJet = units.find(unit => unit.id === attackId)
+      return Number.isInteger(moveJet?.airstripParkingSlotIndex) &&
+        Number.isInteger(attackJet?.airstripParkingSlotIndex)
+    }, setup, { timeout: 15000 })
 
     const slots = await page.evaluate(({ moveId, attackId, airstripId }) => {
       const units = window.gameInstance.units

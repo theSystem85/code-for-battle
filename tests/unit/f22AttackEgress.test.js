@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { TILE_SIZE } from '../../src/config.js'
 import { gameState } from '../../src/gameState.js'
-import { updateF22FlightState } from '../../src/game/movementF22.js'
+import { beginF22CrashSequence, updateF22FlightState } from '../../src/game/movementF22.js'
 import { getEffectiveFireRange } from '../../src/game/unitCombat/combatHelpers.js'
 import {
   F22_DEFAULT_WEAPON_RANGE,
@@ -203,6 +203,69 @@ describe('F22 re-attack egress distance', () => {
       gameState.mapGrid = previous.mapGrid
       gameState.units = previous.units
       gameState.buildings = previous.buildings
+    }
+  })
+
+  it('[U07483] finishes an airborne crash on the simulation clock', () => {
+    const previous = {
+      mapGrid: gameState.mapGrid,
+      units: gameState.units,
+      buildings: gameState.buildings,
+      smokeParticles: gameState.smokeParticles,
+      explosions: gameState.explosions
+    }
+    gameState.mapGrid = Array.from({ length: 8 }, () => Array.from({ length: 8 }, () => ({ type: 'grass' })))
+    gameState.units = []
+    gameState.buildings = []
+    gameState.smokeParticles = []
+    gameState.explosions = []
+
+    const jet = {
+      id: 'f22-crash',
+      type: 'f22Raptor',
+      x: 64,
+      y: 64,
+      direction: 0,
+      rotation: 0,
+      flightState: 'airborne',
+      f22State: 'airborne',
+      altitude: 120,
+      maxAltitude: 120,
+      health: 0,
+      airCruiseSpeed: 6.075,
+      speed: 6.075,
+      owner: 'player1',
+      runwayPoints: {
+        runwayStart: { worldX: 0, worldY: 0 },
+        runwayLiftOff: { worldX: 64, worldY: 0 },
+        runwayExit: { worldX: 128, worldY: 0 }
+      }
+    }
+    const movement = {
+      velocity: { x: 3.5, y: 0 },
+      targetVelocity: { x: 3.5, y: 0 },
+      currentSpeed: 3.5,
+      rotation: 0,
+      isMoving: true
+    }
+    const startedAt = 5000
+
+    try {
+      expect(beginF22CrashSequence(jet, startedAt)).toBe(true)
+      updateF22FlightState(jet, movement, startedAt)
+      expect(jet.f22State).toBe('crashing')
+      expect(movement.targetVelocity.x).toBeGreaterThan(1)
+      // A wall-clock stamp ahead of simulation time used to freeze progress at 0.
+      updateF22FlightState(jet, movement, startedAt + 3200)
+      expect(jet.f22State).toBe('crashed')
+      expect(jet.flightState).toBe('grounded')
+      expect(jet.altitude).toBe(0)
+    } finally {
+      gameState.mapGrid = previous.mapGrid
+      gameState.units = previous.units
+      gameState.buildings = previous.buildings
+      gameState.smokeParticles = previous.smokeParticles
+      gameState.explosions = previous.explosions
     }
   })
 })

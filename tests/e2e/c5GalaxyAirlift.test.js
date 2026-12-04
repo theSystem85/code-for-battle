@@ -16,7 +16,7 @@ async function clickUnit(page, id) {
   await page.mouse.click(point.x, point.y)
 }
 
-test('[E00274] produces the Galaxy, boards by left click and airdrops through the context menu', async({ page }) => {
+test('[E00274] produces the Galaxy, boards by left click and airdrops through the context menu', { tag: ['@slow'] }, async({ page }) => {
   test.setTimeout(180000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.addInitScript(() => {
