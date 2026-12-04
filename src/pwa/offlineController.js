@@ -908,9 +908,12 @@ export function startOfflineMode(options = {}) {
     })
 
     measureTimer = setInterval(() => {
-      if (stopped || cacheReady || cacheCleared || !assetManifest) return
-      if (!pageVisible()) return
-      refreshBytes().catch(() => {})
+      if (stopped || cacheReady || cacheCleared || !pageVisible()) return
+      // Startup notifications can arrive before the loading overlay is hidden.
+      // Retry the kickoff once gameplay becomes downloadable, even before a
+      // manifest has been loaded; an active download remains single-flight.
+      if (!bootError && assetFailures.length === 0) kickAssetDownload()
+      if (assetManifest) refreshBytes().catch(() => {})
     }, 2000)
   }
 

@@ -561,6 +561,8 @@ describe('offline asset split', () => {
   it('[U03186] keeps the boot shell small and moves audio, atlases, and json out of the precache', () => {
     expect(classifyOfflinePath('index.html')).toBe('boot')
     expect(classifyOfflinePath('assets/main-abc.js')).toBe('boot')
+    expect(classifyOfflinePath('assets/audioCatalogue-abc.js')).toBe('bulk')
+    expect(classifyOfflinePath('assets/audioCatalogue-abc.css')).toBe('bulk')
     expect(classifyOfflinePath('assets/main-abc.css')).toBe('boot')
     expect(classifyOfflinePath('site.webmanifest')).toBe('boot')
     expect(classifyOfflinePath('favicon-32x32.png')).toBe('boot')
@@ -571,11 +573,11 @@ describe('offline asset split', () => {
     expect(classifyOfflinePath('images/prepared/sprite-manifest.json')).toBe('bulk')
     expect(classifyOfflinePath('images/prepared-map-sprites/catalog.json')).toBe('bulk')
     expect(classifyOfflinePath('images/prepared-map-sprites/terrain.json')).toBe('bulk')
-    expect(classifyOfflinePath('images/prepared-map-sprites/terrain.final.webp')).toBe('exclude')
+    expect(classifyOfflinePath('images/prepared-map-sprites/terrain.final.webp')).toBe('bulk')
     for (const scale of [1, 2, 3]) {
-      expect(classifyOfflinePath(`images/prepared/unit/tank/base@${scale}x.webp`)).toBe('exclude')
+      expect(classifyOfflinePath(`images/prepared/unit/tank/base@${scale}x.webp`)).toBe('bulk')
     }
-    expect(classifyOfflinePath('images/map/units/harvester.webp')).toBe('exclude')
+    expect(classifyOfflinePath('images/map/units/harvester.webp')).toBe('bulk')
     expect(classifyOfflinePath('sound/music/music01.mp3')).toBe('bulk')
     expect(classifyOfflinePath('video/narration.mp3')).toBe('bulk')
     expect(classifyOfflinePath('mine_explosion.mp3')).toBe('bulk')
@@ -607,7 +609,7 @@ describe('offline asset split', () => {
       expect(manifest.updateAssets.map(entry => entry.url)).not.toContain('/clip.mp4')
       expect(manifest.cache).toBe(OFFLINE_ASSETS_CACHE)
       expect(manifest.boot.map(entry => entry.url).sort()).toEqual(['/app.js', '/images/sidebar/tank.webp', '/index.html'])
-      expect(manifest.assets.map(entry => entry.url)).toEqual(['/images/terrain/terrain-details.png', '/sound/shot.mp3'])
+      expect(manifest.assets.map(entry => entry.url)).toEqual(['/images/prepared-map-sprites/terrain.webp', '/images/terrain/terrain-details.png', '/sound/shot.mp3'])
       expect(manifest.assets[0].revision).toMatch(/^[a-f0-9]{32}$/)
       expect(manifest.assets[0].size).toBeGreaterThan(0)
     } finally {

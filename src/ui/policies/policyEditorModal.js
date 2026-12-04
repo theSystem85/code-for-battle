@@ -126,6 +126,7 @@ export function openPolicyEditor(options = {}) {
     return control
   }
   let templateChoice = ''
+  let nameTouched = !isNew
   let swipeCollecting = false
   let swipeSession
   let focusedSwipeControl
@@ -139,14 +140,14 @@ export function openPolicyEditor(options = {}) {
   const stateCount = h('span', { class: 'policy-editor__chip' })
   const body = h('div', { class: 'policy-editor__body' })
   const summary = h('section', { class: 'swipe-summary policy-editor__swipe-summary', 'aria-label': 'Automation summary' })
-  const saveButton = h('button', { class: 'policy-btn policy-btn--primary', type: 'button', text: 'Save automation' })
+  const saveButton = h('button', { class: 'policy-btn policy-btn--primary', type: 'button', text: 'Save' })
   const cancelButton = h('button', { class: 'policy-btn', type: 'button', text: 'Cancel' })
   const closeButton = h('button', { class: 'policy-editor__close', type: 'button', 'aria-label': 'Close editor', text: '×' })
 
   const buttonsToggle = h('button', { type: 'button', class: 'policy-editor__tab', 'aria-label': 'Default automation view', text: 'Buttons', onClick: () => switchView('dav') })
   const textToggle = h('button', { type: 'button', class: 'policy-editor__tab', 'aria-label': 'Automation text view', text: 'CFBL', onClick: () => switchView('atv') })
   const swipeLaunch = h('button', {
-    type: 'button', class: 'policy-btn policy-editor__swipe-launch', text: 'Swipe to Code (experimental)',
+    type: 'button', class: 'policy-btn policy-editor__swipe-launch', text: '☝↔', title: 'swipe to code', 'aria-label': 'swipe to code',
     onClick: () => startSwipe(view === 'dav' && body.contains(focusedSwipeControl) ? focusedSwipeControl.dataset.swipeKey : null)
   })
   const header = h('header', { class: 'policy-editor__header' },
@@ -156,8 +157,8 @@ export function openPolicyEditor(options = {}) {
     closeButton,
     alertIcon
   )
-  const footer = h('footer', { class: 'policy-editor__footer' }, stateCount, cancelButton, saveButton)
-  dialog.append(header, swipeLaunch, summary, reason, body, footer)
+  const footer = h('footer', { class: 'policy-editor__footer' }, stateCount, h('div', { class: 'policy-editor__save-actions' }, cancelButton, saveButton), swipeLaunch)
+  dialog.append(header, summary, reason, body, footer)
   backdrop.appendChild(dialog)
   document.body.appendChild(backdrop)
   const cleanupViewport = attachAutomationViewport(backdrop, dialog)
@@ -730,7 +731,7 @@ export function openPolicyEditor(options = {}) {
           value: draft.name,
           maxlength: 60,
           'aria-label': 'Automation name',
-          onInput: e => { draft.name = e.target.value; updateValidity() }
+          onInput: e => { nameTouched = true; draft.name = e.target.value; updateValidity() }
         })),
       isNew
         ? h('label', { class: 'policy-field' },
@@ -1017,6 +1018,15 @@ export function openPolicyEditor(options = {}) {
       pickField: view === 'dav' ? pickSwipeField : null,
       cancel: () => endSwipe(),
       finish: accepted => {
+        if (!nameTouched) {
+          const form = inspectSwipe(accepted.policy, accepted.template, () => buildButtonsForm(false))
+          const card = [...form.querySelectorAll('[data-swipe-state]')].find(card => card.querySelector('.policy-state__effect > select')?.value)
+          const effect = card?.querySelector('.policy-state__effect > select')
+          const target = card?.querySelector('select.policy-state__param')
+          const action = ['buildBuilding', 'buildUnits'].includes(effect?.value) ? `build ${target?.selectedOptions?.[0]?.textContent || ''}` : effect?.selectedOptions?.[0]?.textContent || 'automate'
+          const words = action.replace(/[^a-zA-Z0-9 ]/g, '').trim().split(/\s+/)
+          accepted.policy.name = (words[0].toLowerCase() + words.slice(1).map(word => word[0].toUpperCase() + word.slice(1)).join('') + 'OnDemand').slice(0, 60)
+        }
         const result = controller.transact(() => accepted.policy)
         if (!result.ok) return result.errors?.[0]?.message || 'Complete valid settings before applying the draft.'
         endSwipe(accepted)

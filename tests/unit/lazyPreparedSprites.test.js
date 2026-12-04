@@ -42,7 +42,7 @@ function fixture() {
 afterEach(() => disposePreparedSpriteRegistry())
 
 describe('deferred prepared sprite loading', () => {
-  it('[U07454] handles superseded renderer lookups and background preloads, then loads renewed demand', async() => {
+  it('[U07462] handles superseded renderer lookups and background preloads, then loads renewed demand', async() => {
     const { options, requested } = fixture()
     const prepared = await prepareSpriteRegistry(options)
     const turns = []

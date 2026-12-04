@@ -31,7 +31,7 @@ const sample = [
 ]
 
 describe('not implemented TODO filter', () => {
-  it('[U07455] keeps unfinished work and drops finished or cancelled items', () => {
+  it('[U07463] keeps unfinished work and drops finished or cancelled items', () => {
     for (const status of ['NEEDS_CLARIFICATION', 'READY', 'IN_PROGRESS', 'PARTIALLY_IMPLEMENTED', 'BLOCKED']) {
       expect(isNotImplemented(record(status, status))).toBe(true)
     }
@@ -55,7 +55,7 @@ describe('not implemented TODO filter', () => {
     }, null).map(item => item.title)).toEqual(['Only the first half'])
   })
 
-  it('[U07456] selects the view in the TODO tab and keeps it across a refresh', async() => {
+  it('[U07464] selects the view in the TODO tab and keeps it across a refresh', async() => {
     const panel = document.createElement('div')
     document.body.append(panel)
     const snapshots = [{ records: sample }, { records: sample.map(item => ({ ...item })) }]

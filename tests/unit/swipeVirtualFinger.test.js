@@ -5,19 +5,20 @@ function box(left, top, width, height) {
   return { left, top, width, height, right: left + width, bottom: top + height }
 }
 
-function mountPicker() {
+function mountPicker(finishing = false) {
   const host = document.createElement('div')
   host.className = 'automation-phone'
   const dialog = document.createElement('div')
   host.append(dialog)
   document.body.append(host)
   const advance = vi.fn(() => ({ step: { label: 'Next step', choices: [{ label: 'Only' }] } }))
+  const finish = vi.fn(() => null)
   const dispose = createSwipePicker(dialog, {
-    first: { step: { label: 'Action', choices: [{ label: 'Wait' }, { label: 'Build' }] } },
+    first: finishing ? { step: null } : { step: { label: 'Action', choices: [{ label: 'Wait' }, { label: 'Build' }] } },
     advance,
     previous: () => null,
     show() {},
-    finish: () => null,
+    finish,
     cancel() {}
   })
   const bank = dialog.querySelector('.swipe-picker__dock > .swipe-picker__bank')
@@ -33,7 +34,7 @@ function mountPicker() {
     configurable: true,
     value: vi.fn((x, y) => x < 200 ? bank : y < 172 ? wait : build)
   })
-  return { dispose, bank, mini, advance, finger: dialog.querySelector('.swipe-picker__finger') }
+  return { dispose, bank, mini, advance, finish, finger: dialog.querySelector('.swipe-picker__finger') }
 }
 
 function touch(surface, type, x, y) {
@@ -46,6 +47,19 @@ describe('Swipe to Code thumb lists', () => {
   afterEach(() => {
     delete document.elementFromPoint
     document.body.replaceChildren()
+  })
+
+  it('[U07461] finishes when a dragged thumb releases on Finish, but not on cancellation', () => {
+    const { dispose, mini, finish } = mountPicker(true)
+    touch(mini, 'down', 320, 364)
+    touch(mini, 'move', 320, 346)
+    touch(mini, 'cancel', 320, 346)
+    expect(finish).not.toHaveBeenCalled()
+    touch(mini, 'down', 320, 364)
+    touch(mini, 'move', 320, 346)
+    touch(mini, 'up', 320, 346)
+    expect(finish).toHaveBeenCalledOnce()
+    dispose()
   })
 
   it('[U07435] mirrors the highlight immediately as the thumb moves over the mini list', () => {

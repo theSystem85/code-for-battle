@@ -70,7 +70,7 @@ test.describe('Cheat console history navigation', () => {
     await expect(banner).toContainText('Unknown cheat code')
   })
 
-  test('[E00303] inserts a cheat template and fills a placeholder from the picker', async({ page }) => {
+  test('[E00304] inserts a cheat template and fills a placeholder from the picker', async({ page }) => {
     await page.goto('/?seed=11')
     await page.waitForFunction(() => window.gameState?.gameStarted && window.cheatSystem, null, { timeout: 30000 })
     await page.keyboard.press('c')
