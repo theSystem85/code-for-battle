@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "82d359e5304540578ef77d595cea1393",
+  "at": "2026-12-04T00:38:01.135Z",
+  "text": "Make the cheat code description list interactive so when the template of the cheat code is clicked the template will be inserted into the cheat input field. There the user can click on each [placeholder] and a list of all possible options will pop up where the user can pick a value from to replace the placeholder, for example [type] resolved to apache. Templates are keyboard accessible, free typing and history stay intact, and option lists come from the real cheat parser data.",
+  "harness": "Cursor Cloud Agent using Grok 4.7",
+  "todoIds": [
+    "FEAT-b673fb5d0044424a8b42902bd9cdb979"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

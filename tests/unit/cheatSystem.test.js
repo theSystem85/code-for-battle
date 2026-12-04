@@ -74,6 +74,9 @@ vi.mock('../../src/config.js', () => ({
   },
   UNIT_COSTS: { tank_v1: 1000 },
   HELIPAD_AMMO_RESERVE: 200,
+  HELIPAD_FUEL_CAPACITY: 1,
+  HELIPAD_RELOAD_TIME: 1,
+  UNIT_AMMO_CAPACITY: 1,
   CHEAT_CONSOLE_HISTORY_LIMIT: 10
 }))
 
@@ -840,5 +843,41 @@ describe('CheatSystem', () => {
     expect(unit.crew.driver).toBe(false)
     expect(playSound).toHaveBeenCalledWith('ourDriverIsOut')
     expect(showNotification).toHaveBeenCalledWith('driver removed', 2000)
+  })
+
+  it('[U07457] inserts a cheat template and replaces one placeholder from the picker', () => {
+    const system = new CheatSystem()
+    const execute = vi.spyOn(system, 'processCheatCode')
+    system.openDialog()
+
+    const template = [...document.querySelectorAll('.cheat-template')]
+      .find(button => button.dataset.template === '[type] [amount] [party]')
+    template.click()
+
+    const input = document.getElementById('cheat-input')
+    expect(input.value).toBe('[type] [amount] [party]')
+    expect(document.activeElement).toBe(input)
+    expect(execute).not.toHaveBeenCalled()
+
+    const token = document.querySelector('#cheat-input-mirror .cheat-token')
+    const rect = token.getBoundingClientRect()
+    input.dispatchEvent(new window.PointerEvent('pointerup', {
+      bubbles: true,
+      clientX: rect.left,
+      clientY: rect.top,
+      pointerType: 'mouse',
+      button: 0
+    }))
+
+    const apache = [...document.querySelectorAll('.cheat-picker__option')]
+      .find(button => button.dataset.value === 'apache')
+    expect(apache).toBeTruthy()
+    apache.click()
+
+    expect(input.value).toBe('apache [amount] [party]')
+    expect(document.querySelectorAll('#cheat-input-mirror .cheat-token')).toHaveLength(2)
+    expect(document.querySelector('.cheat-picker')).toBeNull()
+    expect(execute).not.toHaveBeenCalled()
+    system.closeDialog()
   })
 })

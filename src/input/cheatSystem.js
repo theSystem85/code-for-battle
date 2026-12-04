@@ -25,6 +25,23 @@ import { getStoredItem, setStoredItem } from '../storage/indexedDbStorage.js'
 import { adjustPerkStars, getPerkLedger, unlockAllPerks } from '../perks/perkState.js'
 import { adjustUnitVeterancyLevel, canEarnVeterancy, recalculateHarvesterLevelBonuses } from '../game/veterancy.js'
 import { createReplayEntityReference } from '../replayCommandPrimitives.js'
+import {
+  findPlaceholders,
+  nextPlaceholderIndex,
+  placeholderIndexAtCaret,
+  replacePlaceholder,
+  resolveBuildingTypeAlias,
+  resolvePartyAlias as resolvePartyAliasFromCatalogue,
+  resolveUnitTypeAlias
+} from './cheatPlaceholders.js'
+import {
+  closeCheatPlaceholderPicker,
+  isCheatPlaceholderPickerOpen,
+  openCheatPlaceholderPicker,
+  renderCheatInputMirror,
+  renderCheatTemplateList,
+  tokenFromPoint
+} from './cheatPlaceholderPicker.js'
 
 export class CheatSystem {
   constructor() {
@@ -106,11 +123,13 @@ export class CheatSystem {
 
     if (this.historyNavigationIndex === -1) {
       input.value = this.historyDraftValue
+      this.refreshCheatInputMirror(input)
       return
     }
 
     const historyIndex = this.commandHistory.length - 1 - this.historyNavigationIndex
     input.value = this.commandHistory[historyIndex] || ''
+    this.refreshCheatInputMirror(input)
   }
 
   setupStyles() {
@@ -124,15 +143,24 @@ export class CheatSystem {
         }
 
         .cheat-dialog__body {
-          gap: 16px;
+          gap: 10px;
           overflow-x: hidden;
-          scrollbar-width: none;
-          -ms-overflow-style: none;
+          scrollbar-width: thin;
+          scrollbar-color: rgba(229, 229, 229, 0.35) transparent;
         }
 
         .cheat-dialog__body::-webkit-scrollbar {
-          width: 0;
-          height: 0;
+          width: 6px;
+          height: 6px;
+        }
+
+        .cheat-dialog__body::-webkit-scrollbar-track {
+          background: transparent;
+        }
+
+        .cheat-dialog__body::-webkit-scrollbar-thumb {
+          background: rgba(229, 229, 229, 0.35);
+          border-radius: 3px;
         }
 
         .cheat-dialog__title {
@@ -148,32 +176,208 @@ export class CheatSystem {
           color: #9fb3c8;
         }
 
-        .cheat-dialog__help ul {
+        .cheat-dialog__help {
+          overflow: visible;
+        }
+
+        .cheat-template-list {
+          list-style: none;
           margin: 0;
-          padding-left: 18px;
+          padding: 0;
           color: #9fb3c8;
         }
 
-        .cheat-dialog__help {
-          overflow-x: hidden;
-          scrollbar-width: none;
-          -ms-overflow-style: none;
-        }
-
-        .cheat-dialog__help::-webkit-scrollbar {
-          width: 0;
-          height: 0;
-        }
-
         .cheat-dialog__help li {
-          margin-bottom: 6px;
+          display: flex;
+          flex-wrap: wrap;
+          align-items: baseline;
+          gap: 2px 6px;
+          margin: 0 0 4px;
         }
 
-        .cheat-dialog__help code {
-          background: rgba(255, 255, 255, 0.08);
-          padding: 1px 4px;
+        .cheat-template {
+          appearance: none;
+          border: 0;
+          box-shadow: none;
+          margin: 0;
+          padding: 2px 4px;
           border-radius: 3px;
+          background: rgba(255, 255, 255, 0.08);
+          color: #d5e6f5;
           font-family: 'Courier New', Courier, monospace;
+          font-size: 12px;
+          line-height: 1.35;
+          cursor: pointer;
+          touch-action: manipulation;
+        }
+
+        .cheat-template:hover,
+        .cheat-template:focus-visible {
+          background: rgba(77, 163, 255, 0.28);
+          color: #fff;
+          outline: 1px solid #4da3ff;
+        }
+
+        .cheat-template__desc {
+          font-size: 13px;
+          line-height: 1.35;
+        }
+
+        .cheat-input-shell {
+          position: relative;
+          width: 100%;
+        }
+
+        .cheat-input-shell .cheat-input,
+        .cheat-input-mirror {
+          box-sizing: border-box;
+          width: 100%;
+          margin: 0;
+          padding: 8px;
+          border: 1px solid #2d3640;
+          font-size: 16px;
+          line-height: 22px;
+          font-family: inherit;
+          letter-spacing: normal;
+        }
+
+        .cheat-input-shell .cheat-input {
+          position: relative;
+          z-index: 1;
+          display: block;
+          background: transparent;
+          color: #e5e5e5;
+          caret-color: #e5e5e5;
+        }
+
+        .cheat-input-mirror {
+          position: absolute;
+          z-index: 0;
+          inset: 0;
+          overflow: hidden;
+          white-space: pre;
+          color: transparent;
+          border-color: transparent;
+          pointer-events: none;
+          background: #11161e;
+        }
+
+        .cheat-token {
+          color: transparent;
+          background: rgba(77, 163, 255, 0.28);
+          border-radius: 2px;
+        }
+
+        .cheat-picker:focus {
+          outline: 1px solid #4da3ff;
+        }
+
+        .cheat-picker {
+          position: fixed;
+          z-index: calc(var(--z-modal-raised, 5200) + 5);
+          box-sizing: border-box;
+          padding: 4px;
+          background: #161d27;
+          border: 1px solid #2d3640;
+          border-radius: 4px;
+          color: #e5e5e5;
+          font-size: 14px;
+        }
+
+        .cheat-picker__search,
+        .cheat-picker__free input {
+          box-sizing: border-box;
+          width: 100%;
+          margin: 0 0 4px;
+          padding: 6px 8px;
+          border: 1px solid #2d3640;
+          border-radius: 0;
+          background: #11161e;
+          color: #e5e5e5;
+          font-size: 16px;
+          outline: none;
+          box-shadow: none;
+        }
+
+        .cheat-picker__free {
+          display: flex;
+          gap: 4px;
+          margin-bottom: 4px;
+        }
+
+        .cheat-picker__free input {
+          flex: 1;
+          min-width: 0;
+          margin: 0;
+        }
+
+        .cheat-picker__free button,
+        .cheat-picker__option {
+          appearance: none;
+          border: 0;
+          box-shadow: none;
+          margin: 0;
+          padding: 8px;
+          border-radius: 2px;
+          background: transparent;
+          color: inherit;
+          font: inherit;
+          text-align: left;
+          cursor: pointer;
+          touch-action: manipulation;
+        }
+
+        .cheat-picker__free button {
+          width: auto;
+          background: #1d4f86;
+          color: #fff;
+        }
+
+        .cheat-picker__option {
+          display: block;
+          width: 100%;
+          min-height: 36px;
+        }
+
+        .cheat-picker__option.is-active,
+        .cheat-picker__option:hover,
+        .cheat-picker__option:focus-visible,
+        .cheat-picker__free button:hover,
+        .cheat-picker__free button:focus-visible {
+          background: rgba(77, 163, 255, 0.28);
+          outline: 1px solid #4da3ff;
+        }
+
+        .cheat-picker__free button:hover,
+        .cheat-picker__free button:focus-visible {
+          background: #2a6cb3;
+        }
+
+        .cheat-picker__list {
+          max-height: 220px;
+          overflow-y: auto;
+          scrollbar-width: thin;
+          scrollbar-color: rgba(229, 229, 229, 0.4) transparent;
+        }
+
+        .cheat-picker__list::-webkit-scrollbar {
+          width: 6px;
+          height: 6px;
+        }
+
+        .cheat-picker__list::-webkit-scrollbar-track {
+          background: transparent;
+        }
+
+        .cheat-picker__list::-webkit-scrollbar-thumb {
+          background: rgba(229, 229, 229, 0.4);
+          border-radius: 3px;
+        }
+
+        .cheat-picker__empty {
+          padding: 6px 8px;
+          color: #9fb3c8;
+          font-size: 13px;
         }
       `
       document.head.appendChild(style)
@@ -201,21 +405,25 @@ export class CheatSystem {
       <div class="config-modal__header">
         <div class="config-modal__title-group">
           <h2 class="cheat-dialog__title">🎮 Cheat Console</h2>
-          <p class="cheat-dialog__subtitle">Enter a command and press execute to apply it.</p>
+          <p class="cheat-dialog__subtitle">Click a template, then choose each [placeholder]. Execute applies it.</p>
         </div>
         <button class="config-modal__close" id="cheat-close" aria-label="Close cheat console">×</button>
       </div>
       <div class="config-modal__body cheat-dialog__body">
         <div class="config-modal__field">
           <label for="cheat-input">Cheat code</label>
-          <input
-            type="text"
-            class="cheat-input"
-            id="cheat-input"
-            placeholder="Enter cheat code..."
-            autocomplete="off"
-            spellcheck="false"
-          >
+          <div class="cheat-input-shell">
+            <div class="cheat-input-mirror" id="cheat-input-mirror" aria-hidden="true"></div>
+            <input
+              type="text"
+              class="cheat-input"
+              id="cheat-input"
+              placeholder="Enter cheat code..."
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+            >
+          </div>
         </div>
         <div class="config-modal__actions cheat-dialog__actions">
           <button class="config-modal__button config-modal__button--primary" id="cheat-submit" type="button">Execute</button>
@@ -223,30 +431,7 @@ export class CheatSystem {
         </div>
         <div class="config-modal__section cheat-dialog__help">
           <h3 class="config-modal__section-title">Available Cheat Codes</h3>
-          <ul>
-            <li><code>godmode on</code> / <code>godmode off</code> - Toggle invincibility for all units</li>
-            <li><code>give [amount]</code> or <code>give [party] [amount]</code> - Add money (e.g., <code>give 10000</code>, <code>give red 5000</code>)</li>
-            <li><code>money [amount]</code> - Set money to specific amount</li>
-            <li><code>hp [amount]</code> or <code>hp [amount]%</code> - Set HP of selected unit(s)</li>
-            <li><code>status</code> - Show current cheat status</li>
-            <li><code>fuel [amount|percent%]</code> - Set fuel level of selected unit</li>
-            <li><code>medics [amount]</code> - Set medic count of selected ambulance(s)</li>
-            <li><code>ammo [value|percent%|+/-value|+/-percent%]</code> - Set or adjust ammo for selected units/buildings with ammo bars</li>
-            <li><code>ammo load [amount|percent%]</code> - Set ammo cargo of selected ammunition trucks or ammo reserves of selected helipads and airstrips</li>
-            <li><code>xp [amount]</code> / <code>xp +[amount]</code> / <code>xp -[amount]</code> - Set or adjust XP for selected combat units</li>
-            <li><code>stars 3</code> / <code>stars -3</code> - Add or remove stars on selected units or your account</li>
-            <li><code>perks unlock</code> - Unlock all perks for your party</li>
-            <li><code>partyme [party]</code> - Switch your player party (reassigns your forces)</li>
-            <li><code>party [color|player]</code> - Change party of selected unit(s)</li>
-            <li><code>kill</code> - Destroy all selected units or buildings</li>
-            <li><code>recover [party]</code> - Recover the selected wreck for a party (defaults to player)</li>
-            <li><code>enemycontrol on</code> / <code>enemycontrol off</code> - Toggle enemy unit control</li>
-            <li><code>driver</code> / <code>commander</code> / <code>loader</code> / <code>gunner</code> - Toggle crew for selected unit</li>
-            <li title="Supported unit types include all ground, air, and naval units such as destroyer, hovercraft, vehicleFerry, aircraftCarrier, navalMineLayer, battleship, and submarine"><code>[type] [amount] [party]</code> - Spawn units around the cursor. Defaults to the player's party</li>
-            <li title="Supported building types include airstrip, helipad, powerPlant, oreRefinery, vehicleFactory, vehicleWorkshop, radarStation, hospital, gasStation, turret variants, shipyard, and walls"><code>build [type] [party]</code> - Spawn a building near the cursor. Defaults to the player's party</li>
-            <li><code>mine [party]</code> - Deploy a mine at the cursor for the specified party (defaults to player)</li>
-            <li><code>mines [WxH][gG] [party]</code> or <code>WxHgG</code> - Drop a minefield pattern (e.g., <code>mines 2x3g1</code>, <code>3x1</code> for a continuous row) with optional gaps</li>
-          </ul>
+          <ul class="cheat-template-list" id="cheat-template-list"></ul>
         </div>
       </div>
     `
@@ -255,8 +440,12 @@ export class CheatSystem {
     document.body.appendChild(overlay)
     document.body.classList.add('config-modal-open')
 
+    const templateList = dialog.querySelector('#cheat-template-list')
+    renderCheatTemplateList(templateList, template => this.insertCheatTemplate(template))
+
     // Focus input field
     const input = document.getElementById('cheat-input')
+    this.refreshCheatInputMirror(input)
     input.focus()
 
     // Add event listeners
@@ -282,6 +471,7 @@ export class CheatSystem {
         input.value = ''
         this.historyNavigationIndex = -1
         this.historyDraftValue = ''
+        this.refreshCheatInputMirror(input)
       }
     }
 
@@ -297,7 +487,55 @@ export class CheatSystem {
     })
 
     // Enter key to submit
+    input.addEventListener('input', () => {
+      this.refreshCheatInputMirror(input)
+    })
+    input.addEventListener('scroll', () => {
+      const mirror = document.getElementById('cheat-input-mirror')
+      if (mirror) mirror.scrollLeft = input.scrollLeft
+    })
+    const openTokenAt = (clientX, clientY) => {
+      const mirror = document.getElementById('cheat-input-mirror')
+      const token = tokenFromPoint(mirror, clientX, clientY)
+      if (!token) return false
+      this.openPlaceholderPicker(input, Number(token.dataset.placeholderIndex), token)
+      return true
+    }
+    let focusPickerOnClick = false
+    input.addEventListener('pointerup', (event) => {
+      if (event.pointerType === 'mouse' && event.button > 0) return
+      focusPickerOnClick = openTokenAt(event.clientX, event.clientY)
+    })
+    input.addEventListener('click', (event) => {
+      if (!focusPickerOnClick) focusPickerOnClick = openTokenAt(event.clientX, event.clientY)
+      if (!focusPickerOnClick) return
+      focusPickerOnClick = false
+      const picker = document.querySelector('.cheat-picker')
+      const search = picker?.querySelector('.cheat-picker__search')
+      if (search) search.focus()
+      else picker?.focus()
+    })
+
     input.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && isCheatPlaceholderPickerOpen()) {
+        e.preventDefault()
+        closeCheatPlaceholderPicker()
+        return
+      }
+      if (e.key === 'Tab') {
+        const placeholders = findPlaceholders(input.value)
+        if (placeholders.length) {
+          e.preventDefault()
+          const caret = input.selectionStart ?? 0
+          const current = placeholderIndexAtCaret(input.value, caret)
+          const upcoming = placeholders.findIndex(item => item.start >= caret)
+          const next = current >= 0
+            ? nextPlaceholderIndex(placeholders.length, current)
+            : (upcoming === -1 ? 0 : upcoming)
+          this.jumpToPlaceholder(input, next)
+        }
+        return
+      }
       if (e.key === 'Enter') {
         e.preventDefault()
         submitCheat()
@@ -321,9 +559,77 @@ export class CheatSystem {
     })
   }
 
+  refreshCheatInputMirror(input) {
+    const field = input || document.getElementById('cheat-input')
+    const mirror = document.getElementById('cheat-input-mirror')
+    if (!field || !mirror) return
+    renderCheatInputMirror(mirror, field.value)
+    mirror.scrollLeft = field.scrollLeft
+  }
+
+  insertCheatTemplate(template) {
+    const input = document.getElementById('cheat-input')
+    if (!input) return
+    closeCheatPlaceholderPicker({ restoreFocus: false })
+    input.value = template
+    this.historyNavigationIndex = -1
+    this.historyDraftValue = template
+    this.refreshCheatInputMirror(input)
+    const first = findPlaceholders(template)[0]
+    if (first) input.setSelectionRange(first.start, first.end)
+    else input.setSelectionRange(template.length, template.length)
+    input.focus()
+  }
+
+  openPlaceholderPicker(input, index, anchor) {
+    const mirror = document.getElementById('cheat-input-mirror')
+    openCheatPlaceholderPicker({
+      input,
+      mirror,
+      index,
+      anchor,
+      onReplace: (placeholderIndex, value) => this.applyPlaceholderValue(input, placeholderIndex, value),
+      onTab: (placeholderIndex) => {
+        const count = findPlaceholders(input.value).length
+        this.jumpToPlaceholder(input, nextPlaceholderIndex(count, placeholderIndex))
+      }
+    })
+  }
+
+  jumpToPlaceholder(input, index) {
+    if (index < 0) {
+      closeCheatPlaceholderPicker()
+      return
+    }
+    const placeholder = findPlaceholders(input.value)[index]
+    if (!placeholder) return
+    this.refreshCheatInputMirror(input)
+    input.setSelectionRange(placeholder.start, placeholder.end)
+    const token = document.querySelectorAll('#cheat-input-mirror .cheat-token')[index]
+    if (token) this.openPlaceholderPicker(input, index, token)
+    else input.focus()
+  }
+
+  applyPlaceholderValue(input, index, value) {
+    const target = findPlaceholders(input.value)[index]
+    const trimmed = String(value ?? '').trim()
+    if (!target || !trimmed) return
+    const next = replacePlaceholder(input.value, index, trimmed)
+    const insertedEnd = target.start + trimmed.length
+    closeCheatPlaceholderPicker({ restoreFocus: false })
+    input.value = next
+    this.historyNavigationIndex = -1
+    this.refreshCheatInputMirror(input)
+    const following = findPlaceholders(next).find(item => item.start >= insertedEnd)
+    if (following) input.setSelectionRange(following.start, following.end)
+    else input.setSelectionRange(insertedEnd, insertedEnd)
+    input.focus()
+  }
+
   closeDialog() {
     if (!this.isDialogOpen) return
 
+    closeCheatPlaceholderPicker({ restoreFocus: false })
     const overlay = document.getElementById('cheat-dialog-overlay')
     if (overlay) {
       overlay.remove()
@@ -626,15 +932,7 @@ export class CheatSystem {
     if (tokens.length === 0) return null
     const rawType = tokens[0]
 
-    // Create a case-insensitive map of allowed unit types on first use
-    if (!this.unitTypeMap) {
-      this.unitTypeMap = Object.keys(UNIT_PROPERTIES).reduce((acc, key) => {
-        acc[key === 'c5Galaxy' ? 'c5' : key.toLowerCase()] = key
-        return acc
-      }, {})
-    }
-
-    const unitType = this.unitTypeMap[rawType.toLowerCase()]
+    const unitType = resolveUnitTypeAlias(rawType)
     if (!unitType) return null
 
     let count = 1
@@ -644,10 +942,10 @@ export class CheatSystem {
       if (!isNaN(maybeNum)) {
         count = Math.max(1, maybeNum)
         if (tokens.length >= 3) {
-          owner = this.resolvePartyAlias(tokens[2]) || owner
+          owner = resolvePartyAliasFromCatalogue(tokens[2]) || owner
         }
       } else {
-        owner = this.resolvePartyAlias(tokens[1]) || owner
+        owner = resolvePartyAliasFromCatalogue(tokens[1]) || owner
       }
     }
     return { unitType, count, owner }
@@ -660,41 +958,21 @@ export class CheatSystem {
       return null
     }
 
-    if (!this.buildingTypeMap) {
-      this.buildingTypeMap = Object.keys(buildingData).reduce((acc, key) => {
-        acc[key === 'c5Galaxy' ? 'c5' : key.toLowerCase()] = key
-        return acc
-      }, {})
-    }
-
-    const buildingType = this.buildingTypeMap[tokens[1].toLowerCase()]
+    const buildingType = resolveBuildingTypeAlias(tokens[1])
     if (!buildingType) {
       return null
     }
 
     let owner = gameState.humanPlayer
     if (tokens.length >= 3) {
-      owner = this.resolvePartyAlias(tokens[2]) || owner
+      owner = resolvePartyAliasFromCatalogue(tokens[2]) || owner
     }
 
     return { buildingType, owner }
   }
 
   resolvePartyAlias(alias) {
-    if (!alias) return null
-    const map = {
-      player1: 'player1',
-      player2: 'player2',
-      player3: 'player3',
-      player4: 'player4',
-      green: 'player1',
-      red: 'player2',
-      blue: 'player3',
-      yellow: 'player4',
-      player: 'player1',
-      enemy: 'player2'
-    }
-    return map[alias.toLowerCase()] || null
+    return resolvePartyAliasFromCatalogue(alias)
   }
 
   getPartyDisplayName(owner) {

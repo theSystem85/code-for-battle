@@ -70,6 +70,35 @@ test.describe('Cheat console history navigation', () => {
     await expect(banner).toContainText('Unknown cheat code')
   })
 
+  test('[E00303] inserts a cheat template and fills a placeholder from the picker', async({ page }) => {
+    await page.goto('/?seed=11')
+    await page.waitForFunction(() => window.gameState?.gameStarted && window.cheatSystem, null, { timeout: 30000 })
+    await page.keyboard.press('c')
+    await page.waitForSelector('#cheat-input', { state: 'visible' })
+
+    const template = page.getByRole('button', { name: '[type] [amount] [party]', exact: true })
+    await template.focus()
+    await page.keyboard.press('Enter')
+
+    const input = page.locator('#cheat-input')
+    await expect(input).toHaveValue('[type] [amount] [party]')
+    await expect(input).toBeFocused()
+    await page.locator('.loading-screen.loading-screen--hidden').waitFor({ state: 'attached' })
+
+    const token = page.locator('.cheat-token', { hasText: '[type]' })
+    const box = await token.boundingBox()
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    const picker = page.locator('.cheat-picker')
+    await expect(picker).toBeVisible()
+    await picker.getByLabel('Filter values').fill('apa')
+    await picker.getByRole('option', { name: 'apache', exact: true }).click()
+
+    await expect(input).toHaveValue('apache [amount] [party]')
+    await expect(picker).toBeHidden()
+    await expect(page.locator('#cheat-dialog-overlay')).toBeVisible()
+    await expect(page.locator('.notification', { hasText: 'Spawned' })).toHaveCount(0)
+  })
+
   test('[E00275] the single sidebar star badge sits left of Online and reflects signed account cheats', async({ page }) => {
     await page.goto('/?seed=11')
     await page.waitForFunction(() => window.gameState?.gameStarted && !window.gameState.gamePaused && window.cheatSystem)
