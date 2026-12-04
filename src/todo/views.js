@@ -4,10 +4,15 @@ const awaitingVerification = record => record.status === 'IMPLEMENTED' &&
   ['NOT_TESTED', 'RETEST_REQUIRED'].includes(record.verificationStatus)
 export const availableToTest = (record, revisions) => revisions === null || revisions[record.id] === record.revision
 
+// IMP-2d44ee74421c4c9dbf9faa2127c5b528 — still to do: anything except finished or cancelled work.
+// In progress, partially implemented, blocked, ready and needs clarification stay visible.
+export const isNotImplemented = record => !['IMPLEMENTED', 'CANCELLED'].includes(record.status)
+
 export const VIEWS = {
-  'Open & QA': record => !['IMPLEMENTED', 'CANCELLED'].includes(record.status) ||
+  'Open & QA': record => isNotImplemented(record) ||
     awaitingVerification(record) || record.verificationStatus === 'FAILED',
-  Outstanding: record => !['IMPLEMENTED', 'CANCELLED'].includes(record.status),
+  Outstanding: isNotImplemented,
+  'Not implemented': isNotImplemented,
   Ready: record => record.status === 'READY',
   'Needs clarification': record => record.status === 'NEEDS_CLARIFICATION',
   'Awaiting QA': (record, revisions) => awaitingVerification(record) && availableToTest(record, revisions),

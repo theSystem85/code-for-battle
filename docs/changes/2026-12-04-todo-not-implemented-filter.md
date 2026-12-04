@@ -1,0 +1,4 @@
+- [x] **Filter TODOs that are not implemented**
+  - The in-game TODO tab can show only backlog items that are not finished, including in-progress and partial work, and hide implemented and cancelled items.
+  - TODO ID: `IMP-2d44ee74421c4c9dbf9faa2127c5b528`
+  - Spec: [Repository TODO management](../../specs/repository-todo-management.md#not-implemented-filter)

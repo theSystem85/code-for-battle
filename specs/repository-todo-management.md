@@ -64,6 +64,12 @@ Every TODO row has a copy icon to the left of the title toggle. Hover over the i
 
 The top of the TODO tab shows an example of using `$to-do-list` to save a new item to the backlog.
 
+### Not implemented filter
+
+`IMP-2d44ee74421c4c9dbf9faa2127c5b528`
+
+The View filter includes **Not implemented**. It lists every TODO whose implementation status is not `IMPLEMENTED` and not `CANCELLED`. `IN_PROGRESS`, `PARTIALLY_IMPLEMENTED`, `BLOCKED`, `READY` and `NEEDS_CLARIFICATION` stay in the list because that work is not finished. Cancelled items stay out because they were closed. The same set is the Outstanding view and the Outstanding count. The choice is kept in the TODO panel for the session, including when Release notes is closed and reopened, the same way the other view choices are. The option has no browser title tooltip.
+
 The in-game view is read-only. The next phase can add authenticated QA writing and scenario launching using the existing record and step IDs.
 
 ### Keeping the game running behind the modal
