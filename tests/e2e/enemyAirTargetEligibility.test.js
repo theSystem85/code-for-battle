@@ -193,14 +193,7 @@ test.describe('Enemy air-target eligibility', () => {
     expect(result.apacheFlightState).toBe('airborne')
     expect(result.f22FlightState).toBe('airborne')
 
-    const criticalErrors = consoleErrors.filter(error =>
-      !error.includes('favicon') &&
-      !error.includes('404') &&
-      !error.includes('net::ERR') &&
-      !error.includes('ResizeObserver') &&
-      !error.includes('Failed to load milestone video')
-    )
-    expect(criticalErrors, `Console errors encountered:\n${criticalErrors.join('\n')}`).toEqual([])
+    expect(consoleErrors, `Console errors encountered:\n${consoleErrors.join('\n')}`).toEqual([])
   })
 
   test('[E00024] enemy base-defense target selection ignores airborne-only threats for non-AA units', async({ page }) => {
@@ -309,13 +302,6 @@ test.describe('Enemy air-target eligibility', () => {
     expect(result.apacheFlightState).toBe('airborne')
     expect(result.notTrackingAirborneApache).toBe(true)
     expect(result.selectedGroundThreat).toBe(true)
-    const criticalErrors = consoleErrors.filter(error =>
-      !error.includes('favicon') &&
-      !error.includes('404') &&
-      !error.includes('net::ERR') &&
-      !error.includes('ResizeObserver') &&
-      !error.includes('Failed to load milestone video')
-    )
-    expect(criticalErrors, `Console errors encountered:\n${criticalErrors.join('\n')}`).toEqual([])
+    expect(consoleErrors, `Console errors encountered:\n${consoleErrors.join('\n')}`).toEqual([])
   })
 })

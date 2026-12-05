@@ -141,12 +141,6 @@ test.describe('Enemy harvester stuck rescan', () => {
     expect(result.switchedToAlternate).toBe(true)
     expect(result.hasPath).toBe(true)
     expect(result.targetedBySelf).toBe(true)
-    const criticalErrors = consoleErrors.filter(error =>
-      !error.includes('Failed to load milestone video') &&
-      !error.includes('favicon') &&
-      !error.includes('404') &&
-      !error.includes('net::ERR')
-    )
-    expect(criticalErrors, `Console errors encountered:\n${criticalErrors.join('\n')}`).toEqual([])
+    expect(consoleErrors, `Console errors encountered:\n${consoleErrors.join('\n')}`).toEqual([])
   })
 })

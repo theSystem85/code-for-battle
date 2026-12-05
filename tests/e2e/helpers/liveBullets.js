@@ -18,11 +18,3 @@ export async function mirrorLiveBullets(page) {
     setInterval(sync, 20)
   })
 }
-
-export function ignoredAirConsoleError(error) {
-  return error.includes('favicon') ||
-    error.includes('404') ||
-    error.includes('net::ERR') ||
-    error.includes('ResizeObserver') ||
-    error.includes('Failed to load milestone video')
-}

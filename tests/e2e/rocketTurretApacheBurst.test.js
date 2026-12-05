@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { ignoredAirConsoleError, mirrorLiveBullets } from './helpers/liveBullets.js'
+import { mirrorLiveBullets } from './helpers/liveBullets.js'
 
 const RUN_ROCKET_TURRET_PERF = process.env.PERF_ROCKET_TURRET_AIR === '1'
 
@@ -145,8 +145,7 @@ test.describe('Rocket turret anti-air Apache damage', () => {
     expect(airborneResult.ammoSpent).toBe(3)
     expect(airborneResult.ammoRemaining).toBe(0)
 
-    const criticalErrors = consoleErrors.filter(error => !ignoredAirConsoleError(error))
-    expect(criticalErrors, `Console errors encountered\n${criticalErrors.join('\n')}`).toEqual([])
+    expect(consoleErrors, `Console errors encountered\n${consoleErrors.join('\n')}`).toEqual([])
   })
 })
 

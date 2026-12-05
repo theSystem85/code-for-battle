@@ -33,6 +33,7 @@ import {
 } from './milestoneAudioMode.js'
 import {
   milestoneAudioPublicPath,
+  milestoneMediaErrorIsUnsupported,
   milestoneMediaFailureIsUnsupported,
   milestoneResponseStatus,
   milestoneVideoIsPending,
@@ -588,8 +589,9 @@ export class VideoOverlay {
         const detail = `Failed to load milestone video: ${videoFile}`
         // A 200/206 that still cannot decode is an unsupported codec. A missing
         // file stays a console error so a real 404 is visible.
-        if (milestoneMediaFailureIsUnsupported(status)) window.logger?.warn?.(detail)
-        else console.error(detail)
+        if (milestoneMediaFailureIsUnsupported(status) || milestoneMediaErrorIsUnsupported(failedVideo?.error)) {
+          window.logger?.warn?.(detail)
+        } else console.error(detail)
         this.stopCurrentVideo()
         return
       }

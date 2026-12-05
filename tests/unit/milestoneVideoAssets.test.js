@@ -5,6 +5,7 @@ import { MilestoneSystem } from '../../src/game/milestoneSystem.js'
 import {
   PENDING_MILESTONE_VIDEOS,
   milestoneAudioPublicPath,
+  milestoneMediaErrorIsUnsupported,
   milestoneMediaFailureIsUnsupported,
   milestoneResponseStatus,
   milestoneVideoIsPending,
@@ -51,9 +52,20 @@ describe('milestone video assets', () => {
     expect(milestoneMediaFailureIsUnsupported(206)).toBe(true)
     expect(milestoneMediaFailureIsUnsupported(404)).toBe(false)
     expect(milestoneMediaFailureIsUnsupported(0)).toBe(false)
+    expect(milestoneMediaErrorIsUnsupported({ message: 'PipelineStatus::DEMUXER_ERROR_NO_SUPPORTED_STREAMS: FFmpegDemuxer: no supported streams' })).toBe(true)
+    expect(milestoneMediaErrorIsUnsupported({ message: 'MEDIA_ELEMENT_ERROR: Format error' })).toBe(false)
+    expect(milestoneMediaErrorIsUnsupported(null)).toBe(false)
     expect(milestoneResponseStatus('/video/tank_over_crystals.mp4', [
       { name: '/video/tank_over_crystals.mp4', responseStatus: 200 }
     ])).toBe(200)
+    expect(milestoneResponseStatus('/video/first_f22.mp4', [
+      { name: 'http://localhost:5173/video/first_f22.mp4', responseStatus: 0 },
+      { name: 'http://localhost:5173/video/first_f22.mp4', responseStatus: 206 }
+    ])).toBe(206)
+    expect(milestoneResponseStatus('http://localhost:5173/video/missing.mp4', [
+      { name: 'http://localhost:5173/video/missing.mp4', responseStatus: 0 },
+      { name: 'http://localhost:5173/video/missing.mp4', responseStatus: 404 }
+    ])).toBe(404)
     expect(milestoneAudioPublicPath('first_tank.mp3')).toBe('/video/first_tank.mp3')
   })
 })

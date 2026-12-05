@@ -12,7 +12,7 @@ test.describe('F22 parked airstrip command guard', () => {
     page.on('console', msg => {
       if (!checkingCommands || msg.type() !== 'error') return
       const text = `${msg.text()} (${msg.location().url})`
-      if (text.includes('/api/presence') || text.includes('Failed to load milestone video') || text.includes('favicon')) return
+      if (text.includes('/api/presence') || text.includes('favicon')) return
       consoleErrors.push(text)
     })
 

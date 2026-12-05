@@ -8,9 +8,10 @@ test.describe('Enemy F35 production parity and strike targeting', () => {
     consoleErrors = []
 
     page.on('console', msg => {
-      if (msg.type() === 'error') {
-        consoleErrors.push(msg.text())
-      }
+      if (msg.type() !== 'error') return
+      const text = `${msg.text()} (${msg.location().url})`
+      if (text.includes('/api/presence') || text.includes('favicon')) return
+      consoleErrors.push(text)
     })
 
     page.on('pageerror', error => {
@@ -192,12 +193,6 @@ test.describe('Enemy F35 production parity and strike targeting', () => {
     expect(result.targetId).toBeTruthy()
     expect(result.targetType).toBe('oreRefinery')
 
-    const criticalErrors = consoleErrors.filter(error =>
-      !error.includes('Failed to load milestone video') &&
-      !error.includes('favicon') &&
-      !error.includes('404') &&
-      !error.includes('net::ERR')
-    )
-    expect(criticalErrors, `Console errors encountered:\n${criticalErrors.join('\n')}`).toEqual([])
+    expect(consoleErrors, `Console errors encountered:\n${consoleErrors.join('\n')}`).toEqual([])
   })
 })

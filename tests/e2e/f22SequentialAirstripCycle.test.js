@@ -465,8 +465,7 @@ test.describe('F22 airstrip sequential cycle', () => {
       !error.includes('favicon') &&
       !error.includes('404') &&
       !error.includes('net::ERR') &&
-      !error.includes('ResizeObserver') &&
-      !error.includes('Failed to load milestone video')
+      !error.includes('ResizeObserver')
     )
 
     expect(criticalErrors).toHaveLength(0)

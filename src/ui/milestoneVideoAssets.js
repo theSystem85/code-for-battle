@@ -57,14 +57,35 @@ export function milestoneMediaFailureIsUnsupported(responseStatus) {
   return responseStatus === 200 || responseStatus === 206
 }
 
+// Headless Chrome aborts an HEVC clip before the 206 lands in resource timing.
+// The demuxer message is a codec failure. A missing file reports a format or
+// network error instead, so that case stays a console error.
+export function milestoneMediaErrorIsUnsupported(mediaError) {
+  const message = typeof mediaError?.message === 'string' ? mediaError.message : ''
+  return message.includes('NO_SUPPORTED_STREAMS')
+}
+
+function sameMediaUrl(entryName, src) {
+  if (!entryName || !src || entryName === src) return entryName === src
+  try {
+    const base = 'http://localhost'
+    return new URL(entryName, base).pathname === new URL(src, base).pathname
+  } catch {
+    return false
+  }
+}
+
 export function milestoneResponseStatus(src, entries) {
   if (!src) return 0
   const list = Array.isArray(entries) ? entries : []
+  let fallback = 0
   for (let index = list.length - 1; index >= 0; index -= 1) {
     const entry = list[index]
-    if (entry?.name !== src) continue
+    if (!sameMediaUrl(entry?.name, src)) continue
     const status = entry.responseStatus
-    if (typeof status === 'number') return status
+    if (typeof status !== 'number' || status === 0) continue
+    if (status === 200 || status === 206) return status
+    if (!fallback) fallback = status
   }
-  return 0
+  return fallback
 }

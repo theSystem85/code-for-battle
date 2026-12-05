@@ -8,9 +8,10 @@ test.describe('F22 crash momentum and burning smoke', () => {
     consoleErrors = []
 
     page.on('console', msg => {
-      if (msg.type() === 'error') {
-        consoleErrors.push(msg.text())
-      }
+      if (msg.type() !== 'error') return
+      const text = `${msg.text()} (${msg.location().url})`
+      if (text.includes('/api/presence') || text.includes('favicon')) return
+      consoleErrors.push(text)
     })
 
     page.on('pageerror', error => {
@@ -220,13 +221,6 @@ test.describe('F22 crash momentum and burning smoke', () => {
     expect(resolved.smokeWithFireCount).toBeGreaterThan(0)
     expect(resolved.wreckDirectionDiff).toBeLessThanOrEqual(0.06)
 
-    const criticalErrors = consoleErrors.filter(error =>
-      !error.includes('favicon') &&
-      !error.includes('404') &&
-      !error.includes('net::ERR') &&
-      !error.includes('ResizeObserver') &&
-      !error.includes('Failed to load milestone video')
-    )
-    expect(criticalErrors, `Console errors encountered:\n${criticalErrors.join('\n')}`).toEqual([])
+    expect(consoleErrors, `Console errors encountered:\n${consoleErrors.join('\n')}`).toEqual([])
   })
 })
