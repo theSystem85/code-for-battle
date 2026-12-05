@@ -184,7 +184,7 @@ Never use shadows on buttons in any UI state.
 
 ## To-Do List skill
 
-For every TODO list update, including intake, brainstorming, backlog management and manual QA reports, use [the To-Do List skill](skills/to-do-list/SKILL.md). Codex, Grok and Grok Bot can all maintain the same canonical `TODO/records/` backlog. The original `docs/brainstorm.md` and the three category Markdown lists are historical snapshots. Existing brainstorm IDs resolve as aliases. Each new unfinished item needs acceptance criteria and structured in-game questions for unresolved decisions. Use `node scripts/todo.mjs queue` for explicitly approved scheduled work.
+For every TODO list update, including intake, brainstorming, backlog management and manual QA reports, use [the To-Do List skill](skills/to-do-list/SKILL.md). Codex, Grok and Grok Bot can all maintain the same canonical `TODO/records/` backlog. The original `docs/brainstorm.md` and the three category Markdown lists are historical snapshots. Existing brainstorm IDs resolve as aliases. Each new unfinished item needs acceptance criteria and structured in-game questions for unresolved decisions. For a run triggered by the external scheduler, use [the Implement Approved TODOs skill](skills/implement-approved-todos/SKILL.md).
 
 Strict TODO-only operations invoke the skill's data-only validation and direct push to `dev`. They are exempt from the general lint, test, documentation and prompt Markdown requirements. Record text interactions under `prompt-history/todo/`. For voice brainstorming, commit only the agreed TODO records. A change that also alters code, specs, skills, release notes or other paths receives the normal checks.
 
