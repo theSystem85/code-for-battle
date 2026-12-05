@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "2dfae1c2baca4e088b8ee4b1382f52f1",
+  "at": "2026-12-05T09:49:55.746Z",
+  "text": "Assess the game for EU AI Act compliance and add one TODO grouping all issues so they can be addressed with one follow-up prompt.",
+  "harness": "Codex",
+  "todoIds": [
+    "IMP-a2a065e7de484eeb9d88ef9cd549f582"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

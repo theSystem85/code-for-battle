@@ -38,6 +38,9 @@
     }
     .wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 64px; }
 
+    .game-back-link { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; margin: 8px 0; color: var(--accent); }
+    .game-back-link:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
     /* ─── Hero ─── */
     .hero {
       background: linear-gradient(135deg, #122754 0%, #0d1a38 100%);
@@ -326,6 +329,7 @@
 </head>
 <body>
   <div class="wrap">
+    <a class="game-back-link" href="/">← Back to game</a>
 
     <!-- ═══════════ HERO ═══════════ -->
     <section class="hero">
@@ -1559,6 +1563,7 @@
       <p>After purchasing the Turret Veterancy capstone, defence buildings earn stars from combat. Their three levels add range, fire rate, then armour and automatic repair. Turret stars then also enter the Command Center ledger; no turret XP is earned retroactively.</p>
     </section>
 
+    <a class="game-back-link" href="/">← Back to game</a>
   </div>
 </body>
 </html>

@@ -134,3 +134,16 @@ p {
     padding: 1rem;
   }
 }
+.game-back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  margin: 0.5rem 0;
+  color: #7ec8ff;
+}
+
+.game-back-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}

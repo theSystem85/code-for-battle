@@ -2586,3 +2586,18 @@ body.mobile-portrait .tutorial-card {
   font-size: max(16px, 1em);
 }
 .todo-panel__question-dialog .todo-panel__quick { margin-bottom: 0; }
+
+body.pwa-standalone .user-docs-modal {
+  padding: 0;
+}
+
+body.pwa-standalone .user-docs-modal__dialog {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
