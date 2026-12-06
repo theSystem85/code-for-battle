@@ -36,6 +36,8 @@ import {
   clearSoundCache
 } from './sound.js'
 import { startOfflineMode } from './pwa/offlineController.js'
+import { initializeMacPwaFullscreen } from './pwa/macFullscreen.js'
+import './pwa/macFullscreen.css'
 import { isGraphicsTunerFrame } from './benchmark/graphicsTunerFrame.js'
 import {
   Game,
@@ -70,6 +72,7 @@ function requestRenderAfterResize() {
 
 if (!isGraphicsTunerFrame()) {
   startOfflineMode()
+  initializeMacPwaFullscreen()
   initializeMobileViewportLock()
   registerMapEditorRendering(getTextureManager, notifyTileMutation)
   setMobileLayoutGameAccessor(() => getCurrentGame())
