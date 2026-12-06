@@ -16,7 +16,7 @@
   ],
   "theme_color": "#2c3e50",
   "background_color": "#34495e",
-  "display": "standalone",
+  "display": "fullscreen",
   "start_url": "/",
   "scope": "/"
 }
