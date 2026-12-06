@@ -539,6 +539,27 @@ body.config-modal-open {
   margin-bottom: 4px;
 }
 
+.config-modal__secret-input {
+  display: flex;
+  position: relative;
+}
+
+.config-modal__field .config-modal__secret-input input {
+  width: 100%;
+  padding-right: 4.5rem;
+}
+
+.config-modal__secret-toggle {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
 .config-modal__field--toggle {
   flex-direction: row;
   align-items: center;
