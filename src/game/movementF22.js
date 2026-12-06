@@ -1,3 +1,4 @@
+import { areAllied } from './diplomacy.js'
 import { TILE_SIZE } from '../config.js'
 import { gameState } from '../gameState.js'
 import { announceAircraftLowFuel } from '../audio/announcerCues.js'
@@ -381,12 +382,12 @@ function getFollowTargetEntity(unit) {
   if (!followTargetId) return null
 
   if (Array.isArray(gameState.units)) {
-    const unitTarget = gameState.units.find(candidate => candidate && candidate.id === followTargetId && candidate.health > 0)
+    const unitTarget = gameState.units.find(candidate => candidate && candidate.id === followTargetId && candidate.health > 0 && !areAllied(gameState, unit.owner, candidate.owner))
     if (unitTarget) return unitTarget
   }
 
   if (Array.isArray(gameState.buildings)) {
-    const buildingTarget = gameState.buildings.find(candidate => candidate && candidate.id === followTargetId && candidate.health > 0)
+    const buildingTarget = gameState.buildings.find(candidate => candidate && candidate.id === followTargetId && candidate.health > 0 && !areAllied(gameState, unit.owner, candidate.owner))
     if (buildingTarget) return buildingTarget
   }
 

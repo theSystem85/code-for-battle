@@ -1860,3 +1860,26 @@ body.mobile-portrait.sidebar-condensed .hud-status-cluster {
   opacity: 1;
   visibility: visible;
 }
+
+.diplomacy-controls {
+  position: fixed;
+  inset: auto max(12px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) auto;
+  z-index: 20;
+  max-width: min(340px, calc(100vw - 24px));
+  padding: 8px 12px;
+  color: #fff;
+  background: #152431;
+  border: 1px solid #718a9f;
+  border-radius: 6px;
+}
+
+.diplomacy-controls button {
+  min-height: 36px;
+  margin-inline-start: 6px;
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  .diplomacy-controls {
+    inset-block: max(50px, calc(env(safe-area-inset-top) + 32px)) auto;
+  }
+}

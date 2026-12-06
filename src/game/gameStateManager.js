@@ -1,3 +1,4 @@
+import { canShareDiplomacyVictory } from './diplomacy.js'
 // Game State Management Module - Handles win/loss conditions, cleanup, and map scrolling
 import {
   INERTIA_DECAY,
@@ -848,7 +849,7 @@ export function checkGameEndConditions(factories, gameState) {
   const allPlayers = ['player1', 'player2', 'player3', 'player4'].slice(0, playerCount)
   const otherPlayerIds = allPlayers.filter(p => p !== gameState.humanPlayer)
 
-  let remainingOtherPlayers = 0
+  const remainingOtherPlayers = []
   const defeatedPlayers = []
 
   for (const playerId of otherPlayerIds) {
@@ -861,7 +862,7 @@ export function checkGameEndConditions(factories, gameState) {
     const totalPlayerBuildings = playerBuildings.length + playerFactories.length
 
     if (totalPlayerBuildings > 0) {
-      remainingOtherPlayers++
+      remainingOtherPlayers.push(playerId)
     } else {
       // Check if this player was just defeated (not already marked as defeated)
       if (!(gameState.defeatedPlayers instanceof Set)) {
@@ -881,8 +882,26 @@ export function checkGameEndConditions(factories, gameState) {
     }, index * 500) // Stagger the defeat sounds by 500ms each
   })
 
+  if (gameState.diplomacy?.allianceCount) {
+    const survivors = totalHumanPlayerBuildings > 0
+      ? [gameState.humanPlayer, ...remainingOtherPlayers]
+      : remainingOtherPlayers
+    if (canShareDiplomacyVictory(gameState, survivors)) {
+      gameState.diplomacy.winners = survivors
+      gameState.gameOver = true
+      const localVictory = !gameState.isSpectator
+      gameState.gameResult = localVictory ? 'victory' : 'spectator_end'
+      gameState.gameOverMessage = localVictory ? 'VICTORY - Your alliance won!' : 'GAME OVER - Alliance victory!'
+      if (localVictory) {
+        gameState.wins++
+        playSound('battleWon', 0.8, 0, true)
+      }
+      return true
+    }
+  }
+
   // Check if human player has eliminated all other players (and is not a spectator)
-  if (remainingOtherPlayers === 0 && otherPlayerIds.length > 0 && !gameState.isSpectator) {
+  if (remainingOtherPlayers.length === 0 && otherPlayerIds.length > 0 && !gameState.isSpectator) {
     gameState.gameOver = true
     gameState.gameResult = 'victory'
     gameState.gameOverMessage = 'VICTORY - All enemy buildings destroyed!'

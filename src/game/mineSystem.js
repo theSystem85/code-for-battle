@@ -1,3 +1,4 @@
+import { recordDiplomacyDamage } from './diplomacy.js'
 // game/mineSystem.js - Land mine deployment, detonation, and chain reaction mechanics
 import { playVisiblePositionalSound } from '../audio/worldSound.js'
 import { gameState } from '../gameState.js'
@@ -150,7 +151,7 @@ export function detonateMine(mine, units, buildings) {
       const falloff = radius > 0 ? Math.max(0, 1 - distance / radius) : 1
       const damage = MINE_DAMAGE_CENTER * falloff
       if (damage <= 0) continue
-      applyMineDamageToTile(targetX, targetY, damage, units, buildings)
+      applyMineDamageToTile(targetX, targetY, damage, units, buildings, mine)
     }
   }
 
@@ -173,7 +174,7 @@ export function detonateMine(mine, units, buildings) {
  * @param {array} units - Array of all units
  * @param {array} buildings - Array of all buildings
  */
-function applyMineDamageToTile(tileX, tileY, damage, units, buildings) {
+function applyMineDamageToTile(tileX, tileY, damage, units, buildings, source) {
   if (damage <= 0) return
 
   units.forEach(unit => {
@@ -185,6 +186,7 @@ function applyMineDamageToTile(tileX, tileY, damage, units, buildings) {
       const previousHealth = unit.health
       unit.health = Math.max(0, unit.health - damage)
       const damageAmount = Math.max(0, previousHealth - unit.health)
+      recordDiplomacyDamage(gameState, source, unit, damageAmount)
       if (damageAmount > 0 && gameState.gameStarted && !gameState.mapEditMode) {
         recordDamage({
           attackerId: null,
@@ -209,6 +211,7 @@ function applyMineDamageToTile(tileX, tileY, damage, units, buildings) {
           const previousHealth = building.health
           building.health = Math.max(0, building.health - damage)
           const damageAmount = Math.max(0, previousHealth - building.health)
+          recordDiplomacyDamage(gameState, source, building, damageAmount)
           if (damageAmount > 0 && gameState.gameStarted && !gameState.mapEditMode) {
             recordDamage({
               attackerId: null,
@@ -328,7 +331,7 @@ export function safeSweeperDetonation(mine, units, buildings) {
       if (damage <= 0) continue
 
       // Apply damage but skip sweeping units
-      applyMineDamageWithSweeperImmunity(targetX, targetY, damage, units, buildings)
+      applyMineDamageWithSweeperImmunity(targetX, targetY, damage, units, buildings, mine)
     }
   }
 
@@ -351,7 +354,7 @@ export function safeSweeperDetonation(mine, units, buildings) {
  * @param {array} units - Array of all units
  * @param {array} buildings - Array of all buildings
  */
-function applyMineDamageWithSweeperImmunity(tileX, tileY, damage, units, buildings) {
+function applyMineDamageWithSweeperImmunity(tileX, tileY, damage, units, buildings, source) {
   if (damage <= 0) return
 
   units.forEach(unit => {
@@ -367,6 +370,7 @@ function applyMineDamageWithSweeperImmunity(tileX, tileY, damage, units, buildin
       const previousHealth = unit.health
       unit.health = Math.max(0, unit.health - damage)
       const damageAmount = Math.max(0, previousHealth - unit.health)
+      recordDiplomacyDamage(gameState, source, unit, damageAmount)
       if (damageAmount > 0 && gameState.gameStarted && !gameState.mapEditMode) {
         recordDamage({
           attackerId: null,
@@ -391,6 +395,7 @@ function applyMineDamageWithSweeperImmunity(tileX, tileY, damage, units, buildin
           const previousHealth = building.health
           building.health = Math.max(0, building.health - damage)
           const damageAmount = Math.max(0, previousHealth - building.health)
+          recordDiplomacyDamage(gameState, source, building, damageAmount)
           if (damageAmount > 0 && gameState.gameStarted && !gameState.mapEditMode) {
             recordDamage({
               attackerId: null,
@@ -455,7 +460,7 @@ export function distributeMineLayerPayload(unit, units, buildings) {
   surroundingOffsets.forEach(({ dx, dy }) => {
     const targetX = unitTileX + dx
     const targetY = unitTileY + dy
-    applyMineDamageToTile(targetX, targetY, damagePerTile, units, buildings)
+    applyMineDamageToTile(targetX, targetY, damagePerTile, units, buildings, unit)
   })
 
   // Create explosion effects

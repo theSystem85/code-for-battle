@@ -1,3 +1,4 @@
+import { areAllied } from '../diplomacy.js'
 import { TILE_SIZE } from '../../config.js'
 import { findPath } from '../../units.js'
 import { gameState } from '../../gameState.js'
@@ -38,7 +39,7 @@ export function processAttackQueue(unit, units, mapGrid) {
   }
 
   // Drop destroyed targets and street targets carried over from older saves.
-  unit.attackQueue = unit.attackQueue.filter(target => target && target.health > 0 && target.type !== 'street')
+  unit.attackQueue = unit.attackQueue.filter(target => target && target.health > 0 && target.type !== 'street' && !areAllied(gameState, unit.owner, target.owner))
 
   // If queue is now empty, clear everything
   if (unit.attackQueue.length === 0) {
@@ -159,7 +160,7 @@ export function updateGuardTargeting(unit, units) {
   let closest = null
   let closestDist = Infinity
   units.forEach(p => {
-    if (p.owner !== unit.owner && p.health > 0) {
+    if (p.owner !== unit.owner && p.health > 0 && !areAllied(gameState, unit.owner, p.owner)) {
       if (!canUnitTargetEntity(unit, p)) {
         return
       }
@@ -179,7 +180,7 @@ export function updateGuardTargeting(unit, units) {
 
   if (gameState.buildings) {
     gameState.buildings.forEach(b => {
-      if (b.type !== 'street' && b.owner !== unit.owner && b.health > 0) {
+      if (b.type !== 'street' && b.owner !== unit.owner && b.health > 0 && !areAllied(gameState, unit.owner, b.owner)) {
         const bx = b.x * TILE_SIZE + (b.width * TILE_SIZE) / 2
         const by = b.y * TILE_SIZE + (b.height * TILE_SIZE) / 2
         const d = Math.hypot(bx - unitCenterX, by - unitCenterY)

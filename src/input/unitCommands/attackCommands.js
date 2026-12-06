@@ -1,3 +1,4 @@
+import { areAllied } from '../../game/diplomacy.js'
 import { TILE_SIZE, TANK_FIRE_RANGE } from '../../config.js'
 import { playAttackOrderSound } from '../../audio/unitAcknowledgements.js'
 import { findPathForOwner } from '../../units.js'
@@ -17,6 +18,10 @@ function canCommandUnitAttackTarget(unit, target) {
 
 export function handleAttackCommand(handler, selectedUnits, target, mapGrid, isForceAttack = false, skipQueueClear = false) {
   if (target?.type === 'street') return
+  if (gameState.diplomacy?.allianceCount) {
+    selectedUnits = selectedUnits.filter(unit => !areAllied(gameState, unit.owner, target?.owner))
+    if (selectedUnits.length === 0) return
+  }
 
   const now = performance.now()
   if (!handler.isAttackGroupOperation) {
@@ -221,5 +226,5 @@ export function isEnemyTargetForUnit(target, unit) {
     return owner
   }
 
-  return normalizeOwner(targetOwner) !== normalizeOwner(unit.owner)
+  return normalizeOwner(targetOwner) !== normalizeOwner(unit.owner) && !areAllied(gameState, unit.owner, targetOwner)
 }

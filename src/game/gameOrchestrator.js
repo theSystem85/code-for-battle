@@ -1,3 +1,4 @@
+import { createDiplomacy } from './diplomacy.js'
 import { showUpdateRecovery } from '../pwa/updateRecovery.js'
 import { preloadRemainingPreparedSprites } from '../rendering/prepared/preparedSpritePipeline.js'
 import { clearPathCache } from './pathCache.js'
@@ -1821,6 +1822,7 @@ class Game {
   }
 
   resetMatchProgression() {
+    gameState.diplomacy = createDiplomacy(gameState.diplomacy?.settings)
     productionQueue.restoreFromSerializableState(null)
     milestoneSystem.reset()
     gameState.availableUnitTypes.clear()

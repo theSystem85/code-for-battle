@@ -1,3 +1,4 @@
+import { resolveAiAllianceOffers } from './game/diplomacy.js'
 import { updateCombatStances } from './game/combatStances.js'
 import { isSellableBuilding, sellOwnedBuilding } from './buildingSellHandler.js'
 import { canCommandPolicy } from './policies/policyStore.js'
@@ -616,6 +617,7 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
       updateSpawnExit(units, factories, mapGrid, occupancyMap)
       framePhases.end(FRAME_PHASE.movement)
       framePhases.begin(FRAME_PHASE.combat)
+      resolveAiAllianceOffers(gameState, gameState.buildings)
       updateUnitCombat(units, bullets, mapGrid, gameState, now)
       framePhases.end(FRAME_PHASE.combat)
       updateHarvesterLogic(units, mapGrid, occupancyMap, gameState, factories, now)

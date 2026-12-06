@@ -913,6 +913,7 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
     gameState: {
       money: gameState.money,
       gameTime: gameState.gameTime,
+      diplomacy: gameState.diplomacy ? globalThis.structuredClone(gameState.diplomacy) : null,
       frameCount: gameState.frameCount,
       simulationTime: gameState.simulationTime,
       simulationAccumulator: gameState.simulationAccumulator,
@@ -1251,6 +1252,7 @@ function loadGameFromSaveObject(saveObj, key) {
     if (!loaded.automationSession) resetPolicyStore() // Old saves/replays cannot execute unrelated local automations.
     const previousTopologyFingerprint = gameState.mapTopologyFingerprint
     Object.assign(gameState, loaded.gameState)
+    gameState.diplomacy = loaded.gameState?.diplomacy ?? null
 
     gameState.speedMultiplier = Number.isFinite(loaded.gameState?.speedMultiplier)
       ? Math.max(0.5, Math.min(5, loaded.gameState.speedMultiplier))

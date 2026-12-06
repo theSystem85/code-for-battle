@@ -1,3 +1,4 @@
+import { areAllied } from '../diplomacy.js'
 import { isHoldingStance } from '../combatStanceState.js'
 import { combatManeuverActive } from '../combatManeuvers.js'
 import { getEffectiveFireRange } from './fireRange.js'
@@ -50,6 +51,7 @@ export function isAirborneCombatTarget(target) {
 
 export function canUnitTargetEntity(unit, target) {
   if (!unit || !target || target.type === 'street') return false
+  if (areAllied(gameState, unit.owner, target.owner)) return false
   if (target.factoryExit || target.embarkedOnId) return false
   if (unit.type === 'submarine') {
     return canSubmarineTargetEntity(unit, target)

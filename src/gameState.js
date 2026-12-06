@@ -11,6 +11,7 @@ export const gameState = {
   money: 20000,
   startMoney: 20000,
   gameTime: 0,
+  diplomacy: null,
   frameCount: 0, // Add frame counter for milestone checking
   wins: 0,
   losses: 0,

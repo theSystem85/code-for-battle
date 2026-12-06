@@ -738,6 +738,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     gamePaused: gameState.gamePaused,
     gameStarted: gameState.gameStarted,
     partyStates: gameState.partyStates,
+    diplomacy: gameState.diplomacy,
     // Include map seed, dimensions, and player count so client can generate matching map
     mapSeed: gameState.mapSeed,
     mapTopologyFingerprint: gameState.mapTopologyFingerprint,
@@ -948,6 +949,21 @@ export function applyGameStateSnapshot(snapshot) {
   // Sync game started state
   if (typeof snapshot.gameStarted === 'boolean') {
     gameState.gameStarted = snapshot.gameStarted
+  }
+
+  const previousCoalitionWinners = gameState.diplomacy?.winners
+  gameState.diplomacy = snapshot.diplomacy ?? null
+  const coalitionWinners = gameState.diplomacy?.winners
+  if (coalitionWinners?.length && !gameState.gameOver) {
+    gameState.gameOver = true
+    const localVictory = !gameState.isSpectator && coalitionWinners.includes(localPartyId)
+    gameState.gameResult = localVictory ? 'victory' : 'spectator_end'
+    gameState.gameOverMessage = localVictory ? 'VICTORY - Your alliance won!' : 'GAME OVER - Alliance victory!'
+    if (localVictory) gameState.wins++
+  } else if (previousCoalitionWinners?.length && !coalitionWinners?.length) {
+    gameState.gameOver = false
+    gameState.gameResult = null
+    gameState.gameOverMessage = null
   }
 
   // Sync party states

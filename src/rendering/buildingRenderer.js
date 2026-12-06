@@ -1,3 +1,4 @@
+import { diplomacyOwner, diplomacyPartyIds, diplomacyScore } from '../game/diplomacy.js'
 // rendering/buildingRenderer.js
 import { TILE_SIZE, TURRET_RECOIL_DISTANCE, RECOIL_DURATION, MUZZLE_FLASH_DURATION, MUZZLE_FLASH_SIZE, ATTACK_TARGET_INDICATOR_SIZE, ATTACK_TARGET_BOUNCE_SPEED, PARTY_COLORS, WIND_DIRECTION, BUILDING_SELL_DURATION, VIEW_FRUSTUM_MARGIN } from '../config.js'
 import { getBuildingImage } from '../buildingImageMap.js'
@@ -215,6 +216,9 @@ export class BuildingRenderer {
     const height = building.height * TILE_SIZE
 
     this.renderHealthBar(ctx, building, screenX, screenY, width)
+    if (building.selected && building.type === 'constructionYard') {
+      this.renderDiplomacy(ctx, building.owner || building.id, screenX, screenY, width)
+    }
     if (building.level > 0 && VETERAN_TURRET_TYPES.has(building.type)) {
       drawLevelStars(ctx, screenX + width / 2, screenY - 13, building.level)
     }
@@ -688,6 +692,30 @@ export class BuildingRenderer {
       healthColor,
       'horizontal'
     )
+  }
+
+  renderDiplomacy(ctx, owner, x, y, width) {
+    owner = diplomacyOwner(owner)
+    if (this.diplomacyParties !== gameState.partyStates || this.diplomacyPartyCount !== gameState.playerCount) {
+      this.diplomacyParties = gameState.partyStates
+      this.diplomacyPartyCount = gameState.playerCount
+      this.diplomacyPartyIds = diplomacyPartyIds(gameState)
+    }
+    ctx.save()
+    ctx.font = '10px sans-serif'
+    ctx.textAlign = 'left'
+    ctx.fillStyle = '#fff'
+    ctx.fillText('Diplomacy', x + 2, y + 6)
+    y += 9
+    for (const other of this.diplomacyPartyIds) {
+      if (other === owner) continue
+      const score = diplomacyScore(gameState, owner, other)
+      drawStatusBar(ctx, x + 2, y, width - 34, 5, score / 100, PARTY_COLORS[other], 'horizontal')
+      ctx.fillStyle = '#fff'
+      ctx.fillText(Math.floor(score) + '%', x + width - 28, y + 6)
+      y += 9
+    }
+    ctx.restore()
   }
 
   renderHelipadFuel(ctx, building, screenX, screenY, width, height) {

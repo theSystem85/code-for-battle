@@ -1246,6 +1246,12 @@
   <canvas id="gameCanvasGPU" aria-hidden="true"></canvas>
   <canvas id="gameCanvasGL" aria-hidden="true"></canvas>
   <canvas id="gameCanvas"></canvas>
+  <section id="diplomacyControls" class="diplomacy-controls" aria-label="Diplomacy" hidden>
+    <span id="diplomacyMessage" role="status"></span>
+    <button id="diplomacyOffer" type="button" hidden>Unite</button>
+    <button id="diplomacyAccept" type="button" hidden>Accept</button>
+    <button id="diplomacyDecline" type="button" hidden>Decline</button>
+  </section>
   <div id="hudStatusCluster" class="hud-status-cluster">
     <div id="gamepadIndicators" class="gamepad-indicators" hidden>
     <span id="gamepadIndicatorP1" class="gamepad-indicator" hidden><i class="gamepad-light"></i>P1</span>
@@ -1394,6 +1400,17 @@
             </label>
             <p class="config-modal__hint">Click the active Buildings tab to place all ready buildings one by one, even when automatic continuation is off.</p>
           </div>
+          <fieldset id="diplomacySettings" class="config-modal__section">
+            <legend class="config-modal__section-title">Diplomacy</legend>
+            <label class="config-modal__checkbox-row" for="diplomacyBreakup">
+              Alliance breakup threshold (%)
+              <input id="diplomacyBreakup" type="number" min="1" max="99" value="50" required>
+            </label>
+            <label class="config-modal__checkbox-row" for="diplomacyDamageRate">
+              Diplomacy points per 100 damage
+              <input id="diplomacyDamageRate" type="number" min="1" max="100" value="10" required>
+            </label>
+          </fieldset>
           <div id="offlineCacheSettings" class="config-modal__section">
             <h3 class="config-modal__section-title" data-offline-clear-title>Offline</h3>
             <p class="config-modal__hint" data-offline-clear-hint>Removes the downloaded game files. Saved games and settings stay on this device.</p>

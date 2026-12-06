@@ -1,3 +1,4 @@
+import { areAllied, diplomacyOwner } from './diplomacy.js'
 import {
   TILE_SIZE,
   COLLISION_SEPARATION_SCALE,
@@ -416,7 +417,7 @@ function applyAirSeparation(unit, otherUnit, normalX, normalY, separation) {
 
 function queueFriendlyYieldMoveIfIdle(pushedUnit, pushingUnit, normalX, normalY, mapGrid, occupancyMap, units, wrecks, collisionIndex) {
   if (!pushedUnit || !pushingUnit || !mapGrid) return
-  if (ownersAreEnemies(pushedUnit.owner, pushingUnit.owner)) return
+  if (pushedUnit.owner && pushingUnit.owner && diplomacyOwner(pushedUnit.owner) !== diplomacyOwner(pushingUnit.owner)) return
   if (pushedUnit.moveTarget) return
   if (Array.isArray(pushedUnit.path) && pushedUnit.path.length > 0) return
   if (!isGroundUnit(pushedUnit)) return
@@ -942,7 +943,8 @@ export function applyUnitCollisionResponse(unit, movement, collisionResult, unit
   if (unit.type === 'tankerTruck') {
     const otherUnitForTanker = collisionResult.other
     const isEnemyCollision = Boolean(
-      otherUnitForTanker && typeof otherUnitForTanker.owner === 'string' && typeof unit.owner === 'string' && otherUnitForTanker.owner !== unit.owner
+      otherUnitForTanker && typeof otherUnitForTanker.owner === 'string' && typeof unit.owner === 'string' && otherUnitForTanker.owner !== unit.owner &&
+      !areAllied(gameState, unit.owner, otherUnitForTanker.owner)
     )
     const kamikazeActive = isEnemyCollision && unit.kamikazeMode
     const baseSpeed = typeof unit.speed === 'number' ? unit.speed : MOVEMENT_CONFIG.MAX_SPEED
@@ -1043,7 +1045,7 @@ export function applyBuildingCollisionResponse(unit, movement, collisionResult, 
 
   let shouldDetonate = false
 
-  if (unit.kamikazeMode && unit.kamikazeTargetType === 'building') {
+  if (unit.kamikazeMode && unit.kamikazeTargetType === 'building' && !areAllied(gameState, unit.owner, building?.owner)) {
     if (building && unit.kamikazeTargetBuilding && building === unit.kamikazeTargetBuilding) {
       shouldDetonate = true
     } else if (building && unit.kamikazeTargetId && building.id === unit.kamikazeTargetId) {

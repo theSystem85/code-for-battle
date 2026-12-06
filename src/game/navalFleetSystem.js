@@ -1,3 +1,4 @@
+import { areAllied } from './diplomacy.js'
 import { unitContainsPoint } from '../input/unitHitTest.js'
 import { recordMusicAttack } from '../audio/musicDirector.js'
 import {
@@ -1112,10 +1113,10 @@ function carrierTargetKey(target) {
 
 function resolveCarrierStrikeTarget(targetId, units, carrier = null) {
   if (!targetId) return null
-  return (units || []).find(unit => unit.id === targetId && unit.health > 0) ||
+  const target = (units || []).find(unit => unit.id === targetId && unit.health > 0) ||
     (gameState.buildings || []).find(building => getBuildingIdentifier(building) === targetId && building.health > 0) ||
-    (carrier?.carrierStrikeTargetRefs || []).find(target => carrierTargetKey(target) === targetId && target.health > 0) ||
-    null
+    (carrier?.carrierStrikeTargetRefs || []).find(target => carrierTargetKey(target) === targetId && target.health > 0)
+  return target && !areAllied(gameState, carrier?.owner, target.owner) ? target : null
 }
 
 function aircraftNeedsCarrierRefill(aircraft, carrier) {
@@ -1292,7 +1293,7 @@ function updateCarrierStrikeMission(carrier, units, now) {
 
 export function commandCarrierStrike(carrier, target, units, append = false, now = gameState.simulationTime || 0) {
   const targetId = carrierTargetKey(target)
-  if (carrier?.type !== 'aircraftCarrier' || !targetId || target.health <= 0) return false
+  if (carrier?.type !== 'aircraftCarrier' || !targetId || target.health <= 0 || areAllied(gameState, carrier.owner, target.owner)) return false
   const targetIds = append ? [...(carrier.carrierStrikeTargetIds || [])] : []
   if (!targetIds.includes(targetId)) targetIds.push(targetId)
   carrier.carrierStrikeTargetIds = targetIds
@@ -1402,7 +1403,7 @@ function updateCarrier(carrier, units, now, delta) {
 
 export function setBattleshipTarget(ship, target) {
   if (ship?.type !== 'battleship' || !target || target.health <= 0) return false
-  if (!canBattleshipTargetEntity(target)) return false
+  if (!canBattleshipTargetEntity(target) || areAllied(gameState, ship.owner, target.owner)) return false
   ensureBattleshipTurrets(ship)
   if (BATTLESHIP_TURRET_NAMES.includes(ship.selectedTurret) && ship.batteries[ship.selectedTurret].enabled !== false) {
     ship.batteries[ship.selectedTurret].targetId = target.id
@@ -1621,7 +1622,7 @@ function updateBattleshipTurretDamage(ship, state, now) {
 function updateBattleship(ship, units, bullets, state, now, targetLookup) {
   ensureBattleshipTurrets(ship)
   updateBattleshipTurretDamage(ship, state, now)
-  if (ship.target?.health > 0 && ship.lastHullTargetId !== ship.target.id) {
+  if (ship.target?.health > 0 && !areAllied(state, ship.owner, ship.target.owner) && ship.lastHullTargetId !== ship.target.id) {
     BATTLESHIP_TURRET_NAMES.forEach(name => {
       ship.batteries[name].targetId = ship.target.id
     })
@@ -1629,7 +1630,7 @@ function updateBattleship(ship, units, bullets, state, now, targetLookup) {
   }
   const hullTarget = resolveTarget(ship.lastHullTargetId, units, targetLookup)
   const hullControlOverride = hasBattleshipHullControlOverride(ship)
-  const broadsideAligned = !hullControlOverride && hullTarget?.health > 0 && canBattleshipTargetEntity(hullTarget)
+  const broadsideAligned = !hullControlOverride && hullTarget?.health > 0 && !areAllied(state, ship.owner, hullTarget.owner) && canBattleshipTargetEntity(hullTarget)
     ? turnBattleshipForBroadside(ship, hullTarget)
     : true
 
@@ -1637,7 +1638,7 @@ function updateBattleship(ship, units, bullets, state, now, targetLookup) {
   for (const turretName of BATTLESHIP_TURRET_NAMES) {
     const turret = ship.batteries[turretName]
     const target = resolveTarget(ship.batteries[turretName].targetId, units, targetLookup)
-    if (!target || target.health <= 0 || !canBattleshipTargetEntity(target)) {
+    if (!target || target.health <= 0 || areAllied(state, ship.owner, target.owner) || !canBattleshipTargetEntity(target)) {
       turret.targetId = null
       clearBattleshipTurretSalvo(turret)
       continue
@@ -1667,7 +1668,7 @@ function startDepthTransition(submarine, state, now) {
   setStopped(submarine)
 }
 
-function updateSubmarine(submarine, units, bullets, now) {
+function updateSubmarine(submarine, units, bullets, state, now) {
   submarine.detectedByOwners = submarine.detectedByOwners || {}
   Object.keys(submarine.detectedByOwners).forEach(owner => {
     if (submarine.detectedByOwners[owner] <= now) delete submarine.detectedByOwners[owner]
@@ -1695,7 +1696,7 @@ function updateSubmarine(submarine, units, bullets, now) {
   }
 
   const target = submarine.target
-  const validTarget = canSubmarineTargetEntity(submarine, target)
+  const validTarget = canSubmarineTargetEntity(submarine, target) && !areAllied(state, submarine.owner, target?.owner)
   if (!validTarget) {
     submarine.target = null
     if (submarine.depthState === 'surfaced' && now - (submarine.lastTorpedoTime || 0) > 4500) startDepthTransition(submarine, 'submerging', now)
@@ -1816,7 +1817,7 @@ export function updateNavalFleet(units, bullets, mapGrid, state, now, delta) {
       if (hasBattleshipAssignedTarget(unit)) fleetTargetLookup ||= createFleetTargetLookup(units)
       updateBattleship(unit, units, bullets, state, now, fleetTargetLookup)
     }
-    else if (unit.type === 'submarine') updateSubmarine(unit, units, bullets, now)
+    else if (unit.type === 'submarine') updateSubmarine(unit, units, bullets, state, now)
     else if (unit.type === 'navalMineLayer') updateNavalMineLayer(unit, mapGrid, now)
   })
   updateDepthCharges(units, now)
@@ -1891,7 +1892,7 @@ export function tryHandleFleetCommand(commandableUnits, worldX, worldY, units, m
   if (parkedAircraft.length) {
     const destination = { x: Math.floor(worldX / TILE_SIZE), y: Math.floor(worldY / TILE_SIZE) }
     parkedAircraft.forEach(unit => {
-      if (clickedUnit && clickedUnit.owner !== unit.owner) unit.target = clickedUnit
+      if (clickedUnit && clickedUnit.owner !== unit.owner && !areAllied(gameState, unit.owner, clickedUnit.owner)) unit.target = clickedUnit
       requestCarrierLaunch(unit, destination)
     })
     return true

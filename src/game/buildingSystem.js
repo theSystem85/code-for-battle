@@ -1,3 +1,4 @@
+import { areAllied, recordDiplomacyDamage } from './diplomacy.js'
 import { recordUnitHit } from './hitRecord.js'
 import { trackCombatProjectile } from './combatManeuvers.js'
 import { CAPSTONE_PERK_ID } from '../perks/perkCatalog.js'
@@ -309,7 +310,7 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
 
       if (building.forcedAttackTarget) {
         const t = building.forcedAttackTarget
-        if (!isSubmergedSubmarineTarget(t) && (t.health === undefined || t.health > 0)) {
+        if (!isSubmergedSubmarineTarget(t) && !areAllied(gameState, building.owner, t.owner) && (t.health === undefined || t.health > 0)) {
           const tx = t.x + (t.width ? t.width * TILE_SIZE / 2 : 0)
           const ty = t.y + (t.height ? t.height * TILE_SIZE / 2 : 0)
           const dist = Math.hypot(tx - centerX, ty - centerY)
@@ -326,14 +327,14 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
 
       while (!building.forcedAttackTarget && building.forcedAttackQueue.length > 0) {
         const nextQueuedTarget = building.forcedAttackQueue.shift()
-        if (nextQueuedTarget && !isSubmergedSubmarineTarget(nextQueuedTarget) && (nextQueuedTarget.health === undefined || nextQueuedTarget.health > 0)) {
+        if (nextQueuedTarget && !isSubmergedSubmarineTarget(nextQueuedTarget) && !areAllied(gameState, building.owner, nextQueuedTarget.owner) && (nextQueuedTarget.health === undefined || nextQueuedTarget.health > 0)) {
           building.forcedAttackTarget = nextQueuedTarget
         }
       }
 
       if (!closestEnemy && action !== 'aimNearestEnemy' && action !== 'fireAtLocked' && action !== 'fireForward') {
         for (const unit of units) {
-          if (!unit.factoryExit && !unit.embarkedOnId && unit.owner !== building.owner && unit.health > 0) {
+          if (!unit.factoryExit && !unit.embarkedOnId && unit.owner !== building.owner && unit.health > 0 && !areAllied(gameState, building.owner, unit.owner)) {
             if (isSubmergedSubmarineTarget(unit)) {
               continue
             }
@@ -363,7 +364,7 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
         prepareDefenceWorld(defenceCombatWorld)
         const locked = defenceTargetById(intent.targetId)
         closestEnemy = null
-        if (locked && locked.health > 0 && locked.owner !== building.owner && !locked.embarkedOnId && !isSubmergedSubmarineTarget(locked)) {
+        if (locked && locked.health > 0 && locked.owner !== building.owner && !areAllied(gameState, building.owner, locked.owner) && !locked.embarkedOnId && !isSubmergedSubmarineTarget(locked)) {
           const air = isAirborneCombatTarget(locked)
           const distance = Math.hypot(locked.x + TILE_SIZE / 2 - centerX, locked.y + TILE_SIZE / 2 - centerY)
           if ((!air || building.type === 'rocketTurret') && distance >= minRange && distance <= maxRange) closestEnemy = locked
@@ -453,6 +454,7 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
 
               if (actualDamage > 0) {
                 teslaTarget.health -= actualDamage
+                recordDiplomacyDamage(gameState, building, teslaTarget, actualDamage)
               }
 
               if (building.owner !== teslaTarget.owner) {

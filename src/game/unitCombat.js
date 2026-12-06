@@ -1,3 +1,5 @@
+import { clearTankerKamikazeState } from './tankerTruckUtils.js'
+import { areAllied } from './diplomacy.js'
 import { activeCombatStance } from './combatStanceState.js'
 // unitCombat.js - Handles all unit combat and targeting logic
 import { logPerformance } from '../performanceUtils.js'
@@ -48,6 +50,17 @@ export const updateUnitCombat = logPerformance(function updateUnitCombat(units, 
     if (unit.guardTarget && unit.guardOrderMode === 'follow') {
       unit.target = null
       return
+    }
+
+    if (unit.target && areAllied(gameState, unit.owner, unit.target.owner)) {
+      unit.target = null
+      unit.forcedAttack = false
+      unit.burstState = null
+      if (unit.type === 'tankerTruck') clearTankerKamikazeState(unit)
+      if (!unit.isAirUnit && !unit.isNaval && !unit.moveOrderActive) {
+        unit.path = []
+        unit.moveTarget = null
+      }
     }
 
     // Process attack queue for units with queued targets

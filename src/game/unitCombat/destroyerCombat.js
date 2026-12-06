@@ -1,3 +1,5 @@
+import { areAllied } from '../diplomacy.js'
+import { gameState } from '../../gameState.js'
 import { TILE_SIZE } from '../../config.js'
 import { playPositionalSound } from '../../sound.js'
 import { gameRandom } from '../../utils/gameRandom.js'
@@ -28,11 +30,11 @@ export function updateDestroyerAirDefence(unit, airborneTargets, bullets, now, o
       (typeof unit.ammunition === 'number' && unit.ammunition <= 0) ||
       (previous !== undefined && now - previous < DESTROYER_AIR_DEFENCE.cooldown)) return
 
-  let target = isAirDefenceTarget(orderedTarget) && orderedTarget.owner !== unit.owner &&
+  let target = isAirDefenceTarget(orderedTarget) && orderedTarget.owner !== unit.owner && !areAllied(gameState, unit.owner, orderedTarget.owner) &&
     (orderedTarget.x - unit.x) ** 2 + (orderedTarget.y - unit.y) ** 2 <= DESTROYER_AIR_DEFENCE.range ** 2 ? orderedTarget : null
   let nearestSquared = DESTROYER_AIR_DEFENCE.range ** 2
   if (!target && airborneTargets) for (const candidate of airborneTargets) {
-    if (candidate.owner === unit.owner || !isAirDefenceTarget(candidate)) continue
+    if (candidate.owner === unit.owner || areAllied(gameState, unit.owner, candidate.owner) || !isAirDefenceTarget(candidate)) continue
     const distanceSquared = (candidate.x - unit.x) ** 2 + (candidate.y - unit.y) ** 2
     if (distanceSquared <= nearestSquared) {
       nearestSquared = distanceSquared

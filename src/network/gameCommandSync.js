@@ -1,3 +1,4 @@
+import { applyDiplomacyCommand } from '../game/diplomacy.js'
 import { applyProductionCompletionAck } from '../policies/completionReceipts.js'
 import { units as automationEntities } from '../main.js'
 import { applyAutomationMutation, getPolicyDocument, subscribeAutomationMutations, setAutomationAuthoringGuard } from '../policies/policyStore.js'
@@ -185,7 +186,7 @@ subscribeAutomationMutations(edit => {
  * @param {Object} command - The received command
  * @param {string} _sourceId - Source peer ID (unused)
  */
-export function handleReceivedCommand(command, _sourceId) {
+export function handleReceivedCommand(command, sourceId) {
   if (!command || command.type !== GAME_COMMAND_MESSAGE_TYPE) {
     return
   }
@@ -221,6 +222,14 @@ export function handleReceivedCommand(command, _sourceId) {
     // Accept if aiActive is false or undefined (human controlled)
     if (partyState.aiActive === true) {
       window.logger.warn('Received command from AI-controlled party:', sourceParty)
+      return
+    }
+
+    if (command.commandType === COMMAND_TYPES.DIPLOMACY) {
+      if (!sourceId?.startsWith('remote-' + sourceParty + '-') || command.payload?.action === 'settings') return
+      if (applyDiplomacyCommand(gameState, sourceParty, command.payload)) {
+        recordReplayCommand({ type: COMMAND_TYPES.DIPLOMACY, actor: sourceParty, payload: command.payload })
+      }
       return
     }
 

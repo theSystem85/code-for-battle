@@ -1,3 +1,4 @@
+import { areAllied } from '../diplomacy.js'
 import { combatManeuverActive } from '../combatManeuvers.js'
 import { TILE_SIZE, TANK_FIRE_RANGE } from '../../config.js'
 import { smoothRotateTowardsAngle } from '../../logic.js'
@@ -66,7 +67,7 @@ export function updateTankV2Combat(unit, units, bullets, mapGrid, now, occupancy
 
     // Scan for enemy units within range
     units.forEach(potentialTarget => {
-      if (potentialTarget.owner !== unit.owner && potentialTarget.health > 0) {
+      if (potentialTarget.owner !== unit.owner && potentialTarget.health > 0 && !areAllied(gameState, unit.owner, potentialTarget.owner)) {
         // Check if target is an airborne Apache - only certain units can target them
         const targetIsAirborneApache =
           (potentialTarget.type === 'apache' || potentialTarget.type === 'f22Raptor' || potentialTarget.type === 'f35') &&
@@ -92,7 +93,7 @@ export function updateTankV2Combat(unit, units, bullets, mapGrid, now, occupancy
     // Also scan for enemy buildings within range
     if (gameState.buildings) {
       gameState.buildings.forEach(building => {
-        if (building.owner !== unit.owner && building.health > 0) {
+        if (building.owner !== unit.owner && building.health > 0 && !areAllied(gameState, unit.owner, building.owner)) {
           const buildingCenterX = building.x * TILE_SIZE + (building.width * TILE_SIZE) / 2
           const buildingCenterY = building.y * TILE_SIZE + (building.height * TILE_SIZE) / 2
           const distance = Math.hypot(buildingCenterX - unitCenterX, buildingCenterY - unitCenterY)

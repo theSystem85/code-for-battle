@@ -1,3 +1,4 @@
+import { recordDiplomacyDamage } from '../game/diplomacy.js'
 import { recordMusicDamage } from '../audio/musicDirector.js'
 import { gameState } from '../gameState.js'
 import { TILE_SIZE } from '../config.js'
@@ -26,6 +27,7 @@ export function recordDamageValue(shooter, target, healthDamage) {
   if (shooter.owner === target.owner) return
   const damage = Math.max(0, healthDamage || 0)
   if (damage <= 0) return
+  recordDiplomacyDamage(gameState, shooter, target, damage)
   recordMusicDamage(shooter, target, damage, gameState, TILE_SIZE)
   const maxHealth = getTargetMaxHealth(target)
   const targetCost = getTargetCost(target)

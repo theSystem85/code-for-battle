@@ -1,3 +1,4 @@
+import { initDiplomacySettings, refreshDiplomacySettings } from './diplomacyPanel.js'
 import { initTodoTokenSettings } from './todoTokenSettings.js'
 import { renderGyroSettings } from '../input/gyro.js'
 import { isSeamlessUpdateEnabled, setSeamlessUpdateEnabled } from '../pwa/seamlessUpdateSettings.js'
@@ -357,6 +358,7 @@ function bindTabs(modal) {
 
 function openModal(modal, defaultTab = 'keybindings') {
   setActiveTab(modal, defaultTab)
+  refreshDiplomacySettings(modal)
   const graphics = modal.querySelector('[data-config-tab-panel="graphics"]')
   if (graphics) renderGyroSettings(graphics, true)
   const seamless = modal.querySelector('#settingsSeamlessUpdates')
@@ -601,6 +603,7 @@ export function initSettingsModal() {
     syncWaterGraphicsControls(modal)
   })
   initTodoTokenSettings(modal)
+  initDiplomacySettings(modal)
   initLlmSettingsPanel()
 
   if (closeBtn) {

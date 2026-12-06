@@ -1,3 +1,4 @@
+import { areAllied } from '../game/diplomacy.js'
 import { noteDefenceDirectOrder } from '../policies/defenceCommandApi.js'
 import { getSimulationTime } from '../game/time.js'
 // attackGroupHandler.js
@@ -180,7 +181,7 @@ export class AttackGroupHandler {
     const humanPlayer = gameState.humanPlayer || 'player1'
 
     const isHumanPlayerTarget = (target) => {
-      return target.owner === humanPlayer || (humanPlayer === 'player1' && target.owner === 'player')
+      return target.owner === humanPlayer || (humanPlayer === 'player1' && target.owner === 'player') || areAllied(gameState, humanPlayer, target.owner)
     }
 
     for (const unit of units) {

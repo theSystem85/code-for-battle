@@ -1,3 +1,4 @@
+import { areAllied, recordDiplomacyDamage } from './diplomacy.js'
 import { igniteApacheImpact, igniteDecorationImpact, igniteFromProjectile } from './fireSystem.js'
 import { COMBAT_CONFIG } from './unitCombat/combatConfig.js'
 import { getCityAtWorld, applyCityDamage } from './cityBuildings.js'
@@ -514,6 +515,7 @@ export const updateBullets = logPerformance(function updateBullets(bullets, unit
                 : directDamage
 
               apacheTargetUnit.health -= adjustedDamage
+              recordDiplomacyDamage(gameState, bullet.shooter, apacheTargetUnit, adjustedDamage)
               updateUnitSpeedModifier(apacheTargetUnit)
               if (gameState.gameStarted && !gameState.mapEditMode) {
                 recordDamage({
@@ -558,7 +560,7 @@ export const updateBullets = logPerformance(function updateBullets(bullets, unit
             // Check if explosion will hit any tanks
             const explosionRadius = TILE_SIZE * 2
             const hasTankNearby = units.some(u => {
-              if (u.factoryExit || u.health <= 0 || u.owner === bullet.shooter.owner) return false
+              if (u.factoryExit || u.health <= 0 || (u.owner === bullet.shooter.owner || areAllied(gameState, u.owner, bullet.shooter.owner))) return false
               const tankTypes = ['tank', 'tank_v1', 'tank-v2', 'tank-v3', 'lightTank']
               if (!tankTypes.includes(u.type)) return false
               const explosionOriginX = bullet.x

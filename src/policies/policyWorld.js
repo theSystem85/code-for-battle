@@ -1,3 +1,4 @@
+import { areEnemies } from '../ai/enemyUtils.js'
 // Small read-only world helpers shared by the policy engine, the sensors and the
 // unit command API. Nothing here changes a unit.
 
@@ -45,7 +46,7 @@ export function sameParty(a, b) {
 export function isHostile(unit, other) {
   if (!other || other === unit || !(other.health > 0) || other.factoryExit || other.embarkedOnId) return false
   if (!other.owner || !unit.owner) return false
-  return !sameParty(other.owner, unit.owner)
+  return areEnemies(other.owner, unit.owner)
 }
 
 function nearestAmong(unit, center, candidates, radiusSq) {

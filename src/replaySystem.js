@@ -1,3 +1,4 @@
+import { applyDiplomacyCommand } from './game/diplomacy.js'
 import { setCombatStance } from './game/combatStances.js'
 import { getSimulationTime } from './game/time.js'
 import { startAutomationBuildingRepair } from './buildings.js'
@@ -932,6 +933,10 @@ function executeReplayCommand(entry) {
     if (command.type === COMMAND_TYPES.PERK_PURCHASE && command.payload) {
       const { actorId, perkId, expectedCost } = command.payload
       applyPerkPurchase(actorId, perkId, expectedCost)
+      return
+    }
+    if (command.type === COMMAND_TYPES.DIPLOMACY) {
+      applyDiplomacyCommand(gameState, command.actor, command.payload)
       return
     }
     if (command.type === 'automation-edit') {

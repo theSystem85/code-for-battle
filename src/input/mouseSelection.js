@@ -1,3 +1,4 @@
+import { areAllied } from '../game/diplomacy.js'
 import { needsAmmo as targetNeedsAmmo } from '../utils/ammunition.js'
 import {
   APACHE_RANGE_REDUCTION,
@@ -1284,7 +1285,7 @@ function handleUnitSelection(handler, worldX, worldY, e, units, factories, selec
   }
 
   const friendlySelected = selectedUnits.some(u => selectionManager.isHumanPlayerUnit(u) || selectionManager.isHumanPlayerBuilding(u))
-  const clickedIsEnemy = clickedUnit && !selectionManager.isHumanPlayerUnit(clickedUnit)
+  const clickedIsEnemy = clickedUnit && !selectionManager.isHumanPlayerUnit(clickedUnit) && !areAllied(gameState, gameState.humanPlayer, clickedUnit.owner)
 
   if (clickedUnit && friendlySelected && clickedIsEnemy) {
     const commandableUnits = selectedUnits.filter(unit =>

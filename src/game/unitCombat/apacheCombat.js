@@ -1,3 +1,4 @@
+import { areAllied } from '../diplomacy.js'
 import { isHoldingStance } from '../combatStanceState.js'
 import { TILE_SIZE } from '../../config.js'
 import { smoothRotateTowardsAngle } from '../../logic.js'
@@ -347,7 +348,13 @@ export function updateApacheCombat(unit, units, bullets, mapGrid, now, _occupanc
   }
 
   if ((!unit.target || unit.target.health <= 0) && unit.autoHelipadReturnAttackTargetId) {
-    unit.target = resolveStoredApacheTarget(unit, units)
+    const storedTarget = resolveStoredApacheTarget(unit, units)
+    if (storedTarget && areAllied(gameState, unit.owner, storedTarget.owner)) {
+      unit.autoHelipadReturnAttackTargetId = null
+      unit.autoHelipadReturnAttackTargetType = null
+    } else {
+      unit.target = storedTarget
+    }
   }
 
   if (!unit.target || unit.target.health <= 0) {
@@ -629,7 +636,7 @@ export function updateF35Combat(unit, units, bullets, mapGrid, now, _occupancyMa
   const shouldReturnForFuel = shouldJetReturnHomeForFuel(unit)
 
   if ((!unit.target || unit.target.health <= 0) && Array.isArray(unit.attackQueue) && unit.attackQueue.length > 0) {
-    unit.attackQueue = unit.attackQueue.filter(target => target && target.health > 0 && target.owner !== unit.owner)
+    unit.attackQueue = unit.attackQueue.filter(target => target && target.health > 0 && target.owner !== unit.owner && !areAllied(gameState, unit.owner, target.owner))
     if (unit.attackQueue.length > 0) {
       unit.target = unit.attackQueue[0]
     }

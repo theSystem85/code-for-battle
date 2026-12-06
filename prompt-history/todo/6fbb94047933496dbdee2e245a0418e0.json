@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "6fbb94047933496dbdee2e245a0418e0",
+  "at": "2026-12-06T15:55:12.905Z",
+  "text": "Implement the approved diplomacy and alliances TODO, with configurable balance and unattended implementation defaults.",
+  "harness": "Codex",
+  "todoIds": [
+    "FEAT-bd5942cbe3ef6aff47fcd5a338d098b1"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

@@ -1,3 +1,4 @@
+import { areAllied } from '../game/diplomacy.js'
 import { unitContainsPoint } from './unitHitTest.js'
 import { TILE_SIZE } from '../config.js'
 import { gameState } from '../gameState.js'
@@ -11,7 +12,7 @@ function normalizeOwner(owner) {
 
 function isEnemyRelativeToHuman(owner) {
   const humanPlayer = normalizeOwner(gameState.humanPlayer || 'player1')
-  return normalizeOwner(owner) !== humanPlayer
+  return normalizeOwner(owner) !== humanPlayer && !areAllied(gameState, humanPlayer, owner)
 }
 
 export function isRallyPointTileBlocked(tileX, tileY) {

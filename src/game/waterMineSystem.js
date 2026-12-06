@@ -1,3 +1,4 @@
+import { recordDiplomacyDamage } from './diplomacy.js'
 import {
   TILE_SIZE,
   MINE_HEALTH,
@@ -90,7 +91,9 @@ function applyWaterMineDamage(mine, units, now) {
     if (distance > WATER_MINE_DAMAGE_RADIUS) return
     const falloff = Math.max(0.2, 1 - distance / WATER_MINE_DAMAGE_RADIUS)
     if (unit.type === 'navalMineLayer' && unit.waterMineSweepMode) return
-    unit.health = Math.max(0, unit.health - WATER_MINE_DAMAGE * falloff)
+    const previousHealth = unit.health
+    unit.health = Math.max(0, previousHealth - WATER_MINE_DAMAGE * falloff)
+    recordDiplomacyDamage(gameState, mine, unit, previousHealth - unit.health)
     unit.lastAttackedTime = now
     notifyEntityUnderAttack(unit, { id: mine.id, owner: mine.owner }, now)
   })

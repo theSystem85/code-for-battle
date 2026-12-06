@@ -1,9 +1,10 @@
+import { areAllied } from '../../game/diplomacy.js'
 import { gameState } from '../../gameState.js'
 import { getSimulationTime } from '../../game/time.js'
 import { noteDefenceDirectOrder } from '../../policies/defenceCommandApi.js'
 
 export function queueDefenseBuildingTarget(building, target) {
-  if (!building || !target) {
+  if (!building || !target || areAllied(gameState, building.owner, target.owner)) {
     return false
   }
 
