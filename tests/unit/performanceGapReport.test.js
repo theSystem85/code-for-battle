@@ -10,19 +10,46 @@ describe('presentation gap report', () => {
     for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true })
   })
 
-  function run(events, frames = [], assetTrace) {
+  function run(events, frames = [], assetTrace, presentationOptions = null) {
     const directory = mkdtempSync(join(tmpdir(), 'cfb-gap-report-'))
     directories.push(directory)
     const trace = join(directory, 'trace.json')
     const result = join(directory, 'result.json')
     writeFileSync(trace, JSON.stringify({ traceEvents: events }))
     writeFileSync(result, JSON.stringify({ cpuFrames: frames, assetTrace }))
-    return execFileSync(process.execPath, ['scripts/performance/report-unit-heavy-gaps.mjs', trace, result], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    const args = presentationOptions
+      ? ['scripts/performance/report-unit-heavy-presentation.mjs', trace, ...presentationOptions]
+      : ['scripts/performance/report-unit-heavy-gaps.mjs', trace, result]
+    return execFileSync(process.execPath, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
   }
 
   const start = { name: 'cfb-benchmark-start', cat: 'blink.user_timing', pid: 1, tid: 2, ts: 1000000, args: { data: { startTime: 100 } } }
   const end = { name: 'cfb-benchmark-end', cat: 'blink.user_timing', pid: 1, ts: 4000000 }
   const feedback = (pid, ts) => ({ name: 'SwapEndToPresentationCompositorFrame', ph: 'e', pid, ts })
+
+  it('[U07505] passes the trace cadence check at 60 Hz with microsecond timestamp rounding', () => {
+    const firstLapEnd = { ...start, name: 'cfb-benchmark-first-lap-end', ts: 2000000 }
+    const frames = Array.from({ length: 180 }, (_, index) => feedback(1, start.ts + Math.round(index * 1000000 / 60)))
+    const report = JSON.parse(run([start, firstLapEnd, end, ...frames, frames[0], feedback(2, 2000001)], [], undefined, ['--check-60-fps=traversal']))
+    expect(report.presentedFrames).toBe(180)
+    expect(report.missedDeadlineFrames).toBeGreaterThan(0)
+    expect(report.phases.firstTraversal).toMatchObject({ minimumOneSecondFps: 60, overTraceDeadline: 0 })
+    expect(report.phases.repeatedTraversal).toMatchObject({ minimumOneSecondFps: 60, overTraceDeadline: 0 })
+    expect(report.meetsCadenceGate).toBe(true)
+    expect(() => run([start, end, ...frames], [], undefined, ['--check-60-fps=traversal'])).toThrow()
+  })
+
+  it('[U07506] keeps presentation gaps at the lap boundary and end of the capture visible', () => {
+    const firstLapEnd = { ...start, name: 'cfb-benchmark-first-lap-end', ts: 2000000 }
+    const frames = Array.from({ length: 180 }, (_, index) => index)
+      .filter(index => index < 60 || (index > 61 && index < 175))
+      .map(index => feedback(1, start.ts + Math.round(index * 1000000 / 60)))
+    const events = [start, firstLapEnd, end, ...frames]
+    const report = JSON.parse(run(events, [], undefined, []))
+    expect(report.phases.firstTraversal.meetsCadenceGate).toBe(true)
+    expect(report.phases.repeatedTraversal).toMatchObject({ maxFrameMs: 50, endGapMs: 100, meetsCadenceGate: false })
+    expect(() => run(events, [], undefined, ['--check-60-fps'])).toThrow()
+  })
 
   it('[U07211] deduplicates feedback and aligns game frames to the marked renderer', () => {
     const events = [start, end, feedback(1, 1500000), feedback(1, 1500000), feedback(2, 1700000), feedback(1, 2500000),

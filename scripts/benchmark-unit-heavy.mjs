@@ -1,8 +1,14 @@
 // Run against a local Vite server in foreground Chrome on a hardware GPU.
+/* global window, document, performance, localStorage, MutationObserver, Node, requestAnimationFrame,
+  OffscreenCanvas, createImageBitmap, ImageBitmap, HTMLCanvasElement, PerformanceObserver, setTimeout, devicePixelRatio */
 import { chromium } from 'playwright'
+import { Buffer } from 'node:buffer'
+import console from 'node:console'
 import { mkdir, open, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
+import process from 'node:process'
+import { URL } from 'node:url'
 import { validateBattleResult } from './performance/battleValidity.js'
 import { installGpuShadowBatch } from './performance/gpu-shadow-batch.js'
 
@@ -398,7 +404,7 @@ try {
     }
     const selected = hudSelection === 'unselected' ? [] : units.filter(unit => unit.owner === state.humanPlayer && unit.type.startsWith('tank'))
     selected.forEach(unit => { unit.selected = true })
-    if (battleOnly) window.selectedUnitsRef?.splice(0, window.selectedUnitsRef.length, ...selected)
+    window.selectedUnitsRef?.splice(0, window.selectedUnitsRef.length, ...selected)
     // Keep all parties in the match while leaving unit damage and combat active.
     const protectedYards = new Set([...gameLoop.factories, ...state.buildings].filter(base => base?.type === 'constructionYard'))
     if (![...protectedYards].some(base => base.owner === state.humanPlayer || base.id === state.humanPlayer ||
@@ -434,7 +440,8 @@ try {
     const lengths = route.slice(1).map(([x, y], index) => Math.hypot(x - route[index][0], y - route[index][1]))
     const distance = lengths.reduce((sum, value) => sum + value, 0)
     const speed = battleOnly ? 0 : 3600
-    const duration = battleOnly ? battleDuration : Math.max(60000, 2 * distance / speed * 1000)
+    const lapDuration = battleOnly ? null : distance / speed * 1000
+    const duration = battleOnly ? battleDuration : Math.max(60000, 2 * lapDuration)
     const intervals = []
     const cpuFrames = []
     const samples = []
@@ -485,7 +492,7 @@ try {
         })
       }
       if (battleOnly && (state.scrollOffset.x !== desiredX || state.scrollOffset.y !== desiredY)) cameraDriftFrames++
-      if (battleOnly && (state.gameOver || state.localPlayerDefeated || state.gamePaused || document.visibilityState !== 'visible' || !document.hasFocus() || document.querySelector('.tutorial-overlay') || window.tutorialSystem)) invalidSceneFrames++
+      if (state.gameOver || state.localPlayerDefeated || state.gamePaused || document.visibilityState !== 'visible' || !document.hasFocus() || document.querySelector('.tutorial-overlay') || window.tutorialSystem) invalidSceneFrames++
       maxBullets = Math.max(maxBullets, gameLoop.bullets.length)
       if (battleOnly) {
         let rockets = 0
@@ -531,6 +538,7 @@ try {
 
     let start
     let previous
+    let firstLapMarked = false
     if (countStandbyClears) window.benchmarkStandbyClears = 0
     window.__framePhases?.reset()
     state.gamePaused = false
@@ -551,6 +559,10 @@ try {
           previous = now
           const elapsed = now - start
           if (!battleOnly) {
+            if (traceEnabled && !firstLapMarked && elapsed >= lapDuration) {
+              performance.mark('cfb-benchmark-first-lap-end')
+              firstLapMarked = true
+            }
             let remaining = (elapsed * speed / 1000) % distance
             let segment = 0
             while (remaining > lengths[segment]) remaining -= lengths[segment++]
@@ -667,7 +679,7 @@ try {
     summary, samples: result.samples, fixtureSha256,
     expectedFixtureSha256: process.env.BENCHMARK_EXPECT_FIXTURE_SHA256,
     tutorialSeen: result.tutorialSeen
-  }) : (hudSelection && (result.cameraDriftFrames || result.invalidSceneFrames || errors.length) ? ['invalid-hud-scene'] : [])
+  }) : (result.cameraDriftFrames || result.invalidSceneFrames || errors.length ? ['invalid-benchmark-scene'] : [])
   await writeFile(join(output, 'result.json'), JSON.stringify({
     summary, fixtureSha256, gpu, browser: await browser.version(), profileEnabled, traceEnabled, backendChoice, importThroughUi,
     staticGroundTiming, omitWebGpuTerrainTiming, impactDraw, holdMinimap, holdForeground, freezeTraversal, shadowsEnabled, omitHud, validityFailures, workers, cdpMetrics, ...result
