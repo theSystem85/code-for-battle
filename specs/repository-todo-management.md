@@ -68,7 +68,7 @@ The top of the TODO tab shows an example of using `$to-do-list` to save a new it
 
 `IMP-2d44ee74421c4c9dbf9faa2127c5b528`
 
-The View filter includes **Not implemented**. It lists every TODO whose implementation status is not `IMPLEMENTED` and not `CANCELLED`. `IN_PROGRESS`, `PARTIALLY_IMPLEMENTED`, `BLOCKED`, `READY` and `NEEDS_CLARIFICATION` stay in the list because that work is not finished. Cancelled items stay out because they were closed. The same set is the Outstanding view and the Outstanding count. The choice is kept in the TODO panel for the session, including when Release notes is closed and reopened, the same way the other view choices are. The option has no browser title tooltip.
+The View filter includes **Not implemented**. It lists every TODO whose implementation status is not `IMPLEMENTED` and not `CANCELLED`. `IN_PROGRESS`, `PARTIALLY_IMPLEMENTED`, `BLOCKED`, `READY` and `NEEDS_CLARIFICATION` stay in the list because that work is not finished. Cancelled items stay out because they were closed. The overview summary uses the same **Not implemented** label for that count. The choice is kept in the TODO panel for the session, including when Release notes is closed and reopened, the same way the other view choices are. A saved view of the former **Outstanding** label is migrated to **Not implemented** on load. The option has no browser title tooltip.
 
 The default view, indexed references, interactive requirements, and authenticated QA are defined in [In-game TODO requirements and QA](in-game-todo-requirements.md).
 

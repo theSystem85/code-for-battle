@@ -1,7 +1,9 @@
 // FEAT-688373f6582848aa8c1a41f88a94f29e — authenticated requirements and QA.
 import { TYPES, STATUSES, VERIFICATION } from '../todo/schema.js'
 import { loadTodos } from '../todo/publication.js'
-import { VIEWS, filterTodos, todoCounts, availableToTest, isNotImplemented } from '../todo/views.js'
+import {
+  VIEWS, filterTodos, todoCounts, availableToTest, isNotImplemented, loadPersistedTodoView, migrateTodoView
+} from '../todo/views.js'
 import { fetchTodoFeedback, writeTodoFeedback } from '../todo/feedbackClient.js'
 import {
   approvedForImplementation, canApprove, hasEnoughSpecification, isStructuredQuestion, QA_NOTE_LIMIT,
@@ -220,7 +222,10 @@ export function createTodoPanel(panel, {
   const readOnlyMessage = 'To save answers, approvals, or QA, enter a TODO access token in Settings → Runtime Config.'
   const isApproved = record => approvedForImplementation(record, feedbackFor(record.id), implemented)
   const expanded = new Set()
-  const state = { view: 'Not implemented', search: '', type: '', status: '', verification: '', subsystem: '', specification: '', order: 'priority' }
+  const state = {
+    view: loadPersistedTodoView() ?? 'Not implemented',
+    search: '', type: '', status: '', verification: '', subsystem: '', specification: '', order: 'priority'
+  }
   panel.classList.add('todo-panel')
   const overview = element('div', '', 'todo-panel__overview')
   const filters = element('div', '', 'todo-panel__filters')
@@ -236,6 +241,7 @@ export function createTodoPanel(panel, {
   pageNav.setAttribute('aria-label', 'TODO pages')
 
   const change = (key, value) => {
+    if (key === 'view') value = migrateTodoView(value)
     state[key] = value
     listPage = 0
     renderList()

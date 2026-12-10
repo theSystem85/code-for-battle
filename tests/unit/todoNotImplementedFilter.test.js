@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createTodoPanel } from '../../src/ui/todoPanel.js'
-import { filterTodos, isNotImplemented, VIEWS } from '../../src/todo/views.js'
+import {
+  filterTodos, isNotImplemented, loadPersistedTodoView, migrateTodoView, TODO_PANEL_VIEW_STORAGE_KEY, VIEWS
+} from '../../src/todo/views.js'
 
 const at = '2024-11-27T13:00:00.000Z'
 const record = (suffix, status, extra = {}) => ({
@@ -38,11 +40,12 @@ describe('not implemented TODO filter', () => {
     expect(isNotImplemented(record('done', 'IMPLEMENTED'))).toBe(false)
     expect(isNotImplemented(record('drop', 'CANCELLED'))).toBe(false)
     expect(VIEWS['Not implemented']).toBe(isNotImplemented)
-    expect(VIEWS.Outstanding).toBe(isNotImplemented)
+    expect(VIEWS).not.toHaveProperty('Outstanding')
 
-    const titles = filterTodos(sample, {
+    const filter = {
       view: 'Not implemented', search: '', type: '', status: '', verification: '', subsystem: '', order: 'created'
-    }, null).map(item => item.title)
+    }
+    const titles = filterTodos(sample, filter, null).map(item => item.title)
     expect(titles).toEqual([
       'Needs a rule',
       'Ready to build',
@@ -50,12 +53,27 @@ describe('not implemented TODO filter', () => {
       'Only the first half',
       'Waiting on a dependency'
     ])
-    expect(filterTodos(sample, {
-      view: 'Not implemented', search: 'first', type: 'bug', status: '', verification: '', subsystem: '', order: 'priority'
-    }, null).map(item => item.title)).toEqual(['Only the first half'])
+    expect(filterTodos(sample, { ...filter, search: 'first', order: 'priority' }, null).map(item => item.title))
+      .toEqual(['Only the first half'])
+    expect(filterTodos(sample, { ...filter, view: 'Outstanding' }, null).map(item => item.title)).toEqual(titles)
+  })
+
+  it('[U07507] migrates a persisted Outstanding view choice to Not implemented', () => {
+    expect(migrateTodoView('Outstanding')).toBe('Not implemented')
+    expect(migrateTodoView('Not implemented')).toBe('Not implemented')
+    expect(migrateTodoView('Awaiting QA')).toBe('Awaiting QA')
+    expect(migrateTodoView('Removed view')).toBe('Not implemented')
+
+    const storage = {
+      getItem: vi.fn(() => 'Outstanding'),
+      setItem: vi.fn()
+    }
+    expect(loadPersistedTodoView(storage)).toBe('Not implemented')
+    expect(storage.setItem).toHaveBeenCalledWith(TODO_PANEL_VIEW_STORAGE_KEY, 'Not implemented')
   })
 
   it('[U07464] selects the view in the TODO tab and keeps it across a refresh', async() => {
+    sessionStorage.removeItem(TODO_PANEL_VIEW_STORAGE_KEY)
     const panel = document.createElement('div')
     document.body.append(panel)
     const snapshots = [{ records: sample }, { records: sample.map(item => ({ ...item })) }]
@@ -65,12 +83,17 @@ describe('not implemented TODO filter', () => {
     const viewLabel = [...panel.querySelectorAll('.todo-panel__filters label')]
       .find(label => label.childNodes[0].textContent === 'View')
     const select = viewLabel.querySelector('select')
-    expect([...select.options].map(option => option.value)).toContain('Not implemented')
+    const optionValues = [...select.options].map(option => option.value)
+    expect(optionValues).toContain('Not implemented')
+    expect(optionValues).not.toContain('Outstanding')
+    expect(optionValues.filter(value => value === 'Not implemented')).toHaveLength(1)
     expect(select.hasAttribute('title')).toBe(false)
     expect([...select.options].some(option => option.hasAttribute('title'))).toBe(false)
     expect(panel.querySelector('[title]')).toBeNull()
 
     expect(select.value).toBe('Not implemented')
+    expect([...panel.querySelectorAll('.todo-panel__overview span')].map(node => node.textContent))
+      .toContain('Not implemented 5')
     expect([...panel.querySelectorAll('article strong')].map(node => node.textContent)).toEqual([
       'Needs a rule',
       'Ready to build',

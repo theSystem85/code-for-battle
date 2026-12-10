@@ -9,10 +9,28 @@ export const availableToTest = (record, revisions) => revisions === null || revi
 // In progress, partially implemented, blocked, ready and needs clarification stay visible.
 export const isNotImplemented = record => !['IMPLEMENTED', 'CANCELLED'].includes(record.status)
 
+export const TODO_PANEL_VIEW_STORAGE_KEY = 'cfb-todo-panel-view'
+
+export const migrateTodoView = view => {
+  if (view === 'Outstanding') return 'Not implemented'
+  return view in VIEWS ? view : 'Not implemented'
+}
+
+export function loadPersistedTodoView(storage = globalThis.sessionStorage) {
+  try {
+    const raw = storage?.getItem(TODO_PANEL_VIEW_STORAGE_KEY)
+    if (!raw) return null
+    const migrated = migrateTodoView(raw)
+    if (migrated !== raw) storage.setItem(TODO_PANEL_VIEW_STORAGE_KEY, migrated)
+    return migrated
+  } catch {
+    return null
+  }
+}
+
 export const VIEWS = {
   'Open & QA': record => isNotImplemented(record) ||
     awaitingVerification(record) || record.verificationStatus === 'FAILED',
-  Outstanding: isNotImplemented,
   'Not implemented': isNotImplemented,
   Ready: record => record.status === 'READY',
   'Needs clarification': record => record.status === 'NEEDS_CLARIFICATION',
@@ -25,7 +43,7 @@ export const VIEWS = {
 
 export function todoCounts(records, revisions, { approved = VIEWS.Ready, spec = hasEnoughSpecification } = {}) {
   return [
-    ['Outstanding', records.filter(VIEWS.Outstanding).length],
+    ['Not implemented', records.filter(VIEWS['Not implemented']).length],
     ['Ready', records.filter(approved).length],
     ['Needs clarification', records.filter(record => isNotImplemented(record) && !spec(record)).length],
     ['In progress', records.filter(record => record.status === 'IN_PROGRESS').length],
@@ -37,8 +55,9 @@ export function todoCounts(records, revisions, { approved = VIEWS.Ready, spec = 
 
 export function filterTodos(records, { view, search, type, status, verification, subsystem, specification, order }, revisions,
   { approved = VIEWS.Ready, spec = hasEnoughSpecification } = {}) {
-  const predicate = view === 'Ready' ? approved : view === 'Needs clarification'
-    ? record => isNotImplemented(record) && !spec(record) : VIEWS[view]
+  const resolvedView = migrateTodoView(view)
+  const predicate = resolvedView === 'Ready' ? approved : resolvedView === 'Needs clarification'
+    ? record => isNotImplemented(record) && !spec(record) : VIEWS[resolvedView]
   const index = /^#?(\d+)$/.exec(search.trim())
   const matchIndex = index && records.some(record => record.index === Number(index[1]))
   const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
