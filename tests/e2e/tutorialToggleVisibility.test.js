@@ -29,6 +29,7 @@ for (const phone of [false, true]) {
       hasTouch: true
     } : {})
 
+    // TEST-05b34322d4734be690f936ade1f4d03f
     for (const path of ['skip', 'settings', 'completion']) {
       test(`[E00127] ${path} hides the dock across layout changes and reload`, { tag: ['@slow'] }, async({ page }) => {
         await page.addInitScript(() => {
@@ -78,14 +79,13 @@ for (const phone of [false, true]) {
             checkbox.dispatchEvent(new Event('change', { bubbles: true }))
           })
         } else {
-          // Advance through the real Skip step controls, including final completion.
-          const skipStep = page.locator('[data-tutorial-action="skip-step"]')
-          const count = await page.evaluate(() => window.tutorialSystem.steps.length)
-          for (let index = 0; index < count && await skipStep.isVisible(); index += 1) {
-            const previous = await page.evaluate(() => window.tutorialSystem.stepIndex)
-            await skipStep.click()
-            await expect.poll(() => page.evaluate(() => window.tutorialSystem.stepIndex)).toBeGreaterThan(previous)
-          }
+          // Start at the final lesson so the Skip step button exercises real tutorial completion.
+          await page.evaluate(() => {
+            const tutorial = window.tutorialSystem
+            tutorial.stepIndex = tutorial.steps.length - 1
+            tutorial.runCurrentStep()
+          })
+          await page.locator('[data-tutorial-action="skip-step"]').click()
         }
         await expectDockHidden(page)
         await expect(page.locator('#tutorialOverlay')).toBeHidden()

@@ -16,6 +16,7 @@ async function clickUnit(page, id) {
   await page.mouse.click(point.x, point.y)
 }
 
+// TEST-af5ba9d625394af8a74e2820ba438cf0
 test('[E00274] produces the Galaxy, boards by left click and airdrops through the context menu', { tag: ['@slow'] }, async({ page }) => {
   test.setTimeout(180000)
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -54,9 +55,9 @@ test('[E00274] produces the Galaxy, boards by left click and airdrops through th
       paused: lane.pausedUnit, items: lane.unitItems.length,
       notification: document.querySelector('.notification')?.textContent
     })}`)
-    productionQueue.updateProgress(job.startTime + job.duration)
+    productionQueue.updateProgress(job.startTime + job.duration + 1)
     const galaxy = units.find(unit => unit.type === 'c5Galaxy')
-    if (!galaxy) throw new Error('Galaxy production did not spawn the aircraft')
+    if (!galaxy) throw new Error(`Galaxy production did not spawn the aircraft: ${JSON.stringify({ paused: state.gamePaused, money: state.money, job: lane.currentUnit, notification: document.querySelector('.notification')?.textContent })}`)
     return galaxy.id
   })
 
@@ -103,10 +104,29 @@ test('[E00274] produces the Galaxy, boards by left click and airdrops through th
   }), {
     timeout: 60000, intervals: [50, 100]
   }).toEqual({ x: 29, y: 25, airborne: true, canopyWidth: 18 })
-  await expect.poll(() => page.evaluate(() => {
+  // Descent takes 270 simulation ticks. Allow 120 further ticks for landing,
+  // regardless of how quickly this browser can advance the simulation.
+  const landingDeadline = await page.evaluate(() => {
     const cargo = window.gameState.units.find(unit => unit.id === 'galaxy-cargo')
-    return cargo && !cargo.c5Drop && !cargo.embarkedOnId && [cargo.tileX, cargo.tileY]
-  }), { timeout: 12000 }).toEqual([29, 25])
+    return cargo?.c5Drop?.landTick + 120
+  })
+  expect(Number.isFinite(landingDeadline)).toBe(true)
+  await page.waitForFunction(deadline => {
+    const state = window.gameState
+    const cargo = state.units.find(unit => unit.id === 'galaxy-cargo')
+    return !cargo || !cargo.c5Drop || state.frameCount >= deadline
+  }, landingDeadline, { timeout: 90000 })
+  const landing = await page.evaluate(() => {
+    const state = window.gameState
+    const cargo = state.units.find(unit => unit.id === 'galaxy-cargo')
+    return {
+      frame: state.frameCount, drop: cargo?.c5Drop ?? null, embarkedOnId: cargo?.embarkedOnId ?? null,
+      tile: cargo ? [cargo.tileX, cargo.tileY] : null
+    }
+  })
+  expect(landing, `Cargo did not complete its descent by tick ${landingDeadline}`).toMatchObject({
+    drop: null, embarkedOnId: null, tile: [29, 25]
+  })
   await page.waitForTimeout(600)
   await page.keyboard.press('Escape')
   await clickUnit(page, 'galaxy-cargo')

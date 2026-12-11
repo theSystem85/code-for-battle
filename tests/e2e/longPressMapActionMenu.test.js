@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import { expect, test } from '@playwright/test'
 import { waitForLoadingScreenHidden } from './helpers/loadingScreen.js'
 import { prepareRegressionScenario } from './helpers/regressionScenario.js'
@@ -69,6 +70,7 @@ test('[E00060] desktop hold opens, release is consumed, short click and movement
   expect(await page.evaluate(() => ({ forced: window.__regression.tank.forcedAttack, ground: window.__regression.tank.target?.isGroundTarget }))).toEqual({ forced: true, ground: true })
 })
 
+// TEST-ba56932a8913441782819c884056a1b3
 test('[E00061] hold and automation orders move units and take effect when they arrive', async({ page }) => {
   const point = await prepare(page)
   await hold(page, point)
@@ -77,7 +79,12 @@ test('[E00061] hold and automation orders move units and take effect when they a
   await page.evaluate(() => { window.gameState.gamePaused = false })
   await expect.poll(() => page.evaluate(() => Boolean(window.__regression.tank.mapHoldPosition)), { timeout: 30000 }).toBe(true)
   await page.evaluate(() => { window.gameState.gamePaused = true })
-  await hold(page, { x: point.x + 64, y: point.y })
+  await page.mouse.move(point.x + 64, point.y)
+  await page.mouse.down()
+  // Keep the pointer held until the long-press timer actually opens the menu.
+  await expect(menu(page)).toBeVisible()
+  await page.mouse.up()
+  await expect(menu(page)).toBeVisible()
   await choose(page, 'applyAutomationOnArrival')
   await choose(page, 'map-arrival-test')
   expect(await page.evaluate(() => window.__regression.tank.policyBindings?.some(b => b.policyId === 'map-arrival-test') || false)).toBe(false)
@@ -85,6 +92,7 @@ test('[E00061] hold and automation orders move units and take effect when they a
   await expect.poll(() => page.evaluate(() => window.__regression.tank.policyBindings?.some(b => b.policyId === 'map-arrival-test') || false), { timeout: 30000 }).toBe(true)
 })
 
+// TEST-8d11994447bf41d4b8cc0faab78f1d42
 test('[E00062] settings change hold duration and browser agent API exposes every action', async({ page }) => {
   const point = await prepare(page)
   await page.evaluate(async() => {
@@ -98,7 +106,10 @@ test('[E00062] settings change hold duration and browser agent API exposes every
   await hold(page, point, 500)
   await expect(menu(page)).toBeHidden()
   await page.evaluate(() => { window.selectedUnitsRef.splice(0, window.selectedUnitsRef.length, window.__regression.tank) })
-  await hold(page, point, 1050)
+  await page.mouse.move(point.x, point.y)
+  await page.mouse.down()
+  await expect(menu(page)).toBeVisible()
+  await page.mouse.up()
   await expect(menu(page)).toBeVisible()
   await page.keyboard.press('Escape')
   const result = await page.evaluate(() => {
@@ -135,20 +146,35 @@ async function labelOverflow(page) {
   })
 }
 
+// TEST-c7980f7c6eff48889f3b94507364a07e
 test('[E00063] default hold is 250 ms and every label fits inside its round button', async({ page }) => {
   const point = await prepare(page)
   await page.evaluate(async() => {
     const { DEFAULT_MAP_ACTION_LONG_PRESS_MS } = await import('/src/config.js')
     window.remoteControlApi.setLongPressDuration(DEFAULT_MAP_ACTION_LONG_PRESS_MS)
-    const { savePolicy } = await import('/src/policies/policyStore.js')
-    const { POLICY_TEMPLATES } = await import('/src/policies/policyTemplates.js')
-    savePolicy(window.__regression.human, { ...POLICY_TEMPLATES[0].create('map-arrival-long'), name: 'Retreat to repair depot when damaged' })
   })
+  const policyName = 'Retreat to repair depot when damaged'
+  await page.locator('#importAutomationInput').setInputFiles({
+    name: 'radial-label.cfbl',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({
+      type: 'code-for-battle.automations',
+      version: 1,
+      automations: [{
+        name: policyName,
+        source: 'control unit { scope individual; run once; start 1; state 1 { do wait; } }'
+      }]
+    }))
+  })
+  await expect.poll(() => page.evaluate(() => window.remoteControlApi.listApplicableAutomations().map(policy => policy.name))).toContain(policyName)
   expect(await page.evaluate(async() => (await import('/src/config.js')).DEFAULT_MAP_ACTION_LONG_PRESS_MS)).toBe(250)
   await hold(page, point, 180)
   await expect(menu(page)).toBeHidden()
   await page.evaluate(() => { window.selectedUnitsRef.splice(0, window.selectedUnitsRef.length, window.__regression.tank) })
-  await hold(page, point, 400)
+  await page.mouse.move(point.x, point.y)
+  await page.mouse.down()
+  await expect(menu(page)).toBeVisible()
+  await page.mouse.up()
   await expect(menu(page)).toBeVisible()
   const main = await labelOverflow(page)
   expect(main.map(entry => entry.id)).toEqual(expect.arrayContaining(['forceAttackAt', 'defendHoldAt', 'applyAutomationOnArrival']))
@@ -158,7 +184,7 @@ test('[E00063] default hold is 250 ms and every label fits inside its round butt
   }
   await choose(page, 'applyAutomationOnArrival')
   const sub = await labelOverflow(page)
-  expect(sub.some(entry => entry.label === 'Retreat to repair depot when damaged')).toBe(true)
+  expect(sub.some(entry => entry.label === policyName)).toBe(true)
   for (const entry of sub) expect(entry.excess, entry.label).toBeLessThanOrEqual(0)
   if (process.env.MAP_ACTION_LABEL_SHOTS) {
     await page.screenshot({ path: `${process.env.MAP_ACTION_LABEL_SHOTS}/753-labels-submenu.png` })

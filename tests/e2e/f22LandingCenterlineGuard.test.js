@@ -8,6 +8,7 @@ test.describe('F22 landing centerline guard', () => {
     })
   })
 
+  // TEST-4955296921e742c0b3a4d1c5bf882b8a
   test('[E00037] landing roll softly recenters F22 away from non-passable airstrip edge tiles', { tag: ['@slow'] }, async({ page }) => {
     test.setTimeout(180000)
 
@@ -70,6 +71,7 @@ test.describe('F22 landing centerline guard', () => {
 
     const tracking = await page.evaluate(({ f22Id, runwayCenterY }) => new Promise(resolve => {
       const started = performance.now()
+      const simulationStarted = window.gameState.simulationTime
       const samples = []
 
       const interval = setInterval(() => {
@@ -86,20 +88,21 @@ test.describe('F22 landing centerline guard', () => {
         const tileY = Math.floor(centerY / 32)
         const tile = window.gameState?.mapGrid?.[tileY]?.[tileX] || null
         samples.push({
+          x: centerX,
           deltaY: Math.abs(centerY - runwayCenterY),
           onTaxiSurface: Boolean(tile && (tile.type === 'street' || tile.airstripStreet)),
           state: f22.f22State,
           flight: f22.flightState
         })
 
-        const done = performance.now() - started > 9000 || f22.f22State === 'taxi_to_parking' || f22.f22State === 'parked'
+        const done = window.gameState.simulationTime - simulationStarted > 9000 || performance.now() - started > 45000 || f22.f22State === 'taxi_to_parking' || f22.f22State === 'parked'
         if (done) {
           clearInterval(interval)
           const initialDelta = samples[0]?.deltaY ?? null
           const minDelta = samples.reduce((best, s) => Math.min(best, s.deltaY), Number.POSITIVE_INFINITY)
           const final = samples[samples.length - 1] || null
           const touchedTaxiSurface = samples.some(s => s.onTaxiSurface)
-          resolve({ initialDelta, minDelta, final, touchedTaxiSurface, sampleCount: samples.length })
+          resolve({ initialDelta, minDelta, initialX: samples[0]?.x, final, touchedTaxiSurface, sampleCount: samples.length })
         }
       }, 120)
     }), setup)
@@ -107,6 +110,7 @@ test.describe('F22 landing centerline guard', () => {
     expect(tracking.error || '').toBe('')
     expect(tracking.sampleCount).toBeGreaterThan(6)
     expect(tracking.minDelta).toBeLessThan(tracking.initialDelta - 10)
+    expect(tracking.final.x).toBeLessThan(tracking.initialX)
     expect(tracking.touchedTaxiSurface || ['taxi_to_parking', 'parked'].includes(tracking.final?.state)).toBeTruthy()
   })
 })

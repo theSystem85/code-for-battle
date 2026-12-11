@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 
+// TEST-0afae8f9180548f8b0284c0af74267c2
 test('[E00271] switches minimap terrain using the image prepared for each map', { tag: ['@slow'] }, async({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('cfb-story-intro-v1', 'seen')
@@ -14,7 +15,8 @@ test('[E00271] switches minimap terrain using the image prepared for each map', 
     observer.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-phase', 'aria-hidden'] })
   })
 
-  await page.goto('/?seed=41&size=64&players=2')
+  await page.goto('/?seed=41&size=64&players=2&tutorial=0')
+  await page.waitForFunction(() => window.gameInstance?.renderer?.minimapRenderer?.satelliteImage?.canvas)
   const loadingScreen = page.locator('#loadingScreen')
   await expect(loadingScreen).toHaveAttribute('aria-hidden', 'true', { timeout: 90000 })
   const toggle = page.locator('#minimapSatelliteToggle')
@@ -22,8 +24,8 @@ test('[E00271] switches minimap terrain using the image prepared for each map', 
   await expect(toggle).toHaveAccessibleName('Switch to satellite view')
   await expect(toggle.locator('.minimap-satellite-icon')).toBeVisible()
 
-  const terrainColors = await page.evaluate(async() => {
-    const { minimapRenderer } = (await import('/src/rendering.js')).getGameRenderer()
+  const terrainColors = await page.evaluate(() => {
+    const { minimapRenderer } = window.gameInstance.renderer
     const canvas = document.getElementById('minimap')
     window.initialSatelliteImage = minimapRenderer.satelliteImage.canvas
     const satellite = window.initialSatelliteImage
@@ -55,8 +57,8 @@ test('[E00271] switches minimap terrain using the image prepared for each map', 
   await expect.poll(() => page.evaluate(() => window.drawnMinimapTerrain)).toBe('satellite')
   await toggle.click()
   await expect.poll(() => page.evaluate(() => window.drawnMinimapTerrain)).toBe('normal')
-  expect(await page.evaluate(async() => {
-    const { minimapRenderer } = (await import('/src/rendering.js')).getGameRenderer()
+  expect(await page.evaluate(() => {
+    const { minimapRenderer } = window.gameInstance.renderer
     return minimapRenderer.satelliteImage.canvas === window.initialSatelliteImage
   })).toBe(true)
 
@@ -67,12 +69,13 @@ test('[E00271] switches minimap terrain using the image prepared for each map', 
 
   await page.locator('#mapSettingsToggle').click()
   await page.locator('#mapSeed').fill('42')
+  await page.evaluate(() => { window.satelliteLoadingSteps.length = 0 })
   await page.locator('#mapSettingsApplyBtn').click()
-  await expect(loadingScreen).toHaveAttribute('data-phase', 'satellite', { timeout: 90000 })
-  await expect(loadingScreen).toHaveAttribute('aria-hidden', 'true')
-  expect(await page.evaluate(async() => {
-    const { minimapRenderer } = (await import('/src/rendering.js')).getGameRenderer()
+  await expect.poll(() => page.evaluate(() => {
+    const { minimapRenderer } = window.gameInstance.renderer
     return window.gameState.mapSeed === '42' &&
-      minimapRenderer.satelliteImage.canvas !== window.initialSatelliteImage
-  })).toBe(true)
+      Boolean(minimapRenderer.satelliteImage?.canvas && minimapRenderer.satelliteImage.canvas !== window.initialSatelliteImage)
+  }), { timeout: 90000 }).toBe(true)
+  await expect(loadingScreen).toHaveAttribute('aria-hidden', 'true')
+  expect(await page.evaluate(() => window.satelliteLoadingSteps)).toContain('false')
 })

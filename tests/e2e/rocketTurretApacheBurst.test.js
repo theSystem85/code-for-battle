@@ -9,10 +9,11 @@ test.describe('Rocket turret anti-air Apache damage', () => {
 
   test.beforeEach(async({ page }) => {
     consoleErrors = []
+    await page.route('**/api/presence', route => route.fulfill({ json: { playing: 0, onlineMultiplayer: 0 } }))
 
     page.on('console', msg => {
       if (msg.type() === 'error') {
-        consoleErrors.push(msg.text())
+        consoleErrors.push(`${msg.text()} ${msg.location().url}`)
       }
     })
 
@@ -33,6 +34,8 @@ test.describe('Rocket turret anti-air Apache damage', () => {
       const buildings = gs.buildings || []
       const humanPlayer = gs.humanPlayer || 'player1'
       const enemyPlayer = humanPlayer === 'player1' ? 'player2' : 'player1'
+      const enemyParty = gs.partyStates?.find(party => party.partyId === enemyPlayer)
+      if (enemyParty) enemyParty.aiActive = false
       const knownUnitIds = new Set(units.map(unit => unit.id))
       const knownBuildingIds = new Set(buildings.map(building => building.id))
 
@@ -66,23 +69,36 @@ test.describe('Rocket turret anti-air Apache damage', () => {
       const turretCenterY = (rocketTurret.y + rocketTurret.height / 2) * 32
       apache.flightState = targetFlightState
       apache.altitude = targetFlightState === 'airborne'
-        ? Math.max(apache.maxAltitude || 90, 90)
+        ? apache.maxAltitude
         : 0
+      apache.autoHoldAltitude = targetFlightState === 'airborne'
+      apache.manualFlightState = 'auto'
       apache.x = turretCenterX + (6 * 32)
       apache.y = turretCenterY - 16
-      apache.tileX = Math.floor(apache.x / 32)
-      apache.tileY = Math.floor(apache.y / 32)
+      apache.tileX = Math.floor((apache.x + 16) / 32)
+      apache.tileY = Math.floor((apache.y + 16) / 32)
       apache.path = []
       apache.moveTarget = null
       apache.target = null
       apache.allowedToAttack = false
 
+      rocketTurret.forcedAttackTarget = apache
+
       window.__rocketTurretApacheE2E = {
         rocketTurretId: rocketTurret.id,
         apacheId: apache.id,
         initialAmmo: rocketTurret.ammo,
-        flightState: targetFlightState
+        flightState: targetFlightState,
+        initialHealth: apache.health,
+        healthSamples: [apache.health],
+        flightStates: [apache.flightState]
       }
+      const tracker = window.__rocketTurretApacheE2E
+      tracker.interval = setInterval(() => {
+        if (apache.health > 0 && !tracker.flightStates.includes(apache.flightState)) tracker.flightStates.push(apache.flightState)
+        const health = Math.max(0, apache.health)
+        if (tracker.healthSamples.at(-1) !== health) tracker.healthSamples.push(health)
+      }, 20)
 
       return { ok: true }
     }, flightState)
@@ -106,21 +122,25 @@ test.describe('Rocket turret anti-air Apache damage', () => {
       if (!apacheDestroyed) return false
       if (rocketsInFlight > 0) return false
 
+      clearInterval(tracker.interval)
+      const finalHealth = Math.max(0, apache?.health ?? 0)
+      if (tracker.healthSamples.at(-1) !== finalHealth) tracker.healthSamples.push(finalHealth)
       return {
+        healthSamples: tracker.healthSamples,
+        flightStates: tracker.flightStates,
         flightState: tracker.flightState,
         ammoRemaining: rocketTurret.ammo ?? null,
         ammoSpent,
         apacheDestroyed,
         apacheHealth: apache?.health ?? 0
       }
-    }, { timeout: 30000 })
+    }, null, { timeout: 30000 })
 
     return resultHandle.jsonValue()
   }
 
-  // Quarantine: three rocket-turret shots no longer destroy both a grounded and an airborne Apache within 120s.
-  // TODO: BUG-cba88805a0be49ee9192c9935215bac3
-  test('[E00099] grounded and airborne Apaches both die to three direct rocket turret rockets', { tag: ['@quarantine', '@slow'] }, async({ page }) => {
+  // TEST-6ae899e248a24b1faf9ae9654ed32132, BUG-cba88805a0be49ee9192c9935215bac3
+  test('[E00099] grounded and airborne Apaches both die to three direct rocket turret rockets', { tag: ['@slow'] }, async({ page }) => {
     test.setTimeout(120000)
 
     await mirrorLiveBullets(page)
@@ -135,11 +155,15 @@ test.describe('Rocket turret anti-air Apache damage', () => {
     const groundedResult = await verifyApacheDestroyedInThreeRockets(page, 'grounded')
     const airborneResult = await verifyApacheDestroyedInThreeRockets(page, 'airborne')
 
+    expect(groundedResult.flightStates).toEqual(['grounded'])
+    expect(groundedResult.healthSamples).toEqual([40, 26, 12, 0])
     expect(groundedResult.flightState).toBe('grounded')
     expect(groundedResult.apacheDestroyed).toBe(true)
     expect(groundedResult.ammoSpent).toBe(3)
     expect(groundedResult.ammoRemaining).toBe(0)
 
+    expect(airborneResult.flightStates).toEqual(['airborne'])
+    expect(airborneResult.healthSamples).toEqual([40, 26, 12, 0])
     expect(airborneResult.flightState).toBe('airborne')
     expect(airborneResult.apacheDestroyed).toBe(true)
     expect(airborneResult.ammoSpent).toBe(3)

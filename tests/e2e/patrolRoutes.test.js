@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { prepareRegressionScenario } from './helpers/regressionScenario.js'
+import { pollRegressionState, prepareRegressionScenario } from './helpers/regressionScenario.js'
 
 async function prepare(page) {
   await prepareRegressionScenario(page, 521, 64, 60000)
@@ -103,6 +103,7 @@ test('[E00287] desktop right-click starts staggered patrols while formation memb
   expect(routes[0].points).toEqual(routes[3].points)
 })
 
+// TEST-20f5f8dec0be4267a485967823832da8
 test('[E00288] CFBL patrol routes run through the unit command API after unlocking', { tag: ['@flaky'] }, async({ page }) => {
   await unlock(page)
   const result = await page.evaluate(async() => {
@@ -117,5 +118,25 @@ test('[E00288] CFBL patrol routes run through the unit command API after unlocki
   })
   expect(result.saved.ok).toBe(true)
   expect(result.applied.ok).toBe(true)
-  await expect.poll(() => page.evaluate(() => window.__patrol.cfbl.patrol?.points.length), { timeout: 15000 }).toBe(3)
+  const startTime = await page.evaluate(() => window.gameState.simulationTime)
+  await expect.poll(() => page.evaluate(() => window.gameState.simulationTime), {
+    timeout: 30000,
+    message: 'Simulation must advance to execute the two-state patrol automation'
+  }).toBeGreaterThanOrEqual(startTime + 450)
+  await pollRegressionState(page, 'CFBL patrol must create the requested route', () => {
+    const tank = window.__patrol.cfbl
+    return {
+      points: tank.patrol?.points,
+      simulationTime: window.gameState.simulationTime,
+      paused: window.gameState.gamePaused,
+      health: tank.health,
+      gas: tank.gas,
+      policyBindings: tank.policyBindings,
+      perks: window.gameState.perks
+    }
+  }, { points: [
+    { x: 24 * 32 + 16, y: 27 * 32 + 16 },
+    { x: 28 * 32 + 16, y: 27 * 32 + 16 },
+    { x: 28 * 32 + 16, y: 25 * 32 + 16 }
+  ] }, 15000)
 })

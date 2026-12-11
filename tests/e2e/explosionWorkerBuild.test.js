@@ -39,9 +39,16 @@ test('[E00032] bundled explosion worker completes before combat and death animat
   expect(errors).toEqual([])
 })
 
-test('[E00033] a missing required explosion sheet fails loading instead of starting incomplete gameplay', async({ page }) => {
-  await page.route('**/images/map/animations/explosion.webp', route => route.abort())
-  await page.goto('/?seed=11&size=100&players=4&heavyBattle=1&battleUnits=40&heavyBattleWarmupMs=0')
-  await expect(page.getByText('Startup failed. Reload the page to try again.', { exact: true })).toBeVisible()
-  expect(await page.evaluate(() => Boolean(window.gameInstance?.gameLoop?.running))).toBe(false)
+// TEST-0e5fafb5fb17410b986b25722a980482
+test('[E00033] a missing optional explosion sheet still allows a playable match', async({ page }) => {
+  let blockedRequests = 0
+  await page.route(url => url.pathname === '/images/map/animations/explosion.webp', async route => {
+    blockedRequests++
+    await route.abort()
+  })
+
+  await page.goto('/?seed=11&size=100&players=4&tutorial=0')
+  await page.waitForFunction(() => window.gameState?.gameStarted && window.gameInstance?.gameLoop?.running)
+  await expect(page.locator('#loadingScreen')).toBeHidden({ timeout: 30000 })
+  expect(blockedRequests).toBeGreaterThan(0)
 })

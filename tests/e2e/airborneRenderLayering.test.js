@@ -9,7 +9,7 @@ test.describe('Airborne render layering', () => {
 
     page.on('console', msg => {
       if (msg.type() === 'error') {
-        consoleErrors.push(msg.text())
+        consoleErrors.push(`${msg.text()} (${msg.location().url})`)
       }
     })
 
@@ -17,16 +17,14 @@ test.describe('Airborne render layering', () => {
       consoleErrors.push(`Page error: ${error.message}`)
     })
 
-    await page.addInitScript(() => {
-      localStorage.setItem('tutorial-settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
-      localStorage.setItem('tutorial-progress', JSON.stringify({ completed: true, stepIndex: 0 }))
-    })
+    await page.route('**/api/presence', route => route.fulfill({ json: { playing: 0, onlineMultiplayer: 0 } }))
   })
 
+  // TEST-2ed7bb60aaeb4f269118937ef7a463ae
   test('[E00001] renders airborne units after buildings and grounded units in the live frame pipeline', { tag: ['@slow'] }, async({ page }) => {
     test.setTimeout(120000)
 
-    await page.goto('/?seed=11')
+    await page.goto('/?seed=11&tutorial=0')
     await page.waitForSelector('#gameCanvas', { state: 'visible', timeout: 30000 })
 
     await page.waitForFunction(() => {

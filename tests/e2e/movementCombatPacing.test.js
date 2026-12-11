@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test'
 
 test.use({ deviceScaleFactor: 2 })
 
-test('[E00073] combat keeps moving and firing, and fractional scrolling aligns terrain with sprites', async({ page }) => {
+// TEST-cae5dc00ea0d4a6baf92988ccbd49c4c
+test('[E00073] combat stays active and camera movement follows each rendering layer’s pixel policy', async({ page }) => {
   const errors = []
   page.on('pageerror', error => {
     errors.push(error.message)
@@ -42,15 +43,15 @@ test('[E00073] combat keeps moving and firing, and fractional scrolling aligns t
   expect(activity).toEqual({ movement: true, firing: true, damage: true, explosion: true })
 
   const alignment = await page.evaluate(async() => {
-    const { getGameRenderer } = await import('/src/rendering.js')
     const { TILE_SIZE } = await import('/src/config.js')
     const game = window.gameInstance
     game.gameLoop.stop()
-    const renderer = getGameRenderer()
+    const renderer = game.renderer
     const ctx = game.gameLoop.canvasManager.gameCtx
     const mapGrid = game.gameLoop.mapGrid
     const factory = game.gameLoop.factories[0]
-    const unit = game.units.find(candidate => candidate.health > 0 && !candidate.isAirUnit)
+    const unit = game.units.find(candidate => candidate.health > 0 && ['tank_v1', 'tank-v2', 'tank-v3', 'lightTank'].includes(candidate.type))
+    if (!unit) throw new Error('Combat must provide a live tank to check device-pixel snapping')
     // A stable visible pose isolates camera alignment from simulation motion.
     unit.x = factory.x * TILE_SIZE + TILE_SIZE * 5
     unit.y = factory.y * TILE_SIZE + TILE_SIZE * 5
@@ -88,10 +89,15 @@ test('[E00073] combat keeps moving and firing, and fractional scrolling aligns t
     }
     return { layers: result, dpr: window.gameState.overlayCanvasPixelRatio || 1 }
   })
-  for (const layer of Object.values(alignment.layers)) {
+  for (const name of ['terrain', 'building']) {
+    const layer = alignment.layers[name]
     expect(layer).not.toBeNull()
-    expect(layer.dx).toBeCloseTo(-0.5 * alignment.dpr, 5)
-    expect(layer.dy).toBeCloseTo(-0.75 * alignment.dpr, 5)
+    expect(layer.dx, `${name} horizontal camera displacement`).toBeCloseTo(-0.5 * alignment.dpr, 5)
+    expect(layer.dy, `${name} vertical camera displacement`).toBeCloseTo(-0.75 * alignment.dpr, 5)
   }
+  // The chosen offsets move a tank one whole backing pixel horizontally and two vertically at DPR 2.
+  expect(alignment.dpr).toBe(2)
+  expect(alignment.layers.unit?.dx).toBeCloseTo(-1, 5)
+  expect(alignment.layers.unit?.dy).toBeCloseTo(-2, 5)
   expect(errors).toEqual([])
 })

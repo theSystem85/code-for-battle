@@ -45,6 +45,7 @@ test.describe('Basic Game Flow', () => {
     })
   })
 
+  // TEST-f75f41493e194073976483900f3c6d14
   test('[E00013] should build a base and produce units without errors', { tag: ['@slow'] }, async({ page }) => {
     test.setTimeout(600000)
     // =======================
@@ -161,110 +162,33 @@ test.describe('Basic Game Flow', () => {
       console.log(`${unitType} production complete`)
     }
 
-    // Helper to find placement position for nth building, incrementally offset to avoid collisions
-    async function findPlacementPositionForBuilding(buildingIndex) {
-      const canvas = page.locator('#gameCanvas')
-      const box = await canvas.boundingBox()
-      if (!box) throw new Error('Canvas not found')
-
-      const factoryInfo = await page.evaluate(() => {
-        const buildings = window.gameState?.buildings || []
-        const factory = buildings.find(b => b.type === 'factory' || b.type === 'constructionYard')
-        if (factory) {
-          return {
-            x: factory.x,
-            y: factory.y,
-            width: factory.width || 3,
-            height: factory.height || 3
+    // Find a genuinely valid tile for the current building and bring it into view.
+    async function findPlacementPositionForBuilding() {
+      const point = await page.evaluate(async() => {
+        const { canPlaceBuilding } = await import('/src/buildings.js')
+        const gs = window.gameState
+        for (let y = 1; y < gs.mapGrid.length - 4; y++) {
+          for (let x = 1; x < gs.mapGrid[y].length - 4; x++) {
+            if (!canPlaceBuilding(gs.currentBuildingType, x, y, gs.mapGrid, gs.units, gs.buildings, gs.factories, gs.humanPlayer)) continue
+            gs.scrollOffset.x = Math.max(0, x * 32 - 500)
+            gs.scrollOffset.y = Math.max(0, y * 32 - 300)
+            return { x: x * 32 + 16 - gs.scrollOffset.x, y: y * 32 + 16 - gs.scrollOffset.y, tileX: x, tileY: y, type: gs.currentBuildingType }
           }
         }
-        return null
+        throw new Error(`No valid placement tile for ${gs.currentBuildingType}`)
       })
-
-      const TILE_SIZE = 32
-      const MIN_DISTANCE_TILES = 2
-
-      if (factoryInfo) {
-        const factoryRightEdge = factoryInfo.x + factoryInfo.width
-
-        // Place buildings to the right of refinery: each building incrementally to the right
-        const buildingWidth = 3 // Standard building width
-        const buildingX = factoryRightEdge + MIN_DISTANCE_TILES + (buildingIndex * (buildingWidth + 1))
-        const buildingY = factoryInfo.y // Align with factory top
-
-        const scrollOffset = await page.evaluate(() => ({
-          x: window.gameState?.scrollOffset?.x || 0,
-          y: window.gameState?.scrollOffset?.y || 0
-        }))
-
-        const screenX = buildingX * TILE_SIZE - scrollOffset.x
-        const screenY = buildingY * TILE_SIZE - scrollOffset.y
-
-        const clampedX = Math.max(box.x, Math.min(box.x + box.width - 100, screenX + box.x))
-        const clampedY = Math.max(box.y, Math.min(box.y + box.height - 100, screenY + box.y))
-
-        return {
-          x: clampedX,
-          y: clampedY
-        }
-      }
-
-      return {
-        x: box.x + box.width * 0.7,
-        y: box.y + box.height * 0.7
-      }
+      const box = await page.locator('#gameCanvas').boundingBox()
+      return { ...point, x: box.x + point.x, y: box.y + point.y }
     }
 
-    // Helper to find placement position for refinery (top left of construction yard)
-    async function findRefinerPlacementPosition() {
-      const canvas = page.locator('#gameCanvas')
-      const box = await canvas.boundingBox()
-      if (!box) throw new Error('Canvas not found')
-
-      const factoryInfo = await page.evaluate(() => {
-        const buildings = window.gameState?.buildings || []
-        const factory = buildings.find(b => b.type === 'factory' || b.type === 'constructionYard')
-        if (factory) {
-          return {
-            x: factory.x,
-            y: factory.y,
-            width: factory.width || 3,
-            height: factory.height || 3
-          }
-        }
-        return null
-      })
-
-      const TILE_SIZE = 32
-      const MIN_DISTANCE_TILES = 2
-
-      if (factoryInfo) {
-        // Place refinery to the top left of factory
-        const buildingX = factoryInfo.x - (3 + MIN_DISTANCE_TILES) // 3 is refinery width, place to the left
-        const buildingY = factoryInfo.y // Align with factory top
-
-        const scrollOffset = await page.evaluate(() => ({
-          x: window.gameState?.scrollOffset?.x || 0,
-          y: window.gameState?.scrollOffset?.y || 0
-        }))
-
-        const screenX = buildingX * TILE_SIZE - scrollOffset.x
-        const screenY = buildingY * TILE_SIZE - scrollOffset.y
-
-        const clampedX = Math.max(box.x, Math.min(box.x + box.width - 100, screenX + box.x))
-        const clampedY = Math.max(box.y, Math.min(box.y + box.height - 100, screenY + box.y))
-
-        return {
-          x: clampedX,
-          y: clampedY
-        }
-      }
-
-      return {
-        x: box.x + box.width * 0.3,
-        y: box.y + box.height * 0.7
-      }
+    async function placeAt(point) {
+      await page.mouse.click(point.x, point.y)
+      await expect.poll(() => page.evaluate(({ tileX, tileY, type }) =>
+        window.gameState.buildings.some(building => building.type === type && building.x === tileX && building.y === tileY && building.owner === window.gameState.humanPlayer), point
+      )).toBe(true)
     }
+
+    const findRefinerPlacementPosition = findPlacementPositionForBuilding
 
     let currentMoney = await getMoney()
     console.log('Initial money:', currentMoney)
@@ -327,10 +251,10 @@ test.describe('Basic Game Flow', () => {
     })
     console.log('In placement mode:', isInPlacementMode)
 
-    // Find a valid position and place the building (power plant is first to the right)
-    const pos1 = await findPlacementPositionForBuilding(0)
+    // Find a valid position and place the power plant
+    const pos1 = await findPlacementPositionForBuilding()
     console.log(`Placing Power Plant at (${pos1.x}, ${pos1.y})`)
-    await page.mouse.click(pos1.x, pos1.y)
+    await placeAt(pos1)
 
     // Wait for placement to complete
     await page.waitForTimeout(1000)
@@ -365,10 +289,10 @@ test.describe('Basic Game Flow', () => {
     console.log('Clicked Refinery button (second time - enter placement mode)')
     await page.waitForTimeout(300)
 
-    // Place refinery to the top left of construction yard
+    // Place the refinery on a valid tile
     const pos2 = await findRefinerPlacementPosition()
     console.log(`Placing Refinery at (${pos2.x}, ${pos2.y})`)
-    await page.mouse.click(pos2.x, pos2.y)
+    await placeAt(pos2)
 
     await page.waitForTimeout(1000)
     await page.screenshot({ path: 'test-results/07-refinery-placed.png' })
@@ -398,10 +322,10 @@ test.describe('Basic Game Flow', () => {
     console.log('Clicked Vehicle Factory button (second time - enter placement mode)')
     await page.waitForTimeout(300)
 
-    // Place factory to the right of power plant
-    const pos3 = await findPlacementPositionForBuilding(1)
+    // Place the factory on a valid tile
+    const pos3 = await findPlacementPositionForBuilding()
     console.log(`Placing Vehicle Factory at (${pos3.x}, ${pos3.y})`)
-    await page.mouse.click(pos3.x, pos3.y)
+    await placeAt(pos3)
 
     await page.waitForTimeout(1000)
     await page.screenshot({ path: 'test-results/08-factory-placed.png' })
@@ -599,9 +523,9 @@ test.describe('Basic Game Flow', () => {
     await page.waitForTimeout(300)
 
     // Find placement position and place
-    const radarPos = await findPlacementPositionForBuilding(2)
+    const radarPos = await findPlacementPositionForBuilding()
     console.log(`Placing Radar Station at (${radarPos.x}, ${radarPos.y})`)
-    await page.mouse.click(radarPos.x, radarPos.y)
+    await placeAt(radarPos)
     await page.waitForTimeout(2000)
 
     await page.screenshot({ path: 'test-results/17-radar-placed.png' })
@@ -644,9 +568,9 @@ test.describe('Basic Game Flow', () => {
     await page.waitForTimeout(300)
 
     // Find placement position and place
-    const gasPos = await findPlacementPositionForBuilding(3)
+    const gasPos = await findPlacementPositionForBuilding()
     console.log(`Placing Gas Station at (${gasPos.x}, ${gasPos.y})`)
-    await page.mouse.click(gasPos.x, gasPos.y)
+    await placeAt(gasPos)
     await page.waitForTimeout(2000)
 
     await page.screenshot({ path: 'test-results/19-gasstation-placed.png' })

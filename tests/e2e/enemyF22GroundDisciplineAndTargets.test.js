@@ -6,6 +6,7 @@ test.describe('Enemy F22 runway discipline and targeting priorities', () => {
 
   test.beforeEach(async({ page }) => {
     consoleErrors = []
+    await page.route('**/api/presence', route => route.fulfill({ json: { playing: 0, onlineMultiplayer: 0 } }))
 
     page.on('console', msg => {
       if (msg.type() === 'error') {
@@ -23,9 +24,8 @@ test.describe('Enemy F22 runway discipline and targeting priorities', () => {
     })
   })
 
-  // Quarantine: a cheat-spawned enemy F22 never acquires the harvesting harvester within 120s after the airstrip rework.
-  // TODO: BUG-d612228732034bbc8f828eca7487a29f
-  test('[E00027] enemy F22 stays on airstrip while grounded, prioritizes ore-field harvesters, then unprotected defenses', { tag: ['@quarantine', '@slow'] }, async({ page }) => {
+  // TEST-274fcb2caabf4b518af0d37e024e936b, BUG-d612228732034bbc8f828eca7487a29f
+  test('[E00027] enemy F22 stays on airstrip while grounded, prioritizes ore-field harvesters, then unprotected defenses', { tag: ['@slow'] }, async({ page }) => {
     test.setTimeout(120000)
 
     await page.goto('/?seed=19')
@@ -34,7 +34,7 @@ test.describe('Enemy F22 runway discipline and targeting priorities', () => {
     await page.waitForFunction(() => {
       const gs = window.gameState
       return Boolean(gs?.gameStarted && !gs.gamePaused && window.cheatSystem && window.gameInstance?.units)
-    }, { timeout: 30000 })
+    }, null, { timeout: 30000 })
 
     const setup = await page.evaluate(() => {
       const gs = window.gameState
@@ -64,6 +64,17 @@ test.describe('Enemy F22 runway discipline and targeting priorities', () => {
         return { error: 'Failed to create enemy F22, human harvester, and defense building' }
       }
 
+      const airstrip = gs.buildings.find(b => b.type === 'airstrip' && b.owner === enemyPlayer)
+      const parking = airstrip?.f22ParkingSpots?.[0]
+      if (!parking) return { error: 'Enemy F22 has no assigned airstrip parking spot' }
+      enemyF22.airstripId = airstrip.id
+      enemyF22.airstripParkingSlotIndex = 0
+      airstrip.f22OccupiedSlotUnitIds[0] = enemyF22.id
+      enemyF22.x = parking.worldX - 16
+      enemyF22.y = parking.worldY - 16
+      enemyF22.tileX = Math.floor((enemyF22.x + 16) / 32)
+      enemyF22.tileY = Math.floor((enemyF22.y + 16) / 32)
+
       const oreTile = (() => {
         for (let y = 0; y < gs.mapGrid.length; y++) {
           for (let x = 0; x < gs.mapGrid[0].length; x++) {
@@ -88,7 +99,15 @@ test.describe('Enemy F22 runway discipline and targeting priorities', () => {
       humanHarvester.moveTarget = null
       humanHarvester.harvesting = true
       humanHarvester.oreCarried = 0
+      humanHarvester.health = 10000
+      humanHarvester.maxHealth = 10000
 
+      // Isolate this harvester as the only competing economy target.
+      units.filter(u => u !== humanHarvester && u.type === 'harvester' && u.owner === humanPlayer)
+        .forEach(u => { u.health = 0 })
+
+      enemyF22.rocketAmmo = 100
+      enemyF22.maxRocketAmmo = 100
       enemyF22.lastDecisionTime = 0
       enemyF22.lastTargetChangeTime = 0
       enemyF22.target = null
@@ -140,7 +159,7 @@ test.describe('Enemy F22 runway discipline and targeting priorities', () => {
         f22State: f22.f22State || null,
         flightState: f22.flightState || null
       }
-    }, { timeout: 30000 })
+    }, null, { timeout: 30000 })
 
     const harvesterTargetResult = await harvesterTargetHandle.jsonValue()
     expect(harvesterTargetResult.targetingHarvester).toBe(true)
@@ -155,10 +174,12 @@ test.describe('Enemy F22 runway discipline and targeting priorities', () => {
       const f22 = units.find(u => u.id === tracker.enemyF22Id)
       const harvester = units.find(u => u.id === tracker.humanHarvesterId)
       const defense = (gs.buildings || []).find(b => b.id === tracker.defenseBuildingId)
-      if (!f22 || !harvester || !defense || defense.health <= 0) return false
+      if (!f22 || !defense || defense.health <= 0) return false
 
-      harvester.health = 0
-      harvester.targetable = false
+      if (harvester) {
+        harvester.health = 0
+        harvester.targetable = false
+      }
       f22.lastDecisionTime = 0
       f22.lastTargetChangeTime = 0
 
@@ -173,7 +194,7 @@ test.describe('Enemy F22 runway discipline and targeting priorities', () => {
         defenseOwner: defense.owner,
         targetType: f22.target?.type || null
       }
-    }, { timeout: 30000 })
+    }, null, { timeout: 30000 })
 
     const defenseTargetResult = await defenseTargetHandle.jsonValue()
     expect(defenseTargetResult.targetingDefense).toBe(true)

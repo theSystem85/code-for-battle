@@ -1,11 +1,8 @@
 import { expect, test } from '@playwright/test'
 
+// TEST-a5857ee14c63404984b569eccf2f81cb
 test('[E00276] restarting clears production progress and earned perks', async({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('tutorial-settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
-    localStorage.setItem('tutorial-progress', JSON.stringify({ completed: true, stepIndex: 0 }))
-  })
-  await page.goto('/?seed=41&size=64&players=2&oreFields=8')
+  await page.goto('/?seed=41&size=64&players=2&oreFields=8&tutorial=0')
   await page.waitForFunction(() => window.gameState?.gameStarted && window.gameInstance?.gameLoop)
   await expect(page.locator('#loadingScreen')).toBeHidden()
 
@@ -18,10 +15,11 @@ test('[E00276] restarting clears production progress and earned perks', async({ 
     for (const type of ['commandCenter', 'technologyResearchCenter', 'radarStation', 'vehicleFactory', 'shipyard', 'helipad']) {
       gameState.buildings.push({ type, owner, health: 100 })
     }
-    gameInstance.productionController.syncTechTreeWithBuildings()
-    gameInstance.productionController.unlockUnitType('tank-v3', true)
     adjustPerkStars(owner, 100)
     const purchases = ['cc.unit.start', 'tc.foundation', 'tc.autonomy'].map(id => applyPerkPurchase(owner, id).ok)
+    // Refresh the running controller after all fixture buildings and perks are in place.
+    gameInstance.productionController.syncTechTreeWithBuildings()
+    gameInstance.productionController.unlockUnitType('tank-v3', true)
     productionQueue.restoreFromSerializableState({
       pausedUnit: true,
       unitItems: [{ type: 'tank' }],

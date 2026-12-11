@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test'
 import { prepareRegressionScenario } from './helpers/regressionScenario.js'
 
+// TEST-11ded1fd08de4533a69dcbae66470688
 test('[E00308] can unite from a rival base and resumes hostility after diplomacy falls', async({ page }) => {
   await prepareRegressionScenario(page, 291, 50)
   await page.evaluate(async() => {
     const { recordDamageValue } = await import('/src/utils/combatStats.js')
-    const { selectedUnits } = await import('/src/inputHandler.js')
     const state = window.gameState
     const { building } = window.__regression
     const blue = building('constructionYard', 'player1', 18, 18)
@@ -20,7 +20,7 @@ test('[E00308] can unite from a rival base and resumes hostility after diplomacy
     recordDamageValue(blue, green, 500)
     recordDamageValue(red, green, 500)
     red.selected = true
-    selectedUnits.splice(0, selectedUnits.length, red)
+    window.selectedUnitsRef.splice(0, window.selectedUnitsRef.length, red)
     window.__regression.diplomacyBases = { blue, red }
     window.gameInstance.gameLoop.requestRender()
   })

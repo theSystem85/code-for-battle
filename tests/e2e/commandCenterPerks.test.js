@@ -1,6 +1,24 @@
+import { Buffer } from 'node:buffer'
 import { expect, test } from '@playwright/test'
 import { observeSimulation, prepareRegressionScenario } from './helpers/regressionScenario.js'
 
+async function importMaintenancePolicy(page, name, action) {
+  await page.locator('#importAutomationInput').setInputFiles({
+    name: `${name}.cfbl`,
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({
+      type: 'code-for-battle.automations',
+      version: 1,
+      automations: [{
+        name,
+        enabled: true,
+        source: `build building { scope global; run once; start 1; state 1 { do wait; if (always) goto 2; } state 2 { do ${action}; } }`
+      }]
+    }))
+  })
+}
+
+// TEST-2189efc6ed584fa59fb42a8149ef6d97
 test('[E00299] default repair and CFBL maintenance suspend when the Command Center is sold and resume after rebuilding', async({ page }) => {
   await prepareRegressionScenario(page, 521, 64, 60000)
   await page.evaluate(async() => {
@@ -24,19 +42,14 @@ test('[E00299] default repair and CFBL maintenance suspend when the Command Cent
   await page.evaluate(() => { window.gameState.gamePaused = false })
   await expect.poll(() => page.evaluate(() => window.__maintenance.plant.health > window.__maintenance.initialHealth)).toBe(true)
 
-  await page.evaluate(async() => {
-    const { saveAutomationSource, setBuildAutomationOptIn, setPolicyEnabled } = await import('/src/policies/policyStore.js')
-    const { human } = window.__regression
-    function enable(id, action) {
-      const result = saveAutomationSource(human, { id, name: id, source: `build building { scope global; run once; start 1; state 1 { do wait; if (always) goto 2; } state 2 { do ${action}; } }` })
-      if (!result.ok || !setPolicyEnabled(human, id, true).ok) throw new Error(`Could not enable ${id}`)
-    }
-    if (!setBuildAutomationOptIn(human, true).ok) throw new Error('Could not turn on base automation')
-    enable('sell-center', 'sellBuilding(buildingType=commandCenter)')
-  })
+  await page.getByRole('switch', { name: 'Run build automations on my base' }).click()
+  await importMaintenancePolicy(page, 'sell-center', 'sellBuilding(buildingType=commandCenter)')
+  await expect.poll(() => page.evaluate(() => window.__maintenance.center.isBeingSold), {
+    timeout: 20000,
+    message: 'The imported CFBL sale should start before the repair switch is checked'
+  }).toBe(true)
   await expect(toggle).toBeDisabled()
   await expect(toggle).toHaveAttribute('aria-checked', 'true')
-  expect(await page.evaluate(() => window.__maintenance.center.isBeingSold)).toBe(true)
   await page.evaluate(() => {
     const { human, building } = window.__regression
     const refinery = building('oreRefinery', human, 19, 28)
@@ -50,16 +63,13 @@ test('[E00299] default repair and CFBL maintenance suspend when the Command Cent
   await expect(toggle).toBeEnabled()
   await expect.poll(() => page.evaluate(() => window.__maintenance.refinery.health > window.__maintenance.refineryHealth)).toBe(true)
   await toggle.click()
-  await page.evaluate(async() => {
-    const { saveAutomationSource, setPolicyEnabled } = await import('/src/policies/policyStore.js')
+  await page.evaluate(() => {
     const { human, building } = window.__regression
     const wall = building('concreteWall', human, 24, 34)
     wall.health = wall.maxHealth * 0.8
     window.__maintenance.wall = wall
-    const source = 'build building { scope global; run once; start 1; state 1 { do wait; if (always) goto 2; } state 2 { do repairBuilding(buildingType=concreteWall); } }'
-    const id = 'repair-wall'
-    if (!saveAutomationSource(human, { id, name: id, source }).ok || !setPolicyEnabled(human, id, true).ok) throw new Error('Could not enable repair policy')
   })
+  await importMaintenancePolicy(page, 'repair-wall', 'repairBuilding(buildingType=concreteWall)')
   await expect.poll(() => page.evaluate(() => window.__maintenance.wall.health > window.__maintenance.wall.maxHealth * 0.8)).toBe(true)
 })
 

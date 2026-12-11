@@ -1,13 +1,13 @@
 import { test, expect } from '@playwright/test'
 
 test.describe('Workshop wreck rendering', () => {
+  // TEST-8098c1e36aba4f728ab5e99844b78746
   test('[E00128] renders F22 wreck sprite in workshop and rotates restored wrecks by 45 degrees', async({ page }) => {
-    await page.goto('/?seed=11')
-    await page.waitForSelector('#gameCanvas', { state: 'visible', timeout: 30000 })
+    await page.goto('/?seed=11&tutorial=0')
+    await page.waitForFunction(() => window.gameInstance?.gameLoop?.running)
+    await expect(page.locator('#loadingScreen')).toBeHidden({ timeout: 30000 })
 
     const result = await page.evaluate(async() => {
-      const { WreckRenderer } = await import('/src/rendering/wreckRenderer.js')
-
       function createMockContext() {
         return {
           rotateCalls: [],
@@ -44,7 +44,7 @@ test.describe('Workshop wreck rendering', () => {
         }
       }
 
-      const renderer = new WreckRenderer()
+      const renderer = window.gameInstance.renderer.wreckRenderer
       const scrollOffset = { x: 0, y: 0 }
 
       const f22Ctx = createMockContext()

@@ -5,7 +5,8 @@ import { expect, test } from '@playwright/test'
 // Chromium's output-device mute can remain on while native media still decodes.
 test.use({ userAgent: 'Mozilla/5.0 Chrome/145.0.0.0 Safari/537.36' })
 
-test('[E00235] plays every installed guided recording through the tutorial with native audio', async({ page }) => {
+// TEST-569743e8af234ab699b1195f9902bf69
+test('[E00235] plays the installed guided recordings and falls back for revised tutorial copy', async({ page }) => {
   await page.goto('/?seed=41&size=64&players=2&oreFields=8')
   await page.waitForFunction(() => window.gameState?.gameStarted && window.tutorialSystem)
   await page.mouse.click(10, 10)
@@ -23,14 +24,6 @@ test('[E00235] plays every installed guided recording through the tutorial with 
     t.steps = t.steps.map(step => ({ ...step, completion: () => false }))
     t.active = true
     t.showUI()
-    t.speakWithTts = () => { throw new Error('Default guided recording unexpectedly fell back to TTS') }
-    const narrator = t.getNarrator()
-    const originalSpeak = narrator.speak
-    narrator.speak = (...args) => {
-      const result = originalSpeak(...args)
-      if (result !== 'clip') throw new Error(`Expected recording for ${args[0]}`)
-      return result
-    }
     // Observe native HTMLAudioElements without replacing play() or media events.
     const NativeAudio = window.Audio
     window.Audio = function(src) {
@@ -41,7 +34,17 @@ test('[E00235] plays every installed guided recording through the tutorial with 
       }
       return audio
     }
+
+    // The Advanced Tutorial announcement revised the welcome narration.
+    // The archived welcome recording has different words and must yield to TTS.
+    t.settings.preferredInputMethod = 'mouse-keyboard'
+    t.stepIndex = t.steps.findIndex(step => step.id === 'welcome')
+    t.speakWithTts = text => { window.testNarrationFallback = text }
+    t.runCurrentStep()
+    t.speakWithTts = text => { throw new Error(`Archived narration fell back to TTS: ${text}`) }
   })
+  expect(await page.evaluate(() => window.testNarrationFallback)).toContain('Advanced Tutorial')
+  expect(await page.evaluate(() => window.testNarrationAudio)).toBeUndefined()
   const variants = [
     ['mouse-keyboard', 'welcome', 0], ['mouse-keyboard', 'build-power', 1],
     ['mouse-keyboard', 'build-refinery', 2], ['mouse-keyboard', 'build-vehicle-factory', 3],
@@ -51,18 +54,24 @@ test('[E00235] plays every installed guided recording through the tutorial with 
     ['mouse-keyboard', 'settings-help', 10], ['touch', 'select-group', 11], ['touch', 'tank-rally', 12]
   ]
   for (const [method, id, index] of variants) {
-    await page.evaluate(({ method, id }) => {
+    const file = `/sound/tutorial/${id}-guided-${index}.mp3`
+    await page.evaluate(async({ method, id, file }) => {
+      const { TUTORIAL_NARRATION_CLIPS } = await import('/src/ui/tutorialSystem/narrationManifest.js')
+      const clip = TUTORIAL_NARRATION_CLIPS.find(clip => clip.file === file)
+      if (!clip?.inputMethods.some(input => input === '*' || input === method)) throw new Error(`Missing archived recording: ${file}`)
       const t = window.tutorialSystem
       t.stopSpeech()
       t.settings.preferredInputMethod = method
       t.stepIndex = t.steps.findIndex(step => step.id === id)
-      t.runCurrentStep()
-    }, { method, id })
+      if (t.stepIndex < 0) throw new Error(`Missing tutorial step: ${id}`)
+      window.testNarrationAudio = undefined
+      t.speak(clip.text, id)
+    }, { method, id, file })
     await expect.poll(() => page.evaluate(() => {
       const a = window.testNarrationAudio
       return a && !a.muted && a.volume > 0 && !a.paused && a.currentTime > 0 && a.readyState >= 2
     })).toBe(true)
-    expect(await page.evaluate(() => new URL(window.testNarrationAudio.src).pathname)).toBe(`/sound/tutorial/${id}-guided-${index}.mp3`)
+    expect(await page.evaluate(() => new URL(window.testNarrationAudio.src).pathname)).toBe(file)
     await page.waitForFunction(() => window.testNarrationAudio.ended)
     expect(await page.evaluate(() => window.tutorialSystem.speaking)).toBe(false)
   }

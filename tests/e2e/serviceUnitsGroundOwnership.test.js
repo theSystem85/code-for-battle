@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { observeSimulation, prepareRegressionScenario } from './helpers/regressionScenario.js'
 
 test.describe('Service units only affect friendly grounded units', () => {
   /** @type {string[]} */
@@ -9,159 +10,89 @@ test.describe('Service units only affect friendly grounded units', () => {
 
     page.on('console', msg => {
       if (msg.type() === 'error') {
-        consoleErrors.push(msg.text())
+        consoleErrors.push(`${msg.text()} (${msg.location().url})`)
       }
     })
 
     page.on('pageerror', error => {
       consoleErrors.push(`Page error: ${error.message}`)
     })
-
-    await page.addInitScript(() => {
-      localStorage.setItem('tutorial-settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
-      localStorage.setItem('tutorial-progress', JSON.stringify({ completed: true, stepIndex: 0 }))
-    })
   })
 
-  test('[E00106] enemy support vehicles do not service airborne aircraft while friendly ground units still can be serviced', { tag: ['@slow'] }, async({ page }) => {
+  // TEST-d86f5c5432c84941ad2206b906667078
+  test('[E00106] support vehicles service friendly grounded units and exclude airborne aircraft and enemy units', { tag: ['@slow'] }, async({ page }) => {
     test.setTimeout(120000)
 
-    await page.goto('/?seed=17')
-    await page.waitForSelector('#gameCanvas', { state: 'visible', timeout: 30000 })
+    await page.route('**/api/presence', route => route.fulfill({ json: { playing: 0, onlineMultiplayer: 0 } }))
+    await prepareRegressionScenario(page, 17, 64)
 
-    await page.waitForFunction(() => {
-      const gs = window.gameState
-      return Boolean(gs && gs.gameStarted && !gs.gamePaused && window.cheatSystem && window.gameInstance?.units)
-    }, { timeout: 30000 })
-
-    const scenario = await page.evaluate(() => {
-      const gs = window.gameState
-      const units = window.gameInstance.units
-      const humanPlayer = gs.humanPlayer || 'player1'
-      const normalizeOwner = owner => owner === 'player' ? 'player1' : owner
-      const enemyPlayer = (gs.factories || []).map(factory => normalizeOwner(factory.id)).find(owner => owner !== normalizeOwner(humanPlayer)) || 'player2'
-      const knownIds = new Set(units.map(unit => unit.id))
-
-      const spawnAt = (tileX, tileY, cheat) => {
-        gs.cursorX = tileX * 32
-        gs.cursorY = tileY * 32
-        window.cheatSystem.processCheatCode(cheat)
+    const scenario = await page.evaluate(async() => {
+      const { human, enemy } = window.__regression
+      const { createUnit, updateUnitOccupancy, removeUnitOccupancy } = await import('/src/units.js')
+      const { units } = window.gameInstance
+      const { occupancyMap } = window.gameState
+      const unit = (type, owner, x, y) => {
+        const created = createUnit({ id: owner }, type, x, y)
+        created.alertMode = false
+        units.push(created)
+        updateUnitOccupancy(created, -1, -1, occupancyMap)
+        return created
       }
+      const enemyAmmoTruck = unit('ammunitionTruck', enemy, 23, 24)
+      const apache = unit('apache', enemy, 24, 24)
+      const enemyAmmoTarget = unit('tank_v1', human, 23, 25)
+      unit('ammunitionTruck', human, 27, 24)
+      const friendlyAmmoTarget = unit('tank_v1', human, 28, 24)
+      const enemyTanker = unit('tankerTruck', enemy, 31, 24)
+      const enemyAmbulance = unit('ambulance', enemy, 32, 23)
+      unit('recoveryTank', enemy, 32, 25)
+      const serviceEnemyTarget = unit('tank_v1', human, 32, 24)
+      const friendlyTanker = unit('tankerTruck', human, 35, 24)
+      const friendlyAmbulance = unit('ambulance', human, 36, 23)
+      unit('recoveryTank', human, 36, 25)
+      const serviceFriendlyTarget = unit('tank_v1', human, 36, 24)
 
-      spawnAt(24, 24, `ammunitionTruck 1 ${enemyPlayer}`)
-      spawnAt(24, 24, `apache 1 ${humanPlayer}`)
-      spawnAt(24, 24, `tank_v1 1 ${enemyPlayer}`)
-      spawnAt(28, 24, `ammunitionTruck 1 ${humanPlayer}`)
-      spawnAt(28, 24, `tank_v1 1 ${humanPlayer}`)
-      spawnAt(32, 24, `tankerTruck 1 ${enemyPlayer}`)
-      spawnAt(32, 24, `ambulance 1 ${enemyPlayer}`)
-      spawnAt(32, 24, `recoveryTank 1 ${enemyPlayer}`)
-      spawnAt(32, 24, `tank_v1 1 ${humanPlayer}`)
-      spawnAt(36, 24, `tankerTruck 1 ${humanPlayer}`)
-      spawnAt(36, 24, `ambulance 1 ${humanPlayer}`)
-      spawnAt(36, 24, `recoveryTank 1 ${humanPlayer}`)
-      spawnAt(36, 24, `tank_v1 1 ${humanPlayer}`)
-
-      const spawned = units.filter(unit => !knownIds.has(unit.id))
-      const enemyAmmoTruck = spawned.find(unit => unit.type === 'ammunitionTruck' && normalizeOwner(unit.owner) === enemyPlayer)
-      const apache = spawned.find(unit => unit.type === 'apache' && normalizeOwner(unit.owner) === humanPlayer)
-      const enemyAmmoTarget = spawned.find(unit => unit.type === 'tank_v1' && normalizeOwner(unit.owner) === enemyPlayer)
-      const friendlyAmmoTruck = spawned.find(unit => unit.type === 'ammunitionTruck' && normalizeOwner(unit.owner) === humanPlayer)
-      const friendlyAmmoTarget = spawned.filter(unit => unit.type === 'tank_v1' && normalizeOwner(unit.owner) === humanPlayer)[0]
-      const enemyTanker = spawned.find(unit => unit.type === 'tankerTruck' && normalizeOwner(unit.owner) === enemyPlayer)
-      const enemyAmbulance = spawned.find(unit => unit.type === 'ambulance' && normalizeOwner(unit.owner) === enemyPlayer)
-      const enemyRecovery = spawned.find(unit => unit.type === 'recoveryTank' && normalizeOwner(unit.owner) === enemyPlayer)
-      const serviceEnemyTarget = spawned.filter(unit => unit.type === 'tank_v1' && normalizeOwner(unit.owner) === humanPlayer)[1]
-      const friendlyTanker = spawned.find(unit => unit.type === 'tankerTruck' && normalizeOwner(unit.owner) === humanPlayer)
-      const friendlyAmbulance = spawned.find(unit => unit.type === 'ambulance' && normalizeOwner(unit.owner) === humanPlayer)
-      const friendlyRecovery = spawned.find(unit => unit.type === 'recoveryTank' && normalizeOwner(unit.owner) === humanPlayer)
-      const serviceFriendlyTarget = spawned.filter(unit => unit.type === 'tank_v1' && normalizeOwner(unit.owner) === humanPlayer)[2]
-
-      if (!enemyAmmoTruck || !apache || !enemyAmmoTarget || !friendlyAmmoTruck || !friendlyAmmoTarget || !enemyTanker || !enemyAmbulance || !enemyRecovery || !serviceEnemyTarget || !friendlyTanker || !friendlyAmbulance || !friendlyRecovery || !serviceFriendlyTarget) {
-        return { error: 'Failed to spawn all required units' }
-      }
-
-      apache.x = 24 * 32
-      apache.y = 24 * 32
-      apache.tileX = 24
-      apache.tileY = 24
+      removeUnitOccupancy(apache, occupancyMap, { ignoreFlightState: true })
       apache.isAirUnit = true
       apache.flightState = 'airborne'
-      apache.altitude = Math.max(apache.maxAltitude || 90, 90)
-      apache.rocketAmmo = 1
+      apache.altitude = apache.maxAltitude
+      apache.manualFlightState = 'hover'
+      apache.autoHoldAltitude = true
+      apache.occupancyRemoved = true
+      apache.groundedOccupancyApplied = false
+      apache.rocketAmmo = 0
       apache.maxRocketAmmo = Math.max(apache.maxRocketAmmo || 12, 12)
-      apache.movement = { isMoving: false }
       apache.path = []
       apache.moveTarget = null
 
       enemyAmmoTarget.ammunition = 10
       enemyAmmoTarget.maxAmmunition = enemyAmmoTarget.maxAmmunition || 40
-      enemyAmmoTarget.movement = { isMoving: false }
       friendlyAmmoTarget.ammunition = 10
       friendlyAmmoTarget.maxAmmunition = friendlyAmmoTarget.maxAmmunition || 40
-      friendlyAmmoTarget.movement = { isMoving: false }
 
       serviceEnemyTarget.gas = 100
       serviceEnemyTarget.maxGas = serviceEnemyTarget.maxGas || 1000
       serviceEnemyTarget.crew = { driver: false, commander: true, gunner: true, loader: true }
       serviceEnemyTarget.health = 40
       serviceEnemyTarget.maxHealth = 100
-      serviceEnemyTarget.movement = { isMoving: false }
 
       serviceFriendlyTarget.gas = 100
       serviceFriendlyTarget.maxGas = serviceFriendlyTarget.maxGas || 1000
       serviceFriendlyTarget.crew = { driver: false, commander: true, gunner: true, loader: true }
       serviceFriendlyTarget.health = 40
       serviceFriendlyTarget.maxHealth = 100
-      serviceFriendlyTarget.movement = { isMoving: false }
 
-      enemyTanker.tileX = 32
-      enemyTanker.tileY = 24
-      enemyTanker.x = 32 * 32
-      enemyTanker.y = 24 * 32
       enemyTanker.supplyGas = enemyTanker.maxSupplyGas || 10000
-      enemyTanker.movement = { isMoving: false }
-      enemyAmbulance.tileX = 32
-      enemyAmbulance.tileY = 24
-      enemyAmbulance.x = 32 * 32
-      enemyAmbulance.y = 24 * 32
       enemyAmbulance.medics = 5
-      enemyAmbulance.movement = { isMoving: false }
-      enemyRecovery.tileX = 32
-      enemyRecovery.tileY = 24
-      enemyRecovery.x = 32 * 32
-      enemyRecovery.y = 24 * 32
-      enemyRecovery.movement = { isMoving: false }
 
-      friendlyTanker.tileX = 36
-      friendlyTanker.tileY = 24
-      friendlyTanker.x = 36 * 32
-      friendlyTanker.y = 24 * 32
       friendlyTanker.supplyGas = friendlyTanker.maxSupplyGas || 10000
-      friendlyTanker.movement = { isMoving: false }
-      friendlyAmbulance.tileX = 36
-      friendlyAmbulance.tileY = 24
-      friendlyAmbulance.x = 36 * 32
-      friendlyAmbulance.y = 24 * 32
       friendlyAmbulance.medics = 5
-      friendlyAmbulance.movement = { isMoving: false }
-      friendlyRecovery.tileX = 36
-      friendlyRecovery.tileY = 24
-      friendlyRecovery.x = 36 * 32
-      friendlyRecovery.y = 24 * 32
-      friendlyRecovery.movement = { isMoving: false }
 
-      serviceEnemyTarget.tileX = 32
-      serviceEnemyTarget.tileY = 24
-      serviceEnemyTarget.x = 32 * 32
-      serviceEnemyTarget.y = 24 * 32
-      serviceFriendlyTarget.tileX = 36
-      serviceFriendlyTarget.tileY = 24
-      serviceFriendlyTarget.x = 36 * 32
-      serviceFriendlyTarget.y = 24 * 32
-
+      window.gameState.gamePaused = false
       return {
         apacheId: apache.id,
+        enemyAmmoTruckId: enemyAmmoTruck.id,
+        enemyAmmoCargo: enemyAmmoTruck.ammoCargo,
         enemyAmmoTargetId: enemyAmmoTarget.id,
         friendlyAmmoTargetId: friendlyAmmoTarget.id,
         serviceEnemyTargetId: serviceEnemyTarget.id,
@@ -169,9 +100,7 @@ test.describe('Service units only affect friendly grounded units', () => {
       }
     })
 
-    expect(scenario.error || '').toBe('')
-
-    await page.waitForTimeout(4000)
+    await observeSimulation(page, 4000)
 
     const result = await page.evaluate(ids => {
       const units = window.gameInstance?.units || []
@@ -185,6 +114,7 @@ test.describe('Service units only affect friendly grounded units', () => {
       return {
         apacheRocketAmmo: apache?.rocketAmmo,
         apacheFlightState: apache?.flightState,
+        enemyAmmoCargo: getUnit(ids.enemyAmmoTruckId)?.ammoCargo,
         enemyAmmo: enemyAmmoTarget?.ammunition,
         friendlyAmmo: friendlyAmmoTarget?.ammunition,
         enemyGas: serviceEnemyTarget?.gas,
@@ -197,7 +127,8 @@ test.describe('Service units only affect friendly grounded units', () => {
     }, scenario)
 
     expect(result.apacheFlightState).toBe('airborne')
-    expect(result.apacheRocketAmmo).toBe(1)
+    expect(result.apacheRocketAmmo).toBe(0)
+    expect(result.enemyAmmoCargo).toBe(scenario.enemyAmmoCargo)
     expect(result.enemyAmmo).toBe(10)
     expect(result.friendlyAmmo).toBeGreaterThan(10)
     expect(result.enemyGas).toBe(100)

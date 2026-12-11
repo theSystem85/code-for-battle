@@ -60,6 +60,7 @@ for (const [biome, sheet, source] of [
       const { renderCityOverhangs } = await import('/src/rendering/cityOverhangs.js')
       const { prepareCityBuildings, getCityBuildings, getAttackableCityAtWorld, applyCityDamage, isUnitUnderCityOverhang } = await import('/src/game/cityBuildings.js')
       const { buildOccupancyMap, findPath, updateUnitOccupancy } = await import('/src/units.js')
+      const { addMovableOccupancy, hasFixedOccupancy, movableOccupancyCount } = await import('/src/game/occupancyTags.js')
       const { gameState } = await import('/src/gameState.js')
       const { MouseHandler } = await import('/src/input/mouseHandler.js')
       const { SelectionManager } = await import('/src/input/selectionManager.js')
@@ -109,7 +110,8 @@ for (const [biome, sheet, source] of [
       })
       if (!hiddenPoint) throw new Error('The route must cross opaque upper-floor pixels')
       const unit = { id: 'behind-tower', owner: 'player1', type: 'tank_v1', health: 100, maxHealth: 100, x: path[0].x * 32, y: path[0].y * 32, tileX: path[0].x, tileY: path[0].y, selected: false, level: 0, crew: {} }
-      occupancy[unit.tileY][unit.tileX]++
+      // TEST-83cb689fc2884215af007c9f838a5816: moving units and fixed blockers use separate counts.
+      occupancy[unit.tileY][unit.tileX] = addMovableOccupancy(occupancy[unit.tileY][unit.tileX])
       let traversed = 0
       for (const point of path) {
         const oldX = unit.tileX, oldY = unit.tileY
@@ -162,14 +164,16 @@ for (const [biome, sheet, source] of [
       canvas.addEventListener('mouseup', event => { handleLeftMouseUp(handler, event, [unit], [], map, selected, selection, {}, cursor); redraw() })
       window.tallCityFixture = { unit, selected, redraw, clearSelection() { unit.selected = false; selected.length = 0; selection.lastClickedUnit = null; redraw() }, destroy() { const building = getCityBuildings(map)[0]; applyCityDamage(building, building.maxHealth, map, gameState); redraw(); return { pixel: pixel(), occluded: isUnitUnderCityOverhang(map, unit) } } }
       return { centerX, centerY, baseline, covered, roofAlpha, hudPixels, traversed, path: path.length,
-        overheadWalkable: occupancy[hiddenPoint.y][hiddenPoint.x] === 1,
-        baseBlocked: occupancy[by][bx] === 1,
+        overheadWalkable: !hasFixedOccupancy(occupancy[hiddenPoint.y][hiddenPoint.x]),
+        overheadOccupants: movableOccupancyCount(occupancy[hiddenPoint.y][hiddenPoint.x]),
+        baseBlocked: hasFixedOccupancy(occupancy[by][bx]),
         roofIsNotAttackTarget: getAttackableCityAtWorld(map, centerX, centerY) === null,
         occluded: isUnitUnderCityOverhang(map, unit) }
     }, { biome, sheet })
     expect(setup.traversed).toBeGreaterThan(2)
     expect(setup.path).toBeGreaterThan(6)
     expect(setup.overheadWalkable).toBe(true)
+    expect(setup.overheadOccupants).toBe(1)
     expect(setup.baseBlocked).toBe(true)
     expect(setup.roofIsNotAttackTarget).toBe(true)
     expect(setup.occluded).toBe(true)

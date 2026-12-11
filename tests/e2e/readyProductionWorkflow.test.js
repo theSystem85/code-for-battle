@@ -2,11 +2,7 @@ import { expect, test } from '@playwright/test'
 import { waitForLoadingScreenHidden } from './helpers/loadingScreen.js'
 
 test.beforeEach(async({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('tutorial-settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
-    localStorage.setItem('tutorial-progress', JSON.stringify({ completed: true, stepIndex: 0 }))
-  })
-  await page.goto('/?seed=11')
+  await page.goto('/?seed=11&tutorial=0')
   await page.waitForFunction(() => window.gameInstance?.eventHandlers && window.gameInstance?.gameLoop)
   await waitForLoadingScreenHidden(page)
   await page.evaluate(async() => {
@@ -55,14 +51,19 @@ async function placeCurrentBuilding(page) {
         if (!canPlaceBuilding(gs.currentBuildingType, x, y, gs.mapGrid, gs.units, gs.buildings, gs.factories, gs.humanPlayer)) continue
         gs.scrollOffset.x = Math.max(0, x * 32 - 500)
         gs.scrollOffset.y = Math.max(0, y * 32 - 300)
-        return { x: x * 32 + 16 - gs.scrollOffset.x, y: y * 32 + 16 - gs.scrollOffset.y }
+        return {
+          tile: { x, y },
+          position: { x: x * 32 + 16 - gs.scrollOffset.x, y: y * 32 + 16 - gs.scrollOffset.y }
+        }
       }
     }
     throw new Error('No valid placement tile near the player base')
   })
-  await page.locator('#gameCanvas').click({ position: point })
+  await page.locator('#gameCanvas').click({ position: point.position })
+  return point.tile
 }
 
+// TEST-7713549dc9a045b9b8e9e1c845935857
 test('[E00214] defaults automatically enter placement and continue through different ready buildings', async({ page }) => {
   await page.evaluate(async() => {
     const { openSettingsModal } = await import('/src/ui/settingsModal.js')
@@ -79,15 +80,18 @@ test('[E00214] defaults automatically enter placement and continue through diffe
   await expect.poll(() => page.evaluate(() => window.gameState.currentBuildingType)).toBe('powerPlant')
   await expect(page.locator('[data-tab="buildings"]')).toHaveClass(/has-ready-buildings/)
   await expect(page.locator('[data-building-type="powerPlant"] > .production-ready-glow')).toHaveCSS('--ready-glow-width', '20px')
-  await placeCurrentBuilding(page)
+  const powerPlant = await placeCurrentBuilding(page)
+  expect(await page.evaluate(({ x, y }) => window.gameState.mapGrid[y][x].building?.type, powerPlant)).toBe('powerPlant')
   await expect.poll(() => page.evaluate(() => window.gameState.currentBuildingType)).toBe('street')
   // One canvas click must consume exactly one ready building, despite the two canvas listeners.
   expect(await page.evaluate(() => window.__readyQueue.completedBuildings.length)).toBe(1)
-  await placeCurrentBuilding(page)
+  const street = await placeCurrentBuilding(page)
+  expect(await page.evaluate(({ x, y }) => window.gameState.mapGrid[y][x].type, street)).toBe('street')
   expect(await page.evaluate(() => window.gameState.buildingPlacementMode)).toBe(false)
   await expect(page.locator('[data-tab="buildings"]')).not.toHaveClass(/has-ready-buildings/)
 })
 
+// TEST-49e7edcb55be48d18fb16d5dbfee0dbf
 test('[E00215] active Buildings tab explicitly chains ready buildings with both automatic options off', async({ page }) => {
   await setPlacementOptions(page, false, false)
   await page.evaluate(() => {
@@ -99,15 +103,17 @@ test('[E00215] active Buildings tab explicitly chains ready buildings with both 
   await expect(tab.locator('.production-ready-glow')).toHaveCSS('--ready-glow-width', '10px')
   await tab.click()
   await expect.poll(() => page.evaluate(() => window.gameState.currentBuildingType)).toBe('powerPlant')
-  await placeCurrentBuilding(page)
+  const powerPlant = await placeCurrentBuilding(page)
+  expect(await page.evaluate(({ x, y }) => window.gameState.mapGrid[y][x].building?.type, powerPlant)).toBe('powerPlant')
   await expect.poll(() => page.evaluate(() => window.gameState.currentBuildingType)).toBe('oreRefinery')
   await page.keyboard.press('Escape')
   expect(await page.evaluate(() => window.gameState.buildingPlacementMode)).toBe(false)
-  expect(await page.evaluate(() => window.__readyQueue.completedBuildings.length)).toBe(1)
+  expect(await page.evaluate(() => window.__readyQueue.completedBuildings.map(building => building.type))).toEqual(['oreRefinery'])
   expect(await page.evaluate(() => window.__readyQueue.stackedPlacementActive)).toBe(false)
   await expect(tab).toHaveClass(/has-ready-buildings/)
 })
 
+// TEST-0751cdccf2924e5993f709e99a0c9603
 test('[E00216] automatic entry and continuation can be disabled independently', async({ page }) => {
   // This case boots the whole game twice to verify persisted settings.
   test.setTimeout(180000)

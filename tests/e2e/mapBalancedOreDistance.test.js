@@ -3,18 +3,15 @@ import { test, expect } from '@playwright/test'
 // Sidebar map settings regenerate only through the Apply button (spec 136).
 async function applyMapSettings(page) {
   const button = page.locator('#mapSettingsApplyBtn')
-  // fill() does not commit a number input; fire its change event first.
-  await page.evaluate(() => document.activeElement?.dispatchEvent(new Event('change', { bubbles: true })))
-  await expect(button).toBeEnabled({ timeout: 3000 }).catch(() => {})
-  if (!(await button.isEnabled())) return
+  await expect(button).toBeEnabled()
   await button.click()
-  // The button disables itself once the regenerated map is applied.
-  await expect(button).toBeDisabled({ timeout: 60000 })
+  await expect(page.locator('#loadingScreen')).toBeHidden({ timeout: 60000 })
+  await expect(button).toBeDisabled()
 }
 
 test.describe('Map generation ore field count rules', () => {
-  test('[E00065] supports OFC=0 and applies center/near/spread placement rules with immediate map updates', async({ page }) => {
-    await page.goto('/?seed=11&players=4&oreFieldCount=0')
+  test('[E00065] supports OFC=0 and applies center/near/spread placement rules when applying map settings', async({ page }) => {
+    await page.goto('/?seed=11&size=100&players=4&oreFieldCount=0&tutorial=0')
     await page.waitForSelector('#gameCanvas', { state: 'visible', timeout: 30000 })
     await page.locator('#mapSettingsToggle').click()
 
@@ -39,7 +36,7 @@ test.describe('Map generation ore field count rules', () => {
         return Math.abs(cx - x) + Math.abs(cy - y)
       }))
 
-      const centerSeeds = seeds.filter(seed => Math.abs(seed.x - center.x) + Math.abs(seed.y - center.y) <= 26).length
+      const centerSeeds = seeds.filter(seed => Math.hypot(seed.x - center.x, seed.y - center.y) <= Math.floor(Math.min(mapGrid[0].length, mapGrid.length) / 4)).length
       const nearSeeds = seeds.filter(seed => {
         const d = nearestBaseDistance(seed.x, seed.y)
         return d >= 24 && d <= 36
@@ -56,7 +53,7 @@ test.describe('Map generation ore field count rules', () => {
     expect(zeroStats.mapOreFieldCount).toBe(0)
     expect(zeroStats.seedCrystalCount).toBe(0)
 
-    // Immediate update check: change OFC in the input (no shuffle button) and verify map regenerates instantly.
+    // Apply the edited count through the current Map Settings action.
     await page.locator('#mapOreFieldCount').fill('6')
     await page.locator('#mapOreFieldCount').dispatchEvent('change')
     await applyMapSettings(page)
@@ -93,7 +90,7 @@ test.describe('Map generation ore field count rules', () => {
         return Math.abs(cx - x) + Math.abs(cy - y)
       }))
 
-      const centerSeeds = seeds.filter(seed => Math.abs(seed.x - center.x) + Math.abs(seed.y - center.y) <= 26).length
+      const centerSeeds = seeds.filter(seed => Math.hypot(seed.x - center.x, seed.y - center.y) <= Math.floor(Math.min(mapGrid[0].length, mapGrid.length) / 4)).length
       const nearSeeds = seeds.filter(seed => {
         const d = nearestBaseDistance(seed.x, seed.y)
         return d >= 24 && d <= 36
@@ -140,7 +137,7 @@ test.describe('Map generation ore field count rules', () => {
         return Math.abs(cx - x) + Math.abs(cy - y)
       }))
 
-      const centerSeeds = seeds.filter(seed => Math.abs(seed.x - center.x) + Math.abs(seed.y - center.y) <= 26).length
+      const centerSeeds = seeds.filter(seed => Math.hypot(seed.x - center.x, seed.y - center.y) <= Math.floor(Math.min(mapGrid[0].length, mapGrid.length) / 4)).length
       const nearSeeds = seeds.filter(seed => {
         const d = nearestBaseDistance(seed.x, seed.y)
         return d >= 24 && d <= 36
@@ -150,7 +147,7 @@ test.describe('Map generation ore field count rules', () => {
           const d = nearestBaseDistance(seed.x, seed.y)
           return d >= 24 && d <= 36
         })()
-        const centerSeed = Math.abs(seed.x - center.x) + Math.abs(seed.y - center.y) <= 26
+        const centerSeed = Math.hypot(seed.x - center.x, seed.y - center.y) <= Math.floor(Math.min(mapGrid[0].length, mapGrid.length) / 4)
         return !near && !centerSeed
       }).length
 
@@ -170,22 +167,6 @@ test.describe('Map generation ore field count rules', () => {
 
     // Determinism for same seed+settings and variation for different seeds.
     const signatureSameSeed = ofcTenStats.signature
-    await page.locator('#mapSeed').fill('11')
-    await page.locator('#mapSeed').dispatchEvent('change')
-    await applyMapSettings(page)
-
-    const signatureSameAgain = await page.evaluate(() => {
-      const mapGrid = window.gameState?.mapGrid || []
-      const seeds = []
-      for (let y = 0; y < mapGrid.length; y++) {
-        for (let x = 0; x < (mapGrid[y]?.length || 0); x++) {
-          if (mapGrid[y][x].seedCrystal) seeds.push(`${x},${y}`)
-        }
-      }
-      return seeds.sort().join('|')
-    })
-    expect(signatureSameAgain).toBe(signatureSameSeed)
-
     await page.locator('#mapSeed').fill('12')
     await page.locator('#mapSeed').dispatchEvent('change')
     await applyMapSettings(page)
@@ -201,5 +182,21 @@ test.describe('Map generation ore field count rules', () => {
       return seeds.sort().join('|')
     })
     expect(signatureDifferentSeed).not.toBe(signatureSameSeed)
+
+    await page.locator('#mapSeed').fill('11')
+    await page.locator('#mapSeed').dispatchEvent('change')
+    await applyMapSettings(page)
+
+    const signatureSameAgain = await page.evaluate(() => {
+      const mapGrid = window.gameState?.mapGrid || []
+      const seeds = []
+      for (let y = 0; y < mapGrid.length; y++) {
+        for (let x = 0; x < (mapGrid[y]?.length || 0); x++) {
+          if (mapGrid[y][x].seedCrystal) seeds.push(`${x},${y}`)
+        }
+      }
+      return seeds.sort().join('|')
+    })
+    expect(signatureSameAgain).toBe(signatureSameSeed)
   })
 })

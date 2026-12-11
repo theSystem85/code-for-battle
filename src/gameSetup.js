@@ -756,13 +756,27 @@ function isValidOreTile(mapGrid, x, y, factoryPositions) {
   return true
 }
 
-function applySeedCrystal(cluster, mapGrid, mapWidth, mapHeight, rand, factoryPositions) {
-  const centerX = clamp(cluster.x, 0, mapWidth - 1)
-  const centerY = clamp(cluster.y, 0, mapHeight - 1)
+function applySeedCrystal(cluster, mapGrid, mapWidth, mapHeight, rand, factoryPositions, plannedCenters) {
+  let centerX = clamp(cluster.x, 0, mapWidth - 1)
+  let centerY = clamp(cluster.y, 0, mapHeight - 1)
   const seedDensity = Math.max(1, Math.min(5, Math.floor(rand() * 5) + 1))
 
   if (!isValidOreTile(mapGrid, centerX, centerY, factoryPositions)) {
-    return null
+    // TEST-8c8ccd970e6349d5a15baa4288fece14: a blocked spread center must not silently drop a field.
+    // Roads already connect near and middle centers. Keep any relocation local to spread fields.
+    if (cluster.category !== 'spread') return null
+    let bestDistance = Infinity
+    for (let y = 0; y < mapHeight; y++) {
+      for (let x = 0; x < mapWidth; x++) {
+        const distance = (x - cluster.x) ** 2 + (y - cluster.y) ** 2
+        if (distance >= bestDistance || !isValidOreTile(mapGrid, x, y, factoryPositions)) continue
+        if (mapGrid[y][x].seedCrystal || plannedCenters.some(point => Math.hypot(point.x - x, point.y - y) < 8)) continue
+        centerX = x
+        centerY = y
+        bestDistance = distance
+      }
+    }
+    if (bestDistance === Infinity) return null
   }
 
   mapGrid[centerY][centerX].ore = true
@@ -989,7 +1003,7 @@ function generateMapInTransaction(seed, mapGrid, MAP_TILES_X, MAP_TILES_Y) {
   })
 
   const seededClusters = orePlan.allClusters
-    .map(cluster => applySeedCrystal(cluster, mapGrid, MAP_TILES_X, MAP_TILES_Y, rand, factoryPositions))
+    .map(cluster => applySeedCrystal(cluster, mapGrid, MAP_TILES_X, MAP_TILES_Y, rand, factoryPositions, orePlan.allClusters))
     .filter(Boolean)
 
   distributeOreAcrossSeeds(seededClusters, mapGrid, MAP_TILES_X, MAP_TILES_Y, factoryPositions, oreTotalValue)

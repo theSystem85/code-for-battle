@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { prepareRegressionScenario } from './helpers/regressionScenario.js'
 
 test('[E00006] building completion wait holds the state until real construction and placement', { tag: ['@smoke'] }, async({ page }) => {
   await page.addInitScript(() => {
@@ -59,39 +60,16 @@ test('[E00006] building completion wait holds the state until real construction 
   expect(result.totalOrders).toBe(1)
 })
 
+// TEST-59bc595771aa4bf3b872c0f55038d8c8
 test('[E00007] unit completion wait advances only after real movement reaches its issued destination', { tag: ['@slow'] }, async({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('tutorial-settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
-    localStorage.setItem('tutorial-progress', JSON.stringify({ completed: true, stepIndex: 0 }))
-  })
-  await page.goto('/?seed=41&size=64&players=2&oreFields=8')
-  await page.waitForFunction(() => window.gameState?.gameStarted && window.gameInstance?.gameLoop)
-  await page.evaluate(async() => { (await import('/src/saveGame.js')).loadGame('builtin:demo') })
-  await page.waitForFunction(() => window.gameState?.currentSessionId === 'demo' && document.getElementById('loadingScreen')?.classList.contains('loading-screen--hidden'))
+  await prepareRegressionScenario(page, 41, 64)
   await page.evaluate(async() => {
-    const { gameState } = await import('/src/gameState.js')
-    const { units } = await import('/src/main.js')
-    const { initializeOccupancyMap } = await import('/src/units.js')
+    const gameState = window.gameState
     const { resetPolicyStore, saveAutomationSource, applyPolicyToUnit, getPolicyDocument } = await import('/src/policies/policyStore.js')
     window.__AUTOMATION_PERK_MODE__ = 'allUnlocked'
-    gameState.gamePaused = true
     const owner = gameState.humanPlayer
-    const tank = units.find(unit => unit.owner === owner && ['tank_v1', 'tank-v2', 'tank-v3'].includes(unit.type))
-    if (!tank) throw new Error('Demo has no owned tank for the movement scenario')
-    let origin = null
-    for (let y = 5; y < gameState.mapGrid.length - 5 && !origin; y++) {
-      for (let x = 5; x < gameState.mapGrid[y].length - 5; x++) {
-        if ([0, 1, 2, 3].every(dx => {
-          const tile = gameState.mapGrid[y][x + dx]
-          const occupied = gameState.occupancyMap?.[y]?.[x + dx]
-          return tile && !tile.building && !occupied && !['water', 'rock'].includes(tile.type)
-        })) { origin = { x, y }; break }
-      }
-    }
-    if (!origin) throw new Error('No clear movement corridor')
-    units.splice(0, units.length, tank)
-    tank.x = origin.x * 32; tank.y = origin.y * 32
-    tank.tileX = origin.x; tank.tileY = origin.y
+    const origin = { x: 22, y: 22 }
+    const tank = window.__regression.unit('tank_v1', owner, origin.x, origin.y)
     tank.direction = 0; tank.rotation = 0
     tank.path = []; tank.moveTarget = null; tank.target = null; tank.attackQueue = []; tank.commandQueue = []
     tank.health = tank.maxHealth
@@ -99,8 +77,7 @@ test('[E00007] unit completion wait advances only after real movement reaches it
     if (tank.crew && typeof tank.crew === 'object') tank.crew.driver = true
     tank.mapHoldPosition = false
     tank.policyNextEval = 0
-    gameState.speedMultiplier = 5
-    gameState.occupancyMap = initializeOccupancyMap(units, gameState.mapGrid)
+    gameState.speedMultiplier = 1
     resetPolicyStore()
     const id = 'browser-unit-completion'
     const saved = saveAutomationSource(owner, { id, name: 'Move and wait', source: `control unit {
@@ -115,17 +92,15 @@ test('[E00007] unit completion wait advances only after real movement reaches it
     window.__completionMovement = { tank, waitingState: getPolicyDocument(id).states[1].id, expectedTileX: origin.x + 2, expectedTileY: origin.y }
     gameState.gamePaused = false
   })
-  await page.waitForFunction(() => {
-    const status = window.__completionMovement.tank.policyBindings?.[0]?.runtime.wait?.status
-    return status === 'pending' || status === 'failed'
-  })
-  const refusal = await page.evaluate(() => window.__completionMovement.tank.policyBindings?.[0]?.runtime.wait)
-  if (refusal?.status === 'failed') throw new Error(refusal.reason || 'unit completion wait was refused')
-  const pending = await page.evaluate(() => {
+  const pendingResult = await page.waitForFunction(() => {
     const fixture = window.__completionMovement
-    const runtime = fixture.tank.policyBindings[0].runtime
+    const runtime = fixture.tank.policyBindings?.[0]?.runtime
+    const status = runtime?.wait?.status
+    if (status === 'failed') throw new Error(runtime.wait.reason || 'unit completion wait was refused')
+    if (status !== 'pending') return false
     return { state: runtime.currentStateId, expected: fixture.waitingState, finished: runtime.finished }
-  })
+  }, null, { timeout: 10000 })
+  const pending = await pendingResult.jsonValue()
   expect(pending.state).toBe(pending.expected)
   expect(pending.finished).toBe(false)
   await page.waitForFunction(() => !window.__completionMovement.tank.policyBindings?.length, null, { timeout: 20000 })

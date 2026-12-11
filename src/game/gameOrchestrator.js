@@ -499,7 +499,8 @@ function loadPersistedSettings() {
     const storedOreTotalValue = getStoredItem(ORE_TOTAL_VALUE_STORAGE_KEY)
     const storedOreSpreadInterval = getStoredItem(ORE_SPREAD_INTERVAL_STORAGE_KEY)
 
-    if (oreFieldInput && mapOverrides?.oreFieldCount) {
+    // TEST-8c8ccd970e6349d5a15baa4288fece14: a URL may explicitly request zero fields.
+    if (oreFieldInput && Number.isInteger(mapOverrides?.oreFieldCount)) {
       const sanitized = sanitizeOreFieldCount(mapOverrides.oreFieldCount)
       oreFieldInput.value = sanitized
       gameState.mapOreFieldCount = sanitized
