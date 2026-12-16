@@ -7,6 +7,52 @@ const wide = 16384
 const stripWidth = n => n >= wide ? n % 16 : n % 8
 const stripLow = n => n >= wide ? Math.floor((n - wide) / 16) : Math.floor(n / 8)
 
+// BUG-d82e921ccfc643a6ad06f903f9ae1c6b: share the river's geometry and
+// downstream direction between ship planning and movement.
+// The shader's wave phase travels toward increasing x or y. Return that
+// axis only inside the actual channel, including navigable bridge decks.
+export function riverAxisAt(grid, x, y) {
+  const route = routes.get(grid)
+  if (!route) return 0
+  const across = route[0] > 0
+  const code = Math.abs(route[across ? x : y] || 0)
+  const cross = across ? y : x
+  return code && cross >= stripLow(code) && cross < stripLow(code) + stripWidth(code) ? (across ? 1 : 2) : 0
+}
+
+export function riverSpeedMultiplier(grid, x, y, vx, vy) {
+  const axis = riverAxisAt(grid, x, y)
+  if (!axis) return 1
+  const speed = Math.hypot(vx, vy)
+  if (!speed) return 1
+  return 1 + 0.25 * (axis === 1 ? vx : vy) / speed
+}
+
+// Test a hull aligned with the channel's local tangent. This is used only
+// during path searches; normal collision checks still validate real movement.
+export function riverHullFits(grid, x, y, length, width, isWater) {
+  const axis = riverAxisAt(grid, x, y)
+  if (!axis) return false
+  const route = routes.get(grid)
+  const i = axis === 1 ? x : y
+  const a = Math.abs(route[Math.max(0, i - 2)])
+  const b = Math.abs(route[Math.min(route.length - 1, i + 2)])
+  const slope = ((stripLow(b) + stripWidth(b) / 2) - (stripLow(a) + stripWidth(a) / 2)) / 4
+  const inv = 1 / Math.hypot(1, slope)
+  const dx = (axis === 1 ? 1 : slope) * inv
+  const dy = (axis === 1 ? slope : 1) * inv
+  const halfSegment = Math.max(0, (length - width) / 2)
+  const side = width * 0.41
+  for (let step = -2; step <= 2; step++) {
+    for (let edge = -1; edge <= 1; edge++) {
+      const px = x + 0.5 + dx * halfSegment * step / 2 - dy * side * edge
+      const py = y + 0.5 + dy * halfSegment * step / 2 + dx * side * edge
+      if (!isWater(grid, Math.floor(px), Math.floor(py))) return false
+    }
+  }
+  return true
+}
+
 export function setRiverRoute(grid, plan) {
   restoreRiverRoute(grid, plan?.strips.map(({ lo, hi }) =>
     (plan.across ? 1 : -1) * ((hi - lo >= 7 ? wide + lo * 16 : lo * 8) + hi - lo + 1)))

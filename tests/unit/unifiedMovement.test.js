@@ -87,6 +87,7 @@ import {
 } from '../../src/game/unifiedMovement.js'
 import { getNavalHullSegment } from '../../src/utils/navalUtils.js'
 import { handleStuckUnit } from '../../src/game/movementStuck.js'
+import { setRiverRoute } from '../../src/game/riverFlow.js'
 
 function createMovementLoopHandle() {
   return {
@@ -105,6 +106,28 @@ function createMovementLoopHandle() {
 }
 
 describe('unifiedMovement.js', () => {
+  it('[U07539] moves a reversing ship toward its target and applies river flow to actual speed', () => {
+    const map = Array.from({ length: 40 }, (_, y) => Array.from({ length: 60 }, () => ({ type: y >= 18 && y <= 22 ? 'water' : 'land' })))
+    setRiverRoute(map, { across: true, strips: Array.from({ length: 60 }, () => ({ lo: 18, hi: 22 })) })
+    const makeShip = (direction, targetX, reverse = false) => {
+      const ship = { id: 'ship', type: 'battleship', isNaval: true, owner: 'player1', health: 100,
+        x: 30 * 32, y: 20 * 32, tileX: 30, tileY: 20, direction, navalReverse: reverse,
+        path: [{ x: targetX, y: 20 }], moveTarget: { x: targetX, y: 20 } }
+      initializeUnitMovement(ship)
+      return ship
+    }
+    const downstream = makeShip(0, 40)
+    const upstream = makeShip(Math.PI, 20)
+    const reverse = makeShip(0, 20, true)
+    for (let tick = 0; tick < 100; tick++) {
+      for (const ship of [downstream, upstream, reverse]) {
+        updateUnitPosition(ship, map, null, tick * 16, [ship], { buildings: [], units: [ship], unitWrecks: [] })
+      }
+    }
+    expect(downstream.x - 30 * 32).toBeGreaterThan(30 * 32 - upstream.x)
+    expect(reverse.x).toBeLessThan(30 * 32)
+    expect(reverse.direction).toBe(0)
+  })
   it.each([
     ['ambulance', 'healingTarget'],
     ['tankerTruck', 'refuelTarget'],

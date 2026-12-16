@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "d37d77d1219843ed841217c5905013e0",
+  "at": "2026-12-16T22:02:28.023Z",
+  "text": "Make ship route planning navigate rivers and account for river flow. Reverse ships in narrow channels when their destination is behind them and they cannot turn around.",
+  "harness": "Codex (GPT-6)",
+  "todoIds": [
+    "BUG-d82e921ccfc643a6ad06f903f9ae1c6b"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

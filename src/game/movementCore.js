@@ -41,6 +41,7 @@ import {
 import { handleStuckUnit } from './movementStuck.js'
 import { ownerUnitList } from './unitOwnerIndex.js'
 import { addShipWake, getNavalHullSegment } from '../utils/navalUtils.js'
+import { riverSpeedMultiplier } from './riverFlow.js'
 
 const MOVEMENT_SOUND_STOP_FADE_SECONDS = 0.08
 const TANK_ENGINE_LOOP_VOLUME = 0.2
@@ -95,7 +96,7 @@ function stopLoopedMovementSound(soundHandle, fadeSeconds = MOVEMENT_SOUND_STOP_
 }
 
 function getWaypointReachDistance(unit, targetX, targetY, centerDistance, isFinalWaypoint) {
-  if (unit.type !== 'aircraftCarrier' || !isFinalWaypoint) return centerDistance
+  if (unit.type !== 'aircraftCarrier' || !isFinalWaypoint || unit.navalReverse) return centerDistance
   const bow = getNavalHullSegment(unit)
   const targetCenterX = targetX + TILE_SIZE / 2
   const targetCenterY = targetY + TILE_SIZE / 2
@@ -377,7 +378,7 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
   const onOre = Boolean(tile && tile.ore)
   const isGroundMover = !isAirborne
 
-  let terrainMultiplier = onStreet ? STREET_SPEED_MULTIPLIER : 1
+  let terrainMultiplier = onStreet && (!unit.isNaval || unit.type === 'hovercraft') ? STREET_SPEED_MULTIPLIER : 1
   if (unit.type === 'ambulance' && onStreet) {
     const ambulanceProps = unit.ambulanceProps || { streetSpeedMultiplier: 6.0 }
     terrainMultiplier = ambulanceProps.streetSpeedMultiplier || 6.0
@@ -614,7 +615,7 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
         movement.targetVelocity.y = dirY * effectiveMaxSpeed * finalNavalApproachScale
         movement.isMoving = true
 
-        movement.targetRotation = Math.atan2(dy, dx)
+        movement.targetRotation = Math.atan2(dy, dx) + (unit.navalReverse ? Math.PI : 0)
       }
     }
   } else if (!skipPathHandlingForAirFlight) {
@@ -687,6 +688,11 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
   } else {
     targetVelX = movement.targetVelocity.x + avoidanceForce.x
     targetVelY = movement.targetVelocity.y + avoidanceForce.y
+    if (unit.isNaval && unit.type !== 'hovercraft') {
+      const current = riverSpeedMultiplier(mapGrid, tileX, tileY, targetVelX, targetVelY)
+      targetVelX *= current
+      targetVelY *= current
+    }
   }
 
   movement.velocity.x += (targetVelX - movement.velocity.x) * accelRate

@@ -1,7 +1,29 @@
 import { TILE_SIZE } from '../config.js'
 import { getNavalHullDimensions, isWaterPassableTile } from '../utils/navalUtils.js'
+import { riverHullFits } from './riverFlow.js'
 
 const hullOffsets = new Map()
+const turnRadii = new Map()
+
+// Only called for a ship whose next waypoint lies behind its bow. The scan
+// is bounded by the hull radius and does not allocate in the simulation loop.
+export function navalTurnBlocked(grid, unit) {
+  let radius = turnRadii.get(unit.type)
+  if (radius === undefined) {
+    radius = getNavalHullDimensions(unit.type).length / (2 * TILE_SIZE)
+    turnRadii.set(unit.type, radius)
+  }
+  const cx = (unit.x + TILE_SIZE / 2) / TILE_SIZE
+  const cy = (unit.y + TILE_SIZE / 2) / TILE_SIZE
+  for (let y = Math.floor(cy - radius); y <= Math.floor(cy + radius); y++) {
+    for (let x = Math.floor(cx - radius); x <= Math.floor(cx + radius); x++) {
+      const dx = Math.max(0, x - cx, cx - x - 1)
+      const dy = Math.max(0, y - cy, cy - y - 1)
+      if (dx * dx + dy * dy < radius * radius && !isWaterPassableTile(grid, x, y)) return true
+    }
+  }
+  return false
+}
 
 // Reserve the full turning circle, plus room for the continuous route between
 // sampled tile centers. This is planning work, never a per-frame hull scan.
@@ -48,10 +70,13 @@ export function createNavalClearanceCheck(mapGrid, type, start = null) {
     const required = start
       ? Math.min(radius, initial + Math.hypot(x - start.x, y - start.y) * 0.5)
       : radius
-    return clearance(x, y) + 1e-9 >= required
+    return clearance(x, y) + 1e-9 >= required ||
+      riverHullFits(mapGrid, x, y, hull.length / TILE_SIZE, hull.width / TILE_SIZE, isWaterPassableTile)
   }
-  // The escape allowance is for departure only. Arrival must always leave
-  // enough room for the next turn, even when the requested move is very short.
-  isClear.isSafeDestination = (x, y) => isWaterPassableTile(mapGrid, x, y) && clearance(x, y) + 1e-9 >= radius
+  // The escape allowance is for departure only. A narrow river destination
+  // may instead be reached along the channel and exited in reverse.
+  isClear.isSafeDestination = (x, y) => isWaterPassableTile(mapGrid, x, y) &&
+    (clearance(x, y) + 1e-9 >= radius ||
+      riverHullFits(mapGrid, x, y, hull.length / TILE_SIZE, hull.width / TILE_SIZE, isWaterPassableTile))
   return isClear
 }

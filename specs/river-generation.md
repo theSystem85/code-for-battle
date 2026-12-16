@@ -71,3 +71,9 @@ A second paired run kept rivers enabled and panned the same northern bend on bot
 | With current | 14.3 / 14.3 | 0/300 | 0.066 | 101.2 |
 
 The frame intervals come from animation callbacks gated by game frame advances. They do not measure display scanout. GPU timestamps are quantized and heap figures are snapshots. The samples do not demonstrate a speedup or guarantee sustained combat performance. E00313 compares GPU pixels, downstream travel, bank motion, clipped crossings, open water, pan stability and route removal.
+
+## Ship navigation and current
+
+BUG-d82e921ccfc643a6ad06f903f9ae1c6b: Naval route searches accept river tiles where the hull fits along the local channel tangent, while keeping full turning clearance elsewhere. A ship with a waypoint behind its bow reverses when its turning circle is obstructed. River flow follows the animated positive axis: movement downstream is up to 25% faster and upstream up to 25% slower, with the effect scaled by alignment. The same movement calculation applies to remote control. Physical hull collision and bridge piers remain active.
+
+The turn check runs only for ships with a waypoint behind them and scans a bounded hull-sized area (at most about 121 tiles for a carrier, or 38,720 checks per tick for 320 reversing carriers). Current lookup is constant work per moving ship per tick. Both are independent of display DPR. Qualifying hardware 60 FPS acceptance remains pending.

@@ -8,6 +8,7 @@ import { getNavalHullDimensions, getNavalPathOptions } from '../../src/utils/nav
 import { TILE_SIZE } from '../../src/config.js'
 import { createCommandPathOptions } from '../../src/input/unitCommands/commandPathOptions.js'
 import { MapRenderer } from '../../src/rendering/mapRenderer.js'
+import { setRiverRoute, riverSpeedMultiplier } from '../../src/game/riverFlow.js'
 
 function ocean() {
   return Array.from({ length: 60 }, () => Array.from({ length: 60 }, () => ({ type: 'water' })))
@@ -30,6 +31,31 @@ function route(grid, type, start, end, options = {}) {
 
 describe('naval hull-aware routes', () => {
   beforeEach(() => pathCache.clear())
+
+  it('[U07535] routes a ship along a narrow river between open waters', () => {
+    const grid = ocean()
+    for (let y = 0; y < 60; y++) {
+      for (let x = 10; x < 50; x++) {
+        if (y < 28 || y > 32) grid[y][x].type = 'land'
+      }
+    }
+    setRiverRoute(grid, { across: true, strips: Array.from({ length: 60 }, () => ({ lo: 28, hi: 32 })) })
+    const path = route(grid, 'battleship', { x: 5, y: 30 }, { x: 54, y: 30 }, { strictDestination: true })
+    expect(path.at(-1)).toEqual({ x: 54, y: 30 })
+    grid[30][30].bridgePier = true
+    expect(route(grid, 'battleship', { x: 5, y: 30 }, { x: 54, y: 30 }, { strictDestination: true })).toEqual([])
+  })
+
+  it('[U07536] applies downstream and upstream speed on both river axes only inside the channel', () => {
+    const grid = ocean()
+    for (const across of [true, false]) {
+      setRiverRoute(grid, { across, strips: Array.from({ length: 60 }, () => ({ lo: 28, hi: 32 })) })
+      expect(riverSpeedMultiplier(grid, 30, 30, across ? 1 : 0, across ? 0 : 1)).toBe(1.25)
+      expect(riverSpeedMultiplier(grid, 30, 30, across ? -1 : 0, across ? 0 : -1)).toBe(0.75)
+      expect(riverSpeedMultiplier(grid, 30, 30, across ? 0 : 1, across ? 1 : 0)).toBe(1)
+      expect(riverSpeedMultiplier(grid, 5, 5, 1, 0)).toBe(1)
+    }
+  })
 
   it.each(['destroyer', 'battleship', 'aircraftCarrier'])('[U07079] keeps a remote open-water order straight despite its own center occupancy (%s)', type => {
     const grid = ocean()

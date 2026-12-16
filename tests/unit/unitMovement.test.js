@@ -105,6 +105,21 @@ describe('unitMovement.js', () => {
   })
 
   describe('updateUnitMovement', () => {
+    it('[U07540] keeps its bow forward to reverse toward a waypoint in a narrow channel', () => {
+      const map = Array.from({ length: 20 }, (_, y) => Array.from({ length: 30 }, () => ({ type: y >= 8 && y <= 10 ? 'water' : 'land' })))
+      const unit = { type: 'battleship', isNaval: true, owner: 'player1', health: 100,
+        x: 15 * TILE_SIZE, y: 9 * TILE_SIZE, tileX: 15, tileY: 9, direction: 0,
+        path: [{ x: 10, y: 9 }], movement: { rotation: 0, targetRotation: 0 } }
+      updateUnitMovement([unit], map, null, mockGameState, 10000)
+      expect(unit.navalReverse).toBe(true)
+      expect(Math.abs(unit.direction)).toBeLessThan(0.01)
+
+      for (const row of map) for (const tile of row) tile.type = 'water'
+      updateUnitMovement([unit], map, null, mockGameState, 10016)
+      expect(unit.navalReverse).toBe(false)
+      expect(Math.abs(unit.direction)).toBeGreaterThan(0.01)
+    })
+
     it('[U07356] pursues a rocket tank target only while it is beyond the extended firing range', () => {
       const extendRow = () => Array.from({ length: 30 }, () => ({ type: 'land' }))
       const map = Array.from({ length: 10 }, extendRow)

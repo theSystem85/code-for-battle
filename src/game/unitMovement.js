@@ -27,6 +27,7 @@ import { getEffectiveFireRange } from './unitCombat/combatHelpers.js'
 import { observeUnitCommandSignals, pruneUnitCommandHistory } from './unitCommandHistory.js'
 import { MovementCollisionIndex } from './movementCollisionIndex.js'
 import { getAircraftAltitudeLift } from './aircraftTargeting.js'
+import { navalTurnBlocked } from './navalClearance.js'
 
 const REMOTE_ATTACK_CHASE_SUPPRESSION_MS = 5000
 const ROCKET_CHASE_RETRY_MS = 500
@@ -255,7 +256,7 @@ export const updateUnitMovement = logPerformance(function updateUnitMovement(uni
 
     // Update rotation BEFORE position update so canAccelerate is current
     // This ensures tanks rotate to face target before starting to move
-    updateUnitRotation(unit, now, combatWaypoint)
+    updateUnitRotation(unit, now, combatWaypoint, mapGrid)
 
     // Use unified movement system for natural movement
     updateUnitPosition(unit, mapGrid, occupancyMap, now, units, gameState, factories, movementCollisionIndex, combatWaypoint)
@@ -394,7 +395,7 @@ export function updateSpawnExit(units, factories, mapGrid, occupancyMap) {
 /**
  * Updates unit rotation (body and turret)
  */
-function updateUnitRotation(unit, now, combatWaypoint) {
+function updateUnitRotation(unit, now, combatWaypoint, mapGrid) {
   // Initialize rotation properties if missing
   if (unit.direction === undefined) unit.direction = 0
   if (unit.turretDirection === undefined) unit.turretDirection = 0
@@ -435,6 +436,13 @@ function updateUnitRotation(unit, now, combatWaypoint) {
     const unitCenterX = unit.x + TILE_SIZE / 2
     const unitCenterY = unit.y + TILE_SIZE / 2
     bodyTargetDirection = Math.atan2(targetCenterY - unitCenterY, targetCenterX - unitCenterX)
+  }
+
+  if (unit.isNaval) {
+    unit.navalReverse = Boolean(unit.type !== 'hovercraft' && !unit.remoteControlActive && !unit.isRetreating && !combatWaypoint &&
+      unit.path?.length && Math.abs(signedAngleDelta(unit.direction, bodyTargetDirection)) > Math.PI / 2 &&
+      navalTurnBlocked(mapGrid, unit))
+    if (unit.navalReverse) bodyTargetDirection = signedAngleDelta(0, bodyTargetDirection + Math.PI)
   }
 
   // Rotate the body if needed
