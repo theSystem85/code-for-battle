@@ -112,7 +112,7 @@ function acquireEnemy(unit, patrol, ctx, now) {
   patrol.nextScanAt = now + 250
   const tree = getSpatialQuadtree()
   if (!tree || !ctx.canTarget || !ARMED_TYPES.has(unit.type)) return
-  const range = getEffectiveFireRange(unit)
+  const range = getEffectiveFireRange(unit, null, ctx.mapGrid)
   const x = unit.x + TILE_SIZE / 2
   const y = unit.y + TILE_SIZE / 2
   let best = null
@@ -126,7 +126,7 @@ function acquireEnemy(unit, patrol, ctx, now) {
       const ty = target.y + TILE_SIZE / 2
       const distance = (tx - x) ** 2 + (ty - y) ** 2
       if (unit.type === 'howitzer' && distance < (HOWITZER_MIN_RANGE * TILE_SIZE) ** 2) continue
-      if (distance <= bestSq && (!ctx.isVisible || ctx.isVisible(unit, tx, ty))) { best = target; bestSq = distance }
+      if (distance <= bestSq && distance <= getEffectiveFireRange(unit, target, ctx.mapGrid) ** 2 && (!ctx.isVisible || ctx.isVisible(unit, tx, ty))) { best = target; bestSq = distance }
     }
   }
   unit.target = best

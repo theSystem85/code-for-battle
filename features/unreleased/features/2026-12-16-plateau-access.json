@@ -1,0 +1,1 @@
+{"description":"Ground units can climb open cliff edges on newly generated maps. Each terrace extends downhill range and reduces uphill range by half a tile, up to one tile.","todoIds":["FEAT-625588329f874b449e6f4cd0bd7c24c4"]}

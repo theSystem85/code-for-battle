@@ -739,7 +739,7 @@ export class GameWebGPURenderer extends GameWebGLRenderer {
         uploadedBytes += sotCount * WATER_INSTANCE_STRIDE
       }
     }
-    if (newAllocation || this.uploadedWaterTopologyVersion < 0) {
+    if (newAllocation || this.uploadedWaterTopologyVersion !== topology.version - 1) {
       for (let index = 0; index < topology.chunkCount; index++) uploadChunk(index)
     } else {
       for (const chunkIndex of topology.dirtyChunks) uploadChunk(chunkIndex)

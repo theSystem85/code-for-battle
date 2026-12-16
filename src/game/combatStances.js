@@ -66,10 +66,10 @@ function updateStructureIndex(state, grid, now) {
   }
 }
 
-function weaponRange(unit, target) {
+function weaponRange(unit, target, grid) {
   if (unit.type === 'apache') return getEffectiveFireRange(unit) * COMBAT_CONFIG.RANGE_MULTIPLIER.ROCKET
   if (unit.type === 'destroyer' && isAirDefenceTarget(target)) return DESTROYER_AIR_DEFENCE.range
-  return getEffectiveFireRange(unit)
+  return getEffectiveFireRange(unit, target, grid)
 }
 
 function distanceSquared(unitX, unitY, target) {
@@ -82,8 +82,8 @@ function validEnemy(unit, target) {
     (unit.type !== 'battleship' || canBattleshipTargetEntity(target))
 }
 
-function withinRange(unit, target, distance) {
-  return distance <= weaponRange(unit, target) ** 2 &&
+function withinRange(unit, target, distance, grid) {
+  return distance <= weaponRange(unit, target, grid) ** 2 &&
     (unit.type !== 'howitzer' || distance >= (HOWITZER_MIN_RANGE * TILE_SIZE) ** 2)
 }
 
@@ -91,14 +91,14 @@ function chooseTarget(unit, state, grid, now) {
   const x = unit.x + TILE_SIZE / 2
   const y = unit.y + TILE_SIZE / 2
   const tree = getSpatialQuadtree()
-  const radius = Math.max(weaponRange(unit), unit.type === 'destroyer' ? DESTROYER_AIR_DEFENCE.range : 0)
+  const radius = Math.max(weaponRange(unit, null, grid), unit.type === 'destroyer' ? DESTROYER_AIR_DEFENCE.range : 0)
   let best = null
   let bestDistance = Infinity
   function consider(candidates) {
     for (const target of candidates || []) {
       if (!validEnemy(unit, target)) continue
       const distance = distanceSquared(x, y, target)
-      if (distance >= bestDistance || !withinRange(unit, target, distance) ||
+      if (distance >= bestDistance || !withinRange(unit, target, distance, grid) ||
           state.shadowOfWarEnabled && unit.owner === state.humanPlayer && !isPositionVisibleToPlayer(state, grid, centerX(target), centerY(target))) continue
       best = target
       bestDistance = distance
@@ -245,9 +245,9 @@ export function updateCombatStances(units, state, grid, commands, now) {
     const target = unit.target
     const x = unit.x + TILE_SIZE / 2
     const y = unit.y + TILE_SIZE / 2
-    if (autonomous && validEnemy(unit, target) && (chase || withinRange(unit, target, distanceSquared(x, y, target)))) {
+    if (autonomous && validEnemy(unit, target) && (chase || withinRange(unit, target, distanceSquared(x, y, target), grid))) {
       if (chase && unit.type === 'battleship' && commands?.handleMovementCommand && now >= runtime.scanAt &&
-          !withinRange(unit, target, distanceSquared(x, y, target))) {
+          !withinRange(unit, target, distanceSquared(x, y, target), grid)) {
         runtime.scanAt = now + SEARCH_INTERVAL_MS
         const point = nearbyTile(unit, target, grid, state.occupancyMap, true)
         if (point) {
@@ -264,7 +264,7 @@ export function updateCombatStances(units, state, grid, commands, now) {
     const attacker = recentHit ? hit.attacker : null
     const retaliation = stance === 'returnFire' || stance === 'pursueAttacker'
     const candidate = retaliation
-      ? validEnemy(unit, attacker) && (chase || withinRange(unit, attacker, distanceSquared(x, y, attacker))) && attacker
+      ? validEnemy(unit, attacker) && (chase || withinRange(unit, attacker, distanceSquared(x, y, attacker), grid)) && attacker
       : chooseTarget(unit, state, grid, now)
     if (candidate) applyStanceTarget(unit, candidate, units, commands, grid, chase, now)
   }

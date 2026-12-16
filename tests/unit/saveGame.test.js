@@ -365,11 +365,17 @@ describe('saveGame.js', () => {
       gameState.mapRiver = true
       mapGrid[4][3].type = 'water'
       mapGrid[4][4].type = 'street'
+      mapGrid[5][4].cliffLevel = 0.5
+      mapGrid[6][4].cliffLevel = 1
       saveGameModule.saveGame('RiverRoundTrip')
+      delete mapGrid[5][4].cliffLevel
+      delete mapGrid[6][4].cliffLevel
       gameState.mapRiver = false
       mapGrid[4][3].type = mapGrid[4][4].type = 'land'
       saveGameModule.loadGame('rts_save_RiverRoundTrip')
       expect(gameState.mapRiver).toBe(true)
+      expect(mapGrid[5][4].cliffLevel).toBe(0.5)
+      expect(mapGrid[6][4].cliffLevel).toBe(1)
       expect(mapGrid[4][3].type).toBe('water')
       expect(mapGrid[4][4].type).toBe('street')
     } finally { gameState.mapRiver = original }

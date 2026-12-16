@@ -170,7 +170,7 @@ export const updateUnitMovement = logPerformance(function updateUnitMovement(uni
       // Use the same effective fire range calculation as combat system to avoid range mismatch
       // This includes level bonuses and unit-specific range modifiers
       const ATTACK_RANGE = unit.type === 'destroyer' && isStanceTarget(unit) && isAirDefenceTarget(unit.target)
-        ? DESTROYER_AIR_DEFENCE.range : getEffectiveFireRange(unit)
+        ? DESTROYER_AIR_DEFENCE.range : getEffectiveFireRange(unit, unit.target, mapGrid)
       if (distToTarget > ATTACK_RANGE) {
         // Calculate target tile position
         const targetTileX = unit.target.tileX !== undefined ? unit.target.tileX : unit.target.x

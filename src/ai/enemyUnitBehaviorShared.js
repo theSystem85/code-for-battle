@@ -48,7 +48,7 @@ export function findReachableAttackDestination(unit, target, mapGrid, occupancyM
     }
   }
 
-  const fireRangeTiles = Math.max(1, Math.floor(getEffectiveFireRange(unit) / TILE_SIZE))
+  const fireRangeTiles = Math.max(1, Math.floor(getEffectiveFireRange(unit, target, mapGrid) / TILE_SIZE))
   const mapHeight = mapGrid.length
   const mapWidth = mapGrid[0].length
   let bestCandidate = null

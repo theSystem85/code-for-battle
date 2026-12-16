@@ -636,7 +636,13 @@ export class GameWebGLRenderer {
       if (ranges?.length) this.markWaterRangesDirty(this.waterTopology, ranges)
       else this.markAllWaterChunksDirty(this.waterTopology)
     } else {
-      this.waterTopology.dirtyChunks.length = 0
+      // BUG-9a60c2ef2e3d447abdd37df6f28f9dd6
+      // Preparation and presentation can both request this revision. Preserve
+      // the pending chunks until the matching GPU buffer has consumed them.
+      if (this.uploadedWaterTopology !== this.waterTopology ||
+          this.uploadedWaterTopologyVersion === this.waterTopology.version) {
+        this.waterTopology.dirtyChunks.length = 0
+      }
       return this.waterTopology
     }
 
@@ -1009,7 +1015,7 @@ export class GameWebGLRenderer {
     }
 
     let uploadedBytes = 0
-    const uploadAll = newAllocation || this.uploadedWaterTopologyVersion < 0
+    const uploadAll = newAllocation || this.uploadedWaterTopologyVersion !== topology.version - 1
     const uploadChunk = chunkIndex => {
       const baseSlot = chunkIndex * WATER_CHUNK_TILE_CAPACITY
       const baseCount = topology.baseCounts[chunkIndex]

@@ -1,3 +1,4 @@
+import { isCliffFootprint } from '../rendering/cliffTerrain.js'
 import {
   beginMapMutationTransaction,
   commitMapMutationTransaction,
@@ -290,14 +291,14 @@ function colorRegions(adjacency, weights) {
 }
 
 function isPlateauSurfaceTile(grid, x, y) {
-  if (grid[y]?.[x]?.type !== 'rock') return false
+  if (!isCliffFootprint(grid[y]?.[x])) return false
 
   // Match buildCliffDepth: every rock tile covered by a solid 3x3 footprint
   // belongs to the visible plateau surface, not only the footprint's centre.
   for (let startY = y - 2; startY <= y; startY++) for (let startX = x - 2; startX <= x; startX++) {
     let solid = true
     for (let offsetY = 0; offsetY < 3 && solid; offsetY++) for (let offsetX = 0; offsetX < 3; offsetX++) {
-      if (grid[startY + offsetY]?.[startX + offsetX]?.type !== 'rock') {
+      if (!isCliffFootprint(grid[startY + offsetY]?.[startX + offsetX])) {
         solid = false
         break
       }

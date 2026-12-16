@@ -186,3 +186,7 @@ One run per configuration. Rounded 16.7 ms intervals exceed the strict threshold
 ### Full terrain sampling
 
 E00083 also compares the road and cliff composites in a mixed-biome map. Nearest-neighbor sampling at exact half texels gave 64,270 different channel values on the prior revision and 74,546 with the new artwork. Removing cliffs left 1,038 differences in both. Removing roads as well eliminated the mismatch. Enable linear sampling only while painting these organic layers and restore the incoming setting in a finally block. The test now compares equal before and after the edit. The table above includes this change. It does not change canvas density or the cached-page presentation filter.
+
+## Gameplay update, December 16
+
+The original visual-only scope above describes the first implementation. Newly generated maps now support [walkable plateau interiors and open ramps](plateau-access.md). Both rock and elevated land participate in the rendered footprint. Existing saves preserve their recorded terrain.

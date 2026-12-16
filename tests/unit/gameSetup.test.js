@@ -301,6 +301,9 @@ describe('gameSetup.js', () => {
     })
 
     describe('Terrain Features - Rock Clusters', () => {
+      // Walkable plateau cells still contribute to the rendered rock footprint.
+      const isRockFootprint = tile => tile.type === 'rock' || tile.cliffLevel > 0
+
       it('[U01710] should generate rock clusters', () => {
         generateMap(12345, mapGrid, 100, 100)
 
@@ -342,7 +345,7 @@ describe('gameSetup.js', () => {
             let solid = true
             for (let oy = -1; oy <= 1 && solid; oy++) {
               for (let ox = -1; ox <= 1; ox++) {
-                if (mapGrid[y + oy][x + ox].type !== 'rock') {
+                if (!isRockFootprint(mapGrid[y + oy][x + ox])) {
                   solid = false
                   break
                 }
@@ -365,14 +368,14 @@ describe('gameSetup.js', () => {
         for (let y = 0; y < 99; y++) for (let x = 0; x < 97; x++) {
           let horizontal = true
           for (let oy = 0; oy < 2 && horizontal; oy++) for (let ox = 0; ox < 4; ox++) {
-            if (mapGrid[y + oy][x + ox].type !== 'rock') horizontal = false
+            if (!isRockFootprint(mapGrid[y + oy][x + ox])) horizontal = false
           }
           if (horizontal) compatibleBlocks++
         }
         for (let y = 0; y < 97; y++) for (let x = 0; x < 99; x++) {
           let vertical = true
           for (let oy = 0; oy < 4 && vertical; oy++) for (let ox = 0; ox < 2; ox++) {
-            if (mapGrid[y + oy][x + ox].type !== 'rock') vertical = false
+            if (!isRockFootprint(mapGrid[y + oy][x + ox])) vertical = false
           }
           if (vertical) compatibleBlocks++
         }

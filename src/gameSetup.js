@@ -1,6 +1,7 @@
 import { preloadTileTextures } from './rendering.js'
 import { preloadBuildingImages } from './buildingImageMap.js'
 import { preloadTurretImages } from './rendering/turretImageRenderer.js'
+import { openPlateaus } from './game/plateauAccess.js'
 import { planRiver, paintRiver, addRiverFords } from './game/riverTerrain.js'
 import { PLAYER_POSITIONS } from './config.js'
 import { gameState } from './gameState.js'
@@ -1013,6 +1014,7 @@ function generateMapInTransaction(seed, mapGrid, MAP_TILES_X, MAP_TILES_Y) {
     .filter(Boolean)
 
   distributeOreAcrossSeeds(seededClusters, mapGrid, MAP_TILES_X, MAP_TILES_Y, factoryPositions, oreTotalValue)
+  openPlateaus(mapGrid)
 }
 
 /**

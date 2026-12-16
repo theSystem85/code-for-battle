@@ -208,7 +208,7 @@ export function shouldConductGroupAttack(unit, units, gameState, target) {
     const distanceToTarget = Math.hypot(targetCenterX - unitCenterX, targetCenterY - unitCenterY)
 
     // Use the weapon's actual range so ranged units can fire from their stopping point.
-    const effectiveRange = getEffectiveFireRange(unit)
+    const effectiveRange = getEffectiveFireRange(unit, target, gameState.mapGrid)
     if (distanceToTarget <= effectiveRange * 1.1) {
       return true
     }

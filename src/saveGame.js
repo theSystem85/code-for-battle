@@ -394,6 +394,8 @@ function createSerializableMapTile(tile = {}) {
   return {
     cityBuilding: tile.cityBuilding ? { ...tile.cityBuilding } : undefined,
     cityStreet: tile.cityStreet ? true : undefined,
+    cliffLevel: tile.cliffLevel || undefined,
+    cliffApproach: tile.cliffApproach || undefined,
     burnedFuel: tile.burnedFuel ? true : undefined,
     type: typeof tile.type === 'string' ? tile.type : 'land',
     ore: Boolean(tile.ore),
@@ -451,6 +453,10 @@ function restoreStaticMapTiles(loaded, targetMapGrid) {
         const savedTile = loaded.mapTileState[y]?.[x]
         const targetTile = targetMapGrid[y][x]
         targetTile.type = typeof savedTile?.type === 'string' ? savedTile.type : 'land'
+        if ([0.5, 1, 1.5, 2, 2.5, 3].includes(savedTile?.cliffLevel)) targetTile.cliffLevel = savedTile.cliffLevel
+        else delete targetTile.cliffLevel
+        if (savedTile?.cliffApproach) targetTile.cliffApproach = true
+        else delete targetTile.cliffApproach
         targetTile.ore = Boolean(savedTile?.ore)
         targetTile.oreDensity = Number.isFinite(savedTile?.oreDensity) ? Math.max(0, Math.min(5, Math.floor(savedTile.oreDensity))) : (targetTile.ore ? 1 : 0)
         targetTile.seedCrystal = Boolean(savedTile?.seedCrystal)
@@ -507,6 +513,10 @@ function restoreStaticMapTiles(loaded, targetMapGrid) {
       delete tile.walkable
       delete tile.passable
 
+      if (loaded?.mapGridTypes) {
+        delete tile.cliffLevel
+        delete tile.cliffApproach
+      }
       if (loaded?.mapGridTypes?.[y]?.[x] && loaded.mapGridTypes[y][x] !== 'building') {
         tile.type = loaded.mapGridTypes[y][x]
       } else if (typeof tile.type !== 'string') {

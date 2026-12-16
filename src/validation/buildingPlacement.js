@@ -253,7 +253,7 @@ export function canPlaceBuilding(type, tileX, tileY, mapGrid, units, buildings, 
       // Check map terrain
       if (isShipyard && !isShipyardPlacementTileValid(x, y, mapGrid, units)) return false
       if ((!isShipyard && mapGrid[y][x].type === 'water') ||
-          mapGrid[y][x].type === 'rock' ||
+          mapGrid[y][x].type === 'rock' || mapGrid[y][x].cliffLevel || mapGrid[y][x].cliffApproach ||
           mapGrid[y][x].seedCrystal ||
           mapGrid[y][x].building ||
           mapGrid[y][x].buildOnlyOccupied ||
@@ -341,7 +341,7 @@ export function isTileValid(tileX, tileY, mapGrid, _units, _buildings, _factorie
   if (isShipyard) return isShipyardPlacementTileValid(tileX, tileY, mapGrid, _units)
 
   if (mapGrid[tileY][tileX].type === 'water' ||
-      mapGrid[tileY][tileX].type === 'rock' ||
+      mapGrid[tileY][tileX].type === 'rock' || mapGrid[tileY][tileX].cliffLevel || mapGrid[tileY][tileX].cliffApproach ||
       mapGrid[tileY][tileX].seedCrystal ||
       mapGrid[tileY][tileX].building ||
       mapGrid[tileY][tileX].buildOnlyOccupied ||

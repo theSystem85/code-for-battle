@@ -52,8 +52,10 @@ test.describe('F35 behavior consistency', () => {
       grounded.canFire = true
       grounded.commandIntent = 'attack'
 
+      // At 80% altitude the movement update correctly reports takeoff.
+      // Start this already-airborne fixture at its cruising height.
       moveJet.flightState = 'airborne'
-      moveJet.altitude = Math.max(48, (moveJet.maxAltitude || 64) * 0.8)
+      moveJet.altitude = moveJet.maxAltitude
       moveJet.commandIntent = 'move'
       moveJet.helipadLandingRequested = false
       moveJet.groundLandingRequested = false

@@ -21,6 +21,30 @@ function makeMap() {
 }
 
 describe('retained GPU water topology', () => {
+  it('[U07524] uploads new lake geometry when map preparation precedes the first draw', () => {
+    for (const gpu of [true, false]) {
+      const fixture = makeMapRenderer([[null, null]])
+      const map = [[{ type: 'water' }, { type: 'land' }]]
+      const renderer = gpu ? new GameWebGPURenderer({}, fixture) : new GameWebGLRenderer(null, {}, fixture)
+      const write = vi.fn()
+      if (gpu) {
+        renderer.device = { createBuffer: () => ({}), queue: { writeBuffer: write } }
+      } else {
+        renderer.gl = { bindBuffer: vi.fn(), bufferData: vi.fn(), bufferSubData: write }
+        renderer.buffers.waterTopology = {}
+      }
+      const prepare = topologyRevision => renderer.prepareRetainedWaterTopology(map, { topologyRevision })
+      renderer.uploadRetainedWaterTopology(prepare(1))
+      write.mockClear()
+      map[0][1].type = 'water'
+      prepare(2)
+      renderer.uploadRetainedWaterTopology(prepare(2))
+      expect(write, gpu ? 'WebGPU' : 'WebGL').toHaveBeenCalledOnce()
+      renderer.uploadRetainedWaterTopology(prepare(2))
+      expect(write).toHaveBeenCalledOnce()
+    }
+  })
+
   it('[U05085] retains CPU topology buffers across camera/time-only frames', () => {
     const sotMask = [
       [null, { type: 'water', orientation: 'top-left' }, null],

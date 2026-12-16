@@ -5,7 +5,6 @@ import { getEffectiveFireRange } from './fireRange.js'
 import {
   TILE_SIZE,
   TURRET_AIMING_THRESHOLD,
-  HOWITZER_FIRE_RANGE,
   HOWITZER_MIN_RANGE,
   HOWITZER_FIREPOWER,
   HOWITZER_FIRE_COOLDOWN
@@ -323,7 +322,7 @@ export function handleTankMovement(unit, target, now, occupancyMap, chaseThresho
 
   // Combat movement logic - stop and attack if in range
   // Exception: Don't stop movement if unit is retreating
-  const effectiveRange = typeof rangeOverride === 'number' ? rangeOverride : getEffectiveFireRange(unit)
+  const effectiveRange = typeof rangeOverride === 'number' ? rangeOverride : getEffectiveFireRange(unit, target, mapGrid)
   if (stopWhenInRange && distance <= effectiveRange && !unit.isRetreating && !unit.remoteControlActive) {
     // In firing range - stop all movement and clear path
     if (unit.path && unit.path.length > 0) {
@@ -405,9 +404,8 @@ export function getEffectiveFireRate(unit, baseFireRate) {
   return effectiveRate
 }
 
-export function getHowitzerRange(unit) {
-  const rangeMultiplier = unit.rangeMultiplier || 1
-  return HOWITZER_FIRE_RANGE * TILE_SIZE * rangeMultiplier
+export function getHowitzerRange(unit, target, grid) {
+  return getEffectiveFireRange(unit, target, grid)
 }
 
 export function getHowitzerMinRange() {
