@@ -1,0 +1,200 @@
+import { TILE_SIZE } from '../config.js'
+import { collapseTimes, bridges, BRIDGE_HP } from '../game/bridgeRoads.js'
+
+// FEAT-a9fb1efbbe2b453daed726b690d3ec0c
+// Deck coordinates are longitudinal. Transpose for N/S spans so the
+// visible fascia and cast shadow stay on the south or east side.
+const art = new WeakMap()
+const pad = 32
+const damageSites = [16, 8, 24]
+
+function bake(image, span, scale) {
+  const length = span.length * 32
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.ceil((length + 2 * pad) * scale)
+  canvas.height = Math.ceil((64 + 2 * pad) * scale)
+  const c = canvas.getContext('2d')
+  c.scale(scale, scale)
+  c.translate(pad, pad)
+  c.imageSmoothingEnabled = true
+  c.imageSmoothingQuality = 'high'
+  const left = span.joinStart ? 0 : 20
+  const right = span.joinEnd ? 0 : 20
+  const width = length + left + right
+  const sx = span.joinStart ? 72 : 0
+  const sw = 2172 - sx - (span.joinEnd ? 72 : 0)
+  const side = span.vertical ? 5 : 24
+  c.drawImage(image, sx, 128, sw, 360, -left, -1, width, 65)
+  // End supports only. Keep the navigable center free of pillars.
+  for (const fraction of [0, .75]) {
+    c.drawImage(image, sx + fraction * sw, 488, sw / 4, 176, fraction * width - left, 64, width / 4, side)
+  }
+  c.save()
+  c.beginPath()
+  c.rect(-left, 8, width, 39)
+  c.clip()
+  c.globalCompositeOperation = 'destination-in'
+  const fade = c.createLinearGradient(-left, 0, length + right, 0)
+  const ramp = 30 / width
+  fade.addColorStop(0, left ? 'transparent' : 'white')
+  fade.addColorStop(ramp, 'white')
+  fade.addColorStop(1 - ramp, 'white')
+  fade.addColorStop(1, right ? 'transparent' : 'white')
+  c.fillStyle = fade
+  c.fillRect(-left, 8, width, 39)
+  c.restore()
+  // Cast from the alpha silhouette so the collapsed gap stays transparent.
+  c.globalCompositeOperation = 'destination-over'
+  c.shadowBlur = 7 * scale
+  c.shadowColor = '#091116cb'
+  c.shadowOffsetY = (span.vertical ? 5 : 12) * scale
+  c.shadowOffsetX = 4 * scale
+  c.drawImage(canvas, -pad, -pad, canvas.width / scale, canvas.height / scale)
+  c.shadowBlur = c.shadowOffsetX = c.shadowOffsetY = 0
+  if (!span.vertical && span.joinEnd) {
+    for (let arc = 0; arc < 3; arc++) {
+      c.beginPath()
+      c.ellipse(length - 18, 84 + arc, width * .046 + arc * 1.8, 4 + arc, .12, -.3, 3.6)
+      c.strokeStyle = ['#d4f5e6bd', '#defff778', '#d2ede940'][arc]
+      c.lineWidth = 1.3 - arc * .35
+      c.stroke()
+    }
+  }
+  return canvas
+}
+
+function scorch(scale) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = Math.ceil(56 * scale)
+  const c = canvas.getContext('2d')
+  c.scale(scale, scale)
+  const shade = c.createRadialGradient(28, 27, 2, 28, 27, 26)
+  shade.addColorStop(0, '#15120fee')
+  shade.addColorStop(1, '#23160700')
+  c.fillStyle = shade
+  c.fillRect(0, 0, 56, 56)
+  c.strokeStyle = '#29231e'
+  c.lineWidth = 1.5
+  c.beginPath()
+  c.moveTo(20, 2)
+  c.lineTo(28, 16)
+  c.lineTo(25, 24)
+  c.lineTo(35, 38)
+  c.lineTo(30, 52)
+  c.moveTo(25, 24)
+  c.lineTo(18, 24)
+  c.lineTo(9, 34)
+  c.stroke()
+  return canvas
+}
+
+export async function prepareBridges(grid, density) {
+  const active = bridges(grid)
+  if (!active.length) return
+  const [whole, broken] = await Promise.all(['river-bridge', 'river-bridge-broken'].map(async name => {
+    const image = new Image()
+    image.src = '/images/terrain/' + name + '.webp'
+    await image.decode()
+    return image
+  }))
+  const variants = new Map()
+  const scale = Math.min(4, density * TILE_SIZE / 32)
+  const mark = scorch(scale)
+  for (const span of active) {
+    const key = [span.length, span.vertical, span.joinStart, span.joinEnd].join('/')
+    if (!variants.has(key)) variants.set(key, { whole: bake(whole, span, scale), broken: bake(broken, span, scale), mark, scale })
+    art.set(span, variants.get(key))
+  }
+}
+
+function sink(ctx, span, cached, age) {
+  const scale = cached.scale
+  const length = span.length * 32
+  const impact = Math.min(1, age / 430)
+  const water = Math.max(0, (age - 430) / 1150)
+  const drop = 14 * impact ** 2 + 9 * water
+  ctx.save()
+  ctx.scale(scale, scale)
+  ctx.translate(length / 2, 32)
+  ctx.save()
+  ctx.translate(span.vertical ? drop : 0, span.vertical ? 0 : drop)
+  ctx.rotate(.09 * impact ** 2)
+  ctx.globalAlpha *= (1 - water) ** 2
+  ctx.beginPath()
+  ctx.rect(-length * .24, -33, length * .48, 65)
+  ctx.clip()
+  ctx.drawImage(cached.whole, -length / 2 - pad, -32 - pad, length + 2 * pad, 64 + 2 * pad)
+  ctx.restore()
+  if (water > 0) {
+    if (span.vertical) ctx.transform(0, 1, 1, 0, 0, 0)
+    ctx.globalAlpha *= 1 - water
+    ctx.strokeStyle = '#dbffff'
+    ctx.fillStyle = '#e6fffa'
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath()
+      ctx.ellipse(0, 19, 28 + water * 38 + i * 5, 12 + water * 20 + i * 3, 0, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+    for (let i = 0; i < 28; i++) {
+      const t = water * 2
+      const height = t * (70 + i % 7 * 9 - 149 * t)
+      if (height > 0) ctx.fillRect(Math.cos(i * 2.4) * (31 + t * 32), 20 - height + i % 13, 2, 3)
+    }
+  }
+  ctx.restore()
+}
+
+// Mask only the ship sprite. Keep selection rings and status bars visible.
+export function clipShip(ctx, grid, unit, scroll) {
+  let clipped = false
+  for (const span of bridges(grid)) {
+    const width = span.vertical ? 2 : span.length
+    const height = span.vertical ? span.length : 2
+    if (Math.abs(unit.x / TILE_SIZE - span.x - width / 2) > 6 + width / 2 ||
+        Math.abs(unit.y / TILE_SIZE - span.y - height / 2) > 6 + height / 2) continue
+    if (!clipped) {
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(-10000, -10000, 20000, 20000)
+      clipped = true
+    }
+    const x = span.x * TILE_SIZE - scroll.x
+    const y = span.y * TILE_SIZE - scroll.y
+    if (!span.broken) ctx.rect(x, y, width * TILE_SIZE, height * TILE_SIZE)
+    else for (const t of [0, .68]) {
+      const len = span.length * TILE_SIZE
+      if (span.vertical) ctx.rect(x, y + t * len, 2 * TILE_SIZE, .32 * len)
+      else ctx.rect(x + t * len, y, .32 * len, 2 * TILE_SIZE)
+    }
+  }
+  if (clipped) ctx.clip('evenodd')
+  return clipped
+}
+
+export function renderBridges(ctx, grid, scroll, left, top, right, bottom) {
+  for (const span of bridges(grid)) {
+    if (span.x > right + 1 || span.y > bottom + 1 ||
+        span.x + (span.vertical ? 2 : span.length) < left - 1 ||
+        span.y + (span.vertical ? span.length : 2) < top - 1) continue
+    const cached = art.get(span)
+    if (!cached) continue
+    const { mark, scale } = cached
+    const deck = span.broken ? cached.broken : cached.whole
+    ctx.save()
+    ctx.translate(span.x * TILE_SIZE - scroll.x, span.y * TILE_SIZE - scroll.y)
+    if (span.vertical) ctx.transform(0, 1, 1, 0, 0, 0)
+    ctx.scale(TILE_SIZE / (32 * scale), TILE_SIZE / (32 * scale))
+    if (span.broken && collapseTimes.has(span)) {
+      const age = performance.now() - collapseTimes.get(span)
+      if (age < 1580) sink(ctx, span, cached, age)
+      else collapseTimes.delete(span)
+    }
+    ctx.drawImage(deck, -pad * scale, -pad * scale)
+    const damage = !span.broken ? Math.floor((1 - span.health / BRIDGE_HP) * 4) : 0
+    for (let i = 0; i < damage; i++) {
+      const x = span.length * damageSites[i]
+      ctx.drawImage(mark, (x - 28) * scale, 0)
+    }
+    ctx.restore()
+  }
+}

@@ -102,7 +102,7 @@ export function isWaterTile(mapGrid, x, y) {
 
 export function isWaterPassableTile(mapGrid, x, y) {
   const tile = mapGrid?.[y]?.[x]
-  return Boolean(tile && tile.type === 'water' && !tile.building && !tile.seedCrystal)
+  return Boolean(tile && (tile.type === 'water' || tile.bridge) && !tile.bridgePier && !tile.building && !tile.seedCrystal)
 }
 
 export function getShipyardWaterLocalTiles(width = 5, height = 5, shore = 'south') {

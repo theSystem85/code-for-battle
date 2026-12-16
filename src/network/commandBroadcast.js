@@ -306,3 +306,9 @@ export function broadcastGamePauseState(paused) {
     gameState.humanPlayer
   )
 }
+
+export function broadcastBridgeRepair(tank, span) {
+  if (!unitCommandBroadcastSuppressed() && hasActiveRemoteSession()) {
+    broadcastGameCommand(COMMAND_TYPES.BRIDGE_REPAIR, { unitId: tank.id, x: span.x, y: span.y }, tank.owner)
+  }
+}

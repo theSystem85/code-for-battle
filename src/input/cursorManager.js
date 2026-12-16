@@ -1,3 +1,4 @@
+import { repairableBridgeAt } from '../game/bridgeRoads.js'
 import { evaluateC5Load } from '../game/c5Cargo.js'
 import { needsAmmo as targetNeedsAmmo, getAmmoCapacityKey, getAmmoCurrentKey } from '../utils/ammunition.js'
 import { findOwnedUnitAtPoint, unitContainsPoint } from './unitHitTest.js'
@@ -861,6 +862,7 @@ export class CursorManager {
         }
       }
       // Check for repairable units when recovery tanks are selected
+      if (hasSelectedRecoveryTanks && repairableBridgeAt(mapGrid, tileX, tileY)) this.isOverRepairableUnit = true
       if (hasSelectedRecoveryTanks && units && Array.isArray(units)) {
         for (const unit of units) {
           if (unit.owner === gameState.humanPlayer && unit.type !== 'recoveryTank') {

@@ -1,3 +1,5 @@
+import { repairableBridgeAt } from './game/bridgeRoads.js'
+import { orderBridgeRepair } from './game/bridgeRepair.js'
 import { applyDiplomacyCommand } from './game/diplomacy.js'
 import { setCombatStance } from './game/combatStances.js'
 import { getSimulationTime } from './game/time.js'
@@ -766,6 +768,8 @@ function executeReplayUnitCommand(command) {
     case 'gas_refill':
       handler.handleGasStationRefillCommand(selectedUnits, resolveReplayEntityReference(command.targetRef), mapGrid)
       return true
+    case 'bridge_repair':
+      return Boolean(orderBridgeRepair(selectedUnits, gameState, repairableBridgeAt(mapGrid, command.x, command.y)))
     case 'recovery_tow':
       handler.handleRecoveryTowCommand(selectedUnits, resolveReplayEntityReference(command.targetRef))
       return true

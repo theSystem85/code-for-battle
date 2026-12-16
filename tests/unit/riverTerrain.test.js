@@ -1,3 +1,4 @@
+import { bridges } from '../../src/game/bridgeRoads.js'
 import { describe, expect, it } from 'vitest'
 import { addRiverFords, paintRiver, planRiver } from '../../src/game/riverTerrain.js'
 
@@ -29,8 +30,15 @@ describe('river terrain', () => {
       const grid = Array.from({ length: 80 }, () => Array.from({ length: 80 }, () => ({ type: 'land' })))
       paintRiver(grid, plan)
       addRiverFords(grid, plan)
+      const spans = bridges(grid)
+      expect(spans).toHaveLength(2)
+      const lanes = spans.flatMap(span => {
+        const axis = plan.across ? span.x : span.y
+        return [axis, axis + 1]
+      })
+      expect(new Set(lanes).size).toBe(4)
       plan.strips.forEach(({ lo, hi }, i) => {
-        const ford = [20, 21, 60, 61].includes(i)
+        const ford = lanes.includes(i)
         for (let j = lo - 1; j <= hi + 1; j++) {
           const tile = plan.across ? grid[j][i] : grid[i][j]
           if (ford) expect(tile.type).toBe('street')
@@ -68,4 +76,15 @@ it('[U07525] shares river sections across both axes and clears stale or malforme
     restoreRiverRoute(grid, codes)
     expect(bakeRiverSections(grid)).toBeNull()
   }
+})
+
+it('[U07530] rejects lake and sea overlap even when both ends of a proposed crossing are dry', () => {
+  const grid = Array.from({ length: 80 }, () => Array.from({ length: 80 }, () => ({ type: 'land' })))
+  const plan = planRiver(80, 80, 600, new Set(), () => .2)
+  // Place pre-existing water at every potential pier, leaving dry banks.
+  plan.strips.forEach(({ lo }, x) => { grid[lo + 1][x].type = 'water' })
+  const open = paintRiver(grid, plan)
+  addRiverFords(grid, plan, open)
+  expect(bridges(grid)).toHaveLength(0)
+  expect(grid.flat().some(tile => tile.type === 'street')).toBe(false)
 })

@@ -68,7 +68,7 @@ function hasLocalBlockageSignal(unit, mapGrid, occupancyMap, now, recentStaticCo
 
   const tile = mapGrid[nextTile.y][nextTile.x]
   const terrainBlocked = unit.isNaval
-    ? tile?.type !== 'water'
+    ? (tile?.type !== 'water' && !tile?.bridge) || tile?.bridgePier
     : tile?.type === 'water' || tile?.type === 'rock'
   if (tile && (terrainBlocked || tile.seedCrystal || hasBlockingBuilding(tile))) {
     return true
@@ -518,7 +518,7 @@ export function isValidDodgePosition(x, y, mapGrid, units, currentUnit = null) {
 
   const tile = mapGrid[y][x]
   const terrainBlocked = currentUnit?.isNaval
-    ? tile.type !== 'water'
+    ? (tile?.type !== 'water' && !tile?.bridge) || tile?.bridgePier
     : tile.type === 'water' || tile.type === 'rock'
   if (terrainBlocked || tile.seedCrystal || hasBlockingBuilding(tile)) {
     return false

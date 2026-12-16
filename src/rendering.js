@@ -1,3 +1,4 @@
+import { prepareBridges } from './rendering/bridgeRenderer.js'
 import { updateDiplomacyPanel } from './ui/diplomacyPanel.js'
 // rendering.js - Refactored to use modular components
 import { Renderer } from './rendering/renderer.js'
@@ -163,6 +164,7 @@ export function publishPreparedRuntimeMap(mapGrid) {
   const density = canvas ? getCanvasLogicalSize(canvas).pixelRatio || 1 : 1
   return Promise.all([
     gameRenderer.textureManager.preloadAllTextures(),
+    prepareBridges(mapGrid, density),
     mapRenderer.organicTerrain.readiness
   ]).then(() => prepareRuntimeMap({
     grid: mapGrid, sotMask: mapRenderer?.sotMask, density,

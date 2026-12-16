@@ -1,3 +1,4 @@
+import { isWaterPassableTile } from '../../utils/navalUtils.js'
 import { TILE_SIZE } from '../../config.js'
 import { playMoveOrderSound } from '../../audio/unitAcknowledgements.js'
 import { playPositionalSound } from '../../sound.js'
@@ -111,7 +112,7 @@ export function handleMovementCommand(handler, selectedUnits, targetX, targetY, 
 
         const candidateType = mapGrid[newTile.y]?.[newTile.x]?.type
         const terrainMatchesMovement = unit.isNaval
-          ? candidateType === 'water'
+          ? isWaterPassableTile(mapGrid, newTile.x, newTile.y)
           : candidateType !== 'water' && candidateType !== 'rock'
 
         if (newTile.x >= 0 && newTile.y >= 0 &&

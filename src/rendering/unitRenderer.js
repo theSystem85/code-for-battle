@@ -6,6 +6,7 @@ import { gyroSettings, tiltOffset } from '../input/gyroSettings.js'
 // rendering/unitRenderer.js
 import { TILE_SIZE, HARVESTER_CAPPACITY, HARVESTER_UNLOAD_TIME, RECOIL_DISTANCE, RECOIL_DURATION, MUZZLE_FLASH_DURATION, MUZZLE_FLASH_SIZE, TANK_FIRE_RANGE, ATTACK_TARGET_INDICATOR_SIZE, ATTACK_TARGET_BOUNCE_SPEED, UNIT_TYPE_COLORS, PARTY_COLORS, TANKER_SUPPLY_CAPACITY, UTILITY_SERVICE_INDICATOR_SIZE, UTILITY_SERVICE_INDICATOR_BOUNCE_SPEED, SERVICE_DISCOVERY_RANGE, SERVICE_SERVING_RANGE, AMMO_TRUCK_RANGE, MINE_DEPLOY_STOP_TIME, VIEW_FRUSTUM_MARGIN, CURSOR_METERS_PER_TILE, BATTLESHIP_FIRE_RANGE, SUBMARINE_TORPEDO_RANGE, UNIT_SHADOWS_ENABLED, UNIT_SHADOW_OFFSET, UNIT_SHADOW_DIRECTION, UNIT_SHADOW_START_STRETCH, UNIT_SHADOW_END_STRETCH, UNIT_SHADOW_SIZE, UNIT_SHADOW_OPACITY, UNIT_SHADOW_BLUR, FIRE_WATER_CAPACITY } from '../config.js'
 import { isCityOccludedAtTile } from './cityOcclusionIndex.js'
+import { clipShip } from './bridgeRenderer.js'
 import { gameState } from '../gameState.js'
 import { getEffectiveFireRange } from '../game/unitCombat/fireRange.js'
 import { selectedUnits } from '../inputHandler.js'
@@ -2159,7 +2160,9 @@ export class UnitRenderer {
   renderBases(ctx, units, scrollOffset, alreadyVisible = false) {
     const { width: viewportWidth, height: viewportHeight } = getCanvasLogicalSize(ctx.canvas)
     units.forEach(unit => {
+      const clipped = unit.isNaval && clipShip(ctx, gameState.mapGrid, unit, scrollOffset)
       this.renderUnitBase(ctx, unit, scrollOffset, viewportWidth, viewportHeight, alreadyVisible)
+      if (clipped) ctx.restore()
     })
   }
 
@@ -2333,7 +2336,7 @@ export class UnitRenderer {
   }
 
   renderRecoveryProgressBar(ctx, unit, scrollOffset) {
-    if (!unit || !unit.recoveryTask || unit.recoveryTask.mode !== 'recycle' || unit.recoveryTask.state !== 'recycling') {
+    if (!unit?.recoveryTask || (unit.recoveryTask.state !== 'repairing' && unit.recoveryTask.state !== 'recycling')) {
       return
     }
 

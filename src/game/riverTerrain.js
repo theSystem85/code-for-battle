@@ -1,3 +1,4 @@
+import { splitCrossing, restoreBridges } from './bridgeRoads.js'
 // FEAT-d9ea68bcf1fe49e989fe0f510bbc79f2
 // A strip per row (or column) keeps generation linear in channel area.
 // Stage the whole strip sequence so failed routes leave the original map intact.
@@ -35,41 +36,68 @@ export function planRiver(width, height, budget, protectedTiles, random) {
       }
       return false
     })
-    if (!blocked) return { across, strips }
+    if (blocked) continue
+    // An affordable broad reach carries a pair of seven-tile spans.
+    // Taper into the original channel and respect the original water budget.
+    if (maxWidth === 7 && breadth >= 96 && length >= 36) {
+      const first = Math.floor(length / 4)
+      const mid = strips[first].lo + 3
+      const patch = []
+      let total = strips.reduce((n, s) => n + s.hi - s.lo + 1, 0)
+      for (let i = first - 8; i <= first + 9; i++) {
+        const taper = Math.max(0, first - i - 3, i - first - 4)
+        const lo = Math.min(strips[i].lo, mid - 7 + taper)
+        const hi = Math.max(strips[i].hi, mid + 6 - taper)
+        total += hi - lo - (strips[i].hi - strips[i].lo)
+        for (let j = lo; j <= hi; j++) {
+          if (protectedTiles.has(across ? `${i},${j}` : `${j},${i}`)) total = Infinity
+        }
+        patch.push({ lo, hi })
+      }
+      if (total <= budget && patch.every(s => s.hi - s.lo < 15)) strips.splice(first - 8, patch.length, ...patch)
+    }
+    return { across, strips }
   }
   return null
 }
 
 export function paintRiver(grid, { across, strips }) {
+  const open = new Set()
   strips.forEach(({ lo, hi }, i) => {
     for (let j = lo; j <= hi; j++) {
       const tile = across ? grid[j][i] : grid[i][j]
+      if (tile.type === 'water') open.add(i)
       tile.type = 'water'
     }
   })
+  return open
 }
 
-// Find two adjacent short bank-to-bank spans away from the lake and shores.
-// Never build a causeway through open sea just to meet a crossing count.
-export function addRiverFords(grid, { across, strips }) {
+// Reserve two parallel lanes only on matched river strips. Any overlap
+// with an existing lake or sea disqualifies the entire cross section.
+export function addRiverFords(grid, { across, strips }, open = new Set(), protectedTiles) {
   const tile = (i, j) => across ? grid[j]?.[i] : grid[i]?.[j]
-  const limit = Math.min(14, Math.floor((across ? grid.length : grid[0].length) / 4))
+  const spans = []
   for (const fraction of [0.25, 0.75]) {
     const anchor = Math.floor(strips.length * fraction)
-    search: for (let delta = 0; delta <= Math.floor(strips.length / 12); delta++) {
+    search: for (let delta = 0; delta < strips.length / 4; delta++) {
       for (const i of [anchor - delta, anchor + delta]) {
-        let left = Math.min(strips[i].lo, strips[i + 1].lo) - 1
-        let right = Math.max(strips[i].hi, strips[i + 1].hi) + 1
-        const bank = j => tile(i, j)?.type === 'land' && tile(i + 1, j)?.type === 'land'
-        while (right - left <= limit && !bank(left)) left--
-        while (right - left <= limit && !bank(right)) right++
-        if (right - left > limit) continue
-        for (let j = left; j <= right; j++) {
-          tile(i, j).type = 'street'
-          tile(i + 1, j).type = 'street'
+        if (i < 2 || i + 3 >= strips.length || open.has(i) || open.has(i + 1)) continue
+        const { lo, hi } = strips[i]
+        if (lo !== strips[i + 1].lo || hi !== strips[i + 1].hi) continue
+        if (spans.some(span => Math.abs((across ? span.x : span.y) - i) < 6)) continue
+        const dry = j => [i, i + 1].every(k => {
+          const t = tile(k, j)
+          return t && t.type !== 'water' && !protectedTiles?.has(across ? `${k},${j}` : `${j},${k}`)
+        })
+        if (!dry(lo - 1) || !dry(hi + 1)) continue
+        for (let j = lo - 1; j <= hi + 1; j++) {
+          tile(i, j).type = tile(i + 1, j).type = 'street'
         }
+        spans.push(...splitCrossing(across ? i : lo, across ? lo : i, across, hi - lo + 1))
         break search
       }
     }
   }
+  restoreBridges(grid, spans)
 }

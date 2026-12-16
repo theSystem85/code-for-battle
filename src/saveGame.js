@@ -1,3 +1,4 @@
+import { bridges, restoreBridges } from './game/bridgeRoads.js'
 import { saveRiverRoute, restoreRiverRoute } from './game/riverFlow.js'
 import { CheckpointMapMirror } from './storage/checkpointMapMirror.js'
 import { CheckpointEncoder } from './storage/checkpointEncoder.js'
@@ -1072,6 +1073,7 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
     orePositions,
     fireSettings: { spread: FIRE_SPREAD_PROBABILITY, damage: FIRE_DAMAGE_PER_SECOND, windX: WIND_DIRECTION.x, windY: WIND_DIRECTION.y },
     fires: gameState.fires || [],
+    riverBridges: bridges(mapGrid).map(span => ({ ...span })),
     riverRoute: saveRiverRoute(mapGrid),
     mapGridTypes,
     mapTileState,
@@ -2044,6 +2046,7 @@ function loadGameFromSaveObject(saveObj, key) {
 
       restoreStaticMapTiles(loaded, mapGrid)
       restoreRiverRoute(mapGrid, loaded.riverRoute)
+      restoreBridges(mapGrid, loaded.riverBridges)
       if (loaded.fireSettings) { setFireSpreadProbability(loaded.fireSettings.spread); setFireDamagePerSecond(loaded.fireSettings.damage); if (Number.isFinite(loaded.fireSettings.windX)) setWindDirectionX(loaded.fireSettings.windX); if (Number.isFinite(loaded.fireSettings.windY)) setWindDirectionY(loaded.fireSettings.windY) }
       restoreFires(gameState, mapGrid, loaded.fires || [])
 

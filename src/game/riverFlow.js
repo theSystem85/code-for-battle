@@ -2,10 +2,14 @@
 // One signed strip code per row or column. Keep visual data out of tile
 // equality, navigation, map RNG and the simulation's mutation stream.
 const routes = new WeakMap()
+// Preserve the original narrow-strip save codes. A high bit marks wider reaches.
+const wide = 16384
+const stripWidth = n => n >= wide ? n % 16 : n % 8
+const stripLow = n => n >= wide ? Math.floor((n - wide) / 16) : Math.floor(n / 8)
 
 export function setRiverRoute(grid, plan) {
   restoreRiverRoute(grid, plan?.strips.map(({ lo, hi }) =>
-    (plan.across ? 1 : -1) * (lo * 8 + hi - lo + 1)))
+    (plan.across ? 1 : -1) * ((hi - lo >= 7 ? wide + lo * 16 : lo * 8) + hi - lo + 1)))
 }
 
 export function saveRiverRoute(grid) {
@@ -22,9 +26,9 @@ export function restoreRiverRoute(grid, codes) {
   if (codes.length !== (across ? width : height)) return
   for (const code of codes) {
     const n = Math.abs(code)
-    const size = n % 8
+    const size = stripWidth(n)
     if (!Number.isInteger(code) || n > 32767 || (code > 0) !== across ||
-        size < 3 || Math.floor(n / 8) + size > (across ? height : width)) return
+        size < 3 || stripLow(n) + size > (across ? height : width)) return
   }
   routes.set(grid, Int16Array.from(codes))
 }
@@ -40,8 +44,8 @@ export function bakeRiverSections(grid) {
   for (let i = 0; i <= route.length; i++) {
     const a = Math.abs(route[Math.max(0, i - 1)])
     const b = Math.abs(route[Math.min(route.length - 1, i)])
-    const width = a % 8 + b % 8
-    const center = (Math.floor(a / 8) + Math.floor(b / 8)) / 2 + width / 4
+    const width = stripWidth(a) + stripWidth(b)
+    const center = (stripLow(a) + stripLow(b)) / 2 + width / 4
     const fade = Math.min(4, i, route.length - i) / 4
     sections[i * 2] = across ? center : -center
     sections[i * 2 + 1] = width + fade * .5
@@ -54,7 +58,7 @@ export function riverRect(sections, x, y) {
   const across = sections[0] > 0
   const i = (across ? x : y) * 2
   const cross = (across ? y : x) + .5
-  // Maximum radius 3.5 plus a tile for the bend and shoreline fringe.
-  if (Math.abs(cross - Math.abs(sections[i])) > 5) return [0, 0, 1, 1]
+  // Maximum radius 7.5 plus a tile for the bend and shoreline fringe.
+  if (Math.abs(cross - Math.abs(sections[i])) > 10) return [0, 0, 1, 1]
   return [sections[i], sections[i + 2], sections[i + 1], sections[i + 3]]
 }

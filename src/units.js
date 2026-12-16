@@ -398,6 +398,7 @@ export const findPath = logPerformance(function findPath(start, end, mapGrid, oc
     cardinalOnly: contextOptions.cardinalOnly, tileFilter: contextOptions.tileFilter,
     includeMovableOccupancy: Boolean(contextOptions.includeMovableOccupancy),
     navalOccupancy: contextOptions.navalOccupancy,
+    mapGrid,
     mapWidth: mapGrid[0].length,
     startX: start.x,
     startY: start.y,
@@ -418,7 +419,7 @@ export const findPath = logPerformance(function findPath(start, end, mapGrid, oc
   const destModeBlocked = !isTilePassableForMode(mapGrid, adjustedEnd.x, adjustedEnd.y, pathContext) ||
     (pathContext.navalClearance && !pathContext.navalClearance.isSafeDestination(adjustedEnd.x, adjustedEnd.y))
   if (
-    (contextOptions.movementType === 'water' ? destType !== 'water' : contextOptions.movementType === 'amphibious' ? false : destType === 'water') ||
+    (contextOptions.movementType === 'water' ? !isWaterPassableTile(mapGrid, adjustedEnd.x, adjustedEnd.y) : contextOptions.movementType === 'amphibious' ? false : destType === 'water') ||
     destType === 'rock' ||
     destHasBuilding ||
     destSeedCrystal ||
@@ -682,8 +683,10 @@ function isTileBlockedForUnit(occupancyMap, x, y, options = {}) {
 
   if (options.includeMovableOccupancy &&
       !(x === options.startX && y === options.startY) &&
-      (hasMovableOccupancy(occupancyMap?.[y]?.[x]) ||
-        options.navalOccupancy?.has(y * options.mapWidth + x))) {
+      ((hasMovableOccupancy(occupancyMap?.[y]?.[x]) &&
+        !(options.movementType === 'water' && options.mapGrid?.[y]?.[x]?.bridge)) ||
+        (options.navalOccupancy?.has(y * options.mapWidth + x) &&
+          !(options.movementType !== 'water' && options.mapGrid?.[y]?.[x]?.bridge)))) {
     return true
   }
 

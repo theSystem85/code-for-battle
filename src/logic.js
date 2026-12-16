@@ -1,3 +1,4 @@
+import { damageBridges } from './game/bridgeDamage.js'
 import { isAntiAirWeapon } from './game/aircraftTargeting.js'
 import { igniteFromProjectile } from './game/fireSystem.js'
 import { getCityBuildings, applyCityDamage } from './game/cityBuildings.js'
@@ -323,6 +324,7 @@ export function triggerExplosion(
     }
   })
 
+  damageBridges(_mapGrid, gameState, units, x, y, baseDamage, explosionRadius, constantDamage)
   const cityBuildings = getCityBuildings(_mapGrid)
   // Apply damage to nearby buildings
   if (gameState.buildings?.length || cityBuildings.length) {

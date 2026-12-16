@@ -1,3 +1,6 @@
+import { repairableBridgeAt } from '../game/bridgeRoads.js'
+import { orderBridgeRepair } from '../game/bridgeRepair.js'
+import { broadcastBridgeRepair } from '../network/commandBroadcast.js'
 import { areAllied } from '../game/diplomacy.js'
 import { needsAmmo as targetNeedsAmmo } from '../utils/ammunition.js'
 import {
@@ -1061,6 +1064,17 @@ function handleUnitSelection(handler, worldX, worldY, e, units, factories, selec
     const hasSelectedRecoveryTanks = commandableUnits.some(unit => unit.type === 'recoveryTank')
 
     if (hasSelectedRecoveryTanks) {
+      const bridge = repairableBridgeAt(mapGrid, tileX, tileY)
+      if (bridge) {
+        const tank = orderBridgeRepair(commandableUnits, gameState, bridge)
+        if (!tank) showNotification('No available recovery tank can reach this section.', 2000)
+        else {
+          playMoveOrderSound([tank])
+          recordHumanUnitCommand([tank.id], { command: 'bridge_repair', x: bridge.x, y: bridge.y })
+          broadcastBridgeRepair(tank, bridge)
+        }
+        return
+      }
       const wreck = findWreckAtTile(gameState, tileX, tileY)
       if (wreck) {
         if (gameState.shiftKeyDown || e.shiftKey) {

@@ -30,7 +30,7 @@ import {
 import { isAirborneUnit, isGroundUnit, ownersAreEnemies } from './movementHelpers.js'
 import { hasBlockingBuilding } from '../utils/buildingPassability.js'
 import { fixedOccupancyCount, movableOccupancyCount, totalOccupancyCount } from './occupancyTags.js'
-import { getNavalHullDimensions, getNavalHullSegment } from '../utils/navalUtils.js'
+import { getNavalHullDimensions, getNavalHullSegment, isWaterPassableTile } from '../utils/navalUtils.js'
 
 const STATIC_COLLISION_FORCE_DECAY = 0.72
 const STATIC_COLLISION_FORCE_MIN = 0.05
@@ -202,7 +202,7 @@ function isTileBlockedForCollision(mapGrid, tileX, tileY, unit = null) {
   const terrainBlocked = unit?.type === 'hovercraft'
     ? tile.type === 'rock'
     : unit?.isNaval
-      ? tile.type !== 'water'
+      ? !isWaterPassableTile(mapGrid, tileX, tileY)
       : tile.type === 'water' || tile.type === 'rock'
   if (terrainBlocked || tile.seedCrystal) {
     return true
@@ -464,6 +464,12 @@ function queueFriendlyYieldMoveIfIdle(pushedUnit, pushingUnit, normalX, normalY,
   pushedUnit.path = [{ x: targetTileX, y: targetTileY }]
 }
 
+function separatedByDeck(a, b, grid) {
+  if (Boolean(a.isNaval) === Boolean(b.isNaval)) return false
+  const ground = a.isNaval ? b : a
+  return grid?.[ground.tileY]?.[ground.tileX]?.bridge
+}
+
 export function checkUnitCollision(unit, mapGrid, occupancyMap, units, wrecks = []) {
   const tileX = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
   const tileY = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
@@ -492,7 +498,7 @@ export function checkUnitCollision(unit, mapGrid, occupancyMap, units, wrecks = 
           return { collided: true, type: 'terrain', tileX, tileY }
         }
       } else if (unit.isNaval) {
-        if (tile.type !== 'water' || tile.seedCrystal || hasBlockingBuilding(tile)) {
+        if (!isWaterPassableTile(mapGrid, tileX, tileY) || tile.seedCrystal || hasBlockingBuilding(tile)) {
           return { collided: true, type: 'terrain', tileX, tileY }
         }
       } else if (tile.type === 'water' || tile.type === 'rock' || tile.seedCrystal) {
@@ -533,7 +539,7 @@ export function checkUnitCollision(unit, mapGrid, occupancyMap, units, wrecks = 
 
   for (let i = 0, len = nearbyUnits.length; i < len; i++) {
     const otherUnit = nearbyUnits[i]
-    if (otherUnit.health <= 0) continue
+    if (otherUnit.health <= 0 || separatedByDeck(unit, otherUnit, mapGrid)) continue
     if (isCarrierAircraftCollisionPair(unit, otherUnit)) continue
 
     const otherAirborne = isAirborneUnit(otherUnit)
@@ -1203,6 +1209,7 @@ export function calculateCollisionAvoidance(unit, units, mapGrid, occupancyMap) 
     const otherUnit = nearbyUnits[i]
     if (otherUnit.health <= 0) continue
     if (isCarrierAircraftCollisionPair(unit, otherUnit)) continue
+    if (separatedByDeck(unit, otherUnit, mapGrid)) continue
     // A ship's broad query radius must not repel it from its own boarding
     // line before it can reach the coast (or repel the line from the ramp).
     if (unit.pendingTransportId === otherUnit.id || otherUnit.pendingTransportId === unit.id) continue

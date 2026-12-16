@@ -6,7 +6,9 @@ const hullOffsets = new Map()
 // Reserve the full turning circle, plus room for the continuous route between
 // sampled tile centers. This is planning work, never a per-frame hull scan.
 export function createNavalClearanceCheck(mapGrid, type, start = null) {
-  const radius = getNavalHullDimensions(type).length / (2 * TILE_SIZE) + 0.75
+  const hull = getNavalHullDimensions(type)
+  const beam = hull.width / (2 * TILE_SIZE) + .05
+  const radius = hull.length / (2 * TILE_SIZE) + 0.75
   let offsets = hullOffsets.get(radius)
   if (!offsets) {
     offsets = []
@@ -28,6 +30,9 @@ export function createNavalClearanceCheck(mapGrid, type, start = null) {
     let nearest = radius
     for (const offset of offsets) {
       if (!isWaterPassableTile(mapGrid, x + offset.dx, y + offset.dy)) {
+        // Use hull width for the gap between piers.
+        // Continuous hull collision still checks the actual heading.
+        if (offset.distance >= beam && mapGrid[y + offset.dy]?.[x + offset.dx]?.bridgePier) continue
         nearest = offset.distance
         break
       }

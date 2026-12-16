@@ -539,7 +539,7 @@ export class GameWebGLRenderer {
   }
 
   getWaterTopologyRevision(options = {}) {
-    return options.topologyRevision ?? this.mapRenderer?.sotMaskVersion ?? 0
+    return options.topologyRevision ?? this.mapRenderer?.waterTopologyRevision ?? this.mapRenderer?.sotMaskVersion ?? 0
   }
 
   getTopologyBuildSpanId() {
@@ -628,7 +628,8 @@ export class GameWebGLRenderer {
     this.getSotMask(mapGrid)
     const revision = this.getWaterTopologyRevision(options)
     this.shoreDepth.prepare(mapGrid, revision)
-    const ranges = getTopologyRanges(options)
+    const singleEdit = options.topologyRevision == null && this.waterTopology?.revision === revision - 1
+    const ranges = getTopologyRanges(options) || (singleEdit && this.mapRenderer?.lastWaterChange)
     const dimensionsChanged = !this.waterTopology ||
       this.waterTopology.width !== (mapGrid[0]?.length || 0) ||
       this.waterTopology.height !== mapGrid.length

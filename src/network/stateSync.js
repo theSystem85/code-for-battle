@@ -1,3 +1,5 @@
+import { bridges } from '../game/bridgeRoads.js'
+import { applyBridgeSnapshot } from '../game/bridgeDamage.js'
 import { showAircraftDeliveryBlock } from '../game/aircraftDelivery.js'
 import { playC5TransitionSound } from '../game/c5GalaxySystem.js'
 import { FIRE_SPREAD_PROBABILITY, FIRE_DAMAGE_PER_SECOND, setFireSpreadProbability, setFireDamagePerSecond, WIND_DIRECTION, setWindDirectionX, setWindDirectionY } from '../config.js'
@@ -772,6 +774,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     oreSpreadInterval: ORE_SPREAD_INTERVAL,
     fireSettings: { spread: FIRE_SPREAD_PROBABILITY, damage: FIRE_DAMAGE_PER_SECOND, windX: WIND_DIRECTION.x, windY: WIND_DIRECTION.y },
     fires: gameState.fires || [],
+    riverBridges: bridges(gameState.mapGrid).map(span => ({ ...span })),
     mapDecals: serializeMapDecals(gameState.mapGrid, burnedFuel),
     burnedFuel,
     simulationTime: simNow,
@@ -1010,6 +1013,7 @@ export function applyGameStateSnapshot(snapshot) {
   }
   restoreFires(gameState, gameState.mapGrid, snapshot.fires || [])
   for (const { x, y } of snapshot.burnedFuel || []) burnOut(gameState, gameState.mapGrid, x, y)
+  applyBridgeSnapshot(gameState.mapGrid, gameState, snapshot.riverBridges)
   if (Array.isArray(snapshot.cityBuildings)) applyCitySnapshot(gameState.mapGrid, gameState, snapshot.cityBuildings)
 
   if (Array.isArray(snapshot.mapDecals)) {

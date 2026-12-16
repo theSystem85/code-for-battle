@@ -1,3 +1,4 @@
+import { renderBridges } from './bridgeRenderer.js'
 // rendering/mapRenderer.js
 import {
   TILE_SIZE,
@@ -368,6 +369,8 @@ export class MapRenderer {
     // sotMask[y][x] = { orientation: 'top-left'|'top-right'|'bottom-left'|'bottom-right', type: 'street'|'water' } or null
     this.sotMask = null
     this.sotMaskVersion = 0
+    this.waterTopologyRevision = 0
+    this.lastWaterChange = null
     this.organicTerrain = new OrganicTerrain(() => this.invalidateAllChunks(), textureManager)
     this.integratedBiomeBlendCanvas = null
     this.integratedBiomeBlendContext = null
@@ -515,6 +518,8 @@ export class MapRenderer {
     }
 
     this.sotMaskVersion++
+    this.waterTopologyRevision++
+    this.lastWaterChange = null
     this.frameChunkStats.topologyReconstructions++
     renderProfiler.endSpan(profilerToken)
   }
@@ -649,6 +654,10 @@ export class MapRenderer {
         }
       }
     }
+    // Bounded edits update retained water independently of the global
+    // terrain version, which would otherwise evict every cached chunk.
+    this.waterTopologyRevision++
+    this.lastWaterChange = [bounds]
     this.pendingTopologyReconstructions++
     renderProfiler.endSpan(profilerToken)
   }
@@ -3133,6 +3142,7 @@ export class MapRenderer {
         gpuRenderedResources: Boolean(options?.gpuRenderedResources)
       })
     }
+    renderBridges(ctx, mapGrid, scrollOffset, startTileX, startTileY, endTileX, endTileY)
     // Tracks belong to the terrain: fog must obscure them before entities render.
     ctx.save()
     const opacityLevel = gameState?.entityImageOpacityLevel

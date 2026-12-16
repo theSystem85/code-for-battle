@@ -934,7 +934,7 @@ describe('gameSetup.js', () => {
               const ny = y + dy
               const key = `${nx},${ny}`
               if (seen.has(key)) return
-              if (lakeGrid[ny]?.[nx]?.type !== 'water') return
+              if (lakeGrid[ny]?.[nx]?.type !== 'water' && !lakeGrid[ny]?.[nx]?.bridge) return
               seen.add(key)
               queue.push([nx, ny])
             })
@@ -943,7 +943,7 @@ describe('gameSetup.js', () => {
           let waterCount = 0
           for (let y = 0; y < 90; y++) {
             for (let x = 0; x < 90; x++) {
-              if (lakeGrid[y][x].type === 'water') waterCount++
+              if (lakeGrid[y][x].type === 'water' || lakeGrid[y][x].bridge) waterCount++
             }
           }
           expect(seen.size).toBe(waterCount)

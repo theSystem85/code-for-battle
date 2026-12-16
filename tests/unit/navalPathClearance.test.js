@@ -128,3 +128,19 @@ describe('naval hull-aware routes', () => {
     expect(fills[1]).toEqual([1, 'rgba(255, 255, 0, 0.35)'])
   })
 })
+
+it.each(['destroyer', 'battleship', 'aircraftCarrier'])('[U07534] routes %s beneath joined decks but never through piers', async type => {
+  const { splitCrossing, restoreBridges, eachDeck } = await import('../../src/game/bridgeRoads.js')
+  const grid = ocean()
+  const spans = splitCrossing(9, 29, false, 42, true)
+  for (const span of spans) eachDeck(span, (x, y) => { grid[y][x].type = 'street' })
+  restoreBridges(grid, spans)
+  const clear = createNavalClearanceCheck(grid, type)
+  expect(clear(29, 29)).toBe(false)
+  expect(clear(30, 30)).toBe(false)
+  expect(clear(33, 30)).toBe(true)
+  const end = { x: 33, y: 43 }
+  const path = route(grid, type, { x: 33, y: 17 }, end)
+  expect(path.at(-1)).toMatchObject(end)
+  expect(path.every(p => p.x === 33)).toBe(true)
+})

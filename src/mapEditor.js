@@ -95,6 +95,8 @@ function applyTile(tileX, tileY, entry, _options = {}) {
   const row = grid[tileY]
   if (!row || !row[tileX]) return
   const tile = row[tileX]
+  // A generated deck is one structure. A brush cannot replace one lane.
+  if (tile.bridge || tile.bridgeGap) return
   const oldType = tile.type
   const oldCliffLevel = tile.cliffLevel
   const oldAirstripStreet = tile.airstripStreet

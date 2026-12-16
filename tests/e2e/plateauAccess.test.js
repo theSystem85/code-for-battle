@@ -12,8 +12,8 @@ test('[E00311] a ground unit climbs and descends through a generated open cliff 
     const { TILE_SIZE } = await import('/src/config.js')
     state.gamePaused = true
     const grid = state.mapGrid
-    const unit = createUnit({ owner: 'player1' }, 'lightTank', 84, 65)
-    const target = createUnit({ owner: 'player2' }, 'lightTank', 84, 65)
+    const unit = createUnit({ owner: 'player1' }, 'lightTank', 85, 65)
+    const target = createUnit({ owner: 'player2' }, 'lightTank', 85, 65)
     initializeUnitMovement(unit)
     const flat = getEffectiveFireRange(unit, target, grid)
     const { UnitRenderer } = await import('/src/rendering/unitRenderer.js')
@@ -30,10 +30,11 @@ test('[E00311] a ground unit climbs and descends through a generated open cliff 
     let ring, hidden, equal, delta
     let tick = 0
     for (const y of [69, 65]) {
-      unit.moveTarget = { x: 84, y }
+      const x = y === 69 ? 84 : 85
+      unit.moveTarget = { x, y }
       unit.path = findPath({ x: unit.tileX, y: unit.tileY }, unit.moveTarget, grid, state.occupancyMap).slice(1)
       const levels = new Set()
-      for (let n = 0; n < 600 && unit.tileY !== y; n++) {
+      for (let n = 0; n < 600 && (unit.tileX !== x || unit.tileY !== y); n++) {
         updateUnitPosition(unit, grid, state.occupancyMap, ++tick * 16, [unit], state)
         levels.add(grid[unit.tileY][unit.tileX].cliffLevel || 0)
       }
@@ -57,5 +58,5 @@ test('[E00311] a ground unit climbs and descends through a generated open cliff 
   expect(result.ring).toEqual([clear, yellow, yellow, clear])
   expect(result.hidden).toEqual(Array(4).fill(clear))
   expect(result.equal).toEqual(result.hidden)
-  expect(result.climb).toEqual([[84, 69, [0, 0.5, 1], 1], [84, 65, [1, 0.5, 0], 0]])
+  expect(result.climb).toEqual([[84, 69, [0, 0.5, 1], 1], [85, 65, [1, 0.5, 0], 0]])
 })

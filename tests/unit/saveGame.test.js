@@ -361,6 +361,8 @@ describe('saveGame.js', () => {
     const { gameState } = await import('../../src/gameState.js')
     const { mapGrid } = await import('../../src/main.js')
     const { saveRiverRoute, restoreRiverRoute } = await import('../../src/game/riverFlow.js')
+    const { restoreBridges, eachDeck, bridges } = await import('../../src/game/bridgeRoads.js')
+    const span = { x: 4, y: 3, length: 3, vertical: true, health: 175 }
     const original = gameState.mapRiver
     // A saved centerline has one code per strip of the declared map size.
     mapGrid.splice(0, mapGrid.length, ...Array.from({ length: gameState.mapTilesY }, () =>
@@ -373,7 +375,10 @@ describe('saveGame.js', () => {
       mapGrid[4][4].type = 'street'
       mapGrid[5][4].cliffLevel = 0.5
       mapGrid[6][4].cliffLevel = 1
+      eachDeck(span, (x, y) => { mapGrid[y][x].type = 'street' })
+      restoreBridges(mapGrid, [span])
       saveGameModule.saveGame('RiverRoundTrip')
+      restoreBridges(mapGrid)
       restoreRiverRoute(mapGrid, null)
       delete mapGrid[5][4].cliffLevel
       delete mapGrid[6][4].cliffLevel
@@ -382,12 +387,15 @@ describe('saveGame.js', () => {
       saveGameModule.loadGame('rts_save_RiverRoundTrip')
       expect(gameState.mapRiver).toBe(true)
       expect(saveRiverRoute(mapGrid)).toEqual(route)
+      expect(bridges(mapGrid)).toEqual([span])
+      expect(mapGrid[3][4].bridge).toBe(mapGrid[5][5].bridge)
       expect(mapGrid[5][4].cliffLevel).toBe(0.5)
       expect(mapGrid[6][4].cliffLevel).toBe(1)
       expect(mapGrid[4][3].type).toBe('water')
       expect(mapGrid[4][4].type).toBe('street')
     } finally {
       gameState.mapRiver = original
+      restoreBridges(mapGrid)
       restoreRiverRoute(mapGrid, null)
     }
   })

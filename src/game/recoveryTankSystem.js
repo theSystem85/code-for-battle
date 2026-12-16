@@ -1,3 +1,4 @@
+import { updateBridgeRepair } from './bridgeRepair.js'
 import { serviceUnitDistanceTiles } from '../utils/serviceUnitDistance.js'
 import { TILE_SIZE, SERVICE_DISCOVERY_RANGE, SERVICE_SERVING_RANGE } from '../config.js'
 import { playVisiblePositionalSound } from '../audio/worldSound.js'
@@ -285,6 +286,10 @@ export const updateRecoveryTankLogic = logPerformance(function(units, gameState,
     const now = performance?.now ? performance.now() : Date.now()
     const wasServing = Boolean(tank._alertWasServing)
 
+    if (tank.recoveryTask?.mode === 'bridge') {
+      updateBridgeRepair(tank, gameState, units, delta)
+      return
+    }
     if (tank.recoveryTask) {
       const wreck = getWreckById(gameState, tank.recoveryTask.wreckId)
       if (!wreck) {

@@ -6,9 +6,17 @@ Enable **Winding river with road crossings** in map settings, then apply. The de
 
 ## Layout
 
-A separate seeded stream chooses an axis and six smooth bends. Each cross-section advances at most one tile sideways and contains three to seven water tiles. The planner tries both axes before abandoning a blocked or undersized route. No failed attempt writes to the grid. The river consumes part of the ordinary water target before any filler water. Existing explicit lake and shore settings can independently exceed that target. Zero budget disables the river.
+A separate seeded stream chooses an axis and six smooth bends. The river normally spans three to seven tiles. On sufficiently large maps with water to spare, a tapered reach near the first quarter can widen to 14 tiles. If neither axis works the generator leaves the grid untouched.
 
-Before ordinary roads, search near each quarter point for a pair of adjacent spans with dry land on both banks. Limit each span to a quarter of the transverse dimension or 14 tiles, whichever is smaller. Skip a crossing if no short span fits. The normal road network can add further crossings and still connects the bases and their ore routes. Biomes, minimap, collision and saves use the existing water and street types. The visual route retained for #1318 adds no simulation work.
+## Destructible crossings
+
+FEAT-a9fb1efbbe2b453daed726b690d3ec0c · review open
+
+Reserve two adjacent lanes between dry banks near each river quarter. Skip strips already covered by lake or sea. Independently allow at most one straight crossing through the original central lake footprint with at least ten wet tiles and suitable approaches. Keep other lakes, filler water and sea free of crossings. Roads use dry routes or these reserved decks.
+
+Each section covers three to seven tiles along the road and starts at 300 HP. Explosion damage applies to each section within the blast. At zero HP, both lanes close immediately and the center falls and sinks over 1.58 seconds. Ground vehicles on the failed section are lost. Remaining sections keep their own health. Ships can pass below the roadway between permanent end piers if their hull fits. The deck masks the ship sprite.
+
+Select a recovery tank and click a damaged section. It approaches a reachable end and rebuilds from zero in 12 seconds. A gap stays impassable to ground units until completion. Rebuild adjacent losses from the outside inward. Saves and host snapshots retain section health and closure separately so a partially rebuilt span stays closed. Old saves without bridge records retain ordinary streets.
 
 ## Review layouts
 
@@ -16,9 +24,7 @@ Use four players, 120 × 120, eight ore fields, 10% water and rock, all shores a
 
 - Seed 17 runs west to east. Check the western crossing beside the rock band.
 - Seed 42 runs west to east. Inspect the eastern bend and central road junction.
-- Seed 301 runs north to south. Inspect the southern ford and the road across the lake.
-
-Ground vehicles cross a street at normal road speed. Ships cannot travel through it. A bridge would need a separate road deck and water underpass, clearance checks for ships, routing and occupancy on both levels, renderer ordering and versioned save and network data. Keep that decision separate. A continuous shipping lane would require rerouting the standard roads too.
+- Seed 301 runs north to south. Inspect the southern bridge and the road across the lake.
 
 ## Validation
 

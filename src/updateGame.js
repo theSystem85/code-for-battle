@@ -1,3 +1,5 @@
+import { repairableBridgeAt } from './game/bridgeRoads.js'
+import { orderBridgeRepair } from './game/bridgeRepair.js'
 import { resolveAiAllianceOffers } from './game/diplomacy.js'
 import { updateCombatStances } from './game/combatStances.js'
 import { isSellableBuilding, sellOwnedBuilding } from './buildingSellHandler.js'
@@ -308,6 +310,14 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
           if (unit && sellUnitAtWorkshop(unit.id, owner, mainUnits, gameState, factories)) {
             recordReplayCommand({ type: COMMAND_TYPES.UNIT_SELL, owner, unitRef }, { source: 'remote-human', playerId: owner })
           }
+        } else if (cmd.commandType === COMMAND_TYPES.BRIDGE_REPAIR && cmd.payload) {
+          const { unitId, x, y } = cmd.payload
+          const tank = mainUnits.find(u => u.id === unitId && u.owner === cmd.sourcePartyId)
+          if (tank && orderBridgeRepair([tank], gameState, repairableBridgeAt(mapGrid, x, y))) {
+            recordReplayCommand({ type: 'unit_command', owner: tank.owner, command: 'bridge_repair',
+              unitIds: [unitId], unitRefs: createReplayUnitReferences([unitId]), x, y },
+            { source: 'remote-human', playerId: tank.owner })
+          }
         } else if (cmd.commandType === COMMAND_TYPES.UNIT_MOVE && cmd.payload) {
           // Apply unit move command from client
           const { unitIds, targetX, targetY } = cmd.payload
@@ -324,6 +334,7 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
               // Verify ownership before applying command
               if (unit.owner === partyId && !unit.transportOperation && !unit.transportTransfer) {
                 // Set movement target in TILE coordinates - the movement system will handle pathfinding
+                if (unit.recoveryTask?.mode === 'bridge') unit.recoveryTask = null
                 unit.moveTarget = { x: tileX, y: tileY }
                 unit.movePatienceResetRequested = true
                 unit.attackTarget = null
