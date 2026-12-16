@@ -43,3 +43,29 @@ describe('river terrain', () => {
     }
   })
 })
+
+it('[U07525] shares river sections across both axes and clears stale or malformed routes', async() => {
+  const { setRiverRoute, saveRiverRoute, restoreRiverRoute, bakeRiverSections, riverRect } = await import('../../src/game/riverFlow.js')
+  const grid = Array.from({ length: 60 }, () => Array(80))
+  for (const direction of [.2, .8]) {
+    const plan = planRiver(80, 60, 480, new Set(), () => direction)
+    setRiverRoute(grid, plan)
+    const sections = bakeRiverSections(grid)
+    expect(sections.byteLength).toBe(8 * (plan.strips.length + 1))
+    expect(sections[0] > 0).toBe(plan.across)
+    expect(sections[1] % 1).toBe(0)
+    expect(sections.at(-1) % 1).toBe(0)
+    const cross = plan.strips[8].lo + 1
+    const rect = i => plan.across ? riverRect(sections, i, cross) : riverRect(sections, cross, i)
+    expect(rect(8)[1]).toBe(rect(9)[0])
+    expect(rect(8)[3]).toBe(rect(9)[2])
+    expect(rect(8)[3] % 1).toBe(.5)
+    expect(riverRect(sections, 0, 0)).toEqual([0, 0, 1, 1])
+    const codes = saveRiverRoute(grid)
+    restoreRiverRoute(grid, codes)
+    expect(bakeRiverSections(grid)).toEqual(sections)
+    codes[5] = 0
+    restoreRiverRoute(grid, codes)
+    expect(bakeRiverSections(grid)).toBeNull()
+  }
+})

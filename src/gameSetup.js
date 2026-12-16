@@ -1,3 +1,4 @@
+import { setRiverRoute } from './game/riverFlow.js'
 import { preloadTileTextures } from './rendering.js'
 import { preloadBuildingImages } from './buildingImageMap.js'
 import { preloadTurretImages } from './rendering/turretImageRenderer.js'
@@ -928,6 +929,7 @@ function generateMapInTransaction(seed, mapGrid, MAP_TILES_X, MAP_TILES_Y) {
   const river = gameState.mapRiver
     ? planRiver(MAP_TILES_X, MAP_TILES_Y, targetWaterTiles, protectedTiles, seededRandom((normalizedSeed ^ 0x52495652) >>> 0))
     : null
+  setRiverRoute(mapGrid, river)
   if (river) paintRiver(mapGrid, river)
   const enabledShoreSides = [
     gameState.mapShoreNorth ? 'north' : null,

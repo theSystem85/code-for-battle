@@ -27,7 +27,11 @@ test('[E00310] compare post-load river camera sweeps on hardware WebGPU', { tag:
         const { suspendTutorialForBenchmark } = await import('/src/benchmark/tutorialGuard.js')
         const resume = suspendTutorialForBenchmark()
         const state = window.gameState
+        const { saveRiverRoute } = await import('/src/game/riverFlow.js')
+        const route = saveRiverRoute(state.mapGrid)
         const gaps = []
+        const timings = []
+        let uploadStart
         const width = state.mapGrid[0].length
         const height = state.mapGrid.length
         let last = 0
@@ -39,6 +43,9 @@ test('[E00310] compare post-load river camera sweeps on hardware WebGPU', { tag:
             state.scrollOffset.x = (width * (0.5 + 0.22 * Math.sin(i * Math.PI / 120)) * TILE_SIZE) - 512
             state.scrollOffset.y = height * 0.5 * TILE_SIZE - 360
             if (i >= 120 && state.renderStats?.gpuTerrain?.backend !== 'webgpu') throw new Error('WebGPU terrain inactive')
+            const status = state.renderStats?.gpuTerrain?.webgpuStatus
+            if (i === 120) uploadStart = status.stats.topologyUploadBytes
+            if (i > 120 && status.gpuTiming.available) timings.push(status.gpuTiming.milliseconds)
             if (state.frameCount === lastFrame) continue
             if (i > 120 && lastFrame >= 0) gaps.push(now - last)
             lastFrame = state.frameCount
@@ -46,13 +53,23 @@ test('[E00310] compare post-load river camera sweeps on hardware WebGPU', { tag:
           }
           gaps.sort((a, b) => a - b)
           const missed = gaps.reduce((sum, gap) => sum + Math.max(0, Math.round(gap * 60 / 1000) - 1), 0)
-          return { river: state.mapRiver, seed: state.mapSeed, width, height,
+          const status = state.renderStats.gpuTerrain.webgpuStatus
+          timings.sort((a, b) => a - b)
+          return {
+            routeBytes: (route?.length || 0) * 2,
+            terrainBytes: status.bytesInUse,
+            uploadDelta: status.stats.topologyUploadBytes - uploadStart,
+            passMedianMs: timings[Math.floor(timings.length / 2)] ?? null,
+            overBudget: gaps.filter(ms => ms > 1000 / 60).length,
+            river: state.mapRiver, seed: state.mapSeed, width, height,
             gpuBytes: state.renderStats.gpuOverlay.bytesInUse, samples: gaps.length, missed,
             p99: gaps[Math.ceil(gaps.length * 0.99) - 1], max: gaps.at(-1) }
         } finally { resume() }
       })
       expect(report).toMatchObject({ river, width: 120, height: 120 })
       expect(String(report.seed)).toBe('301')
+      expect(report.routeBytes).toBe(river ? 240 : 0)
+      expect(report.uploadDelta).toBe(0)
       expect(report.samples).toBeGreaterThan(0)
       const cdp = await page.context().newCDPSession(page)
       const { usedSize } = await cdp.send('Runtime.getHeapUsage')

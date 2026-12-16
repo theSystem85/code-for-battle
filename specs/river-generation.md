@@ -8,7 +8,7 @@ Enable **Winding river with road crossings** in map settings, then apply. The de
 
 A separate seeded stream chooses an axis and six smooth bends. Each cross-section advances at most one tile sideways and contains three to seven water tiles. The planner tries both axes before abandoning a blocked or undersized route. No failed attempt writes to the grid. The river consumes part of the ordinary water target before any filler water. Existing explicit lake and shore settings can independently exceed that target. Zero budget disables the river.
 
-Before ordinary roads, search near each quarter point for a pair of adjacent spans with dry land on both banks. Limit each span to a quarter of the transverse dimension or 14 tiles, whichever is smaller. Skip a crossing if no short span fits. The normal road network can add further crossings and still connects the bases and their ore routes. Biomes, minimap, collision and saves use the existing water and street types. Planning allocates no retained river state and adds no work to the game loop.
+Before ordinary roads, search near each quarter point for a pair of adjacent spans with dry land on both banks. Limit each span to a quarter of the transverse dimension or 14 tiles, whichever is smaller. Skip a crossing if no short span fits. The normal road network can add further crossings and still connects the bases and their ore routes. Biomes, minimap, collision and saves use the existing water and street types. The visual route retained for #1318 adds no simulation work.
 
 ## Review layouts
 
@@ -44,3 +44,24 @@ Headed Chrome on Apple M5 Ultra, WebGPU terrain, 1280 × 720, seed 301. Each run
 | Off | 0 | 17.5 | 17.7 | 68 |
 
 The short sweeps found no extra missed intervals with rivers enabled. Heap usage fluctuates with garbage collection. These samples cannot establish a memory saving or guarantee smoothness under sustained load.
+
+## Downstream ripples (#1318)
+
+IMP-04f1d4e991c04ec08229cd048ac9665e
+
+For new rivers the visual downstream direction follows increasing strip index, east or south. No height drop is defined, so there are no waterfalls. Navigation, street crossings, generation randomness and CPU water remain unchanged. The new optional riverRoute save field holds signed integers. Positive selects east and negative selects south. Magnitude is eight times the first tile coordinate plus strip width. Missing or invalid routes restore ordinary water.
+
+The retained route takes two bytes per strip. On water preparation or terrain revision, derive a center, half-width and mouth fade at each shared strip boundary in eight bytes. The cached shore field supplies actual bank distance after edits. The field follows the original route through edits, and newly dug channels outside it get ordinary water. For 120 strips, the shared route uses 240 bytes plus 968 bytes per active renderer, excluding JS object overhead. Reuse the water UV slot for both triangles and the clipped shoreline. Neither instance stride nor GPU resource count changes. Interpolate two travelling waves in channel coordinates, with less motion close to shore. Return to the regular wave pattern in deep open water and over four strips at map edges.
+
+### Hardware check, December 16
+
+Chrome, Apple M5 Ultra, Metal. E00310 at 1280 × 720, seed 301, 120 tiles, four players and eight ore fields measured four 300-interval sweeps after warmup. River off/on/on/off p99 was 14.3/14.1/14.3/14.0 ms and maximum was 14.4/14.3/14.3/14.3 ms. No interval exceeded 16.67 ms. Heap samples were 35/43/63/38 MiB. Median reported terrain pass time was 0.131 ms. Terrain allocation stayed at 7,564,336 bytes with zero topology uploads during each measured sweep.
+
+A second paired run kept rivers enabled and panned the same northern bend on both builds at 1110 × 800. For frames 0 through 420, center the camera near tile (65 + 4 sin(frame/50), 21 + 8 sin(frame/42)), using screen offsets (430,400). Ignore the first 120 frames.
+
+| Build | p99 / max ms | Over budget | Median terrain pass ms | JS heap MB |
+| --- | --- | --- | --- | --- |
+| 40af1bbf | 14.1 / 14.2 | 0/300 | 0.131 | 106.6 |
+| With current | 14.3 / 14.3 | 0/300 | 0.066 | 101.2 |
+
+The frame intervals come from animation callbacks gated by game frame advances. They do not measure display scanout. GPU timestamps are quantized and heap figures are snapshots. The samples do not demonstrate a speedup or guarantee sustained combat performance. E00313 compares GPU pixels, downstream travel, bank motion, clipped crossings, open water, pan stability and route removal.

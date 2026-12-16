@@ -360,7 +360,13 @@ describe('saveGame.js', () => {
   it('[U07520] restores a river setting and the exact water and ford tiles', async() => {
     const { gameState } = await import('../../src/gameState.js')
     const { mapGrid } = await import('../../src/main.js')
+    const { saveRiverRoute, restoreRiverRoute } = await import('../../src/game/riverFlow.js')
     const original = gameState.mapRiver
+    // A saved centerline has one code per strip of the declared map size.
+    mapGrid.splice(0, mapGrid.length, ...Array.from({ length: gameState.mapTilesY }, () =>
+      Array.from({ length: gameState.mapTilesX }, () => ({ type: 'land' }))))
+    const route = Array(mapGrid[0].length).fill(3 * 8 + 3)
+    restoreRiverRoute(mapGrid, route)
     try {
       gameState.mapRiver = true
       mapGrid[4][3].type = 'water'
@@ -368,17 +374,22 @@ describe('saveGame.js', () => {
       mapGrid[5][4].cliffLevel = 0.5
       mapGrid[6][4].cliffLevel = 1
       saveGameModule.saveGame('RiverRoundTrip')
+      restoreRiverRoute(mapGrid, null)
       delete mapGrid[5][4].cliffLevel
       delete mapGrid[6][4].cliffLevel
       gameState.mapRiver = false
       mapGrid[4][3].type = mapGrid[4][4].type = 'land'
       saveGameModule.loadGame('rts_save_RiverRoundTrip')
       expect(gameState.mapRiver).toBe(true)
+      expect(saveRiverRoute(mapGrid)).toEqual(route)
       expect(mapGrid[5][4].cliffLevel).toBe(0.5)
       expect(mapGrid[6][4].cliffLevel).toBe(1)
       expect(mapGrid[4][3].type).toBe('water')
       expect(mapGrid[4][4].type).toBe('street')
-    } finally { gameState.mapRiver = original }
+    } finally {
+      gameState.mapRiver = original
+      restoreRiverRoute(mapGrid, null)
+    }
   })
 
   it('[U07174] round trips burning tile timers, water, station assignment, route timing and fire wind', async() => {

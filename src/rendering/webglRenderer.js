@@ -1,3 +1,5 @@
+import { RIVER_VERTEX_GLSL, RIVER_GLSL } from './riverShader.js'
+import { riverRect } from '../game/riverFlow.js'
 import {
   TILE_COLORS,
   TILE_SIZE,
@@ -91,6 +93,7 @@ out float vTextureType;
 out vec2 vLocalPos;
 out vec2 vWorldPos;
 out vec4 vWaterEdges;
+out vec4 vRiver;
 out float vClipOrientation;
 out float vTextureSource;
 
@@ -105,6 +108,7 @@ void main() {
   vTextureType = aTextureType;
   vLocalPos = aPosition;
   vWorldPos = worldSamplePos * (float(${TILE_SIZE}) / uTileStep);
+  ${RIVER_VERTEX_GLSL}
   vWaterEdges = aWaterEdges;
   vClipOrientation = aClipOrientation;
   vTextureSource = aTextureSource;
@@ -130,12 +134,14 @@ in float vTextureType;
 in vec2 vLocalPos;
 in vec2 vWorldPos;
 in vec4 vWaterEdges;
+in vec4 vRiver;
 in float vClipOrientation;
 in float vTextureSource;
 
 out vec4 outColor;
 
 ${OCEAN_WATER_GLSL}
+${RIVER_GLSL}
 ${LEGACY_WATER_GLSL}
 
 vec3 applySaturation(vec3 color, float saturation) {
@@ -173,6 +179,8 @@ void main() {
       waterColor = legacyWater(wavePos, uTime, uWaterZoom, uWaterTone, uWaterStrength);
     }
 
+    float depth = mix(mix(vColor.x, vColor.y, vLocalPos.x), mix(vColor.w, vColor.z, vLocalPos.x), vLocalPos.y);
+    waterColor = riverWater(waterColor, vRiver, depth, uTime, uWaterStrength);
     float edgeDistance = 1.0;
     if (vWaterEdges.x > 0.5) edgeDistance = min(edgeDistance, vLocalPos.y);
     if (vWaterEdges.y > 0.5) edgeDistance = min(edgeDistance, 1.0 - vLocalPos.x);
@@ -184,7 +192,6 @@ void main() {
 
     waterColor = applySaturation(waterColor, uWaterSaturation);
     if (uWaterControls.w > 0.5) {
-      float depth = mix(mix(vColor.x, vColor.y, vLocalPos.x), mix(vColor.w, vColor.z, vLocalPos.x), vLocalPos.y);
       float maxDepth = max(uWaterControls.z, 0.001);
       if (depth < maxDepth) {
         float opacity = clamp(depth / maxDepth, 0.0, 1.0);
@@ -822,7 +829,7 @@ export class GameWebGLRenderer {
   createWaterSotInstance(tileX, tileY, orientation) {
     return {
       translation: [tileX, tileY],
-      uvRect: [0, 0, 1, 1],
+      uvRect: riverRect(this.shoreDepth.river, tileX, tileY),
       color: this.shoreDepth.corners(tileX, tileY),
       textureType: 2,
       textureSource: 0,
@@ -903,7 +910,7 @@ export class GameWebGLRenderer {
     const useSecondaryTexture = Boolean(streetTile)
     let uvRect = [0, 0, 0, 0]
     if (isWaterAnimated) {
-      uvRect = [0, 0, 1, 1]
+      uvRect = riverRect(this.shoreDepth.river, tileX, tileY)
     } else if (useSecondaryTexture) {
       const { rect } = streetTile
       const u0 = rect.x / this.secondaryAtlasSize.width

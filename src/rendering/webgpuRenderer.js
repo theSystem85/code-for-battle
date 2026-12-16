@@ -1,3 +1,4 @@
+import { RIVER_VERTEX_WGSL, RIVER_WGSL } from './riverShader.js'
 import { withTimeout
 } from '../utils/assetLoading.js'
 import {
@@ -89,6 +90,7 @@ struct VertexOutput {
   @location(5) waterEdges: vec4f,
   @location(6) clipOrientation: f32,
   @location(7) textureSource: f32,
+  @location(8) river: vec4f,
 }
 @vertex fn vertexMain(input: VertexInput) -> VertexOutput {
   var output: VertexOutput;
@@ -100,12 +102,14 @@ struct VertexOutput {
   output.textureType = input.textureType;
   output.localPos = input.position;
   output.worldPos = (input.translation * uniforms.tile.y + input.position * uniforms.tile.x) * (f32(${TILE_SIZE}) / uniforms.tile.y);
+  ${RIVER_VERTEX_WGSL}
   output.waterEdges = input.waterEdges;
   output.clipOrientation = input.clipOrientation;
   output.textureSource = input.textureSource;
   return output;
 }
 ${OCEAN_WATER_WGSL}
+${RIVER_WGSL}
 ${LEGACY_WATER_WGSL}
 
 fn applySaturation(color: vec3f, saturation: f32) -> vec3f {
@@ -136,6 +140,8 @@ fn applySaturation(color: vec3f, saturation: f32) -> vec3f {
     } else {
       color = legacyWater(wavePos, uniforms.time, uniforms.zoom, uniforms.tone, uniforms.strength);
     }
+    let depth = mix(mix(input.color.x, input.color.y, input.localPos.x), mix(input.color.w, input.color.z, input.localPos.x), input.localPos.y);
+    color = riverWater(color, input.river, depth, uniforms.time, uniforms.strength);
     var edge = 1.0;
     if (input.waterEdges.x > 0.5) { edge = min(edge, input.localPos.y); }
     if (input.waterEdges.y > 0.5) { edge = min(edge, 1.0 - input.localPos.x); }
@@ -144,7 +150,6 @@ fn applySaturation(color: vec3f, saturation: f32) -> vec3f {
     color += vec3f(0.03, 0.05, 0.05) * (1.0 - smoothstep(0.0, 0.18, edge));
     color = applySaturation(color, uniforms.saturation);
     if (uniforms.waterControls.w > 0.5) {
-      let depth = mix(mix(input.color.x, input.color.y, input.localPos.x), mix(input.color.w, input.color.z, input.localPos.x), input.localPos.y);
       let maxDepth = max(uniforms.waterControls.z, 0.001);
       if (depth < maxDepth) {
         let opacity = clamp(depth / maxDepth, 0.0, 1.0);
