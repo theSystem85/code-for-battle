@@ -10,6 +10,7 @@ describe('terraced cliff elevation', () => {
     for (const mask of [3, 6, 9, 12]) for (let variant = 0; variant < 8; variant++) {
       const start = cliffMacroProfile(mask, 0, variant)
       const end = cliffMacroProfile(mask, 1, variant)
+      expect(start.wallDepth).toBe(mask === 3 ? 108 : mask === 12 ? 64 : 92)
       for (const key of Object.keys(start)) expect(end[key]).toBeCloseTo(start[key], 10)
       // Pixel-center samples on both sides of a four-tile join converge.
       const before = cliffMacroProfile(mask, 1 - .5 / 256, variant)

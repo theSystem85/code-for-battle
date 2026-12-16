@@ -721,9 +721,7 @@ export class OrganicTerrain {
         if (macroClaims?.[depthIndex]) continue
         const mask = cliffContourMask(depth, x, y, level)
         if (!mask || mask === 15) continue
-        // Each source material has four fracture patterns with shared anchors.
-        const geology = cliffVariant(x, y, level)
-        const variant = (geology & 4) + ((geology + terrainHash(x, y, 337 + level)) & 3)
+        const variant = cliffVariant(x, y, level)
         const heightClass = cliffHeightClass(depth, x, y, level)
         const macroLength = macroRunLength(depth, x, y, level, mask, heightClass)
         if (macroLength) {

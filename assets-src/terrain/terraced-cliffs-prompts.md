@@ -21,3 +21,5 @@ Generated direction/padding consistency was insufficient for unmodified direct t
 ## 2026-12-16 reference pass
 
 Rebuilt with node scripts/build-terraced-cliffs.mjs from the existing stone and canyon sources. The supplied cliff screenshot guided proportions and shading only. The compiler adds seeded strata, chipped rims, sparse foot stones and contact shadows. No screenshot pixels or new generated inputs ship. WebP quality 85 with lossless alpha.
+
+The shorter reference pass was retired after visual review. The shipped atlas and sampling use the original tall artwork from 38fee097.

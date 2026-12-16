@@ -55,65 +55,12 @@ function sample(variant, u, v) {
   return primary.map((c, i) => c * weight + seam[i] * (1 - weight))
 }
 
-// IMP-18cc3a34151f4a6b8861ccb947089972. Both sprite families use physical
-// texel distances. Longer runs get more joints instead of larger boulders.
-const saturate = x => Math.max(0, Math.min(1, x))
-const fract = x => x - Math.floor(x)
-const noise = x => fract(Math.sin(x * 91.73 + 14) * 43758.5453)
-function shadeFace(variant, u, span, d, nx, ny, depth, scale, drift = 0) {
-  const south = Math.max(0, ny)
-  const foot = (6 + 9 * south) * scale
-  const gap = d - foot
-  if (gap > 38 || gap < -depth - 6) return null
-  const s = u * span
-  const fade = saturate((Math.min(s, span - s) - 1) / 9)
-  const seed = variant * 17 + span
-  const grain = noise(Math.floor(s) + 99 * Math.floor(d) + seed) - .5
-  const phase = s / 22 + .13 * Math.sin(s * .13 + seed) + .042 * Math.sin(d * .31 + variant)
-  const joint = fract(phase)
-  const column = noise(Math.floor(phase) + seed)
-  const fracture = Math.abs(joint - .5) * 2
-  const chip = fade * (4 * column - 3 * fracture ** 3 + grain * 2)
-  const v = (chip - gap) / depth
-  if (v < 0) {
-    // Broken talus clusters with a lit facet and a shaded lower edge.
-    const row = Math.floor(gap / 7)
-    const ix = s / 9 + row * .43
-    const id = Math.floor(ix) + row * 83 + seed
-    const radius = (1 - gap / 23) * noise(id) * fade * 4
-    const dx = (fract(ix) - .5) * 9
-    const dy = (gap - row * 7 - 3.5) * 1.35
-    if (radius > 1 && dx * dx + dy * dy < radius * radius) {
-      const c = Math.round(111 - (dx + dy) * 13 + grain * 40)
-      return [c + 13, c + 6, c - 5, Math.round(255 * saturate(radius / 2))]
-    }
-    const reach = 36 * south
-    if (!reach || gap >= reach) return null
-    return [27, 21, 17, Math.round(175 * saturate(1 - gap / reach) ** 1.65)]
-  }
-  if (v > 1) return null
-  const warp = drift + fade * (.12 * Math.sin(s * .11 + seed) + .28 * column + .08 * grain)
-  const bed = fract(v * 4.8 + warp)
-  const seam = saturate(1 - bed * 4)
-  const ledge = saturate(1 - (1 - bed) * 4)
-  const rim = saturate(1 - (1 - v) * depth / 6)
-  const texture = sample(variant, u, v)
-  const sun = 1 - .16 * nx - .1 * ny
-  const relief = fade * (31 * (column - .5) - 57 * fracture ** 4 + 16 * Math.sin(joint * 6) + grain * 34)
-  const value = (57 + 57 * v + relief - 48 * seam + 33 * ledge) * sun + 58 * rim
-  const rgb = texture.map((c, i) => Math.round(255 * saturate((value + fade * .24 * (c - 107) + [12, 4, -7][i]) / 255)))
-  // Let the existing terrain show through eroded rim chips. No biome
-  // lookup or extra blend pass is needed when drawing a cached chunk.
-  const alpha = 1 - fade * rim ** 2 * (.45 + grain * .5)
-  return [...rgb, Math.round(255 * alpha)]
-}
-
 async function makeContour(mask, variant, outputCell, outputPadding, heightClass) {
   const out = Buffer.alloc(outputCell * outputCell * 4)
   const paths = contours[mask].map(([a, b]) => {
     const [ax, ay] = points[a], [bx, by] = points[b]
     const curved = Math.abs(a - b) % 2 === 1
-    const segments = [], steps = curved ? 24 : 1
+    const segments = [], steps = curved ? 12 : 1
     let px = ax, py = ay
     for (let step = 1; step <= steps; step++) {
       const t = step / steps
@@ -144,10 +91,39 @@ async function makeContour(mask, variant, outputCell, outputPadding, heightClass
       const rough = Math.sin(Math.PI * u) ** 2 * (Math.sin(u * Math.PI * 6 + variant) * 5 + Math.sin(u * 39 + variant * 2) * 1.5)
       const signed = (wx - l.ax) * l.nx + (wy - l.ay) * l.ny
       const d = Math.sqrt(closest) * Math.sign(signed) - rough
-      const scale = heightClass === 2 ? 1 : .5
-      const depth = (21 + 24 * Math.max(0, l.ny) + 8 * Math.abs(l.nx)) * scale
-      const rgba = shadeFace(variant, u, l.steps > 1 ? 52 : tile, d, l.nx, l.ny, depth, scale)
-      if (rgba && rgba[3] >= pixel[3]) pixel = rgba
+      // Keep the material scale open while retaining the camera's slight tilt:
+      // south faces are longest, north faces are shorter, and diagonal/side
+      // faces interpolate between those projected depths.
+      const southBias = Math.max(0, l.ny)
+      const sideBias = Math.abs(l.nx)
+      const depth = heightClass === 2
+        ? 64 + 44 * southBias + 28 * sideBias
+        : 30 + 20 * southBias + 14 * sideBias
+      // Shadows land on the ground south of a cliff. North-facing cliffs must
+      // not receive a shadow on their north-side ground, and east/west faces
+      // do not need a cast shadow either. The larger south bias gives the
+      // preferred front face a readable ground shadow at runtime scale.
+      const shadeLength = Math.max(0, l.ny) * 30
+      // The contour keeps high ground on its left (negative signed distance).
+      // Place the complete wall body inside that rock footprint; otherwise the
+      // runtime ownership clip truncates upper and left perimeter faces.
+      if (shadeLength > 0 && d > 3 && d < 3 + shadeLength) {
+        const alpha = Math.round(150 * (1 - (d - 3) / shadeLength) ** 1.5)
+        if (alpha > pixel[3]) pixel = [20, 18, 16, alpha]
+      }
+      if (d >= -depth && d <= 3) {
+        const v = Math.max(0, Math.min(1, (3 - d) / (depth + 3)))
+        // Project curved faces along the diagonal rather than stretching
+        // narrow vertical columns into the entire height of the wall.
+        const tilt = (mask === 1 || mask === 14 || mask === 4 || mask === 11) ? -1 : 1
+        const bend = Math.sin(v * 7 + variant) * .046 + Math.sin(v * 19 + variant) * .012
+        const axis = (wx + tilt * wy) / (tile * 3) + bend
+        const textureU = l.steps > 1 ? axis - Math.floor(axis) : u
+        const rgb = sample(variant, textureU, v)
+        const light = 1.08 - .24 * Math.max(0, l.nx) - .28 * Math.max(0, l.ny) + .03 * Math.max(0, -l.ny)
+        const rim = d < 1 ? 1.15 : 1
+        pixel = [...rgb.map(c => Math.min(255, Math.round(c * light * rim))), 255]
+      }
     }
     const i = (y * outputCell + x) * 4
     for (let c = 0; c < 4; c++) out[i + c] = pixel[c]
@@ -181,10 +157,32 @@ async function makeMacro(mask, length, variant) {
     const line = tile + profile.wave
     const signed = mask === 3 ? wy - line : mask === 12 ? line - wy : mask === 6 ? line - wx : wx - line
     const d = signed - profile.roughness
-    const nx = mask === 6 ? -1 : mask === 9 ? 1 : 0
-    const ny = mask === 12 ? -1 : mask === 3 ? 1 : 0
-    const pixel = shadeFace(variant, u, logicalLength, d, nx, ny, profile.wallDepth, 1, profile.strataPhase)
-    if (!pixel) continue
+    const wallDepth = profile.wallDepth
+    // Only the south-facing macro casts onto the ground. In particular, mask
+    // 12 is the north-facing opposite of mask 3 and must remain shadow-free.
+    const shadeLength = mask === 3 ? 44 : 0
+    let pixel = [0, 0, 0, 0]
+    if (shadeLength > 0 && d > 3 && d < 3 + shadeLength) {
+      pixel = [24, 17, 13, Math.round(145 * (1 - (d - 3) / shadeLength) ** 1.5)]
+    }
+    if (d >= -wallDepth && d <= 3) {
+      const v = Math.max(0, Math.min(1, (3 - d) / (wallDepth + 3)))
+      const envelope = Math.sin(Math.PI * u) ** 2
+      const phase = length * 2.37 + variant
+      const fold = envelope * Math.sin(phase + u * 9 + v * 1.8)
+      const rgb = sample(variant, u + .105 * fold, v + .22 * fold * v * (1 - v))
+      // Fractures follow the bedding, with a dark fissure and a narrow lit lip.
+      // All distortion and fracture contrast vanish at the two shared anchors.
+      const joint = (u - .49 - .16 * Math.sin(phase) - .08 * v -
+        .013 * Math.sin(v * 16 + phase) - .005 * Math.sin(v * 42)) * logicalLength
+      const crack = Math.max(0, 1 - Math.abs(joint) / 2.3)
+      const lip = Math.max(0, 1 - Math.abs(joint - 2.4) / 1.7)
+      const fracture = 1 + envelope * (.26 * lip - .55 * crack) * Math.sin(Math.PI * v)
+      const strata = (.92 + .08 * Math.sin(v * Math.PI * (10 + variant % 3) + profile.strataPhase + fold)) * fracture
+      const light = mask === 12 ? 1.11 : mask === 6 ? 1.04 : mask === 9 ? .84 : .80
+      const rim = d < 1 ? 1.14 : 1
+      pixel = [...rgb.map(c => Math.min(255, Math.round(c * strata * light * rim))), 255]
+    }
     const i = (y * width + x) * 4
     for (let channel = 0; channel < 4; channel++) out[i + channel] = pixel[channel]
   }

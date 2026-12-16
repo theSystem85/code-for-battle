@@ -353,20 +353,17 @@ it('[U07514] varies long cliff sections without changing their placement across 
     const sections = []
     const ctx = {
       save() {}, restore() {}, beginPath() {}, rect() {}, clip() {},
-      drawImage(_image, sx, sy, width, height, dx, dy, _dw, dh) {
+      drawImage(_image, _sx, sy, width, height, dx, dy, _dw, dh) {
         if (sy < 1280 || sy >= 3584 || height !== 224 || dh !== 112) return
         const start = (dx + left * 32 + 24) / 32
         const length = (width - 96) / 64
-        if (start < right && start + length > left) sections.push([start, length, dy, sx, sy])
+        if (start < right && start + length > left) sections.push([start, length, dy])
       }
     }
     terrain.drawCliffs(ctx, grid, left, 0, right, 16, left * 32, 0, 32)
     return sections
   }
   const whole = bake(0, 64)
-  const sources = whole.filter(([, length, dy]) => length === 4 && dy === whole[0][2])
-    .map(([, , , sx, sy]) => [sx, sy].join(','))
-  expect(new Set(sources).size).toBeGreaterThan(1)
   const lengths = whole.filter(([x]) => x >= 11 && x < 55).map(([, length]) => length)
   expect(new Set(lengths)).toEqual(new Set([3, 4]))
   for (let left = 8; left < 56; left += 8) {
