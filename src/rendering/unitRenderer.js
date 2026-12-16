@@ -7,6 +7,7 @@ import { gyroSettings, tiltOffset } from '../input/gyroSettings.js'
 import { TILE_SIZE, HARVESTER_CAPPACITY, HARVESTER_UNLOAD_TIME, RECOIL_DISTANCE, RECOIL_DURATION, MUZZLE_FLASH_DURATION, MUZZLE_FLASH_SIZE, TANK_FIRE_RANGE, ATTACK_TARGET_INDICATOR_SIZE, ATTACK_TARGET_BOUNCE_SPEED, UNIT_TYPE_COLORS, PARTY_COLORS, TANKER_SUPPLY_CAPACITY, UTILITY_SERVICE_INDICATOR_SIZE, UTILITY_SERVICE_INDICATOR_BOUNCE_SPEED, SERVICE_DISCOVERY_RANGE, SERVICE_SERVING_RANGE, AMMO_TRUCK_RANGE, MINE_DEPLOY_STOP_TIME, VIEW_FRUSTUM_MARGIN, CURSOR_METERS_PER_TILE, BATTLESHIP_FIRE_RANGE, SUBMARINE_TORPEDO_RANGE, UNIT_SHADOWS_ENABLED, UNIT_SHADOW_OFFSET, UNIT_SHADOW_DIRECTION, UNIT_SHADOW_START_STRETCH, UNIT_SHADOW_END_STRETCH, UNIT_SHADOW_SIZE, UNIT_SHADOW_OPACITY, UNIT_SHADOW_BLUR, FIRE_WATER_CAPACITY } from '../config.js'
 import { isCityOccludedAtTile } from './cityOcclusionIndex.js'
 import { gameState } from '../gameState.js'
+import { getEffectiveFireRange } from '../game/unitCombat/fireRange.js'
 import { selectedUnits } from '../inputHandler.js'
 import { renderTankWithImages, areTankImagesLoaded } from './tankImageRenderer.js'
 import { renderHarvesterWithImage, isHarvesterImageLoaded } from './harvesterImageRenderer.js'
@@ -967,6 +968,23 @@ export class UnitRenderer {
     ctx.restore()
   }
 
+  // FEAT-625588329f874b449e6f4cd0bd7c24c4
+  // Preview against level ground until a target supplies its actual elevation.
+  renderElevationBonus(ctx, unit, centerX, centerY) {
+    if (!unit.selected || unit.c5Drop || unit.c5Boarding) return
+    const base = getEffectiveFireRange(unit)
+    const outer = getEffectiveFireRange(unit, unit.target, gameState.mapGrid)
+    if (outer <= base) return
+    ctx.save()
+    ctx.fillStyle = 'rgba(255, 255, 0, 0.2)'
+    ctx.beginPath()
+    ctx.arc(centerX, centerY, outer, 0, Math.PI * 2)
+    ctx.moveTo(centerX + base, centerY)
+    ctx.arc(centerX, centerY, base, 0, Math.PI * 2)
+    ctx.fill('evenodd')
+    ctx.restore()
+  }
+
   renderNavalWeaponRange(ctx, unit, centerX, centerY) {
     if (!unit?.selected || !unit.isNaval) return
     const range = unit.type === 'battleship'
@@ -1882,6 +1900,8 @@ export class UnitRenderer {
     const centerX = (parallax ? tiltOffset.x : 0) + unit.x + TILE_SIZE / 2 - scrollOffset.x
     let centerY = (parallax ? tiltOffset.y : 0) + unit.y + TILE_SIZE / 2 - scrollOffset.y
     if (unit.c5Drop) centerY -= (unit.altitude || 0) * 0.4
+
+    this.renderElevationBonus(ctx, unit, centerX, centerY)
 
     // Check if this is a tank type and if image rendering is enabled
     const isTank = ['tank_v1', 'tank-v2', 'tank-v3', 'tank_v2', 'tank_v3', 'lightTank'].includes(unit.type)

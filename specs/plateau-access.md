@@ -10,7 +10,7 @@ The grid stores ordinary land for the surface and for access ramps. Whole cliffL
 
 ## Relative range
 
-One map tile represents 10 m. A tier represents 5 m of elevation and a ramp midpoint represents 2.5 m. As a game balance rule, each tier of height advantage adds half a tile to the upgraded ground unit range, with a symmetric uphill penalty. Cap the adjustment at one tile. For a nine-tile base range, a one-tier difference yields 9.5 tiles downhill and 8.5 uphill. This small change rewards positioning while keeping the original stats meaningful. Equal heights, aircraft and naval attackers keep their existing ranges. Minimum ranges are unchanged. Movement, firing, guard, alert, stance and patrol checks use the same relative height rule.
+One map tile represents 10 m. A tier represents 5 m of elevation and a ramp midpoint represents 2.5 m. Each relative tier changes upgraded ground range by one tile. A half-tier ramp contributes half a tile. A nine-tile range becomes ten downhill and eight uphill for a one-tier difference. The modifier scales through all three tiers. Selected units show only the added area in yellow at 20% opacity. The ring compares against the current target or level zero when idle. Equal heights, aircraft and naval attackers keep their existing ranges. Minimum ranges are unchanged. Movement, firing, guard, alert, stance and patrol checks use the same relative height rule.
 
 For seed 301 at 120 × 120 with four players, eight ore fields, 10% water and rock, default shores and the winding river, inspect the gap at zero-based (84, 68). Move a ground unit from (84, 65) to (84, 69) and back. Check the facing rock is still impassable, save and reload, then repeat. The generated grid is the authority for multiplayer. Use matching builds.
 
@@ -24,4 +24,4 @@ Tests reproduce missing uploads on WebGPU and WebGL, then check a 64 × 64 compo
 
 ## Art review
 
-The September 12 Codex request described a continuous elevated surface with nested terraces, directional shadows and transparent biome transitions. Its target attachment ends in a9341d56-b95c-49c6-b245-ff9a33ff5741.png. The original image was unavailable in the local chat history. Keep replacement artwork pending confirmation in #1316.
+The September 12 Codex request described a continuous elevated surface with nested terraces, directional shadows and transparent biome transitions. Its target attachment ends in a9341d56-b95c-49c6-b245-ff9a33ff5741.png. Patrick reattached the desired example on December 16. Use continuous biome ground up to irregular chipped rims, stacked horizontal stone layers, sparse talus, narrow cracks and directional shadows. Compare against the supplied reference in #1316 before replacing the atlas.

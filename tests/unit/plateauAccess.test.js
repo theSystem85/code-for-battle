@@ -41,7 +41,7 @@ describe('plateau access', () => {
     }
   })
 
-  it('[U07523] changes ground range by half a tile per tier with a one-tile cap', () => {
+  it('[U07523] changes ground range by one tile per relative tier', () => {
     const grid = mesa(19)
     const unit = (type, x) => ({ type, x: x * TILE_SIZE, y: 9 * TILE_SIZE, tileX: x, tileY: 9 })
     for (const type of ['lightTank', 'tank', 'tank_v1', 'tank-v2', 'tank-v3', 'rocketTank', 'howitzer']) {
@@ -49,11 +49,11 @@ describe('plateau access', () => {
       const high = unit(type, 3)
       const summit = unit(type, 9)
       const base = getEffectiveFireRange(low)
-      expect(getEffectiveFireRange(low, high, grid)).toBe(base - TILE_SIZE / 2)
-      expect(getEffectiveFireRange(high, low, grid)).toBe(base + TILE_SIZE / 2)
+      expect(getEffectiveFireRange(low, high, grid)).toBe(base - TILE_SIZE)
+      expect(getEffectiveFireRange(high, low, grid)).toBe(base + TILE_SIZE)
       expect(getEffectiveFireRange(high, high, grid)).toBe(base)
-      expect(getEffectiveFireRange(summit, low, grid)).toBe(base + TILE_SIZE)
-      expect(getEffectiveFireRange(low, summit, grid)).toBe(base - TILE_SIZE)
+      expect(getEffectiveFireRange(summit, low, grid)).toBe(base + 3 * TILE_SIZE)
+      expect(getEffectiveFireRange(low, summit, grid)).toBe(base - 3 * TILE_SIZE)
       expect(getEffectiveFireRange(high, { ...low, isAirUnit: true }, grid)).toBe(base)
     }
   })

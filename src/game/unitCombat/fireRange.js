@@ -2,7 +2,7 @@ import { TILE_SIZE, TANK_FIRE_RANGE, HOWITZER_FIRE_RANGE, ROCKET_TANK_RANGE_MULT
 
 // FEAT-625588329f874b449e6f4cd0bd7c24c4
 // One game tile represents 10 m. Each terrace rises 5 m, ramps halfway.
-// Limit the game balance adjustment to one tile across distant tiers.
+// Each relative tier changes range by one tile. Ramps contribute half.
 const groundUnits = new Set(['tank', 'tank_v1', 'lightTank', 'tank-v2', 'tank-v3', 'rocketTank', 'howitzer'])
 
 function levelAt(entity, grid) {
@@ -18,7 +18,7 @@ export function getEffectiveFireRange(unit, target, grid) {
   if (!grid || unit.flightState || target?.flightState || unit.isAirUnit || target?.isAirUnit) return base
   if (!groundUnits.has(unit.type)) return base
   const difference = levelAt(unit, grid) - levelAt(target, grid)
-  return Math.max(0, base + TILE_SIZE * Math.max(-1, Math.min(1, difference / 2)))
+  return Math.max(0, base + TILE_SIZE * difference)
 }
 
 function baseFireRange(unit) {
