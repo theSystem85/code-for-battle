@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest'
 import {
   observeUnitCommandSignals,
   getUnitCommandHistory,
-  clearUnitCommandHistory
+  clearUnitCommandHistory,
+  pruneUnitCommandHistory
 } from '../../src/game/unitCommandHistory.js'
 
 describe('unitCommandHistory', () => {
@@ -76,5 +77,37 @@ describe('unitCommandHistory', () => {
     expect(history.some(entry => entry.type === 'reroute')).toBe(true)
 
     clearUnitCommandHistory(unit.id)
+  })
+
+  it('[U07546] reuses unchanged snapshots and detects edits, progress and cooldown changes', () => {
+    const unit = { id: 'route', owner: 'player1', moveTarget: { x: 8, y: 9 }, path: [{ x: 1, y: 2 }, { x: 2, y: 2 }] }
+    const observe = now => observeUnitCommandSignals(unit, now, { humanPlayer: 'player1' })
+    const reroutes = () => getUnitCommandHistory(unit.id).filter(entry => entry.type === 'reroute')
+    observe(1000)
+    const saved = unit._lastObservedPathState
+    unit.path = unit.path.map(point => ({ ...point }))
+    unit.target = { id: 'enemy' }
+    observe(1100)
+    expect(unit._lastObservedPathState).toBe(saved)
+    expect(getUnitCommandHistory(unit.id).some(entry => entry.type === 'attack')).toBe(true)
+    unit.owner = 'player2'
+    unit.path[1].y++
+    observe(1200)
+    expect(reroutes()).toMatchObject([{ source: 'ai', details: '8,9 via 1,2|2,3|len:2' }])
+    unit.path[0].x++
+    observe(1300)
+    observe(1900)
+    unit.path.shift()
+    observe(2000)
+    expect(reroutes()).toHaveLength(1)
+    unit.path.length = 0
+    observe(2100)
+    const empty = unit._lastObservedPathState
+    delete unit.path
+    observe(3000)
+    expect(unit._lastObservedPathState).toBe(empty)
+    expect(reroutes()).toHaveLength(2)
+    pruneUnitCommandHistory([])
+    expect(getUnitCommandHistory(unit.id)).toEqual([])
   })
 })

@@ -49,7 +49,20 @@ function buildPathSignature(path = []) {
   return `${head}|${next}|len:${path.length}`
 }
 
-function buildPathState(path = []) {
+// PERF-c0414d27fdd1413eb5c2ef826e85dea9 — compare values, since paths
+// can be edited in place or replaced with an equivalent array every tick.
+function samePoint(saved, point) {
+  return point ? saved != null && saved.x === point.x && saved.y === point.y : !saved
+}
+
+function pathMatches(saved, path) {
+  if (!saved) return false
+  if (!Array.isArray(path)) return saved.length === 0
+  return saved.length === path.length &&
+    samePoint(saved.head, path[0]) && samePoint(saved.next, path[1])
+}
+
+function buildPathState(path) {
   if (!Array.isArray(path) || path.length === 0) {
     return { head: null, next: null, length: 0, signature: 'none' }
   }
@@ -127,7 +140,6 @@ export function observeUnitCommandSignals(unit, now, gameState) {
   const moveTargetKey = normalizeMoveTarget(unit.moveTarget)
   const targetKey = normalizeTargetReference(unit.target)
   const retreatKey = unit.isRetreating ? '1' : '0'
-  const pathState = buildPathState(unit.path)
 
   if (unit._lastObservedMoveTargetKey !== moveTargetKey) {
     if (moveTargetKey !== 'none' && shouldLogHighLevelMove(unit, unit.moveTarget, now)) {
@@ -163,6 +175,8 @@ export function observeUnitCommandSignals(unit, now, gameState) {
     unit._lastObservedRetreatKey = retreatKey
   }
 
+  if (pathMatches(unit._lastObservedPathState, unit.path)) return
+  const pathState = buildPathState(unit.path)
   const rerouteIntervalElapsed = !unit._lastRerouteLogTime || (now - unit._lastRerouteLogTime) >= MIN_REROUTE_LOG_INTERVAL_MS
   const sameMoveIntent = unit._lastObservedMoveTargetKey === moveTargetKey && moveTargetKey !== 'none'
   const pathActuallyChanged = Boolean(unit._lastObservedPathState) && pathState.signature !== unit._lastObservedPathState.signature
