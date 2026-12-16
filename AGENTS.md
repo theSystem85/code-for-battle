@@ -199,3 +199,7 @@ Strict TODO-only operations invoke the skill's data-only validation and direct p
 ## Explicit push authorization reaffirmed (2026-11-26)
 
 After being asked “May I push this commit to `dev`?”, Patrick replied: “Always by default: mark that!” This explicitly authorizes pushing the patrol implementation and establishes standing authorization to commit and push completed work directly to `dev` in this repository unless he says otherwise. Do not request routine push confirmation again. This preference supersedes older dev PR defaults; required validation, destination verification, main protection and platform approval controls still apply.
+
+## Dev pushes and GPU checks (2026-12-16)
+
+Patrick reaffirmed that completed work goes directly to `dev` without another permission request when the applicable tests pass. GPU-dependent tests, benchmarks, and the qualifying-hardware performance acceptance do not block a push to `dev` when verified hardware is unavailable. Do not run them on a software renderer; record them as pending and proceed after the applicable non-GPU checks. This does not waive non-GPU test failures or platform approval controls.
