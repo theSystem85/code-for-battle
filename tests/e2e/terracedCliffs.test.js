@@ -12,8 +12,9 @@ test('[E00120] dense cliff scrolling performance at DPR 2', { tag: ['@perf'] }, 
     const manager = new TextureManager()
     await new Promise(resolve => manager.preloadAllTextures(resolve))
     const renderer = new MapRenderer(manager)
-    await Promise.all([renderer.organicTerrain.image.decode(), renderer.organicTerrain.details.decode()])
-    if (renderer.organicTerrain.cliffs) await renderer.organicTerrain.cliffs.decode()
+    await renderer.organicTerrain.readiness
+    renderer.useOrganicTerrain = () => true
+    await Promise.all([renderer.organicTerrain.image.decode(), renderer.organicTerrain.details.decode(), renderer.organicTerrain.cliffs.decode()])
     const grid = Array.from({ length: 100 }, (_, y) => Array.from({ length: 100 }, (_, x) => ({
       type: Math.abs((x + Math.round(Math.sin(y / 9) * 6)) % 28 - 14) < 9 ? 'rock' : 'land'
     })))
@@ -36,7 +37,14 @@ test('[E00120] dense cliff scrolling performance at DPR 2', { tag: ['@perf'] }, 
       if (performance.memory && frame % 30 === 0) heaps.push(performance.memory.usedJSHeapSize / 1048576)
     }
     const mean = a => a.reduce((sum, v) => sum + v, 0) / a.length
-    return { fps: 1000 / mean(frames), renderMs: mean(costs), maxRenderMs: Math.max(...costs), slowFrames: frames.filter(ms => ms > 34).length, heapsMiB: heaps, rockTiles: grid.flat().filter(t => t.type === 'rock').length }
+    const sorted = frames.slice().sort((a, b) => a - b)
+    return {
+      samples: frames.length,
+      over60HzBudget: frames.filter(ms => ms > 1000 / 60).length,
+      p99Ms: sorted[Math.ceil(sorted.length * .99) - 1],
+      maxMs: sorted.at(-1),
+      fps: 1000 / mean(frames), renderMs: mean(costs), maxRenderMs: Math.max(...costs), slowFrames: frames.filter(ms => ms > 34).length, heapsMiB: heaps, rockTiles: grid.flat().filter(t => t.type === 'rock').length
+    }
   })
   console.log('CLIFF_BENCHMARK', JSON.stringify(report))
   await testInfo.attach('cliff-performance', { body: JSON.stringify(report), contentType: 'application/json' })
@@ -115,10 +123,12 @@ test('[E00121] terraced cliff preview and alpha atlas', async({ page }, testInfo
       for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 240) count++
       return count
     }
-    const shadowStats = rect => {
+    const shadowStats = (rect, south) => {
       const pixels = ac.getImageData(rect.x, rect.y, rect.width, rect.height).data
       let count = 0, minY = rect.height
       for (let y = 0; y < rect.height; y++) for (let x = 0; x < rect.width; x++) {
+        // Ignore the feathered rim and scree, sample only the ground beyond them.
+        if (south ? y < rect.height / 2 + 16 : y > rect.height / 2 - 24) continue
         const alpha = pixels[(y * rect.width + x) * 4 + 3]
         if (alpha > 0 && alpha < 255) { count++; minY = Math.min(minY, y) }
       }
@@ -128,8 +138,8 @@ test('[E00121] terraced cliff preview and alpha atlas', async({ page }, testInfo
     // must retain comparable material coverage instead of a squeezed lip.
     const southFaceOpaque = opaque(cliffTallRect(3, 0))
     const northFaceOpaque = opaque(cliffTallRect(12, 0))
-    const southGroundShadow = shadowStats(cliffTallRect(3, 0))
-    const northGroundShadow = shadowStats(cliffTallRect(12, 0))
+    const southGroundShadow = shadowStats(cliffTallRect(3, 0), true)
+    const northGroundShadow = shadowStats(cliffTallRect(12, 0), false)
     return { width: atlas.width, height: atlas.height, clear, translucent, solid, distinct, macroDistinct, tallDistinct, northFaceOpaque, southFaceOpaque, southGroundShadow, northGroundShadow }
   })
   expect(result.width).toBe(4096)
@@ -163,21 +173,23 @@ test('[E00122] plateau ground stays on rock while its irregular face fringe blen
     const ctx = canvas.getContext('2d')
     terrain.drawCliffs(ctx, grid, 0, 0, 7, 7, 0, 0, 32)
     const pixels = ctx.getImageData(0, 0, 224, 224).data
-    let adjacentLandAlpha = 0, farLandAlpha = 0, centerAlpha = 0
+    let adjacentLandAlpha = 0, farLandAlpha = 0, centerAlpha = 0, perimeterAlpha = 0
     for (let y = 0; y < 224; y++) for (let x = 0; x < 224; x++) {
       const alpha = pixels[(y * 224 + x) * 4 + 3]
       const tileX = Math.floor(x / 32), tileY = Math.floor(y / 32)
       if (grid[tileY][tileX].type !== 'rock') {
         if (tileX >= 1 && tileX <= 5 && tileY >= 1 && tileY <= 5) adjacentLandAlpha += alpha
         else farLandAlpha += alpha
-      }
-      if (tileX === 3 && tileY === 3) centerAlpha += alpha
+      } else if (tileX === 3 && tileY === 3) centerAlpha += alpha
+      else perimeterAlpha += alpha
     }
-    return { adjacentLandAlpha, farLandAlpha, centerAlpha }
+    return { adjacentLandAlpha, farLandAlpha, centerAlpha, perimeterAlpha }
   })
   expect(result.adjacentLandAlpha).toBeGreaterThan(0)
   expect(result.farLandAlpha).toBe(0)
-  expect(result.centerAlpha).toBeGreaterThan(0)
+  expect(result.perimeterAlpha).toBeGreaterThan(0)
+  // Sparse cracks can reach the middle, but the biome must remain visible.
+  expect(result.centerAlpha).toBeLessThan(32 * 32 * 255 * .05)
 })
 
 test('[E00123] narrow chains render only the ordinary boulder pool', async({ page }) => {

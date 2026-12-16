@@ -704,7 +704,7 @@ export class OrganicTerrain {
     ctx.clip()
     for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) {
       if (!isPlateauTile(depth, x, y) || terrainHash(x, y, 313) % PLATEAU_DETAIL_FREQUENCY !== 0) continue
-      ctx.drawImage(this.cliffs, 16 * CLIFF_CELL, cliffVariant(x, y) * CLIFF_CELL, CLIFF_CELL, CLIFF_CELL,
+      ctx.drawImage(this.cliffs, 16 * CLIFF_CELL, (terrainHash(x, y, 317) % CLIFF_VARIANTS) * CLIFF_CELL, CLIFF_CELL, CLIFF_CELL,
         x * size - offsetX - CLIFF_PADDING * scale - (size * (PLATEAU_DETAIL_SCALE - 1)) / 2,
         y * size - offsetY - CLIFF_PADDING * scale - (size * (PLATEAU_DETAIL_SCALE - 1)) / 2,
         CLIFF_CELL * scale * PLATEAU_DETAIL_SCALE, CLIFF_CELL * scale * PLATEAU_DETAIL_SCALE)
@@ -721,7 +721,9 @@ export class OrganicTerrain {
         if (macroClaims?.[depthIndex]) continue
         const mask = cliffContourMask(depth, x, y, level)
         if (!mask || mask === 15) continue
-        const variant = cliffVariant(x, y, level)
+        // Each source material has four fracture patterns with shared anchors.
+        const geology = cliffVariant(x, y, level)
+        const variant = (geology & 4) + ((geology + terrainHash(x, y, 337 + level)) & 3)
         const heightClass = cliffHeightClass(depth, x, y, level)
         const macroLength = macroRunLength(depth, x, y, level, mask, heightClass)
         if (macroLength) {

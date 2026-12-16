@@ -190,3 +190,20 @@ E00083 also compares the road and cliff composites in a mixed-biome map. Nearest
 ## Gameplay update, December 16
 
 The original visual-only scope above describes the first implementation. Newly generated maps now support [walkable plateau interiors and open ramps](plateau-access.md). Both rock and elevated land participate in the rendered footprint. Existing saves preserve their recorded terrain.
+
+## Reference pass for #1316 (IMP-18cc3a34151f4a6b8861ccb947089972)
+
+Preserve the playable rock footprint and all ramp openings. Fresh maps inherit their local biome on top unless plateau snow is enabled. Explicit stored choices and host settings take precedence. Outer projected depths at straight anchors are 45, 29 and 21 atlas pixels for south, side and north. Inner tiers use half depth. Both contour families use four fracture layouts per material, with texture variation fading at shared ends. Transparent chips and scree reveal the underlying biome. Choose layouts by world coordinates during chunk baking, including separate top detail choices. No extra frame pass.
+
+### Local comparison on December 16
+
+Chrome on Metal 3 at 1110 × 800. River enabled, four players, 120 tiles, eight ore fields and plateau snow off. Compared the previous atlas with the revised one on the same maps. After 60 warmup callbacks, pan ±220 CSS pixels horizontally for 359 intervals. These are browser callback intervals and single JS heap readings, not GPU timings or total memory.
+
+| Seed, tile, scale | Atlas | p99 / max ms | >16.67 ms | Heap MB |
+| --- | --- | --- | --- | --- |
+| 301, (84,69), 1× | Previous | 15.0 / 20.6 | 3 | 84.9 |
+| 301, (84,69), 1× | Revised | 14.3 / 15.2 | 0 | 88.3 |
+| 17, (43,16), 2×, 25% rock | Previous | 15.0 / 16.2 | 0 | 97.2 |
+| 17, (43,16), 2×, 25% rock | Revised | 15.2 / 16.4 | 0 | 97.7 |
+
+Full-map cliff layer hashes matched after reload for both seeds. The WebP shrank from 1,308,882 to 951,154 bytes at the same decoded dimensions. E00120 with CLIFF_BENCHMARK=1 in headed Chrome measured 209 intervals, p99 13.8 ms, max 14.3 ms and zero over budget. These short runs do not establish worst-case behavior under combat or on mobile. Diagonals still follow tile contours.

@@ -849,7 +849,7 @@ function syncClientMap(seed, width, height, playerCount, mapOreFieldCount, mapOr
       gameState.mapBiomeDistribution = terrainSettings.mapBiomeDistribution
       gameState.mapBiomeWeights = terrainSettings.mapBiomeWeights
       gameState.mapShorelineWidth = terrainSettings.mapShorelineWidth
-      gameState.mapSnowOnPlateaus = terrainSettings.mapSnowOnPlateaus !== false
+      gameState.mapSnowOnPlateaus = terrainSettings.mapSnowOnPlateaus === true
     }
 
     // Call main.js function to regenerate map with host's seed and generation settings

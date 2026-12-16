@@ -143,7 +143,7 @@ export function sanitizeBiomeSettings(state = {}) {
     weights,
     shorelineWidth: clamp(Math.round(Number.isFinite(Number(state.mapShorelineWidth)) ? Number(state.mapShorelineWidth) : 2), 0, 12),
     transitionPixels: clamp(Math.round(Number.isFinite(Number(state.mapBiomeTransitionPixels)) ? Number(state.mapBiomeTransitionPixels) : 8), 1, 64),
-    snowOnPlateaus: state.mapSnowOnPlateaus !== false
+    snowOnPlateaus: state.mapSnowOnPlateaus === true
   }
 }
 

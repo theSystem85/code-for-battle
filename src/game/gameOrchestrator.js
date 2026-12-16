@@ -1946,7 +1946,7 @@ function regenerateMapForClient(seed, widthTiles, heightTiles, playerCount, mapO
     gameState.mapBiomeWeights = terrainSettings.mapBiomeWeights || gameState.mapBiomeWeights
     gameState.mapShorelineWidth = sanitizeShorelineWidth(terrainSettings.mapShorelineWidth, gameState.mapShorelineWidth)
     gameState.mapBiomeTransitionPixels = sanitizeTransitionPixels(terrainSettings.mapBiomeTransitionPixels, gameState.mapBiomeTransitionPixels)
-    gameState.mapSnowOnPlateaus = terrainSettings.mapSnowOnPlateaus !== false
+    gameState.mapSnowOnPlateaus = terrainSettings.mapSnowOnPlateaus === true
   }
 
   gameState.unitWrecks = []

@@ -117,6 +117,8 @@ describe('mixed map biomes', () => {
   it('[U02566] treats plateau snow as an independent overlay setting', () => {
     const grid = makeGrid(15, 15)
     for (let y = 5; y <= 9; y++) for (let x = 5; x <= 9; x++) grid[y][x].type = 'rock'
+    assignMapBiomes(grid, 8, { activeSpriteSheetBiomeTag: 'soil' })
+    expect(grid[7][7].biome).toBe('soil')
     assignMapBiomes(grid, 8, {
       activeSpriteSheetBiomeTag: 'soil',
       mapSnowOnPlateaus: true
