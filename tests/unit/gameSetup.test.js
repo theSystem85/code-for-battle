@@ -148,6 +148,59 @@ describe('gameSetup.js', () => {
       mapGrid = []
     })
 
+    describe('optional rivers', () => {
+      let original
+      const settings = { mapRiver: true, playerCount: 4, mapOreFieldCount: 8, mapOreTotalValue: 64000,
+        mapShoreNorth: true, mapShoreWest: true, mapShoreSouth: true, mapShoreEast: true,
+        mapCenterLake: true, mapWaterPercent: 10, mapRockPercent: 10 }
+      beforeEach(() => {
+        original = { ...gameState }
+        Object.assign(gameState, settings)
+      })
+      afterEach(() => {
+        for (const key of Object.keys(settings)) gameState[key] = original[key]
+      })
+
+      it('[U07515] keeps legacy layouts for disabled, zero-budget and undersized channels', () => {
+        for (const [size, water] of [[96, 10], [64, 0], [24, 10]]) {
+          gameState.mapWaterPercent = water
+          gameState.mapRiver = undefined
+          generateMap(42, mapGrid, size, size)
+          const other = []
+          gameState.mapRiver = size !== 96
+          generateMap(42, other, size, size)
+          expect(other).toEqual(mapGrid)
+        }
+      })
+
+      it('[U07516] connects all starts and nearby ore after roads on reproducible maps', () => {
+        for (const [w, h] of [[48, 64], [120, 120], [150, 90]]) {
+          for (const seed of [17, 42, 301, 997]) {
+            generateMap(seed, mapGrid, w, h)
+            const other = []
+            generateMap(seed, other, w, h)
+            const layout = grid => grid.map(row => row.map(t => t.ore ? 'o' : t.type[0]).join(''))
+            expect(layout(other)).toEqual(layout(mapGrid))
+            const starts = [0.1, 0.9].flatMap(x => [0.1, 0.9].map(y => [Math.floor(w * x), Math.floor(h * y)]))
+            const queue = [starts[0]]
+            const visited = new Set()
+            const ore = []
+            for (const [x, y] of queue) {
+              const tile = mapGrid[y]?.[x]
+              if (!tile || visited.has(y * w + x) || !['street', 'land'].includes(tile.type)) continue
+              visited.add(y * w + x)
+              if (tile.ore) ore.push([x, y])
+              queue.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1])
+            }
+            for (const [x, y] of starts) {
+              expect(visited.has(y * w + x)).toBe(true)
+              expect(ore.some(([a, b]) => Math.hypot(a - x, b - y) <= 38), `${w}x${h} seed ${seed} base ${x},${y}`).toBe(true)
+            }
+          }
+        }
+      })
+    })
+
     describe('Grid Initialization', () => {
       it('[U01703] should create map grid with correct dimensions', () => {
         generateMap(12345, mapGrid, 50, 50)

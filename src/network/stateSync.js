@@ -759,6 +759,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     mapShoreEast: gameState.mapShoreEast,
     mapShoreSouth: gameState.mapShoreSouth,
     mapCenterLake: gameState.mapCenterLake,
+    mapRiver: gameState.mapRiver,
     activeSpriteSheetBiomeTag: gameState.activeSpriteSheetBiomeTag,
     mapBiomeRegionCount: gameState.mapBiomeRegionCount,
     mapBiomeDistribution: gameState.mapBiomeDistribution,
@@ -842,6 +843,7 @@ function syncClientMap(seed, width, height, playerCount, mapOreFieldCount, mapOr
       gameState.mapShoreEast = !!terrainSettings.mapShoreEast
       gameState.mapShoreSouth = !!terrainSettings.mapShoreSouth
       gameState.mapCenterLake = !!terrainSettings.mapCenterLake
+      gameState.mapRiver = !!terrainSettings.mapRiver
       gameState.activeSpriteSheetBiomeTag = ['soil', 'sand', 'grass', 'snow', 'mixed'].includes(terrainSettings.activeSpriteSheetBiomeTag) ? terrainSettings.activeSpriteSheetBiomeTag : 'grass'
       gameState.mapBiomeRegionCount = terrainSettings.mapBiomeRegionCount
       gameState.mapBiomeDistribution = terrainSettings.mapBiomeDistribution
@@ -987,6 +989,7 @@ export function applyGameStateSnapshot(snapshot) {
       mapShoreEast: snapshot.mapShoreEast,
       mapShoreSouth: snapshot.mapShoreSouth,
       mapCenterLake: snapshot.mapCenterLake,
+      mapRiver: snapshot.mapRiver,
       activeSpriteSheetBiomeTag: snapshot.activeSpriteSheetBiomeTag,
       mapBiomeRegionCount: snapshot.mapBiomeRegionCount,
       mapBiomeDistribution: snapshot.mapBiomeDistribution,

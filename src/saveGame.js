@@ -935,6 +935,7 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       mapTilesX: gameState.mapTilesX,
       mapTilesY: gameState.mapTilesY,
       mapSeed: gameState.mapSeed,
+      mapRiver: !!gameState.mapRiver,
       mapTopologyFingerprint: gameState.mapTopologyFingerprint,
       ...(includeStaticConfiguration ? getCheckpointConfiguration() : {}),
       ...normalizeDecorationSettings(gameState),
@@ -1296,6 +1297,9 @@ function loadGameFromSaveObject(saveObj, key) {
     gameState.mapTilesX = appliedWidth
     gameState.mapTilesY = appliedHeight
 
+    gameState.mapRiver = loaded?.gameState?.mapRiver === true
+    const riverCheckbox = document.getElementById('mapRiverCheckbox')
+    if (riverCheckbox) riverCheckbox.checked = gameState.mapRiver
     const savedSeed = typeof loaded?.gameState?.mapSeed === 'string'
       ? loaded.gameState.mapSeed
       : (loaded?.gameState?.mapSeed != null ? String(loaded.gameState.mapSeed) : null)

@@ -221,6 +221,7 @@ export class PerformanceMonitor {
         shoreEast: Boolean(gameState.mapShoreEast),
         shoreSouth: Boolean(gameState.mapShoreSouth),
         centerLake: Boolean(gameState.mapCenterLake),
+        river: Boolean(gameState.mapRiver),
         biome: gameState.activeSpriteSheetBiomeTag,
         biomeRegions: gameState.mapBiomeRegionCount,
         biomeDistribution: gameState.mapBiomeDistribution,

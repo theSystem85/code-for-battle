@@ -163,6 +163,7 @@ const MAP_SHORE_WEST_STORAGE_KEY = 'rts-map-shore-west'
 const MAP_SHORE_EAST_STORAGE_KEY = 'rts-map-shore-east'
 const MAP_SHORE_SOUTH_STORAGE_KEY = 'rts-map-shore-south'
 const MAP_CENTER_LAKE_STORAGE_KEY = 'rts-map-center-lake'
+const MAP_RIVER_STORAGE_KEY = 'rts-map-river'
 const MAP_BIOME_STORAGE_KEY = 'rts-integrated-spritesheet-biome'
 const MAP_BIOME_REGION_COUNT_STORAGE_KEY = 'rts-map-biome-region-count'
 const MAP_BIOME_DISTRIBUTION_STORAGE_KEY = 'rts-map-biome-distribution'
@@ -545,6 +546,7 @@ function loadPersistedSettings() {
     const shoreEastCheckbox = document.getElementById('mapShoreEastCheckbox')
     const shoreSouthCheckbox = document.getElementById('mapShoreSouthCheckbox')
     const centerLakeCheckbox = document.getElementById('mapCenterLakeCheckbox')
+    const riverCheckbox = document.getElementById('mapRiverCheckbox')
     const storedWater = getStoredItem(MAP_WATER_PERCENT_STORAGE_KEY)
     const storedRock = getStoredItem(MAP_ROCK_PERCENT_STORAGE_KEY)
     const storedShoreNorth = getStoredItem(MAP_SHORE_NORTH_STORAGE_KEY)
@@ -552,6 +554,7 @@ function loadPersistedSettings() {
     const storedShoreEast = getStoredItem(MAP_SHORE_EAST_STORAGE_KEY)
     const storedShoreSouth = getStoredItem(MAP_SHORE_SOUTH_STORAGE_KEY)
     const storedCenterLake = getStoredItem(MAP_CENTER_LAKE_STORAGE_KEY)
+    const storedRiver = getStoredItem(MAP_RIVER_STORAGE_KEY)
 
     const normalizedTerrain = normalizeTerrainPercents(
       sanitizeTerrainPercent(storedWater, gameState.mapWaterPercent),
@@ -566,6 +569,7 @@ function loadPersistedSettings() {
     gameState.mapShoreEast = parseStoredBoolean(storedShoreEast, gameState.mapShoreEast)
     gameState.mapShoreSouth = parseStoredBoolean(storedShoreSouth, gameState.mapShoreSouth)
     gameState.mapCenterLake = parseStoredBoolean(storedCenterLake, gameState.mapCenterLake)
+    gameState.mapRiver = parseStoredBoolean(storedRiver, gameState.mapRiver)
 
     if (waterInput) waterInput.value = waterPercent
     if (rockInput) rockInput.value = rockPercent
@@ -574,6 +578,7 @@ function loadPersistedSettings() {
     if (shoreEastCheckbox) shoreEastCheckbox.checked = gameState.mapShoreEast
     if (shoreSouthCheckbox) shoreSouthCheckbox.checked = gameState.mapShoreSouth
     if (centerLakeCheckbox) centerLakeCheckbox.checked = gameState.mapCenterLake
+    if (riverCheckbox) riverCheckbox.checked = gameState.mapRiver
   } catch (e) {
     window.logger.warn('Failed to load terrain map settings from IndexedDB:', e)
   }
@@ -1081,6 +1086,7 @@ class Game {
     const shoreEastCheckbox = document.getElementById('mapShoreEastCheckbox')
     const shoreSouthCheckbox = document.getElementById('mapShoreSouthCheckbox')
     const centerLakeCheckbox = document.getElementById('mapCenterLakeCheckbox')
+    const riverCheckbox = document.getElementById('mapRiverCheckbox')
     const biomeSelect = document.getElementById('integratedSpriteSheetBiomeSelect')
     const biomeRegionCountInput = document.getElementById('mapBiomeRegionCount')
     const biomeDistributionSelect = document.getElementById('mapBiomeDistribution')
@@ -1130,6 +1136,7 @@ class Game {
       const shoreEast = !!shoreEastCheckbox?.checked
       const shoreSouth = !!shoreSouthCheckbox?.checked
       const centerLake = !!centerLakeCheckbox?.checked
+      const river = !!riverCheckbox?.checked
       const biome = ['soil', 'sand', 'grass', 'snow', 'mixed'].includes(biomeSelect?.value) ? biomeSelect.value : 'grass'
       const biomeRegionCount = sanitizeBiomeRegionCount(biomeRegionCountInput?.value, gameState.mapBiomeRegionCount)
       const biomeDistribution = sanitizeBiomeDistribution(biomeDistributionSelect?.value)
@@ -1187,6 +1194,7 @@ class Game {
       gameState.mapShoreEast = shoreEast
       gameState.mapShoreSouth = shoreSouth
       gameState.mapCenterLake = centerLake
+      gameState.mapRiver = river
       gameState.activeSpriteSheetBiomeTag = biome
       gameState.mapBiomeRegionCount = biomeRegionCount
       gameState.mapBiomeDistribution = biomeDistribution
@@ -1209,6 +1217,7 @@ class Game {
       persistSetting(MAP_SHORE_EAST_STORAGE_KEY, shoreEast, 'east shore setting')
       persistSetting(MAP_SHORE_SOUTH_STORAGE_KEY, shoreSouth, 'south shore setting')
       persistSetting(MAP_CENTER_LAKE_STORAGE_KEY, centerLake, 'center lake setting')
+      persistSetting(MAP_RIVER_STORAGE_KEY, river, 'river setting')
       persistSetting(MAP_BIOME_STORAGE_KEY, biome, 'map biome')
       persistSetting(MAP_BIOME_REGION_COUNT_STORAGE_KEY, biomeRegionCount, 'biome region count')
       persistSetting(MAP_BIOME_DISTRIBUTION_STORAGE_KEY, biomeDistribution, 'biome distribution')
@@ -1341,7 +1350,7 @@ class Game {
     const mapSettingInputs = [
       seedInput, mapWidthInput, mapHeightInput, oreFieldInput, oreTotalValueInput, startMoneyInput,
       waterPercentInput, rockPercentInput, shoreNorthCheckbox, shoreWestCheckbox, shoreEastCheckbox,
-      shoreSouthCheckbox, centerLakeCheckbox, biomeSelect, biomeRegionCountInput, biomeDistributionSelect,
+      shoreSouthCheckbox, centerLakeCheckbox, riverCheckbox, biomeSelect, biomeRegionCountInput, biomeDistributionSelect,
       shorelineWidthInput, transitionPixelsInput, snowOnPlateausCheckbox, ...Object.values(biomeWeightInputs),
       ...Object.keys(DECORATION_SETTINGS).map(key => document.getElementById(key))
     ]
@@ -1930,6 +1939,7 @@ function regenerateMapForClient(seed, widthTiles, heightTiles, playerCount, mapO
     gameState.mapShoreEast = !!terrainSettings.mapShoreEast
     gameState.mapShoreSouth = !!terrainSettings.mapShoreSouth
     gameState.mapCenterLake = !!terrainSettings.mapCenterLake
+    gameState.mapRiver = !!terrainSettings.mapRiver
     gameState.activeSpriteSheetBiomeTag = ['soil', 'sand', 'grass', 'snow', 'mixed'].includes(terrainSettings.activeSpriteSheetBiomeTag) ? terrainSettings.activeSpriteSheetBiomeTag : 'grass'
     gameState.mapBiomeRegionCount = sanitizeBiomeRegionCount(terrainSettings.mapBiomeRegionCount, gameState.mapBiomeRegionCount)
     gameState.mapBiomeDistribution = sanitizeBiomeDistribution(terrainSettings.mapBiomeDistribution)

@@ -973,9 +973,10 @@ describe('multiplayer client snapshot sync', () => {
       commandSync.resetClientState()
       asClient()
       gameState.mapGrid = [[{ type: 'land' }]]
-      commandSync.applyGameStateSnapshot({ mapSeed: 'prepared-sheets', mapTilesX: 1, mapTilesY: 1,
+      commandSync.applyGameStateSnapshot({ mapSeed: 'prepared-sheets', mapRiver: true, mapTilesX: 1, mapTilesY: 1,
         playerCount: 2, useIntegratedSpriteSheetMode: true, activeSpriteSheetSelections: [] })
       await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1))
+      expect(gameState.mapRiver).toBe(true)
       await apply.mock.results[0].value
       await Promise.resolve()
       expect(prepare).not.toHaveBeenCalled()
@@ -983,10 +984,12 @@ describe('multiplayer client snapshot sync', () => {
   })
 
   it('[U00965] serializes host topology and selection with cluster settings', () => {
+    gameState.mapRiver = true
     gameState.mapTopologyFingerprint = '688abcde'
     gameState.activeSpriteSheetSelections = ['optional.webp']
     gameState.mapTopologySheets = [{ sheetPath: 'optional.webp', metadata: { tiles: {} } }]
     const snapshot = JSON.parse(JSON.stringify(commandSync.createGameStateSnapshot({ fullAutomation: true })))
+    expect(snapshot.mapRiver).toBe(true)
     expect(snapshot.mapTopologyFingerprint).toBe('688abcde')
     expect(snapshot.activeSpriteSheetSelections).toEqual(['optional.webp'])
     expect(snapshot.mapTopologySheets).toEqual(gameState.mapTopologySheets)

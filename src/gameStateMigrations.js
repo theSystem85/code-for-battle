@@ -143,6 +143,8 @@ migrations[13] = state => ({
   ...(state.automationSession && { automationSession: { autoRepairOptIn: [], ...state.automationSession } })
 })
 
+migrations[14] = state => ({ ...state, mapRiver: state.mapRiver ?? false })
+
 export function migrateLiveState(state, fromVersion, toVersion) {
   assertSchemaVersion(fromVersion, 'source version')
   assertSchemaVersion(toVersion, 'target version')

@@ -357,6 +357,24 @@ describe('saveGame.js', () => {
     } finally { gameState.buildings = originalBuildings }
   })
 
+  it('[U07520] restores a river setting and the exact water and ford tiles', async() => {
+    const { gameState } = await import('../../src/gameState.js')
+    const { mapGrid } = await import('../../src/main.js')
+    const original = gameState.mapRiver
+    try {
+      gameState.mapRiver = true
+      mapGrid[4][3].type = 'water'
+      mapGrid[4][4].type = 'street'
+      saveGameModule.saveGame('RiverRoundTrip')
+      gameState.mapRiver = false
+      mapGrid[4][3].type = mapGrid[4][4].type = 'land'
+      saveGameModule.loadGame('rts_save_RiverRoundTrip')
+      expect(gameState.mapRiver).toBe(true)
+      expect(mapGrid[4][3].type).toBe('water')
+      expect(mapGrid[4][4].type).toBe('street')
+    } finally { gameState.mapRiver = original }
+  })
+
   it('[U07174] round trips burning tile timers, water, station assignment, route timing and fire wind', async() => {
     const { gameState } = await import('../../src/gameState.js')
     const { mapGrid, units, factories } = await import('../../src/main.js')

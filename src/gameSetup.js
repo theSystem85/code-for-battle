@@ -1,6 +1,7 @@
 import { preloadTileTextures } from './rendering.js'
 import { preloadBuildingImages } from './buildingImageMap.js'
 import { preloadTurretImages } from './rendering/turretImageRenderer.js'
+import { planRiver, paintRiver, addRiverFords } from './game/riverTerrain.js'
 import { PLAYER_POSITIONS } from './config.js'
 import { gameState } from './gameState.js'
 import { sanitizeSeed } from './utils/seedUtils.js'
@@ -923,6 +924,10 @@ function generateMapInTransaction(seed, mapGrid, MAP_TILES_X, MAP_TILES_Y) {
   })
 
   // -------- Step 3: Generate water terrain over rock (water-dominant) --------
+  const river = gameState.mapRiver
+    ? planRiver(MAP_TILES_X, MAP_TILES_Y, targetWaterTiles, protectedTiles, seededRandom((normalizedSeed ^ 0x52495652) >>> 0))
+    : null
+  if (river) paintRiver(mapGrid, river)
   const enabledShoreSides = [
     gameState.mapShoreNorth ? 'north' : null,
     gameState.mapShoreWest ? 'west' : null,
@@ -953,6 +958,7 @@ function generateMapInTransaction(seed, mapGrid, MAP_TILES_X, MAP_TILES_Y) {
   })
 
   // -------- Step 4: Generate Streets --------
+  if (river) addRiverFords(mapGrid, river)
   const oreFieldCount = sanitizeOreFieldCount(gameState.mapOreFieldCount)
   const oreTotalValue = sanitizeOreTotalValue(gameState.mapOreTotalValue)
   gameState.mapOreFieldCount = oreFieldCount

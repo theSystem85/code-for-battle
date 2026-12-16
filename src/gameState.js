@@ -325,6 +325,7 @@ export const gameState = {
   mapShoreEast: true,
   mapShoreSouth: true,
   mapCenterLake: true,
+  mapRiver: false,
   mapBiomeRegionCount: 4,
   mapBiomeDistribution: 'random',
   mapBiomeWeights: { grass: 25, soil: 25, sand: 25, snow: 25 },
