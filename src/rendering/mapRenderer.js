@@ -2241,27 +2241,36 @@ export class MapRenderer {
       if (useTexture && this.organicTerrain?.ready) {
         const organicGround = this.useOrganicTerrain(useTexture)
         const terracedCliffs = this.organicTerrain.cliffs?.complete && this.organicTerrain.cliffs.naturalWidth
-        // Two-cell halo rebuilds the same overlapping sprites on either side of
-        // chunk boundaries. Surface revisions invalidate both chunks.
-        for (const type of ['street', 'rock']) {
-          if (type === 'street' && !organicGround) continue
-          if (type === 'rock' && terracedCliffs) {
-            this.organicTerrain.drawCliffs(ctx, mapGrid, startTileX, startTileY, endTileX, endTileY, offsetX, offsetY, TILE_SIZE)
-            continue
-          }
-          for (let y = Math.max(0, startTileY - 2); y < Math.min(mapGrid.length, endTileY + 2); y++) {
-            for (let x = Math.max(0, startTileX - 2); x < Math.min(mapGrid[0].length, endTileX + 2); x++) {
-              const tile = mapGrid[y][x]
-              if (type === 'street' && (tile.type === 'land' || tile.type === 'water') && !tile.airstripStreet) {
-                this.organicTerrain.drawRoadFringe(ctx, mapGrid, x, y, x * TILE_SIZE - offsetX, y * TILE_SIZE - offsetY, TILE_SIZE)
+        // IMP-18cc3a34151f4a6b8861ccb947089972 — sample downscaled road and cliff art
+        // consistently. Nearest-neighbor ties at half texels can round in
+        // opposite directions on a padded chunk and a full-map canvas.
+        const smoothing = ctx.imageSmoothingEnabled
+        ctx.imageSmoothingEnabled = true
+        try {
+          // Two-cell halo rebuilds the same overlapping sprites on either side of
+          // chunk boundaries. Surface revisions invalidate both chunks.
+          for (const type of ['street', 'rock']) {
+            if (type === 'street' && !organicGround) continue
+            if (type === 'rock' && terracedCliffs) {
+              this.organicTerrain.drawCliffs(ctx, mapGrid, startTileX, startTileY, endTileX, endTileY, offsetX, offsetY, TILE_SIZE)
+              continue
+            }
+            for (let y = Math.max(0, startTileY - 2); y < Math.min(mapGrid.length, endTileY + 2); y++) {
+              for (let x = Math.max(0, startTileX - 2); x < Math.min(mapGrid[0].length, endTileX + 2); x++) {
+                const tile = mapGrid[y][x]
+                if (type === 'street' && (tile.type === 'land' || tile.type === 'water') && !tile.airstripStreet) {
+                  this.organicTerrain.drawRoadFringe(ctx, mapGrid, x, y, x * TILE_SIZE - offsetX, y * TILE_SIZE - offsetY, TILE_SIZE)
+                }
+                if (tile.type !== type || tile.airstripStreet) continue
+                const sx = x * TILE_SIZE - offsetX
+                const sy = y * TILE_SIZE - offsetY
+                if (type === 'street') this.organicTerrain.drawRoad(ctx, mapGrid, x, y, sx, sy, TILE_SIZE)
+                else this.organicTerrain.drawRock(ctx, mapGrid, x, y, sx, sy, TILE_SIZE)
               }
-              if (tile.type !== type || tile.airstripStreet) continue
-              const sx = x * TILE_SIZE - offsetX
-              const sy = y * TILE_SIZE - offsetY
-              if (type === 'street') this.organicTerrain.drawRoad(ctx, mapGrid, x, y, sx, sy, TILE_SIZE)
-              else this.organicTerrain.drawRock(ctx, mapGrid, x, y, sx, sy, TILE_SIZE)
             }
           }
+        } finally {
+          ctx.imageSmoothingEnabled = smoothing
         }
       }
       if (!skipResourceOverlays) this.drawResourceOverlays(ctx, mapGrid, startTileX, startTileY, endTileX, endTileY, offsetX, offsetY, useTexture)

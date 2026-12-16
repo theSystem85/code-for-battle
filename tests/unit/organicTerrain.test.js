@@ -342,3 +342,31 @@ describe('organic terrain topology', () => {
   })
 
 })
+
+it('[U07514] varies long cliff sections without changing their placement across chunk edges', () => {
+  const grid = Array.from({ length: 16 }, (_, y) => Array.from({ length: 64 }, (_, x) => ({
+    type: y >= 4 && y <= 10 && x > 0 && x < 63 ? 'rock' : 'land'
+  })))
+  const terrain = new OrganicTerrain(() => {})
+  terrain.cliffs = { complete: true, naturalWidth: 4096 }
+  const bake = (left, right) => {
+    const sections = []
+    const ctx = {
+      save() {}, restore() {}, beginPath() {}, rect() {}, clip() {},
+      drawImage(_image, _sx, sy, width, height, dx, dy, _dw, dh) {
+        if (sy < 1280 || sy >= 3584 || height !== 224 || dh !== 112) return
+        const start = (dx + left * 32 + 24) / 32
+        const length = (width - 96) / 64
+        if (start < right && start + length > left) sections.push([start, length, dy])
+      }
+    }
+    terrain.drawCliffs(ctx, grid, left, 0, right, 16, left * 32, 0, 32)
+    return sections
+  }
+  const whole = bake(0, 64)
+  const lengths = whole.filter(([x]) => x >= 11 && x < 55).map(([, length]) => length)
+  expect(new Set(lengths)).toEqual(new Set([3, 4]))
+  for (let left = 8; left < 56; left += 8) {
+    expect(bake(left, left + 8)).toEqual(whole.filter(([x, length]) => x < left + 8 && x + length > left))
+  }
+})

@@ -35,13 +35,22 @@ function stone(variant, u, v) {
   const i = (py * w + px) * 4
   return [source.data[i], source.data[i + 1], source.data[i + 2]]
 }
+// IMP-18cc3a34151f4a6b8861ccb947089972 — wrap inside each geology. The old shared
+// dark strip was visible at every join, especially on pale canyon faces.
 function sample(variant, u, v) {
-  // Identical end strips on every variant avoid material seams as well as cracks.
+  // Blend two overlapping windows of the material, never stretching a
+  // center texel across a whole strip. Ease the last few source pixels.
   const edge = Math.min(u, 1 - u)
-  const weight = Math.min(1, edge / .18)
-  const a = stone(variant, u, v), b = stone(0, .45 + Math.sin(u * Math.PI * 2) * .025, v)
-  return a.map((c, i) => c * weight + b[i] * (1 - weight))
+  const offset = (u < .5 ? 1 : -1) * edge * Math.min(1, Math.max(0, edge - .02) / .05) ** 2
+  const seam = stone(variant, .5 + offset, v)
+  if (edge < .08) return seam
+  const t = Math.min(1, (edge - .08) / .32)
+  if (t === 1) return stone(variant, u, v)
+  const primary = stone(variant, u, v)
+  const weight = t * t * (3 - 2 * t)
+  return primary.map((c, i) => c * weight + seam[i] * (1 - weight))
 }
+
 async function makeContour(mask, variant, outputCell, outputPadding, heightClass) {
   const out = Buffer.alloc(outputCell * outputCell * 4)
   const paths = contours[mask].map(([a, b]) => {
@@ -100,12 +109,12 @@ async function makeContour(mask, variant, outputCell, outputPadding, heightClass
       }
       if (d >= -depth && d <= 3) {
         const v = Math.max(0, Math.min(1, (3 - d) / (depth + 3)))
-        // Keep diagonal strata aligned to screen space so corners do not turn
-        // into radial fans, but double the repeat length to avoid the dense
-        // vertical bands produced by the old one-tile strip.
-        const textureU = l.steps > 1
-          ? (((wx % (tile * 2)) + tile * 2) % (tile * 2)) / (tile * 2)
-          : u
+        // Project curved faces along the diagonal rather than stretching
+        // narrow vertical columns into the entire height of the wall.
+        const tilt = (mask === 1 || mask === 14 || mask === 4 || mask === 11) ? -1 : 1
+        const bend = Math.sin(v * 7 + variant) * .046 + Math.sin(v * 19 + variant) * .012
+        const axis = (wx + tilt * wy) / (tile * 3) + bend
+        const textureU = l.steps > 1 ? axis - Math.floor(axis) : u
         const rgb = sample(variant, textureU, v)
         const light = 1.08 - .24 * Math.max(0, l.nx) - .28 * Math.max(0, l.ny) + .03 * Math.max(0, -l.ny)
         const rim = d < 1 ? 1.15 : 1
@@ -154,8 +163,18 @@ async function makeMacro(mask, length, variant) {
     }
     if (d >= -wallDepth && d <= 3) {
       const v = Math.max(0, Math.min(1, (3 - d) / (wallDepth + 3)))
-      const rgb = sample(variant, u, v)
-      const strata = .9 + .1 * Math.sin(v * Math.PI * (10 + variant % 3) + profile.strataPhase)
+      const envelope = Math.sin(Math.PI * u) ** 2
+      const phase = length * 2.37 + variant
+      const fold = envelope * Math.sin(phase + u * 9 + v * 1.8)
+      const rgb = sample(variant, u + .105 * fold, v + .22 * fold * v * (1 - v))
+      // Fractures follow the bedding, with a dark fissure and a narrow lit lip.
+      // All distortion and fracture contrast vanish at the two shared anchors.
+      const joint = (u - .49 - .16 * Math.sin(phase) - .08 * v -
+        .013 * Math.sin(v * 16 + phase) - .005 * Math.sin(v * 42)) * logicalLength
+      const crack = Math.max(0, 1 - Math.abs(joint) / 2.3)
+      const lip = Math.max(0, 1 - Math.abs(joint - 2.4) / 1.7)
+      const fracture = 1 + envelope * (.26 * lip - .55 * crack) * Math.sin(Math.PI * v)
+      const strata = (.92 + .08 * Math.sin(v * Math.PI * (10 + variant % 3) + profile.strataPhase + fold)) * fracture
       const light = mask === 12 ? 1.11 : mask === 6 ? 1.04 : mask === 9 ? .84 : .80
       const rim = d < 1 ? 1.14 : 1
       pixel = [...rgb.map(c => Math.min(255, Math.round(c * strata * light * rim))), 255]

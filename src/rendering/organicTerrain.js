@@ -160,10 +160,15 @@ export function cliffVariant(x, y, level = 1) {
 function macroRunLength(depth, x, y, level, mask, heightClass) {
   const horizontal = mask === 3 || mask === 12
   if (!MACRO_MASKS.has(mask)) return 0
-  // Partition every global contour into deterministic 4-cell slots. A run can
-  // begin anywhere, but never crosses a slot boundary; this keeps direct and
-  // neighboring chunk bakes byte-identical while avoiding one-cell fallback art.
-  const maxLength = 4 - positiveModulo(horizontal ? x : y, 4)
+  // IMP-18cc3a34151f4a6b8861ccb947089972 — desynchronize terrace edges without
+  // depending on the chunk origin. Each 11-cell band has two 4s and one 3.
+  const along = horizontal ? x : y
+  const cross = horizontal ? y : x
+  const position = positiveModulo(along, 11)
+  const shortSlot = terrainHash(Math.floor(along / 11), cross, mask * 31 + level) % 3
+  const first = shortSlot === 0 ? 3 : 4
+  const second = shortSlot === 2 ? 8 : 7
+  const maxLength = (position < first ? first : position < second ? second : 11) - position
   for (let length = maxLength; length >= 1; length--) {
     let matches = true
     for (let offset = 0; offset < length; offset++) {
