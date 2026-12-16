@@ -1,3 +1,5 @@
+import { benchmarkBlocksTutorial } from '../benchmark/tutorialGuard.js'
+import { isGraphicsTunerFrame } from '../benchmark/graphicsTunerFrame.js'
 import { gameState } from '../gameState.js'
 import { STORY_INTRO_CLOSED_EVENT, isStoryIntroOpen } from '../story/storyIntro.js'
 import { productionQueue } from '../productionQueue.js'
@@ -335,7 +337,7 @@ class TutorialSystem {
   }
 
   start({ reset = false, resume = false, manual = false } = {}) {
-    if (!this.settings.showTutorial) {
+    if (benchmarkBlocksTutorial() || !this.settings.showTutorial) {
       this.stop()
       return
     }
@@ -369,7 +371,7 @@ class TutorialSystem {
 
   // The only writer of overlay/dock visibility. CSS must honor [hidden].
   syncVisibility() {
-    const enabled = this.active && this.settings.showTutorial && !this.progress.completed && !this.isInviteSession
+    const enabled = this.active && !benchmarkBlocksTutorial() && this.settings.showTutorial && !this.progress.completed && !this.isInviteSession
     if (this.overlay) {
       this.overlay.hidden = !enabled || this.minimized
       this.overlay.classList.toggle('tutorial-overlay--minimized', enabled && this.minimized)
@@ -820,7 +822,9 @@ Object.assign(TutorialSystem.prototype, tutorialGuidance)
 
 export function initTutorialSystem() {
   if (typeof document === 'undefined') return null
-  if (new URLSearchParams(window.location.search).get('tutorial') === '0') return null
+  const params = new URLSearchParams(window.location.search)
+  if (params.get('tutorial') === '0' || params.get('heavyBattle') === '1' ||
+      params.get('e2eIosBenchmark') === '1' || isGraphicsTunerFrame()) return null
   const tutorial = new TutorialSystem()
   tutorial.init()
   window.tutorialSystem = tutorial

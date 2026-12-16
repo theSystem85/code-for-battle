@@ -23,14 +23,12 @@ try {
   const page = await context.newPage()
   await page.addInitScript(() => {
     const { localStorage } = globalThis
-    localStorage.setItem('tutorial-settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
-    localStorage.setItem('tutorial-progress', JSON.stringify({ completed: true, stepIndex: 0 }))
     localStorage.setItem('rts_graphics_settings', JSON.stringify({ useProceduralWaterRendering: true, rendererBackend: 'webgl', rendererBackendChoice: 'webgl' }))
     localStorage.setItem('rts_sound_enabled', 'false')
   })
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.goto(`${baseURL}/?seed=11&size=100&players=4&heavyBattle=1&battleUnits=${unitCount}&benchmarkDurationMs=${durationMs + 5000}&heavyBattleWarmupMs=0${production ? '&monitor=1' : ''}`)
+  await page.goto(`${baseURL}/?tutorial=0&seed=11&size=100&players=4&heavyBattle=1&battleUnits=${unitCount}&benchmarkDurationMs=${durationMs + 5000}&heavyBattleWarmupMs=0${production ? '&monitor=1' : ''}`)
   await page.waitForFunction(() => globalThis.window.gameState?.heavyBattleBenchmark && globalThis.window.gameInstance?.gameLoop?.running, null, { timeout: 120000 })
   const cdp = await context.newCDPSession(page)
   await cdp.send('Profiler.enable')

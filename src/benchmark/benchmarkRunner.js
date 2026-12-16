@@ -1,3 +1,4 @@
+import { suspendTutorialForBenchmark } from './tutorialGuard.js'
 import { setupBenchmarkScenario, teardownBenchmarkScenario } from './benchmarkScenario.js'
 import { setupHeavyBattleScenario, stepHeavyBattleCamera, clampHeavyBattleUnitCount } from './heavyBattleScenario.js'
 import { uiText } from '../ui/uiText.js'
@@ -338,6 +339,7 @@ async function runBenchmarkInternal(durationMs = BENCHMARK_DURATION_MS, options 
   lastBenchmarkKind = fireBenchmark ? 'fire' : 'standard'
   let stopScroll
 
+  const releaseTutorial = suspendTutorialForBenchmark()
   try {
     setBenchmarkRunningState(true)
     const scenarioName = fireBenchmark ? uiText('settings.benchmark.fire') : 'Benchmark'
@@ -388,6 +390,7 @@ async function runBenchmarkInternal(durationMs = BENCHMARK_DURATION_MS, options 
     openBenchmarkModal()
     return null
   } finally {
+    releaseTutorial()
     stopScroll?.()
     if (scenarioInitialized) {
       teardownBenchmarkScenario()
@@ -517,12 +520,15 @@ async function maybeRunHeavyBattle() {
   const config = readHeavyBattleConfig()
   if (!config) return
   heavyBattleStarted = true
+  const releaseTutorial = suspendTutorialForBenchmark()
   try {
     await waitForGameReady()
     await runHeavyBattleMeasurement(config)
   } catch (error) {
     window.__heavyBattleError = error?.message || String(error)
     console.error('Heavy battle benchmark failed:', error)
+  } finally {
+    releaseTutorial()
   }
 }
 
@@ -544,6 +550,7 @@ async function runHeavyBattleFromSettings() {
   lastBenchmarkKind = 'heavy'
   const select = document.getElementById('settingsBenchmarkSelect')
   if (select) select.disabled = true
+  const releaseTutorial = suspendTutorialForBenchmark()
   try {
     setBenchmarkRunningState(true)
     showBenchmarkStatus(uiText('settings.benchmark.heavy'))
@@ -560,6 +567,7 @@ async function runHeavyBattleFromSettings() {
     openBenchmarkModal()
     return null
   } finally {
+    releaseTutorial()
     heavyBattleRunning = false
     if (select) select.disabled = false
     hideBenchmarkCountdown()
@@ -572,6 +580,7 @@ async function runGraphicsFromSettings() {
   lastBenchmarkKind = 'graphics'
   const select = document.getElementById('settingsBenchmarkSelect')
   if (select) select.disabled = true
+  const releaseTutorial = suspendTutorialForBenchmark()
   try {
     const { runDeviceGraphicsTuner } = await import('./graphicsTunerRunner.js')
     const report = await runDeviceGraphicsTuner()
@@ -588,6 +597,7 @@ async function runGraphicsFromSettings() {
       openBenchmarkModal()
     }
   } finally {
+    releaseTutorial()
     graphicsTunerRunning = false
     if (select) select.disabled = false
   }

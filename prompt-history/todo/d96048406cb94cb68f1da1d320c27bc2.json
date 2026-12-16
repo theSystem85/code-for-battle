@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "d96048406cb94cb68f1da1d320c27bc2",
+  "at": "2026-12-16T00:32:15.437Z",
+  "text": "and ensure the tutorials modal is never shown when a benchmark is running!",
+  "harness": "Codex, GPT-6",
+  "todoIds": [
+    "BUG-c6ebf897db664e56b9905f5f3ea9df9c"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

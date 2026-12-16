@@ -8,7 +8,7 @@ const browser = await chromium.launch({ headless: process.env.PERF_HEADED !== '1
 try {
   const page = await browser.newPage({ deviceScaleFactor: 2 })
   const baseURL = process.env.PERF_BASE_URL || 'http://127.0.0.1:5173'
-  await page.goto(`${baseURL}/?seed=11&size=100&players=4&heavyBattle=1&battleUnits=40&benchmarkDurationMs=5000&heavyBattleWarmupMs=0`)
+  await page.goto(`${baseURL}/?tutorial=0&seed=11&size=100&players=4&heavyBattle=1&battleUnits=40&benchmarkDurationMs=5000&heavyBattleWarmupMs=0`)
   await page.waitForFunction(() => globalThis.window.gameInstance?.gameLoop?.running, null, { timeout: 120000 })
   const result = await page.evaluate(async(optimized) => {
     const { window, performance } = globalThis

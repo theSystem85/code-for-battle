@@ -12,7 +12,6 @@ try {
  const context=await browser.newContext(density ? {viewport:{width:1280,height:720},deviceScaleFactor:density} : {viewport:null});
  if(toggleSprites) await context.addInitScript(()=>localStorage.setItem('rts-integrated-spritesheet-mode','false'));
  if(process.env.BENCHMARK_BACKEND) await context.addInitScript(backend=>localStorage.setItem('rts_graphics_settings',JSON.stringify({rendererBackendChoice:backend})),process.env.BENCHMARK_BACKEND);
- await context.addInitScript(()=>{localStorage.setItem('tutorial-settings',JSON.stringify({showTutorial:false,speechEnabled:false}));localStorage.setItem('tutorial-progress',JSON.stringify({completed:true,stepIndex:0}));});
  await context.addInitScript(() => {
   window.__CFB_TERRAIN_GPU_TIMING__ = true;
   window.rasterProbe = { canvases: 0, contexts: 0, dimensionWrites: 0, imageData: 0 };
@@ -53,7 +52,7 @@ try {
  });
  fs.writeFileSync(out+'-initial-cadence.json',JSON.stringify(initialCadence));
  const preparationStart=Date.now();
- await page.goto(`${process.env.BENCHMARK_URL || 'http://127.0.0.1:4176'}/?seed=11&size=${size}&players=4&oreFields=24`);
+ await page.goto(`${process.env.BENCHMARK_URL || 'http://127.0.0.1:4176'}/?tutorial=0&seed=11&size=${size}&players=4&oreFields=24`);
  await page.waitForFunction(()=>window.gameState?.gameStarted&&window.gameInstance?.gameLoop?.allAssetsLoaded&&window.gameInstance?.renderer?.textureManager.allTexturesLoaded,null,{timeout:120000});
  await page.waitForFunction(()=>['ready','failed'].includes(window.gameInstance.renderer.webgpuRenderer?.status),null,{timeout:30000}).catch(()=>{});
  await page.waitForFunction(()=>document.getElementById('loadingScreen')?.classList.contains('loading-screen--hidden'));
