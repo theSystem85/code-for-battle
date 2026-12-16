@@ -1,3 +1,4 @@
+import { RenderBudget } from './renderBudget.js'
 import { evaluateMusicDirector } from '../audio/musicDirector.js'
 import { updateDirectedMusic } from '../sound.js'
 import { TILE_SIZE, UNIT_COSTS } from '../config.js'
@@ -33,6 +34,8 @@ const MAX_FOREGROUND_SIMULATION_DELTA_MS = 100
 
 export class GameLoop {
   constructor(canvasManager, productionController, mapGrid, factories, units, bullets, productionQueue, moneyEl, gameTimeEl) {
+    this.renderBudget = new URLSearchParams(globalThis.location?.search).get('renderFirst') === '1'
+      ? new RenderBudget() : null
     this.canvasManager = canvasManager
     this.productionController = productionController
     this.mapGrid = mapGrid
@@ -358,6 +361,10 @@ export class GameLoop {
     this.animationId = null
     this.frameTimeoutId = null
 
+    const budget = this.renderBudget
+    const callbackStart = budget ? performance.now() : 0
+    if (budget) budget.active = false
+
     // B-008 safe point: downloaded modules and live-state migrations take
     // effect between frames, before this frame can advance simulation state.
     applyLiveSwapAtSafePoint(gameState)
@@ -446,6 +453,9 @@ export class GameLoop {
     }
 
     // Update game elements - use lockstep or variable timestep
+    let tailStart = 0
+    let clipped = 0
+    let budgetStep = 0
     if (isLockstepEnabled()) {
       // Lockstep mode: Fixed timestep tick-based simulation
       // Accumulate time and process ticks
@@ -473,21 +483,37 @@ export class GameLoop {
       const fixedStepMs = getFixedSimulationStepMs(gameState)
       const speedMultiplier = Number.isFinite(gameState.speedMultiplier) ? Math.max(gameState.speedMultiplier, 0.5) : 1
       gameState.simulationAccumulator += delta * speedMultiplier
+      // PERF-a34bca27775f4d589354ab2168a28843 — never defer the first tick or increase legacy clipping.
+      if (budget && budget.eligible(gameState)) {
+        budget.active = true
+        budgetStep = fixedStepMs
+        clipped = (frameInterval - delta) * speedMultiplier
+      }
 
       let ticksProcessed = 0
       while (gameState.simulationAccumulator >= fixedStepMs &&
              ticksProcessed < LOCKSTEP_CONFIG.MAX_TICKS_PER_FRAME) {
+        const tickStart = budgetStep ? performance.now() : 0
+        if (budgetStep && ticksProcessed > 0 &&
+            gameState.simulationAccumulator <= fixedStepMs * LOCKSTEP_CONFIG.MAX_TICKS_PER_FRAME &&
+            !budget.canFit(tickStart - callbackStart)) {
+          budget.deferredFrames++
+          break
+        }
         advanceSimulationTime(fixedStepMs, gameState)
         updateGame(fixedStepMs, this.mapGrid, this.factories, this.units, this.bullets, gameState)
+        if (budgetStep) budget.sampleTick(performance.now() - tickStart)
         gameState.simulationAccumulator -= fixedStepMs
         ticksProcessed++
       }
 
       if (gameState.simulationAccumulator > fixedStepMs * LOCKSTEP_CONFIG.MAX_TICKS_PER_FRAME) {
+        if (budgetStep) clipped += gameState.simulationAccumulator - fixedStepMs * LOCKSTEP_CONFIG.MAX_TICKS_PER_FRAME
         gameState.simulationAccumulator = fixedStepMs * LOCKSTEP_CONFIG.MAX_TICKS_PER_FRAME
       }
     }
 
+    if (budgetStep) tailStart = performance.now()
     updateMapScrolling(gameState, this.mapGrid, delta)
     const updateEnd = performance.now()
     if (!this.bootFrameMarked) {
@@ -598,6 +624,10 @@ export class GameLoop {
     }
 
     this.scheduleNextFrame()
+    if (budgetStep) {
+      const end = performance.now()
+      budget.finish(end, end - tailStart, gameState.simulationAccumulator, budgetStep, clipped)
+    }
   }, false, 'GameLoop.animate', PROFILER_SPAN_IDS.FRAME)
 
   // Legacy game loop for compatibility (if needed)

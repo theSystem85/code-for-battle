@@ -571,3 +571,73 @@ describe('GameLoop', () => {
     vi.useRealTimers()
   })
 })
+
+describe('render-first pilot', () => {
+  function pilot() {
+    const url = window.location.href
+    try {
+      window.history.replaceState(null, '', '?renderFirst=1')
+      const loop = createLoop()
+      loop.running = true
+      loop.lastFrameTime = 1000
+      gameState.simulationTime = 0
+      gameState.simulationAccumulator = 0
+      gameState.gameStarted = true
+      gameState.gamePaused = false
+      gameState.speedMultiplier = 1
+      gameState.frameLimiterEnabled = true
+      isLockstepEnabledMock.mockReturnValue(false)
+      return loop
+    } finally {
+      window.history.replaceState(null, '', url)
+    }
+  }
+
+  it('[U07510] draws after a costly tick and carries its remaining debt forward', () => {
+    const loop = pilot()
+    let clock = 1040
+    performance.now.mockImplementation(() => clock)
+    updateGameMock.mockImplementationOnce(() => { clock += 8 })
+    loop.animate(1040)
+    expect(loop.renderBudget.deferredFrames).toBe(1)
+    expect(updateGameMock).toHaveBeenCalledTimes(1)
+    expect(renderGameMock).toHaveBeenCalledTimes(1)
+    expect(updateMapScrollingMock).toHaveBeenCalledTimes(1)
+    expect(loop.renderBudget.debtMs).toBeCloseTo(gameState.simulationStepMs)
+    clock = 1045
+    loop.animate(1045)
+    expect(updateGameMock).toHaveBeenCalledTimes(2)
+    expect(loop.renderBudget.debtMs).toBe(0)
+    expect(gameState.simulationTime + gameState.simulationAccumulator).toBeCloseTo(45)
+  })
+
+  it('[U07511] counts legacy clipping and preserves both ticks at accelerated speed under overload', () => {
+    const loop = pilot()
+    gameState.speedMultiplier = 2
+    loop.renderBudget.tailMs = 20
+    loop.animate(1120)
+    expect(updateGameMock).toHaveBeenCalledTimes(2)
+    expect(loop.renderBudget.clampedMs + gameState.simulationTime + gameState.simulationAccumulator).toBeCloseTo(240)
+    expect(loop.renderBudget.deferredFrames).toBe(0)
+  })
+
+  it('[U07512] bypasses replay, remote peers, uncapped runs and lockstep', () => {
+    const loop = pilot()
+    const budget = loop.renderBudget
+    expect(budget.eligible({ replayMode: true })).toBe(false)
+    expect(budget.eligible({ multiplayerSession: { isRemote: true } })).toBe(false)
+    expect(budget.eligible({ partyStates: [{ partyId: 'player2', aiActive: false }] })).toBe(false)
+    expect(budget.eligible({ frameLimiterEnabled: false })).toBe(false)
+    isLockstepEnabledMock.mockReturnValue(true)
+    loop.animate(1040)
+    expect(processLockstepTickMock).toHaveBeenCalled()
+    expect(budget.active).toBe(false)
+  })
+
+  it('[U07513] disables admission control after sustained debt', () => {
+    const budget = pilot().renderBudget
+    for (let i = 0; i < 30; i++) budget.finish(i * 16, 3, 21, 16, 0)
+    expect(budget.overloaded).toBe(true)
+    expect(budget.eligible({})).toBe(false)
+  })
+})
