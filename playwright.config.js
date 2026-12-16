@@ -10,7 +10,7 @@ const webServerCommand = process.env.PLAYWRIGHT_WEB_SERVER_COMMAND || (useNetlif
   : headlessE2eMuteAudio
     ? 'VITE_HEADLESS_E2E_MUTE_AUDIO=1 npm run dev'
     : 'npm run dev')
-const launchArgs = !runHeaded ? ['--mute-audio'] : []
+const launchArgs = ['--mute-audio']
 const storageState = headlessE2eMuteAudio ? './tests/e2e/headlessMutedStorageState.json' : undefined
 const onCi = !!process.env.CI
 // Non-simulation specs stay inside a minute. @slow keeps the previous 120s

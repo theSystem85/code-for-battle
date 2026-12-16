@@ -968,6 +968,7 @@ export class GameWebGPURenderer extends GameWebGLRenderer {
 
   getStatus() {
     return {
+      hardware: this.hardwareGpuAvailable === true,
       status: this.status,
       failureReason: this.failureReason,
       validationPending: this.validationPending,

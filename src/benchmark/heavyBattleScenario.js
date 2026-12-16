@@ -239,7 +239,8 @@ export function setupHeavyBattleScenario(options = {}) {
   gameState.gamePaused = false
   gameState.gameStarted = true
   gameState.fpsVisible = true
-  if (options.uncapped !== false) gameState.frameLimiterEnabled = false
+  // TEST-8ac6ddbd4a4c438e91581db78c78dff7
+  gameState.frameLimiterEnabled = options.uncapped === false
 
   factories.forEach(factory => {
     factory.budget = 50000

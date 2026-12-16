@@ -1,12 +1,10 @@
 import { expect, test } from '@playwright/test'
 
 // Run with npm run test:e2e:narration (a dedicated app-audio-enabled server).
-// A regular Chrome UA bypasses the application's HeadlessChrome mute guard;
-// Chromium's output-device mute can remain on while native media still decodes.
-test.use({ userAgent: 'Mozilla/5.0 Chrome/145.0.0.0 Safari/537.36' })
-
+// Decode native media explicitly while Chromium output remains muted.
 // TEST-569743e8af234ab699b1195f9902bf69
 test('[E00235] plays the installed guided recordings and falls back for revised tutorial copy', async({ page }) => {
+  await page.addInitScript(() => { globalThis.__PLAYWRIGHT_MUTE_AUDIO__ = false })
   await page.goto('/?seed=41&size=64&players=2&oreFields=8')
   await page.waitForFunction(() => window.gameState?.gameStarted && window.tutorialSystem)
   await page.mouse.click(10, 10)

@@ -1,3 +1,4 @@
+import { benchmarkBlocksTutorial as benchmarkMuted, onBenchmarkMuteChange } from './benchmark/tutorialGuard.js'
 import { MUSIC_TRACKS, MUSIC_SKIP_ORDER, MUSIC_TRACK_TITLES, getNextSkipTrack, resetMusicDirector } from './audio/musicDirector.js'
 // sound.js
 import { MASTER_VOLUME } from './config.js'
@@ -87,11 +88,11 @@ export function getMixBalance() {
 
 // Effective level for sound effects and narration (master x balance).
 export function getEffectsVolume() {
-  return masterVolume * effectsMixScale()
+  return getMasterVolume() * effectsMixScale()
 }
 
 export function getMusicVolume() {
-  return masterVolume * musicMixScale()
+  return getMasterVolume() * musicMixScale()
 }
 
 export function onAudioVolumeChange(listener) {
@@ -598,7 +599,7 @@ function playNextNarrated() {
 }
 
 export function playSound(eventName, volume = 1.0, throttleSeconds = 0, stackable = false, options = {}) {
-  if (suppressAudioForAutomation) {
+  if (suppressAudioForAutomation || benchmarkMuted()) {
     return Promise.resolve(null)
   }
 
@@ -1580,7 +1581,13 @@ export function setMasterVolume(volume) {
   // Save to browser storage
   saveVolumeToStorage(masterVolume)
 
-  // Update background music volume if it exists
+  refreshVolumes()
+}
+
+// IMP-1aa9c0d25ade41f6993ae9f5cc45f379 — keep saved preferences intact.
+onBenchmarkMuteChange(refreshVolumes)
+
+function refreshVolumes() {
   if (bgMusicAudio) {
     applyMusicVolumes()
   }
@@ -1611,7 +1618,7 @@ export function setMixBalance(balance) {
 }
 
 export function getMasterVolume() {
-  return masterVolume
+  return benchmarkMuted() ? 0 : masterVolume
 }
 
 // Keep API compatibility while enforcing lazy-loading behavior.

@@ -442,6 +442,7 @@ function readHeavyBattleConfig() {
   return {
     unitCount: clampHeavyBattleUnitCount(params.get(HEAVY_BATTLE_UNITS_PARAM)),
     durationMs: getBenchmarkDuration(params.get(AUTO_IOS_BENCHMARK_DURATION_PARAM)),
+    paced: params.get('battlePacing') === 'paced',
     warmupMs: Math.max(0, Number.parseInt(params.get(HEAVY_BATTLE_WARMUP_PARAM) || '2000', 10) || 0),
     seed: params.get('seed') || gameState.mapSeed || '11'
   }
@@ -453,7 +454,7 @@ async function runHeavyBattleMeasurement(config) {
   const summary = setupHeavyBattleScenario({
     unitCount: config.unitCount,
     seed: config.seed,
-    uncapped: true
+    uncapped: !config.paced
   })
   const stopCamera = startHeavyBattleCameraLoop()
   let phases
