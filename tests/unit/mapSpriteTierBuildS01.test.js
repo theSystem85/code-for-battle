@@ -61,3 +61,11 @@ describe('S01 prepared map sprite build', () => {
     expect(metadataSignature({ mixed: ['snow', 'sand', 'grass'], version: 1 })).toBe(metadataSignature({ version: 1, mixed: ['snow', 'sand', 'grass'] }))
   })
 })
+
+it('[U07554] packs grouped artwork without moving logical IDs or wasting tall rows', () => {
+  const items = [60, 12, 60, 12].map((height, id) => ({ id, height, width: 28 }))
+  const result = packShelf(items, 2, 64)
+  expect(result.width * result.height).toBe(64 * 80)
+  expect(items.map(item => item.id)).toEqual([0, 1, 2, 3])
+  expect(result.placements.map(item => item.id)).toEqual([0, 2, 1, 3])
+})

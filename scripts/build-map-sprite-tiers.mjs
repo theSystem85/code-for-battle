@@ -27,7 +27,11 @@ export async function discoverBundledSheets(directory = sourceDirectory) {
 
 async function expectedArtifacts() {
   const sheets = await discoverBundledSheets()
-  const artifacts = await Promise.all(sheets.map(sheet => buildSheetArtifacts({ name: sheet.name, imagePath: sheet.webp, metadataPath: sheet.json })))
+  // Bound simultaneous full-size RGBA decodes on the build worker.
+  const artifacts = []
+  for (const sheet of sheets) {
+    artifacts.push(await buildSheetArtifacts({ name: sheet.name, imagePath: sheet.webp, metadataPath: sheet.json }))
+  }
   const catalogSheets = artifacts.map(({ manifest }) => ({ name: manifest.name, manifest: `${manifest.name}.json`, signature: manifest.signature,
     metadataSignature: manifest.identity.metadataSignature, decodedBytes: manifest.pages.reduce((sum, page) => sum + page.decodedBytes, 0),
     compressedBytes: manifest.pages.reduce((sum, page) => sum + page.compressedBytes, 0) }))

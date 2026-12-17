@@ -37,7 +37,8 @@ export class CrystalGlowRenderer {
     const key = style.cacheKey
     if (this.spriteCache.has(key)) return this.spriteCache.get(key)
     const canvas = createCanvas(Math.ceil(style.width), Math.ceil(style.height))
-    const ctx = canvas.getContext('2d')
+    const ctx = canvas?.getContext('2d')
+    if (!ctx || ctx.isContextLost?.()) return null
     // Build the gradient in circular coordinates and squash the finished mask.
     // A radial gradient created directly on a short canvas stays opaque at its
     // top/bottom edges because its radius is based on the much larger width.
@@ -58,7 +59,8 @@ export class CrystalGlowRenderer {
   getSparkle(type, createCanvas) {
     if (this.sparkleCache.has(type)) return this.sparkleCache.get(type)
     const canvas = createCanvas(16, 16)
-    const ctx = canvas.getContext('2d')
+    const ctx = canvas?.getContext('2d')
+    if (!ctx || ctx.isContextLost?.()) return null
     const color = CRYSTAL_GLOW_COLORS[type] || CRYSTAL_GLOW_COLORS.ore
     const gradient = ctx.createRadialGradient(8, 8, 0, 8, 8, 8)
     gradient.addColorStop(0, '#ffffff')
@@ -76,6 +78,7 @@ export class CrystalGlowRenderer {
   draw(ctx, type, density, tileX, tileY, screenX, screenY, timeMs, createCanvas) {
     const style = getCrystalGlowStyle(type, density)
     const sprite = this.getSprite(type, style.density, createCanvas)
+    if (!sprite) return
     const pulse = 0.86 + Math.sin(timeMs * 0.0018 + tileX * 0.7 + tileY * 0.43) * 0.14
     const x = screenX + (TILE_SIZE - style.width) / 2
     const y = screenY + TILE_SIZE * 0.77 - style.height / 2
@@ -88,7 +91,7 @@ export class CrystalGlowRenderer {
       const sparkleSprite = this.getSparkle(type, createCanvas)
       const size = TILE_SIZE * (0.17 + style.density * 0.012)
       ctx.globalAlpha = 0.9 * sparkle
-      ctx.drawImage(sparkleSprite, screenX + TILE_SIZE * 0.7 - size / 2, screenY + TILE_SIZE * 0.68 - size / 2, size, size)
+      if (sparkleSprite) ctx.drawImage(sparkleSprite, screenX + TILE_SIZE * 0.7 - size / 2, screenY + TILE_SIZE * 0.68 - size / 2, size, size)
     }
     ctx.globalAlpha = 1
     ctx.globalCompositeOperation = previousComposite

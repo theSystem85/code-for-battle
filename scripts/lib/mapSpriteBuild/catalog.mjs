@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 
 export const CATALOG_VERSION = 1
-export const ATLAS_VERSION = 1
+export const ATLAS_VERSION = 2
 
 export function canonicalJson(value) {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
@@ -39,7 +39,21 @@ export function collectGroups(metadata) {
   }).sort((left, right) => left.id.localeCompare(right.id, 'en', { numeric: true }))
 }
 
+// BUG-f8ff056b24c1711351a5fbc815299934. Preserve group order in the
+// manifest but try height-sorted shelves at each plausible row width.
 export function packShelf(items, padding, maxWidth = 2048) {
+  let best = layout(items, padding, maxWidth)
+  const sorted = [...items].sort((a, b) => b.height - a.height || b.width - a.width)
+  const minimum = Math.max(1, ...items.map(item => item.width + 2 * padding))
+  for (let width = maxWidth; width >= minimum; width -= 16) {
+    const candidate = layout(sorted, padding, width)
+    if (candidate.height <= Math.max(maxWidth, best.height) &&
+        candidate.width * candidate.height < best.width * best.height) best = candidate
+  }
+  return best
+}
+
+function layout(items, padding, maxWidth) {
   let x = 0; let y = 0; let rowHeight = 0; let usedWidth = 0
   const placements = []
   for (const item of items) {

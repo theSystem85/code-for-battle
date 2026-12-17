@@ -80,6 +80,7 @@ export class TextureManager {
     this.preparedMapSpriteCatalog = null
     this.preparedMapSpriteCatalogPromise = null
     this.preparedMapSpriteManifests = new Map()
+    this.builtinMapManifests = new Map()
     this.spritePublicationRevision = 0
     this.onSpriteTierPublication = null
     // sheetPath -> { store, resourceId, owner } in the shared lifecycle store.
@@ -227,7 +228,7 @@ export class TextureManager {
 
   async loadPreparedMapSpriteSheet(sheetPath, tierName = 'final') {
     const name = sheetPath.split('/').pop()?.replace(/\.[^.]+$/, '')
-    if (!name || !sheetPath.startsWith('images/map/sprite_sheets/')) return null
+    if (!name || sheetPath !== `images/map/sprite_sheets/${name}.webp`) return null
     const catalog = await this.loadPreparedMapSpriteCatalog()
     const catalogEntry = catalog?.sheets?.find(sheet => sheet.name === name)
     if (!catalogEntry) return null
@@ -355,6 +356,13 @@ export class TextureManager {
 
   releaseInactivePreparedMapSpriteResources(activeSheetPaths = []) {
     const active = new Set(activeSheetPaths)
+    // Keep only published representations and the two gameplay defaults.
+    const retained = new Set(this.integratedSpriteSheets.map(entry => entry.image))
+    retained.add(this.defaultCrystalSheetImage)
+    retained.add(this.defaultCombatDecalSheetImage)
+    for (const [path, image] of Object.entries(this.integratedSpriteSheetImagesByPath)) {
+      if (!retained.has(image)) delete this.integratedSpriteSheetImagesByPath[path]
+    }
     for (const sheetPath of [...this.preparedMapSpriteResources.keys()]) {
       if (!active.has(sheetPath)) this.releasePreparedMapSpriteResource(sheetPath)
     }
@@ -364,6 +372,7 @@ export class TextureManager {
    * the minimum coarse tier plus the selected final page per active sheet in
    * the derivative cache and drop stale derivatives. Runs in the background. */
   scheduleOfflineMapSpriteCaching(manifests, density) {
+    manifests = [...new Set([...manifests, ...this.builtinMapManifests.values()])]
     if (!manifests.length || typeof globalThis.caches?.open !== 'function') return null
     const key = `${density}|${manifests.map(manifest => manifest.signature).sort().join(',')}`
     if (key === this.offlineMapSpriteSelectionKey) return this.offlineMapSpriteCaching
@@ -528,16 +537,41 @@ export class TextureManager {
     return hasTaggedSpriteSheetTiles(metadata)
   }
 
+  async loadGameplaySheet(path, metadata) {
+    // The alpha pages use the same source tags and identifiers as the editor.
+    // Retry an interrupted page before falling back to runtime black-keying.
+    const load = () => this.loadPreparedMapSpriteSheet(path).catch(() => null)
+    const prepared = await load() || await load()
+    if (prepared) {
+      if (path === DEFAULT_CRYSTAL_SHEET_PATH) {
+        // Each crystal is one cell. The compact manifest already contains
+        // its original key and tags, so the editor sidecar is unnecessary.
+        const tiles = {}
+        for (const sprite of prepared.manifest.sprites) {
+          const key = sprite.tileKeys[0]
+          const [col, row] = key.split(',').map(Number)
+          tiles[key] = { col, row, tags: sprite.tags }
+        }
+        metadata = { tileSize: 64, tiles }
+      }
+      this.builtinMapManifests.set(path, prepared.manifest)
+      return { image: prepared.image, metadata: this.buildPreparedMapSpriteMetadata(metadata, prepared) }
+    }
+    if (!metadata) metadata = expandCompactSpriteSheetMetadata(await fetchAssetJson(DEFAULT_CRYSTAL_METADATA_PATH))
+    if (!this.hasTaggedIntegratedTiles(metadata)) throw new Error(`Missing tags for ${path}`)
+    return { image: await this.loadIntegratedSpriteSheetImage(path), metadata }
+  }
+
   async preloadDefaultCombatDecalSheet() {
     try {
-      const metadata = expandCompactSpriteSheetMetadata(await fetchAssetJson(DEFAULT_COMBAT_DECAL_METADATA_PATH))
-      if (!this.hasTaggedIntegratedTiles(metadata)) {
+      const original = expandCompactSpriteSheetMetadata(await fetchAssetJson(DEFAULT_COMBAT_DECAL_METADATA_PATH))
+      if (!this.hasTaggedIntegratedTiles(original)) {
         this.defaultCombatDecalSheetMetadata = null
         this.defaultCombatDecalTagBuckets = {}
         return
       }
 
-      const image = await this.loadIntegratedSpriteSheetImage(DEFAULT_COMBAT_DECAL_SHEET_PATH)
+      const { image, metadata } = await this.loadGameplaySheet(DEFAULT_COMBAT_DECAL_SHEET_PATH, original)
       if (!image) {
         this.defaultCombatDecalSheetMetadata = null
         this.defaultCombatDecalTagBuckets = {}
@@ -575,14 +609,7 @@ export class TextureManager {
   // leaves the shared startup promise permanently resolved without crystals.
   async preloadDefaultCrystalSheet(retry = true) {
     try {
-      const metadata = expandCompactSpriteSheetMetadata(await fetchAssetJson(DEFAULT_CRYSTAL_METADATA_PATH))
-      if (!this.hasTaggedIntegratedTiles(metadata)) {
-        this.defaultCrystalSheetMetadata = null
-        this.defaultCrystalTagBuckets = {}
-        return
-      }
-
-      const image = await this.loadIntegratedSpriteSheetImage(DEFAULT_CRYSTAL_SHEET_PATH)
+      const { image, metadata } = await this.loadGameplaySheet(DEFAULT_CRYSTAL_SHEET_PATH)
       if (!image) throw new Error('Crystal sheet did not decode')
 
       this.defaultCrystalSheetImage = image
@@ -618,6 +645,8 @@ export class TextureManager {
       preparation.assertCurrent(this.texturePreparationGeneration)
       this.integratedBiomeTag = requestedBiomeTag
       this.integratedSpriteSheetMode = false
+      this.integratedSpriteSheetImage = null
+      this.cityVisualGroups = []
       this.primarySpriteSheetImage = null
       this.integratedSpriteSheetMetadata = null
       this.integratedSpriteSheets = []
@@ -665,7 +694,7 @@ export class TextureManager {
     // Bounded overlap hides per-sheet network latency; a selected derivative
     // never also requests its source sheet. Results keep declaration order.
     const loaded = await loadSpriteSheetsWithOverlap(candidates, async({ sheetPath }) => {
-      const prepared = await this.loadPreparedMapSpriteSheet(sheetPath, preparedTier)
+      const prepared = await this.loadPreparedMapSpriteSheet(sheetPath, preparedTier).catch(() => null)
       const image = prepared?.image || await this.loadIntegratedSpriteSheetImage(sheetPath)
       return { prepared, image }
     })
@@ -691,6 +720,8 @@ export class TextureManager {
       preparation.assertCurrent(this.texturePreparationGeneration)
       this.integratedBiomeTag = requestedBiomeTag
       this.integratedSpriteSheetMode = false
+      this.integratedSpriteSheetImage = null
+      this.cityVisualGroups = []
       this.primarySpriteSheetImage = null
       this.integratedSpriteSheetMetadata = null
       this.integratedSpriteSheets = []
@@ -1334,6 +1365,7 @@ export class TextureManager {
 
         // Publish one complete texture generation after every source decoded
         // and every finite prepared variant was built.
+        this.scheduleOfflineMapSpriteCaching(this.integratedSpriteSheets.map(entry => entry.preparedManifest).filter(Boolean), this.getActivePreparedSpriteDensity())
         this.waterFrames = waterFrames
         const decodedImages = new Set([
           this.defaultCombatDecalSheetImage,
