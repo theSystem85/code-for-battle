@@ -24,9 +24,10 @@ export function chunkCanvasBytes(logicalPixels, density) {
 }
 
 export const IOS_ORGANIC_CACHE_MAX_BYTES = 768 * 1024
-export const IOS_ORGANIC_CACHE_MAX_ENTRIES = 192
+// Three preallocated pools also consume native contexts outside the pixel budget.
+export const IOS_ORGANIC_CACHE_MAX_ENTRIES = 32
 export const LOW_MEMORY_ORGANIC_CACHE_MAX_BYTES = 512 * 1024
-export const LOW_MEMORY_ORGANIC_CACHE_MAX_ENTRIES = 96
+export const LOW_MEMORY_ORGANIC_CACHE_MAX_ENTRIES = 16
 
 export function isLowMemoryDevice(nav = globalThis.navigator) {
   const deviceMemory = Number(nav?.deviceMemory)

@@ -448,6 +448,22 @@ describe('TextureManager integrated multi-sheet selection', () => {
     })).toBeTruthy()
   })
 
+  it('[U07553] recovers a transient crystal image failure before publishing startup textures', async() => {
+    const manager = new TextureManager()
+    const image = { width: 64, height: 64 }
+    const metadata = { tileSize: 64, tiles: { '0,0': { tags: ['ore', 'density_1'], rect: { x: 0, y: 0, width: 64, height: 64 } } } }
+    vi.stubGlobal('fetch', async() => ({ ok: true, json: async() => metadata }))
+    vi.spyOn(manager, 'preloadDefaultCombatDecalSheet').mockResolvedValue()
+    const load = vi.spyOn(manager, 'loadIntegratedSpriteSheetImage').mockResolvedValueOnce(null).mockResolvedValue(image)
+    try {
+      await manager.preloadAllTextures()
+      expect(load).toHaveBeenCalledTimes(2)
+      expect(manager.selectCrystalTileByTags(['ore', 'density_1'], 0, 0)?.image).toBe(image)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('[U04458] uses default crystal sheet tags when integrated custom sheets are disabled', () => {
     const manager = new TextureManager()
     manager.integratedSpriteSheetMode = false

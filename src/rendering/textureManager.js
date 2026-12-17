@@ -571,7 +571,9 @@ export class TextureManager {
     }
   }
 
-  async preloadDefaultCrystalSheet() {
+  // BUG-da071d657337a561dbd42af597f03459: a transient failure otherwise
+  // leaves the shared startup promise permanently resolved without crystals.
+  async preloadDefaultCrystalSheet(retry = true) {
     try {
       const metadata = expandCompactSpriteSheetMetadata(await fetchAssetJson(DEFAULT_CRYSTAL_METADATA_PATH))
       if (!this.hasTaggedIntegratedTiles(metadata)) {
@@ -581,11 +583,7 @@ export class TextureManager {
       }
 
       const image = await this.loadIntegratedSpriteSheetImage(DEFAULT_CRYSTAL_SHEET_PATH)
-      if (!image) {
-        this.defaultCrystalSheetMetadata = null
-        this.defaultCrystalTagBuckets = {}
-        return
-      }
+      if (!image) throw new Error('Crystal sheet did not decode')
 
       this.defaultCrystalSheetImage = image
       this.defaultCrystalSheetMetadata = {
@@ -600,6 +598,7 @@ export class TextureManager {
         blackKey: metadata?.blackKey || null
       }])
     } catch (err) {
+      if (retry) return this.preloadDefaultCrystalSheet(false)
       this.defaultCrystalSheetMetadata = null
       this.defaultCrystalTagBuckets = {}
       window.logger.warn('Failed to preload default crystal sheet:', err)

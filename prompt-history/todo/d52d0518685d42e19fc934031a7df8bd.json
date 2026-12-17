@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "d52d0518685d42e19fc934031a7df8bd",
+  "at": "2026-12-17T21:28:29.151Z",
+  "text": "I still have the issue that initially the game loads with missing transitions between tiles and also totally black background for the map land tiles. Ensure to fix that issue. Happens on my iPhone 14 pro max but not on my macs.\n\nAnd the crystals also are not loaded sometimes",
+  "harness": "Codex GPT-6",
+  "todoIds": [
+    "BUG-fd1b1fff6e614f6686711ab875adace1",
+    "BUG-da071d657337a561dbd42af597f03459"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

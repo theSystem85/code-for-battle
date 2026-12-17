@@ -44,8 +44,17 @@ export class TerrainCanvasCache extends Map {
     }
   }
 
+  get(key) {
+    const canvas = super.get(key)
+    if (!canvas) return undefined
+    const context = canvas.getContext('2d')
+    if (context && !context.isContextLost?.()) return canvas
+    this.delete(key)
+    return undefined
+  }
+
   acquire(key, size) {
-    const hit = super.get(key)
+    const hit = this.get(key)
     if (hit) return hit
     const bytes = size * size * 4
     if (bytes > this.maxBytes) throw new RangeError('Terrain canvas exceeds its byte budget')

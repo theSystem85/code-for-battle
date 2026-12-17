@@ -359,7 +359,14 @@ export class OrganicTerrain {
     this.assetProgress.total = assets.length
     try {
       const decoded = await Promise.all(assets.map(async(entry) => {
-        const image = await this.assetLoader(entry, { signal: controller.signal })
+        let image
+        try {
+          image = await this.assetLoader(entry, { signal: controller.signal })
+        } catch {
+          // Retry only the failed source. A superseded map must stay cancelled.
+          controller.signal.throwIfAborted()
+          image = await this.assetLoader(entry, { signal: controller.signal })
+        }
         controller.signal.throwIfAborted()
         if (generation !== this.assetGeneration) throw new globalThis.DOMException('Organic terrain asset generation is stale', 'AbortError')
         if (!image) throw new Error(`Required organic terrain asset did not decode: ${entry.key}`)
@@ -472,9 +479,7 @@ export class OrganicTerrain {
   drawShoreMaterial(ctx, x, y, size, material) {
     if (!material.layers) return this.drawBiome(ctx, x, y, 0, 0, size, material)
     this.drawBiome(ctx, x, y, 0, 0, size, material.layers[0].biome)
-    for (let i = 1; i < material.layers.length; i++) {
-      this.drawBiomeTransition(ctx, x, y, 0, 0, size, material.layers[i])
-    }
+    return this.drawBlendLayers(ctx, x, y, 0, 0, size, material.layers)
   }
 
   drawBiomeShoreUncached(ctx, x, y, sx, sy, size, mask, biome, patternVariant) {
@@ -485,7 +490,7 @@ export class OrganicTerrain {
     const compositeScratch = this.resetScratchCanvas(this.scratchCompositeCanvas, size)
     if (!compositeScratch) return false
     this.scratchCompositeCanvas = compositeScratch.canvas
-    this.drawShoreMaterial(compositeScratch.context, x, y, size, biome)
+    if (this.drawShoreMaterial(compositeScratch.context, x, y, size, biome) === false) return false
     compositeScratch.context.globalCompositeOperation = 'destination-in'
     compositeScratch.context.drawImage(maskScratch.canvas, 0, 0)
     compositeScratch.context.globalCompositeOperation = 'source-over'
@@ -540,7 +545,8 @@ export class OrganicTerrain {
     const phase = ((Math.round((worldTangent / size) * 2) % 8) + 8) % 8
     const featherPixels = Math.max(1, Math.min(size, Number(blend.featherPixels) || size * 0.2))
     const key = `${size}|${direction}|${coverage}|${phase}|${featherPixels}`
-    if (this.biomeBlendMasks.has(key)) return this.biomeBlendMasks.get(key)
+    const cached = this.biomeBlendMasks.get(key)
+    if (cached) return cached
     const canvas = this.acquireRaster(this.biomeBlendMasks, key, size)
     const context = canvas?.getContext('2d')
     if (!context) return null
@@ -590,10 +596,13 @@ export class OrganicTerrain {
       const mask = cornerWeights === null
         ? this.getBiomeBlendMask(size, x, y, blend)
         : this.getBiomeTransitionMask(size, cornerWeights, blend.underlayWeights)
-      if (!mask) return
+      if (!mask) return false
       canvas = this.acquireRaster(this.biomeTransitionTileCache, key, size)
       const blendContext = canvas?.getContext('2d')
-      if (!blendContext) return
+      if (!blendContext || blendContext.isContextLost?.()) {
+        this.biomeTransitionTileCache.delete(key)
+        return false
+      }
       this.drawBiome(blendContext, x, y, 0, 0, size, blend.biome)
       blendContext.globalCompositeOperation = 'destination-in'
       blendContext.drawImage(mask, 0, 0)
@@ -601,6 +610,7 @@ export class OrganicTerrain {
       this.biomeTransitionTileCache.set(key, canvas)
     }
     ctx.drawImage(canvas, sx, sy)
+    return true
   }
 
   getShorelineMask(size, mask, featherWidth = 0.2, beachPattern = false) {
@@ -641,7 +651,10 @@ export class OrganicTerrain {
       if (!context) {
         return this.drawBiomeShoreUncached(ctx, x, y, sx, sy, size, mask, biome, patternVariant)
       }
-      this.drawShoreMaterial(context, x, y, size, biome)
+      if (this.drawShoreMaterial(context, x, y, size, biome) === false) {
+        this.biomeTransitionTileCache.delete(key)
+        return false
+      }
       context.globalCompositeOperation = 'destination-in'
       context.drawImage(alphaMask, 0, 0)
       this.biomeTransitionTileCache.set(key, canvas)
@@ -677,9 +690,15 @@ export class OrganicTerrain {
     const blend = tile?.biomeBlend
     this.drawBiome(ctx, x, y, sx, sy, size, blend?.layers?.[0]?.biome || primaryBiome)
     if (!blend?.biome || !(blend.alpha > 0)) return
-    if (blend.layers) {
-      for (let i = 1; i < blend.layers.length; i++) this.drawBiomeTransition(ctx, x, y, sx, sy, size, blend.layers[i])
-    } else this.drawBiomeTransition(ctx, x, y, sx, sy, size, blend)
+    if (blend.layers) return this.drawBlendLayers(ctx, x, y, sx, sy, size, blend.layers)
+    return this.drawBiomeTransition(ctx, x, y, sx, sy, size, blend)
+  }
+
+  drawBlendLayers(ctx, x, y, sx, sy, size, layers) {
+    for (let i = 1; i < layers.length; i++) {
+      if (this.drawBiomeTransition(ctx, x, y, sx, sy, size, layers[i]) === false) return false
+    }
+    return true
   }
 
   drawRoad(ctx, grid, x, y, sx, sy, size) {

@@ -265,6 +265,7 @@ export class MapRenderer {
     this.maxChunkWarmQueue = this.mobileMemoryProfile ? 40 : 96
     const maximumChunkPixels = this.chunkSize * TILE_SIZE + this.chunkPadding * 2 + 1
     const iosCanvasBudget = isIosWebKit()
+    this.verifyTerrainSnapshots = iosCanvasBudget
     this.staticTerrainPageLimit = iosCanvasBudget ? IOS_TERRAIN_RESIDENT_BUDGET_BYTES : STATIC_TERRAIN_PAGE_LIMIT
     const terrainLimits = terrainCacheLimits({
       logicalChunkPixels: maximumChunkPixels,
@@ -985,6 +986,8 @@ export class MapRenderer {
     }
     const sequence = ++this.preparationSequence
     const stagingBytes = Math.ceil((Math.min(this.chunkSize, mapGrid[0].length) * TILE_SIZE + this.chunkPadding * 2 + 1) * density) * Math.ceil((Math.min(this.chunkSize, mapGrid.length) * TILE_SIZE + this.chunkPadding * 2 + 1) * density) * 4
+    const probe = this.verifyTerrainSnapshots ? document.createElement('canvas') : null
+    if (probe) probe.width = probe.height = 1
     const pages = new StaticTerrainPages({ grid: mapGrid, density, bytes, budget, stagingBytes, limit: this.staticTerrainPageLimit })
     try {
       for (let y = 0; y < mapGrid.length; y += this.chunkSize) for (let x = 0; x < mapGrid[0].length; x += this.chunkSize) {
@@ -1008,6 +1011,10 @@ export class MapRenderer {
         // completed raster without keeping hundreds of live 2D contexts around.
         const image = typeof globalThis.createImageBitmap === 'function' ? await globalThis.createImageBitmap(chunk.canvas, bitmapOptions) : chunk.canvas
         chunk.preparedRaster.image = image
+        if (probe && !this.hasLandPixels(probe, image, chunk, mapGrid, density)) {
+          pages.close()
+          return null
+        }
         if (image !== chunk.canvas) {
           chunk.canvas.removeEventListener('contextlost', chunk.onContextLost)
           chunk.canvas.removeEventListener('contextrestored', chunk.onContextRestored)
@@ -1024,7 +1031,28 @@ export class MapRenderer {
     } catch (error) {
       pages.close()
       throw error
+    } finally {
+      if (probe) probe.width = probe.height = 0
     }
+  }
+
+  // BUG-fd1b1fff6e614f6686711ab875adace1: WebKit can return a blank
+  // snapshot without reporting context loss. Probe once per page during loading.
+  hasLandPixels(probe, image, chunk, grid, density) {
+    for (let y = chunk.startY; y < chunk.endY; y++) {
+      for (let x = chunk.startX; x < chunk.endX; x++) {
+        if (grid[y][x].type !== 'land') continue
+        const ctx = probe.getContext('2d', { willReadFrequently: true })
+        if (!ctx || ctx.isContextLost?.()) return false
+        const sx = Math.floor(((x + 0.5) * TILE_SIZE - chunk.offsetX) * density)
+        const sy = Math.floor(((y + 0.5) * TILE_SIZE - chunk.offsetY) * density)
+        ctx.clearRect(0, 0, 1, 1)
+        ctx.drawImage(image, sx, sy, 1, 1, 0, 0, 1, 1)
+        const pixel = ctx.getImageData(0, 0, 1, 1).data
+        return pixel[3] > 0 && (pixel[0] | pixel[1] | pixel[2]) !== 0
+      }
+    }
+    return true
   }
 
   publishStaticTerrain(pages) {
@@ -2206,6 +2234,7 @@ export class MapRenderer {
       this.computeSOTMask(mapGrid)
     }
 
+    let completeGround = true
     const sotApplied = new Set()
     const scrollOffset = { x: offsetX, y: offsetY }
     const previousGroupingMap = this.groupingMapGrid
@@ -2222,7 +2251,7 @@ export class MapRenderer {
           const screenY = y * TILE_SIZE - offsetY
 
           if (!(skipWaterBase && visualTileType === 'water')) {
-            this.drawTileBase(ctx, x, y, visualTileType, screenX, screenY, useTexture, currentWaterFrame)
+            if (this.drawTileBase(ctx, x, y, visualTileType, screenX, screenY, useTexture, currentWaterFrame) === false) completeGround = false
           }
 
           // Use precomputed SOT mask instead of computing neighbors each frame.
@@ -2283,7 +2312,7 @@ export class MapRenderer {
         }
       }
       if (!skipResourceOverlays) this.drawResourceOverlays(ctx, mapGrid, startTileX, startTileY, endTileX, endTileY, offsetX, offsetY, useTexture)
-      return completeShoreline
+      return completeGround && completeShoreline
     } finally {
       this.drawingDecorations = previousDrawingDecorations
       this.groupingMapGrid = previousGroupingMap
@@ -2469,13 +2498,11 @@ export class MapRenderer {
   drawTileBase(ctx, tileX, tileY, type, screenX, screenY, useTexture, currentWaterFrame) {
     const mapGrid = Array.isArray(this.groupingMapGrid) ? this.groupingMapGrid : undefined
     if (type === 'rock' && useTexture && this.organicTerrain?.ready) {
-      this.drawTileBase(ctx, tileX, tileY, 'land', screenX, screenY, useTexture, currentWaterFrame)
-      return
+      return this.drawTileBase(ctx, tileX, tileY, 'land', screenX, screenY, useTexture, currentWaterFrame)
     }
     if (this.useOrganicTerrain(useTexture) && ['land', 'street', 'rock'].includes(type)) {
       if (type === 'street' && this.isStreetWaterTransitionTile(mapGrid, tileX, tileY)) return
-      this.organicTerrain.drawGrass(ctx, tileX, tileY, screenX, screenY, TILE_SIZE, mapGrid?.[tileY]?.[tileX])
-      return
+      return this.organicTerrain.drawGrass(ctx, tileX, tileY, screenX, screenY, TILE_SIZE, mapGrid?.[tileY]?.[tileX])
     }
     if (type === 'street') {
       if (this.textureManager.integratedSpriteSheetMode) {
@@ -2604,7 +2631,7 @@ export class MapRenderer {
         this.textureManager.selectCrystalTileByTags(['ore', 'red', tags], tileX, tileY) ||
         this.textureManager.selectCrystalTileByTags(['ore', tags], tileX, tileY)
       : this.textureManager.selectCrystalTileByTags(['ore', tags], tileX, tileY)
-    if (tile) this.resourceSpriteCache.set(tile, { type, level, version, defaults, sprite })
+    if (tile && sprite?.image && sprite.rect) this.resourceSpriteCache.set(tile, { type, level, version, defaults, sprite })
     return sprite
   }
 

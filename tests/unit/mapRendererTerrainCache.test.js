@@ -255,6 +255,45 @@ describe('prepared terrain residency', () => {
     expect(renderer.preparedPages).toBeNull()
   })
 
+  it('[U07551] rejects blank iPhone snapshots but accepts textured land and transparent open water', () => {
+    const renderer = readyRenderer()
+    const grid = makeMap(2, 1, 'water')
+    const chunk = renderer.createChunk(0, 0, 0, 0, 2, 1)
+    const data = new Uint8ClampedArray(4)
+    const ctx = { clearRect: vi.fn(), drawImage: vi.fn(), getImageData: () => ({ data }) }
+    const probe = { getContext: () => ctx }
+    const image = {}
+    const check = () => renderer.hasLandPixels(probe, image, chunk, grid, 2)
+    expect(check()).toBe(true)
+    expect(ctx.drawImage).not.toHaveBeenCalled()
+    grid[0][1].type = 'land'
+    expect(check()).toBe(false)
+    data[3] = 255
+    expect(check()).toBe(false)
+    data[1] = 84
+    expect(check()).toBe(true)
+    expect(ctx.drawImage).toHaveBeenLastCalledWith(image, 100, 36, 1, 1, 0, 0, 1, 1)
+  })
+
+  it('[U07552] retries a sand blend after a refused mask instead of publishing a square tile', async() => {
+    const renderer = readyRenderer()
+    renderer.drawBaseLayer.mockRestore()
+    const grid = makeMap(1, 1)
+    grid[0][0].biomeBlend = { biome: 'sand', alpha: 0.5, layers: [{ biome: 'grass' }, { biome: 'sand', cornerWeights: [1, 1, 0, 0] }] }
+    const terrain = renderer.organicTerrain
+    vi.spyOn(terrain, 'drawBiome').mockImplementation(() => {})
+    vi.spyOn(terrain, 'getBiomeTransitionMask').mockReturnValueOnce(null).mockReturnValue({})
+    vi.spyOn(renderer, 'drawOrganicLandTransitions').mockReturnValue(true)
+    const budget = createTerrainByteBudget({ residentBytes: 4194304, stagingBytes: 2097152 })
+    const prepare = () => renderer.prepareStaticTerrain(grid, { budget, yieldTask: async() => {} })
+    expect(await prepare()).toBeNull()
+    expect(budget.usage.terrainResident).toBe(0)
+    const pages = await prepare()
+    expect(pages.pages.size).toBe(1)
+    expect(terrain.biomeTransitionTileCache.size).toBe(1)
+    pages.close()
+  })
+
   it('[U07272] discards the entire prepared generation when a terrain canvas fails during allocation', async() => {
     const renderer = readyRenderer()
     const grid = makeMap(32, 16)
