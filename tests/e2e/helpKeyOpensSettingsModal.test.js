@@ -35,6 +35,21 @@ test.describe('Help shortcut routing', () => {
     await expect(page.getByText('Gyro control — double tap right stick to toggle', { exact: true })).toBeVisible()
   })
 
+  test('[E00315] bridge pillar waves default on and remember the graphics preference', async({ page }) => {
+    const waves = page.getByLabel('Bridge Pillar Waves')
+    for (const enabled of [true, false]) {
+      await page.keyboard.press('i')
+      await page.locator('[data-config-tab="graphics"]').click()
+      await expect(waves).toBeChecked({ checked: enabled })
+      await waves.setChecked(!enabled)
+      await expect(waves).toBeChecked({ checked: !enabled })
+      if (enabled) {
+        await page.reload()
+        await waitForLoadingScreenHidden(page)
+      }
+    }
+  })
+
   test('[E00291] saves ship shadow controls independently of the ground shadow controls', async({ page }) => {
     const openGraphics = async() => {
       await page.keyboard.press('i')

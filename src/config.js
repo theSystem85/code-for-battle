@@ -370,6 +370,7 @@ function saveGraphicsSettingsToIndexedDb() {
       GRAPHICS_SETTINGS_STORAGE_KEY,
       JSON.stringify({
         useProceduralWaterRendering: USE_PROCEDURAL_WATER_RENDERING,
+        bridgePillarWaves: BRIDGE_PILLAR_WAVES,
         useOceanWaterRendering: USE_OCEAN_WATER_RENDERING,
         waterEffectTone: WATER_EFFECT_TONE,
         waterEffectSaturation: WATER_EFFECT_SATURATION,
@@ -426,6 +427,7 @@ export function loadGraphicsSettingsFromIndexedDb(serialized = undefined) {
     // Procedural water is the only water renderer; a stored legacy
     // useProceduralWaterRendering=false value is ignored.
 
+    BRIDGE_PILLAR_WAVES = parsed?.bridgePillarWaves !== false
     USE_OCEAN_WATER_RENDERING = parsed?.useOceanWaterRendering !== false
     WATER_EFFECT_TONE = clampNumber(parsed?.waterEffectTone, -1, 1, WATER_EFFECT_TONE)
     WATER_EFFECT_SATURATION = clampNumber(parsed?.waterEffectSaturation, 0, 2, WATER_EFFECT_SATURATION)
@@ -481,6 +483,15 @@ export const USE_PROCEDURAL_WATER_RENDERING = true
 
 export function setUseProceduralWaterRendering() {
   return USE_PROCEDURAL_WATER_RENDERING
+}
+
+export let BRIDGE_PILLAR_WAVES = true
+
+export function setBridgePillarWaves(enabled) {
+  BRIDGE_PILLAR_WAVES = Boolean(enabled)
+  saveGraphicsSettingsToIndexedDb()
+  if (typeof window !== 'undefined') window.gameInstance?.gameLoop?.requestRender?.()
+  return BRIDGE_PILLAR_WAVES
 }
 
 // The preference stays enabled even when a renderer temporarily falls back.

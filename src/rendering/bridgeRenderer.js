@@ -1,4 +1,5 @@
-import { TILE_SIZE } from '../config.js'
+import { strokeFoam } from './wakeFoam.js'
+import { TILE_SIZE, BRIDGE_PILLAR_WAVES } from '../config.js'
 import { collapseTimes, bridges, BRIDGE_HP } from '../game/bridgeRoads.js'
 
 // FEAT-a9fb1efbbe2b453daed726b690d3ec0c
@@ -159,24 +160,68 @@ function sink(ctx, span, cached, age) {
   ctx.restore()
 }
 
+// FEAT-366f99f2b5ce4ea1835dddf38daba3cf
+// Keep the same projected support coordinates as bake(). Draw only the
+// exposed, outward half of each ripple, after static terrain compositing.
+export function renderPierWaves(ctx, grid, scroll, width, height, now) {
+  if (!BRIDGE_PILLAR_WAVES) return
+  for (const span of bridges(grid)) {
+    if (!art.has(span)) continue
+    const left = span.joinStart ? 0 : 20
+    const length = span.length * 32 + left + (span.joinEnd ? 0 : 20)
+    const across = span.vertical ? 68 : 85
+    for (let end = 0; end < 2; end++) {
+      const along = length * (end ? .916 : .084) - left
+      const wx = span.x * TILE_SIZE + (span.vertical ? across : along)
+      const wy = span.y * TILE_SIZE + (span.vertical ? along : across)
+      const x = wx - scroll.x
+      const y = wy - scroll.y
+      if (x < -32 || x > width + 32 || y < -32 || y > height + 32) continue
+      if (grid[Math.floor(wy / TILE_SIZE)]?.[Math.floor(wx / TILE_SIZE)]?.type !== 'water') continue
+      ctx.save()
+      ctx.translate(x, y)
+      if (span.vertical) ctx.transform(0, 1, 1, 0, 0, 0)
+      ctx.lineCap = 'round'
+      const phase = now / 2100 + wx * .007 + wy * .013
+      const opacity = ctx.globalAlpha
+      for (let i = 0; i < 2; i++) {
+        const t = (phase + i * .5) % 1
+        ctx.globalAlpha = opacity * Math.sin(Math.PI * t)
+        ctx.beginPath()
+        ctx.ellipse(0, 0, length * .055 + 12 * t, 2 + 9 * t, 0, .14, Math.PI - .14)
+        strokeFoam(ctx, 1.5 - t, .65)
+      }
+      ctx.restore()
+    }
+  }
+}
+
 // Mask only the ship sprite. Keep selection rings and status bars visible.
 export function clipShip(ctx, grid, unit, scroll) {
+  return clipDecks(ctx, grid, unit.x, unit.y, scroll, 6 * TILE_SIZE)
+}
+
+// Restrict the clip to the individual effect, even at high display density.
+export function clipDecks(ctx, grid, worldX, worldY, scroll, radius) {
   let clipped = false
   for (const span of bridges(grid)) {
     const width = span.vertical ? 2 : span.length
     const height = span.vertical ? span.length : 2
-    if (Math.abs(unit.x / TILE_SIZE - span.x - width / 2) > 6 + width / 2 ||
-        Math.abs(unit.y / TILE_SIZE - span.y - height / 2) > 6 + height / 2) continue
+    if (Math.abs(worldX / TILE_SIZE - span.x - width / 2) > radius / TILE_SIZE + width / 2 ||
+        Math.abs(worldY / TILE_SIZE - span.y - height / 2) > radius / TILE_SIZE + height / 2) continue
     if (!clipped) {
       ctx.save()
       ctx.beginPath()
-      ctx.rect(-10000, -10000, 20000, 20000)
+      // Even-odd subtraction needs a surrounding path. The wake never
+      // paints outside its radius, including when a deck extends past it.
+      ctx.rect(worldX - scroll.x - radius, worldY - scroll.y - radius, radius * 2, radius * 2)
       clipped = true
     }
     const x = span.x * TILE_SIZE - scroll.x
     const y = span.y * TILE_SIZE - scroll.y
     if (!span.broken) ctx.rect(x, y, width * TILE_SIZE, height * TILE_SIZE)
-    else for (const t of [0, .68]) {
+    else for (let end = 0; end < 2; end++) {
+      const t = end * .68
       const len = span.length * TILE_SIZE
       if (span.vertical) ctx.rect(x, y + t * len, 2 * TILE_SIZE, .32 * len)
       else ctx.rect(x + t * len, y, .32 * len, 2 * TILE_SIZE)

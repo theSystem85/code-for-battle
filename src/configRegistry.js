@@ -120,6 +120,7 @@ import {
   getMobileApacheJoystickMapping,
   setMobileApacheJoystickMapping,
   SAFE_RANGE_ENABLED,
+  BRIDGE_PILLAR_WAVES, setBridgePillarWaves,
   USE_OCEAN_WATER_RENDERING,
   setUseOceanWaterRendering,
   COASTAL_SHALLOWS_ENABLED,
@@ -330,6 +331,11 @@ export const configRegistry = {
     min: 0, max: 0.01, step: 0.0001, category: 'Graphics'
   },
 
+  bridgePillarWaves: {
+    name: 'Bridge Pillar Waves', description: 'Animate ripples at exposed bridge supports',
+    type: 'boolean', category: 'Graphics',
+    get: () => BRIDGE_PILLAR_WAVES, set: setBridgePillarWaves
+  },
   useOceanWaterRendering: {
     name: 'Ocean Surface Water',
     description: 'Use ocean-inspired water on hardware GPUs; otherwise use classic water',

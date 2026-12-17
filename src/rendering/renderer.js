@@ -785,7 +785,7 @@ export class Renderer {
       gameCtx.restore()
     }
     // Naval wakes belong to the water layer beneath ships and fade after movement stops.
-    this.effectsRenderer.renderShipWakes?.(gameCtx, gameState, scrollOffset)
+    this.effectsRenderer.renderShipWakes?.(gameCtx, gameState, scrollOffset, mapGrid)
     this.effectsRenderer.renderDepthCharges?.(gameCtx, gameState, scrollOffset)
     this.wreckRenderer.render(gameCtx, gameState.unitWrecks || [], scrollOffset, frameEntityIndex)
     this.unitRenderer.renderBases(gameCtx, visibleGroundedUnits, scrollOffset, true)
