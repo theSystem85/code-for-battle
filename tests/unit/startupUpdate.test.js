@@ -111,8 +111,12 @@ describe('startup update preflight', () => {
   })
 
   it('[U04210] does not treat a first installation as an update requiring reload', async() => {
-    const { win } = setup()
+    const { win, registration } = setup({ waiting: false, installing: true })
     win.navigator.serviceWorker.controller = null
+    expect(await checkStartupUpdate({ win, enabled: true, running })).toBe(false)
+    expect(registration.update).not.toHaveBeenCalled()
+    registration.installing = null
+    registration.waiting = {}
     expect(await checkStartupUpdate({ win, enabled: true, running })).toBe(false)
     expect(win.location.reload).not.toHaveBeenCalled()
   })

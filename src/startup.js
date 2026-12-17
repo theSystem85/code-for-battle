@@ -34,8 +34,7 @@ async function start() {
   }
   installSessionErrorReport()
   showLoadingScreen({ phase: 'update-check', detail: 'Checking for updates', progress: null })
-  await waitForLoadingPaint()
-  await rememberInstalledVersion().catch(() => {})
+  await Promise.all([waitForLoadingPaint(), rememberInstalledVersion().catch(() => {})])
   const reloading = await checkStartupUpdate({
     onStatus: detail => updateLoadingScreen({ detail })
   })

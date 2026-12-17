@@ -80,7 +80,9 @@ export async function checkStartupUpdate({ win = window, enabled = import.meta.e
     if (win.sessionStorage?.getItem(UPDATE_RELOAD_GUARD) === '1') return false
     onStatus('Checking for updates')
     const registration = await bounded(serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }), timeoutMs)
-    if (!registration) return false
+    // IMP-aeb90c4a93a9482991b6a66e2a857cf5 A first install has no previous game to replace.
+    // Leave precaching to the worker while this page starts.
+    if (!registration || (!serviceWorker.controller && !registration.active && !registration.waiting)) return false
     // Explicitly check even when the browser would throttle its automatic check.
     await bounded(registration.update().catch(() => null), timeoutMs)
     if (registration.installing) {

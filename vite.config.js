@@ -114,6 +114,18 @@ export default defineConfig({
     __TODO_REVISIONS__: JSON.stringify(todoBuildRevisions(__dirname, LIVE_UPDATE))
   },
   plugins: [
+    {
+      name: 'preload-game-entry',
+      apply: 'build',
+      transformIndexHtml(html, { filename, bundle }) {
+        if (filename !== resolve(__dirname, 'index.html')) return
+        // Fetch and compile during preflight. Only startup.js may execute the game.
+        const entry = Object.values(bundle).find(chunk =>
+          chunk.type === 'chunk' && chunk.moduleIds.includes(resolve(__dirname, 'src/main.js')))
+        if (!entry) throw new Error('Missing production game bundle')
+        return [{ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: '/' + entry.fileName }, injectTo: 'head' }]
+      }
+    },
     legalRoutePlugin,
     todoDevPlugin(__dirname),
     liveUpdateBuildInfoPlugin({ root: __dirname, version: computeAppVersion(__dirname).version, enabled: LIVE_UPDATE, stateSchemaVersion: GAME_STATE_SCHEMA_VERSION }),
