@@ -1,3 +1,4 @@
+import { loadPreparedImage } from './prepared/imagePreparation.js'
 import { strokeFoam } from './wakeFoam.js'
 import { TILE_SIZE, BRIDGE_PILLAR_WAVES } from '../config.js'
 import { collapseTimes, bridges, BRIDGE_HP } from '../game/bridgeRoads.js'
@@ -5,20 +6,17 @@ import { collapseTimes, bridges, BRIDGE_HP } from '../game/bridgeRoads.js'
 // FEAT-a9fb1efbbe2b453daed726b690d3ec0c
 // Deck coordinates are longitudinal. Transpose for N/S spans so the
 // visible fascia and cast shadow stay on the south or east side.
+// Restore replaces span objects. Keep the bounded set of prepared variants
+// on the grid, indexed by length and the three geometry flags.
 const art = new WeakMap()
+function variantKey(span) {
+  return span.length * 8 + (span.vertical ? 4 : 0) + (span.joinStart ? 2 : 0) + (span.joinEnd ? 1 : 0)
+}
 const pad = 32
 const damageSites = [16, 8, 24]
 
-function bake(image, span, scale) {
+function drawDeck(c, image, span) {
   const length = span.length * 32
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.ceil((length + 2 * pad) * scale)
-  canvas.height = Math.ceil((64 + 2 * pad) * scale)
-  const c = canvas.getContext('2d')
-  c.scale(scale, scale)
-  c.translate(pad, pad)
-  c.imageSmoothingEnabled = true
-  c.imageSmoothingQuality = 'high'
   const left = span.joinStart ? 0 : 20
   const right = span.joinEnd ? 0 : 20
   const width = length + left + right
@@ -30,6 +28,23 @@ function bake(image, span, scale) {
   for (const fraction of [0, .75]) {
     c.drawImage(image, sx + fraction * sw, 488, sw / 4, 176, fraction * width - left, 64, width / 4, side)
   }
+}
+
+function bake(image, span, scale) {
+  const length = span.length * 32
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.ceil((length + 2 * pad) * scale)
+  canvas.height = Math.ceil((64 + 2 * pad) * scale)
+  const c = canvas.getContext('2d')
+  if (!c || c.isContextLost?.()) return null
+  c.scale(scale, scale)
+  c.translate(pad, pad)
+  c.imageSmoothingEnabled = true
+  c.imageSmoothingQuality = 'high'
+  drawDeck(c, image, span)
+  const left = span.joinStart ? 0 : 20
+  const right = span.joinEnd ? 0 : 20
+  const width = length + left + right
   c.save()
   c.beginPath()
   c.rect(-left, 7, width, 42)
@@ -83,6 +98,7 @@ function scorch(scale) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = Math.ceil(56 * scale)
   const c = canvas.getContext('2d')
+  if (!c || c.isContextLost?.()) return null
   c.scale(scale, scale)
   const shade = c.createRadialGradient(28, 27, 2, 28, 27, 26)
   shade.addColorStop(0, '#15120fee')
@@ -107,20 +123,27 @@ function scorch(scale) {
 export async function prepareBridges(grid, density) {
   const active = bridges(grid)
   if (!active.length) return
-  const [whole, broken] = await Promise.all(['river-bridge', 'river-bridge-broken'].map(async name => {
-    const image = new Image()
-    image.src = '/images/terrain/' + name + '.webp'
-    await image.decode()
-    return image
-  }))
+  const load = name => {
+    const path = '/images/terrain/' + name + '.webp'
+    return loadPreparedImage(path).catch(() => loadPreparedImage(path))
+  }
+  // An unavailable damage variant must not block intact decks or terrain.
+  const [whole, broken] = await Promise.all([
+    load('river-bridge'), load('river-bridge-broken').catch(() => null)
+  ])
   const variants = new Map()
   const scale = Math.min(4, density * TILE_SIZE / 32)
   const mark = scorch(scale)
-  for (const span of active) {
-    const key = [span.length, span.vertical, span.joinStart, span.joinEnd].join('/')
-    if (!variants.has(key)) variants.set(key, { whole: bake(whole, span, scale), broken: bake(broken, span, scale), mark, scale })
-    art.set(span, variants.get(key))
+  for (const span of bridges(grid)) {
+    const key = variantKey(span)
+    if (!variants.has(key)) {
+      const intact = bake(whole, span, scale)
+      const damaged = broken && bake(broken, span, scale)
+      variants.set(key, { whole: intact, broken: damaged, mark, scale,
+        fallback: intact ? null : whole, brokenFallback: damaged ? null : broken })
+    }
   }
+  art.set(grid, variants)
 }
 
 function sink(ctx, span, cached, age) {
@@ -236,22 +259,31 @@ export function renderBridges(ctx, grid, scroll, left, top, right, bottom) {
     if (span.x > right + 1 || span.y > bottom + 1 ||
         span.x + (span.vertical ? 2 : span.length) < left - 1 ||
         span.y + (span.vertical ? span.length : 2) < top - 1) continue
-    const cached = art.get(span)
+    const cached = art.get(grid)?.get(variantKey(span))
     if (!cached) continue
     const { mark, scale } = cached
     const deck = span.broken ? cached.broken : cached.whole
     ctx.save()
     ctx.translate(span.x * TILE_SIZE - scroll.x, span.y * TILE_SIZE - scroll.y)
     if (span.vertical) ctx.transform(0, 1, 1, 0, 0, 0)
+    if (!deck) {
+      // Safari can refuse a scratch canvas. Draw from the decoded source
+      // only in this recovery path, preserving the navigable broken gap.
+      const source = span.broken ? cached.brokenFallback : cached.fallback
+      ctx.scale(TILE_SIZE / 32, TILE_SIZE / 32)
+      if (source) drawDeck(ctx, source, span)
+      ctx.restore()
+      continue
+    }
     ctx.scale(TILE_SIZE / (32 * scale), TILE_SIZE / (32 * scale))
-    if (span.broken && collapseTimes.has(span)) {
+    if (span.broken && cached.whole && collapseTimes.has(span)) {
       const age = performance.now() - collapseTimes.get(span)
       if (age < 1580) sink(ctx, span, cached, age)
       else collapseTimes.delete(span)
     }
     ctx.drawImage(deck, -pad * scale, -pad * scale)
     const damage = !span.broken ? Math.floor((1 - span.health / BRIDGE_HP) * 4) : 0
-    for (let i = 0; i < damage; i++) {
+    for (let i = 0; mark && i < damage; i++) {
       const x = span.length * damageSites[i]
       ctx.drawImage(mark, (x - 28) * scale, 0)
     }

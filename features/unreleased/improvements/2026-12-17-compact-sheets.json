@@ -1,0 +1,6 @@
+{
+  "description": "Pack map sheets more tightly. The custom artwork appears only when enabled and retains its scale.",
+  "todoIds": [
+    "BUG-f8ff056b24c1711351a5fbc815299934"
+  ]
+}

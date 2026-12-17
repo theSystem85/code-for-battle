@@ -51,6 +51,11 @@ export async function prepareSheet({ imagePath, metadataPath }) {
 
 export async function buildSheetArtifacts({ name, imagePath, metadataPath }) {
   const prepared = await prepareSheet({ imagePath, metadataPath })
+  // Only gameplay ore and seed variants are addressable on this private
+  // sheet. Editor and custom sheets always keep their complete tile sets.
+  if (name === 'crystals_q90_1024x1024') {
+    prepared.groups = prepared.groups.filter(group => group.tags.includes('ore') || group.tags.includes('red'))
+  }
   const pages = []
   const spriteSources = new Map(prepared.groups.map(group => [group.id, []]))
   for (const tier of SELECTED_TIERS) {

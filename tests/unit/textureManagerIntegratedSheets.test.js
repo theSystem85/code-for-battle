@@ -789,3 +789,23 @@ it('[U04466] explicit empty selection clears previous custom sheets and matches 
   expect(manager.integratedSpriteSheetMode).toBe(false)
   expect(load).not.toHaveBeenCalled()
 })
+
+it('[U07555] loads only selected custom images and drops their cache references when disabled', async() => {
+  const manager = new TextureManager()
+  const image = { width: 64, height: 64 }
+  const load = vi.spyOn(manager, 'loadIntegratedSpriteSheetImage').mockImplementation(async path => {
+    manager.integratedSpriteSheetImagesByPath[path] = image
+    return image
+  })
+  const sheetPath = 'blob:custom'
+  const metadata = { blendMode: 'alpha', tiles: { '0,0': { tags: ['ore'], rect: { x: 0, y: 0, width: 64, height: 64 } } } }
+  const sheets = [{ sheetPath, metadata }]
+  await manager.setIntegratedSpriteSheetConfig({ enabled: false, sheets })
+  expect(load).not.toHaveBeenCalled()
+  await manager.setIntegratedSpriteSheetConfig({ enabled: true, sheets })
+  expect(load).toHaveBeenCalledExactlyOnceWith(sheetPath)
+  expect(manager.selectCrystalTileByTags(['ore'], 0, 0)?.image).toBe(image)
+  await manager.setIntegratedSpriteSheetConfig({ enabled: false })
+  expect(manager.integratedSpriteSheetImagesByPath[sheetPath]).toBeUndefined()
+  expect(manager.integratedSpriteSheetImage).toBeNull()
+})
