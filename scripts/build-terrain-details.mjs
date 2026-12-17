@@ -13,6 +13,11 @@ function material(x,y,road=false) {
  const i=(sy*terrain.info.width+sx)*4
  return terrain.data.subarray(i,i+3)
 }
+// IMP-027cac2c840949d78fd217a73e208ee2. Sample the full road interior
+// with the same 2:1 reduction as the runtime asphalt, including its grain.
+const asphalt = await sharp(new URL('organic-atlas.png',dir).pathname)
+ .extract({left:(46*4%16)*80+8,top:512+Math.floor(46*4/16)*80+8,width:64,height:64})
+ .resize(32,32,{kernel:'linear'}).removeAlpha().raw().toBuffer()
 const roadSource=await sharp(new URL('materials.webp', srcDir).pathname).metadata()
 const road=await sharp(new URL('materials.webp', srcDir).pathname).extract({left:0,top:Math.floor(roadSource.height/2),width:roadSource.width,height:Math.floor(roadSource.height/2)}).resize(128,128).removeAlpha().raw().toBuffer()
 function color(x,y,isRoad=false) {return isRoad?road.subarray((((y&127)*128)+(x&127))*3,(((y&127)*128)+(x&127))*3+3):material(x,y)}
@@ -25,7 +30,8 @@ for(let kind=0;kind<2;kind++)for(let corner=0;corner<4;corner++)for(let variant=
   const [u,v]=cornerUV(corner,x,y)
   const wiggle=Math.sin((u-v)*0.65)*Math.sin(Math.PI*u/31)*0.8
   const alpha=u===0||v===0?1:Math.max(0,Math.min(1,(32-u-v+wiggle)/1.8))
-  const rgb=color(x+variant*32,y+variant*17,kind===1),i=(y*32+x)*4
+  const a=(((y+variant*7)&31)*32+((x+variant*13)&31))*3
+  const rgb=kind===1?asphalt.subarray(a,a+3):color(x+variant*32,y+variant*17),i=(y*32+x)*4
   for(let c=0;c<3;c++)p[i+c]=rgb[c]
   p[i+3]=Math.round(alpha*255)
  }

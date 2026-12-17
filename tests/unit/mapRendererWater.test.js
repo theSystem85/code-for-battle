@@ -87,6 +87,17 @@ describe('MapRenderer water rendering', () => {
     )
   })
 
+  it('[U07547] continues a dry bank through an approach corner without painting over the deck', () => {
+    const renderer = new MapRenderer(makeTextureManager())
+    renderer.organicTerrain.drawBiomeShore = vi.fn()
+    const grid = [[{ type: 'land', biome: 'sand' }, { type: 'street' }, { type: 'water' }]]
+    renderer.drawOrganicLandTransition({}, grid, 1, 0, 32, 0)
+    expect(renderer.organicTerrain.drawBiomeShore).toHaveBeenCalledWith({}, 1, 0, 32, 0, 32, 9, 'sand')
+    grid[0][1].bridge = {}
+    renderer.drawOrganicLandTransition({}, grid, 1, 0, 32, 0)
+    expect(renderer.organicTerrain.drawBiomeShore).toHaveBeenCalledTimes(1)
+  })
+
   it('[U02667] omits the organic land underlay beneath shoreline street tiles', () => {
     const textureManager = { ...makeTextureManager(), allTexturesLoaded: true }
     const mapRenderer = new MapRenderer(textureManager)

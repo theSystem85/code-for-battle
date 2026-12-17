@@ -31,17 +31,17 @@ function bake(image, span, scale) {
   }
   c.save()
   c.beginPath()
-  c.rect(-left, 8, width, 39)
+  c.rect(-left, 7, width, 42)
   c.clip()
   c.globalCompositeOperation = 'destination-in'
   const fade = c.createLinearGradient(-left, 0, length + right, 0)
-  const ramp = 30 / width
+  const ramp = Math.min(.5, 48 / width)
   fade.addColorStop(0, left ? 'transparent' : 'white')
   fade.addColorStop(ramp, 'white')
   fade.addColorStop(1 - ramp, 'white')
   fade.addColorStop(1, right ? 'transparent' : 'white')
   c.fillStyle = fade
-  c.fillRect(-left, 8, width, 39)
+  c.fillRect(-left, 7, width, 42)
   c.restore()
   // Cast from the alpha silhouette so the collapsed gap stays transparent.
   c.globalCompositeOperation = 'destination-over'
@@ -51,13 +51,28 @@ function bake(image, span, scale) {
   c.shadowOffsetX = 4 * scale
   c.drawImage(canvas, -pad, -pad, canvas.width / scale, canvas.height / scale)
   c.shadowBlur = c.shadowOffsetX = c.shadowOffsetY = 0
-  if (!span.vertical && span.joinEnd) {
-    for (let arc = 0; arc < 3; arc++) {
-      c.beginPath()
-      c.ellipse(length - 18, 84 + arc, width * .046 + arc * 1.8, 4 + arc, .12, -.3, 3.6)
-      c.strokeStyle = ['#d4f5e6bd', '#defff778', '#d2ede940'][arc]
-      c.lineWidth = 1.3 - arc * .35
-      c.stroke()
+  // IMP-027cac2c840949d78fd217a73e208ee2. Ground both sets of
+  // supports at their actual projected feet, including single sections.
+  if (!span.vertical) {
+    // Let the shadow die out inside the existing lower atlas gutter.
+    c.globalCompositeOperation = 'destination-in'
+    const falloff = c.createLinearGradient(0, 87, 0, 64 + pad)
+    falloff.addColorStop(0, 'white')
+    falloff.addColorStop(1, 'transparent')
+    c.fillStyle = falloff
+    c.fillRect(-pad, -pad, length + 2 * pad, 64 + 2 * pad)
+    c.globalCompositeOperation = 'destination-over'
+    for (const center of [width * .084 - left, width * .916 - left]) {
+      c.save()
+      c.translate(center, 85)
+      c.scale(1, .34)
+      const radius = width * .078
+      const contact = c.createRadialGradient(0, 0, 0, 0, 0, radius)
+      contact.addColorStop(0, '#08181ed9')
+      contact.addColorStop(1, '#08181e00')
+      c.fillStyle = contact
+      c.fillRect(-radius, -radius, radius * 2, radius * 2)
+      c.restore()
     }
   }
   return canvas

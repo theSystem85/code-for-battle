@@ -66,6 +66,47 @@ export function shorelineCornerMask(grid, x, y) {
   return mask
 }
 
+// IMP-027cac2c840949d78fd217a73e208ee2. Continue the dry tile's
+// shared corner weights into the wet half of a mixed shoreline. Only
+// chunk baking needs this projection. Uniform banks keep the cheap path.
+export function shoreMaterial(grid, x, y, fallback) {
+  let weights
+  for (let i = 0; i < 4; i++) {
+    const [cx, cy] = SHORE_CORNERS[i]
+    for (let j = 0; j < 4; j++) {
+      const [dx, dy] = SHORE_CORNERS[j]
+      const tile = grid[y + cy - dy]?.[x + cx - dx]
+      if (!tile || tile.type === 'water' || tile.airstripStreet) continue
+      const layers = tile.biomeBlend?.layers
+      if (!layers) continue
+      weights ||= new Map()
+      for (const layer of layers) {
+        if (!weights.has(layer.biome)) weights.set(layer.biome, [0, 0, 0, 0])
+        weights.get(layer.biome)[i] = layer.cornerWeights[j]
+      }
+      break
+    }
+  }
+  if (!weights) return fallback
+  // Extend the edge normal into water instead of introducing a strip of
+  // the fallback biome where the far corners have no land neighbours.
+  const entries = [...weights]
+  const known = SHORE_CORNERS.map((_, i) => entries.some(([, w]) => w[i]))
+  for (let i = 0; i < 4; i++) {
+    if (known[i]) continue
+    const adjacent = [(i + 1) % 4, (i + 3) % 4].filter(k => known[k])
+    if (!adjacent.length) adjacent.push((i + 2) % 4)
+    for (const [, w] of entries) w[i] = adjacent.reduce((sum, k) => sum + w[k], 0) / adjacent.length
+  }
+  const under = [0, 0, 0, 0]
+  const layers = entries.map(([biome, cornerWeights]) => {
+    const layer = { biome, cornerWeights, underlayWeights: [...under] }
+    for (let i = 0; i < 4; i++) under[i] += cornerWeights[i]
+    return layer
+  })
+  return { biome: fallback, layers, key: layers.map(l => l.biome + l.cornerWeights.join(',')).join('/') }
+}
+
 function interpolateCornerWeights(weights, u, v) {
   return (weights[0] * (1 - u) + weights[1] * u) * (1 - v) +
     (weights[3] * (1 - u) + weights[2] * u) * v
@@ -201,6 +242,9 @@ function macroRunLength(depth, x, y, level, mask, heightClass) {
 export function roadFringeMask(grid, x, y) {
   const tile = grid[y]?.[x]
   if (!tile || tile.airstripStreet || !['land', 'water'].includes(tile.type)) return 0
+  // A raised deck cannot support an asphalt wedge over open water.
+  if (tile.type === 'water' && (tile.bridgeGap || grid[y - 1]?.[x]?.bridge ||
+    grid[y + 1]?.[x]?.bridge || grid[y][x - 1]?.bridge || grid[y][x + 1]?.bridge)) return 0
   const mask = terrainMask(grid, x, y, 'street')
   let corners = 0
   for (let i = 0; i < 4; i++) if ((mask & CORNERS[i]) === CORNERS[i]) corners |= 1 << i
@@ -425,6 +469,14 @@ export class OrganicTerrain {
     context.putImageData(pixels, 0, 0)
   }
 
+  drawShoreMaterial(ctx, x, y, size, material) {
+    if (!material.layers) return this.drawBiome(ctx, x, y, 0, 0, size, material)
+    this.drawBiome(ctx, x, y, 0, 0, size, material.layers[0].biome)
+    for (let i = 1; i < material.layers.length; i++) {
+      this.drawBiomeTransition(ctx, x, y, 0, 0, size, material.layers[i])
+    }
+  }
+
   drawBiomeShoreUncached(ctx, x, y, sx, sy, size, mask, biome, patternVariant) {
     const maskScratch = this.resetScratchCanvas(this.scratchMaskCanvas, size)
     if (!maskScratch) return false
@@ -433,7 +485,7 @@ export class OrganicTerrain {
     const compositeScratch = this.resetScratchCanvas(this.scratchCompositeCanvas, size)
     if (!compositeScratch) return false
     this.scratchCompositeCanvas = compositeScratch.canvas
-    this.drawBiome(compositeScratch.context, x, y, 0, 0, size, biome)
+    this.drawShoreMaterial(compositeScratch.context, x, y, size, biome)
     compositeScratch.context.globalCompositeOperation = 'destination-in'
     compositeScratch.context.drawImage(maskScratch.canvas, 0, 0)
     compositeScratch.context.globalCompositeOperation = 'source-over'
@@ -575,8 +627,8 @@ export class OrganicTerrain {
   }
 
   drawBiomeShore(ctx, x, y, sx, sy, size, mask, biome) {
-    const key = `shore|${size}|${x}|${y}|${mask}|${biome}`
-    const patternVariant = biome === 'sand' ? terrainHash(x, y, 157) % SHORELINE_PATTERN_VARIATIONS.length : false
+    const key = `shore|${size}|${x}|${y}|${mask}|${biome.key || biome}|${biome.biome || biome}`
+    const patternVariant = (biome.biome || biome) === 'sand' ? terrainHash(x, y, 157) % SHORELINE_PATTERN_VARIATIONS.length : false
     let canvas = this.biomeTransitionTileCache.get(key)
     if (!canvas) {
       // BUG-fd1b1fff6e614f6686711ab875adace1: retry a missing raster before caching the composite.
@@ -589,7 +641,7 @@ export class OrganicTerrain {
       if (!context) {
         return this.drawBiomeShoreUncached(ctx, x, y, sx, sy, size, mask, biome, patternVariant)
       }
-      this.drawBiome(context, x, y, 0, 0, size, biome)
+      this.drawShoreMaterial(context, x, y, size, biome)
       context.globalCompositeOperation = 'destination-in'
       context.drawImage(alphaMask, 0, 0)
       this.biomeTransitionTileCache.set(key, canvas)
@@ -752,8 +804,23 @@ export class OrganicTerrain {
     // Every non-plateau rock remains an ordinary boulder, regardless of whether
     // it belongs to a short pair, a bend, or a thin cardinal chain.
     for (let y = Math.max(0, top); y < bottom; y++) for (let x = Math.max(0, left); x < right; x++) {
-      if (grid[y][x].type === 'rock' && !isPlateauTile(depth, x, y)) {
+      if (grid[y][x].type !== 'rock') continue
+      if (!isPlateauTile(depth, x, y)) {
         this.drawBoulder(ctx, x, y, x * size - offsetX, y * size - offsetY, size)
+      } else if (depth.openings) {
+        // Put loose rock on the two blocked shoulders of a ramp. Each
+        // cluster stays inside its own tile, leaving the passage clear.
+        for (let i = 0; i < 4; i++) {
+          const [dx, dy] = DIRECTIONS[i]
+          const level = grid[y + dy]?.[x + dx]?.cliffLevel
+          if (!level || Number.isInteger(level)) continue
+          const hash = terrainHash(x, y, 409)
+          const extent = size * (.58 + (hash % 16) / 100)
+          ctx.drawImage(this.details, (hash % 6) * 48, 2304, 48, 48,
+            (x + .5 + dx * .12) * size - offsetX - extent / 2,
+            (y + .5 + dy * .12) * size - offsetY - extent / 2, extent, extent)
+          break
+        }
       }
     }
     return true

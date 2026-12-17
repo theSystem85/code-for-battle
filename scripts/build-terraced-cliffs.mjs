@@ -55,12 +55,34 @@ function sample(variant, u, v) {
   return primary.map((c, i) => c * weight + seam[i] * (1 - weight))
 }
 
+// A shared, tile-periodic material in map coordinates keeps bedding
+// horizontal through bends. Sample the center of the boundary texel on
+// both sides, then let each face perturb the interior independently.
+function bedding(variant, x, y, distortion) {
+  const phase = variant * 2.7
+  const wrap = p => ((p % tile) + tile) % tile
+  const angle = p => wrap(p) * Math.PI * 2 / tile
+  const X = angle(x), Y = angle(y)
+  const bend = 2.5 * Math.sin(X + phase) + 1.4 * Math.sin(2 * X + Math.sin(Y))
+  const grain = Math.sin(7 * X + 3 * Y) + .6 * Math.sin(13 * Y - 4 * X)
+  const axis = (x + 2.6 * Math.sin(Y + phase) + distortion) / tile
+  const field = (y + bend + phase + distortion * .45) / tile
+  const textureV = 1 - Math.abs(1 - (field * 2 - 2 * Math.floor(field)))
+  const textureU = axis - Math.floor(axis)
+  const face = sample(variant, textureU, textureV)
+  const local = sample(variant, textureV, textureU)
+  const bed = (y + bend * .62 + .18 * grain) / (tile / 2)
+  const band = bed - Math.floor(bed)
+  const light = 1 - .25 * Math.exp(-band * 15) + .11 * Math.exp((band - 1) * 16)
+  return face.map((c, i) => (c * .44 + local[i] * .56) * light)
+}
+
 async function makeContour(mask, variant, outputCell, outputPadding, heightClass) {
   const out = Buffer.alloc(outputCell * outputCell * 4)
   const paths = contours[mask].map(([a, b]) => {
     const [ax, ay] = points[a], [bx, by] = points[b]
     const curved = Math.abs(a - b) % 2 === 1
-    const segments = [], steps = curved ? 12 : 1
+    const segments = [], steps = curved ? 24 : 1
     let px = ax, py = ay
     for (let step = 1; step <= steps; step++) {
       const t = step / steps
@@ -84,18 +106,23 @@ async function makeContour(mask, variant, outputCell, outputPadding, heightClass
         if (distance < closest) { closest = distance; chosen = l; along = t }
       }
       const l = chosen
-      // Do not round-cap at tile boundaries: adjoining cells supply that half.
-      const projected = (wx - l.ax) * l.tx + (wy - l.ay) * l.ty
-      if ((l.step === 0 && projected < 0) || (l.step === l.steps - 1 && projected > l.length)) continue
+      // IMP-027cac2c840949d78fd217a73e208ee2. Use the actual boundary
+      // tangent at each end. A faceted tangent opens wedges on tall walls.
       const u = (l.step + along / l.length) / l.steps
-      const rough = Math.sin(Math.PI * u) ** 2 * (Math.sin(u * Math.PI * 6 + variant) * 5 + Math.sin(u * 39 + variant * 2) * 1.5)
-      const signed = (wx - l.ax) * l.nx + (wy - l.ay) * l.ny
+      const first = path[0], last = path[path.length - 1]
+      const endX = last.ax + last.tx * last.length, endY = last.ay + last.ty * last.length
+      if (u === 0 && (wx - first.ax) * (32 - first.ax) + (wy - first.ay) * (32 - first.ay) < -32) continue
+      if (u === 1 && (wx - endX) * (endX - 32) + (wy - endY) * (endY - 32) > 32) continue
+      const tx = (1 - u) * (32 - first.ax) + u * (endX - 32)
+      const ty = (1 - u) * (32 - first.ay) + u * (endY - 32)
+      const norm = Math.hypot(tx, ty)
+      const nx = ty / norm, ny = -tx / norm
+      const grain = Math.sin(wx * .73 + wy * .27) + .6 * Math.sin(wy * 1.31 - wx * .41)
+      const rough = Math.sin(Math.PI * u) ** 2 * (Math.sin(u * Math.PI * 6 + variant) * 3 + grain)
+      const signed = (wx - l.ax) * nx + (wy - l.ay) * ny
       const d = Math.sqrt(closest) * Math.sign(signed) - rough
-      // Keep the material scale open while retaining the camera's slight tilt:
-      // south faces are longest, north faces are shorter, and diagonal/side
-      // faces interpolate between those projected depths.
-      const southBias = Math.max(0, l.ny)
-      const sideBias = Math.abs(l.nx)
+      const southBias = Math.max(0, ny)
+      const sideBias = Math.abs(nx)
       const depth = heightClass === 2
         ? 64 + 44 * southBias + 28 * sideBias
         : 30 + 20 * southBias + 14 * sideBias
@@ -112,17 +139,15 @@ async function makeContour(mask, variant, outputCell, outputPadding, heightClass
         if (alpha > pixel[3]) pixel = [20, 18, 16, alpha]
       }
       if (d >= -depth && d <= 3) {
-        const v = Math.max(0, Math.min(1, (3 - d) / (depth + 3)))
-        // Project curved faces along the diagonal rather than stretching
-        // narrow vertical columns into the entire height of the wall.
-        const tilt = (mask === 1 || mask === 14 || mask === 4 || mask === 11) ? -1 : 1
-        const bend = Math.sin(v * 7 + variant) * .046 + Math.sin(v * 19 + variant) * .012
-        const axis = (wx + tilt * wy) / (tile * 3) + bend
-        const textureU = l.steps > 1 ? axis - Math.floor(axis) : u
-        const rgb = sample(variant, textureU, v)
-        const light = 1.08 - .24 * Math.max(0, l.nx) - .28 * Math.max(0, l.ny) + .03 * Math.max(0, -l.ny)
-        const rim = d < 1 ? 1.15 : 1
-        pixel = [...rgb.map(c => Math.min(255, Math.round(c * light * rim))), 255]
+        const warp = Math.sin(Math.PI * u) ** 2 * Math.sin(mask + wy * .07 + wx * .035) * 9
+        const rgb = bedding(variant, wx, wy, warp)
+        const light = 1.08 - .24 * Math.max(0, nx) - .28 * southBias + .03 * Math.max(0, -ny)
+        const rim = 1 + .14 * Math.min(1, (3 - d) / 3)
+        const contact = .72 + .28 * Math.min(1, (3 - d) / 12)
+        // On cardinal faces partial alpha is reserved for cast shadows.
+        // On bends feather the cut into the intersecting ledge.
+        const alpha = path.length === 1 ? 1 : Math.min(1, Math.max(0, (depth + d + grain) / 5), (3 - d) / 2)
+        pixel = [...rgb.map(c => Math.min(255, Math.round(c * light * rim * contact))), Math.round(alpha * 255)]
       }
     }
     const i = (y * outputCell + x) * 4
@@ -170,7 +195,13 @@ async function makeMacro(mask, length, variant) {
       const envelope = Math.sin(Math.PI * u) ** 2
       const phase = length * 2.37 + variant
       const fold = envelope * Math.sin(phase + u * 9 + v * 1.8)
-      const rgb = sample(variant, u + .105 * fold, v + .22 * fold * v * (1 - v))
+      // Give the WebP edge blocks the same material samples at both
+      // ends. A single shared texel still picks up unrelated neighbours.
+      const distance = Math.min(along, logicalLength - along)
+      const stoneColor = bedding(variant, horizontal ? wx : wx - 32, horizontal ? wy - 32 : wy, fold * 9)
+      const local = sample(variant, u + .105 * fold, v + .22 * fold * v * (1 - v))
+      const weight = length === 1 ? .85 : Math.min(.6, Math.max(0, (distance - 10) / 30))
+      const rgb = stoneColor.map((c, i) => c * weight + local[i] * (1 - weight))
       // Fractures follow the bedding, with a dark fissure and a narrow lit lip.
       // All distortion and fracture contrast vanish at the two shared anchors.
       const joint = (u - .49 - .16 * Math.sin(phase) - .08 * v -
@@ -180,8 +211,13 @@ async function makeMacro(mask, length, variant) {
       const fracture = 1 + envelope * (.26 * lip - .55 * crack) * Math.sin(Math.PI * v)
       const strata = (.92 + .08 * Math.sin(v * Math.PI * (10 + variant % 3) + profile.strataPhase + fold)) * fracture
       const light = mask === 12 ? 1.11 : mask === 6 ? 1.04 : mask === 9 ? .84 : .80
-      const rim = d < 1 ? 1.14 : 1
-      pixel = [...rgb.map(c => Math.min(255, Math.round(c * strata * light * rim))), 255]
+      // Weather the interior edge of long faces without moving either
+      // endpoint. A full-height strip otherwise ends in a ruler-straight cut.
+      const grit = Math.sin(along * .64 + variant) + .55 * Math.cos(along * 1.63)
+      const inset = wallDepth + d
+      const rim = 1.14 - .22 * Math.exp(-(3 - d) / 6)
+      const alpha = Math.min(1, Math.max(0, (inset + grit * envelope) / (1 + 6 * envelope)))
+      pixel = [...rgb.map(c => Math.min(255, Math.round(c * strata * light * rim))), Math.round(255 * alpha)]
     }
     const i = (y * width + x) * 4
     for (let channel = 0; channel < 4; channel++) out[i + channel] = pixel[channel]

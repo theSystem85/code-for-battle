@@ -14,7 +14,7 @@ import {
   MOBILE_CANVAS_PIXEL_RATIO_CAP
 } from '../config.js'
 import { IOS_MAX_CANVAS_PIXEL_RATIO, IOS_TERRAIN_RESIDENT_BUDGET_BYTES, isIosWebKit, terrainCacheLimits } from './iosCanvasBudget.js'
-import { getSotDrawOffset, OrganicTerrain, roadFringeMask, shorelineCornerMask } from './organicTerrain.js'
+import { getSotDrawOffset, OrganicTerrain, roadFringeMask, shoreMaterial, shorelineCornerMask } from './organicTerrain.js'
 import { getTileDecalSignature, isDecalBlockedTile } from '../game/tileDecals.js'
 import { hasFixedOccupancy, hasMovableOccupancy } from '../game/occupancyTags.js'
 import { getCanvasLogicalSize } from './renderingUtils.js'
@@ -2343,14 +2343,18 @@ export class MapRenderer {
 
   drawOrganicLandTransition(ctx, mapGrid, tileX, tileY, screenX, screenY) {
     const tile = mapGrid?.[tileY]?.[tileX]
-    if (!tile || tile.type !== 'water' || tile.airstripStreet) return
+    if (!tile || tile.airstripStreet) return
+    // A coastal street is backed by water. Continue the neighbouring
+    // shoreline beneath its transparent corners, never beneath a deck.
+    if (tile.type !== 'water' && !(tile.type === 'street' && !tile.bridge &&
+      this.isStreetWaterTransitionTile(mapGrid, tileX, tileY))) return
     const mask = shorelineCornerMask(mapGrid, tileX, tileY)
     if (!mask) return
     for (const [dx, dy] of SHORE_SOURCE_OFFSETS) {
       const source = mapGrid[tileY + dy]?.[tileX + dx]
       if (!source?.airstripStreet && (source?.type === 'land' || source?.type === 'rock')) {
         return this.organicTerrain.drawBiomeShore(ctx, tileX, tileY, screenX, screenY, TILE_SIZE,
-          mask, source.shorelineBiome || source.biome || 'grass')
+          mask, source.shorelineBiome || shoreMaterial(mapGrid, tileX, tileY, source.biome || 'grass'))
       }
     }
 
