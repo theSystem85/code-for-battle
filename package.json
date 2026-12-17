@@ -46,6 +46,7 @@
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:debug": "playwright test --debug",
     "test:e2e:file": "npx playwright test $1 --project=chromium",
+    "test:e2e:update-loading": "npm run build && node scripts/performance/update-loading.mjs",
     "test:e2e:ios-benchmark": "IOS_EMULATOR_BENCHMARK=1 PLAYWRIGHT_SKIP_WEB_SERVER=1 IOS_BENCHMARK_MAP_SIZE=100 playwright test tests/e2e/iosSimulatorBenchmark.test.js --project=chromium --reporter=line",
     "test:e2e:ios-simulator-benchmark": "IOS_EMULATOR_BENCHMARK=1 PLAYWRIGHT_SKIP_WEB_SERVER=1 IOS_SIMULATOR_DEVICE=\"iPhone 13 Pro Max\" IOS_BENCHMARK_MAP_SIZE=100 playwright test tests/e2e/iosSimulatorBenchmark.test.js --project=chromium --reporter=line",
     "test:e2e:ios-real-benchmark": "IOS_REAL_DEVICE_BENCHMARK=1 PLAYWRIGHT_SKIP_WEB_SERVER=1 IOS_BENCHMARK_MAP_SIZE=100 playwright test tests/e2e/iosRealDeviceBenchmark.test.js --project=chromium --reporter=line",

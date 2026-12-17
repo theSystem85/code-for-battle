@@ -1,3 +1,4 @@
+import { Blob as NodeBlob } from 'node:buffer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createLiveUpdater } from '../../src/pwa/liveUpdate.js'
 import { captureUpdateFrame, stageGameUpdate } from '../../src/pwa/updateHandoff.js'
@@ -9,6 +10,7 @@ const storage = () => {
 }
 
 describe('background game update handoff', () => {
+  afterEach(() => vi.unstubAllGlobals())
   it('[U06998] keeps simulation running through download, rejects duplicate clicks, and saves only after pausing', async() => {
     const state = { gameStarted: true, gamePaused: false }
     let finishDownload
@@ -66,6 +68,38 @@ describe('background game update handoff', () => {
     expect(await stageGameUpdate(info, { win: { caches: { open, keys: async() => [] }, navigator: { serviceWorker: { controller: {} } } }, fetchImpl })).toBe('cfb-update-bbbbbbb')
     expect(open).toHaveBeenCalledWith('cfb-update-bbbbbbb')
     expect([...entries.keys()]).toEqual(assets.map(asset => asset.url))
+  })
+
+  it('[U07550] only downloads the changed boot revision and reuses fingerprinted code', async() => {
+    // Keep Node's Response and Blob implementations paired in jsdom.
+    vi.stubGlobal('Blob', NodeBlob)
+    const origin = 'https://game.test'
+    const name = 'workbox-precache-v2-' + origin + '/'
+    const assets = [
+      { url: '/index.html', revision: 'new' },
+      { url: '/cursors/default.svg', revision: 'same' },
+      { url: '/assets/game-12345678.js', revision: 'code' }
+    ]
+    const boot = {
+      keys: async() => ['index.html?__WB_REVISION__=old', 'cursors/default.svg?__WB_REVISION__=same', 'assets/game-12345678.js']
+        .map(path => ({ url: origin + '/' + path })),
+      match: async request => new Response(request.url)
+    }
+    const writes = new Map()
+    const target = { keys: async() => [], put: async(key, response) => writes.set(key, await response.text()) }
+    const win = { location: { origin }, navigator: { serviceWorker: { controller: {} } },
+      caches: { keys: async() => [name], open: async key => key === name ? boot : target } }
+    const downloads = []
+    await stageGameUpdate(info, { win, fetchImpl: async url => {
+      if (url === '/game-update-manifest.json') return { ok: true, json: async() => ({ ...info, assets }) }
+      if (url === '/build-info.json') return { ok: true, json: async() => info }
+      downloads.push(url)
+      return new Response('fresh')
+    } })
+    expect(downloads).toEqual(['/index.html'])
+    expect(writes.get('/index.html')).toBe('fresh')
+    expect(writes.get(assets[1].url)).toContain('__WB_REVISION__=same')
+    expect(writes.get(assets[2].url)).toBe(origin + assets[2].url)
   })
 
   it('[U07002] rejects a manifest from a different deploy before downloading or pausing', async() => {

@@ -30,6 +30,12 @@ export async function assetRevisionMatches(cache, asset) {
 }
 
 export async function storeOfflineAsset(cache, asset, response) {
+  // A verified snapshot already has the correct length, type and revision.
+  if (asset.revision && response.headers?.get?.(OFFLINE_ASSET_REVISION_HEADER) === asset.revision) {
+    const bytes = headerLength(response, asset.size)
+    await cache.put(asset.url, response)
+    return bytes
+  }
   const blob = await response.blob()
   const headers = new Headers()
   const type = response.headers?.get?.('content-type') || contentTypeForAssetUrl(asset.url)
@@ -44,25 +50,31 @@ export async function storeOfflineAsset(cache, asset, response) {
   return blob.size
 }
 
-export async function cleanupStaleOfflineAssets(cache, assets) {
+export async function cleanupStaleOfflineAssets(cache, assets, verified) {
   if (!cache || typeof cache.keys !== 'function') return []
   const expected = new Map((assets || []).map(asset => [normalizeAssetPath(asset.url), asset.revision]))
   const keys = await cache.keys()
   const removed = []
-  for (const request of keys) {
+  async function inspect(request) {
     const path = normalizeAssetPath(request?.url || request)
     const revision = expected.get(path)
     if (!revision) {
       await cache.delete(request)
       removed.push(path)
-      continue
+      return
     }
     const cached = await cache.match(request)
     const stored = cached?.headers?.get?.(OFFLINE_ASSET_REVISION_HEADER) || ''
-    if (stored !== revision) {
+    if (stored === revision) {
+      verified?.set(path, headerLength(cached))
+    } else {
       await cache.delete(request)
       removed.push(path)
     }
+  }
+  // Bound simultaneous Cache API reads on phones.
+  for (let i = 0; i < keys.length; i += 8) {
+    await Promise.all(keys.slice(i, i + 8).map(inspect))
   }
   return removed
 }
@@ -122,12 +134,15 @@ export async function measureCachedEntries(cache, entries, { requireRevision = f
   let done = 0
   let bytes = 0
   if (!cache) return { done: 0, total: list.length, bytes: 0 }
-  for (const entry of list) {
+  async function measure(entry) {
     const cached = await readCachedAsset(cache, entry.url)
-    if (!cached) continue
-    if (requireRevision && cached.revision !== entry.revision) continue
+    if (!cached) return
+    if (requireRevision && cached.revision !== entry.revision) return
     done += 1
     bytes += cached.bytes > 0 ? cached.bytes : (Number(entry.size) || 0)
+  }
+  for (let i = 0; i < list.length; i += 8) {
+    await Promise.all(list.slice(i, i + 8).map(measure))
   }
   return { done, total: list.length, bytes }
 }
@@ -184,7 +199,9 @@ export async function downloadOfflineAssets({
   if (!cache || typeof cache.put !== 'function') {
     throw new Error('Cache Storage is unavailable')
   }
-  await cleanupStaleOfflineAssets(cache, assets)
+  // Reuse the revision checks from cleanup instead of reading every body twice.
+  const verified = typeof cache.keys === 'function' ? new Map() : null
+  await cleanupStaleOfflineAssets(cache, assets, verified)
   const pending = []
   let done = 0
   let bytes = 0
@@ -201,10 +218,11 @@ export async function downloadOfflineAssets({
       await onProgress(paused)
       return paused
     }
-    const cached = await readCachedAsset(cache, asset.url)
-    if (cached && cached.revision === asset.revision) {
+    const size = verified?.get(normalizeAssetPath(asset.url))
+    const cached = verified ? null : await readCachedAsset(cache, asset.url)
+    if (size !== undefined || (cached && cached.revision === asset.revision)) {
       done += 1
-      bytes += cached.bytes > 0 ? cached.bytes : (Number(asset.size) || 0)
+      bytes += size || cached?.bytes || Number(asset.size) || 0
     } else {
       pending.push(asset)
     }

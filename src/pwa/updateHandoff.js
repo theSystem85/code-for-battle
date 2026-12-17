@@ -1,11 +1,31 @@
 import { isSeamlessUpdateEnabled } from './seamlessUpdateSettings.js'
 import { downloadOfflineAssets, readCachedAsset } from './offlineAssetDownload.js'
-import { OFFLINE_ASSET_FILL_HEADER } from './offlineAssetPlan.js'
+import { OFFLINE_ASSETS_CACHE, OFFLINE_ASSET_FILL_HEADER } from './offlineAssetPlan.js'
 
 export const UPDATE_CACHE_PREFIX = 'cfb-update-'
 export const UPDATE_QUERY = 'cfb-update'
 export const UPDATE_FRAME_KEY = 'cfb-update-frame'
 const UPDATE_FRAME_SCALES = [1, 0.75, 0.5, 0.35, 0.25, 0.18, 0.125, 0.08, 0.05]
+
+// Workbox uses revision query keys for mutable paths and exact URLs for
+// fingerprinted Vite chunks. Never ignore the search on a mutable boot file.
+async function indexBootCache(storage, names, origin) {
+  const name = names.find(value => value.startsWith('workbox-precache-') && value.endsWith(origin + '/'))
+  if (!name) return null
+  const cache = await storage.open(name)
+  const keys = new Map()
+  for (const request of await cache.keys()) {
+    const url = new URL(request.url)
+    if (url.origin !== origin) continue
+    const revision = url.searchParams.get('__WB_REVISION__')
+    if (revision) keys.set(url.pathname + '?' + revision, request)
+    else if (!url.search && /^\/assets\/.+-[\w-]{8,}\.(js|css)$/.test(url.pathname)) keys.set(url.pathname, request)
+  }
+  return async asset => {
+    const key = keys.get(asset.url + '?' + asset.revision) || keys.get(asset.url)
+    return key && cache.match(key)
+  }
+}
 
 // A separate cache prevents staging from replacing imagery used by the live game.
 export async function stageGameUpdate(info, { win = window, fetchImpl = (...args) => win.fetch(...args), onProgress } = {}) {
@@ -16,14 +36,18 @@ export async function stageGameUpdate(info, { win = window, fetchImpl = (...args
   if (manifest.commit !== info.commit || !manifest.assets?.length) throw new Error('The deploy changed. Check for updates again.')
   const cacheName = `${UPDATE_CACHE_PREFIX}${info.commit}`
   const cache = await win.caches.open(cacheName)
-  const reusable = (await win.caches.keys()).filter(name => name !== cacheName
-    && (name.startsWith(UPDATE_CACHE_PREFIX) || name === 'cfb-offline-assets-v1'))
+  const names = await win.caches.keys()
+  const matchBoot = await indexBootCache(win.caches, names, win.location?.origin)
+  const reusable = names.filter(name => name !== cacheName
+    && (name.startsWith(UPDATE_CACHE_PREFIX) || name === OFFLINE_ASSETS_CACHE))
   const sources = await Promise.all(reusable.map(name => win.caches.open(name)))
   const result = await downloadOfflineAssets({
     assets: manifest.assets,
     cache,
-    concurrency: 2,
+    concurrency: 4,
     fetchImpl: async(url, asset) => {
+      const boot = await matchBoot?.(asset)
+      if (boot?.status === 200) return boot
       for (const source of sources) {
         const cached = await readCachedAsset(source, url)
         if (cached?.revision === asset.revision) return cached.response

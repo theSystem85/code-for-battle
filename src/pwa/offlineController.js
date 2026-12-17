@@ -468,6 +468,8 @@ export function startOfflineMode(options = {}) {
       const manifest = assetManifest || await loadAssetManifest()
       if (generation !== downloadGeneration || !downloadAllowed()) return
       const cache = await cacheStorage.open(manifest.cache || OFFLINE_ASSETS_CACHE)
+      const bootEntries = manifest.boot || []
+      const bootBytes = bootEntries.reduce((sum, entry) => sum + (Number(entry.size) || 0), 0)
       const result = await downloadOfflineAssets({
         assets: manifest.assets,
         cache,
@@ -478,8 +480,6 @@ export function startOfflineMode(options = {}) {
         shouldContinue: () => generation === downloadGeneration && downloadAllowed(),
         onProgress: (progress) => {
           if (generation !== downloadGeneration || stopped) return
-          const bootEntries = manifest.boot || []
-          const bootBytes = bootEntries.reduce((sum, entry) => sum + (Number(entry.size) || 0), 0)
           assetDone = bootEntries.length + progress.done
           assetTotal = bootEntries.length + progress.total
           cacheBytes = bootBytes + progress.bytes

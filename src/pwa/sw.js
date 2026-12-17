@@ -2,7 +2,7 @@ import { matchStagedUpdate } from './stagedUpdateRequest.js'
 /* global self */
 import versionInfo from '../version.json' with { type: 'json' }
 import { APP_VERSION } from '../version.js'
-import { cleanupOutdatedCaches, createHandlerBoundToURL, precache, getCacheKeyForURL, matchPrecache } from 'workbox-precaching'
+import { cleanupOutdatedCaches, PrecacheController } from 'workbox-precaching'
 import { Route, Router } from 'workbox-routing'
 import { CacheFirst, NetworkFirst, NetworkOnly, StaleWhileRevalidate } from 'workbox-strategies'
 import { CacheableResponsePlugin } from 'workbox-cacheable-response'
@@ -50,25 +50,20 @@ const PRECACHE_MANIFEST = self.__WB_MANIFEST
 // directoryIndex and cleanURLs would serve precached index.html for "/".
 // Leaving them off lets a navigation hit the network first, so a deploy
 // preview can still inject the Netlify Drawer. Offline falls back below.
-precache(PRECACHE_MANIFEST)
+const boot = new PrecacheController()
+boot.addToCacheList(PRECACHE_MANIFEST)
 registerRoute(
-  ({ url }) => Boolean(getCacheKeyForURL(url.href)),
-  ({ request }) => matchPrecache(request)
+  ({ url, request }) => !isOfflineAssetFillRequest(request) && Boolean(boot.getCacheKeyForURL(url.href)),
+  ({ request }) => boot.matchPrecache(request)
 )
 cleanupOutdatedCaches()
 
-const appShell = createHandlerBoundToURL('/index.html')
-const sseShell = createHandlerBoundToURL('/sse.html')
+const appShell = boot.createHandlerBoundToURL('/index.html')
+const sseShell = boot.createHandlerBoundToURL('/sse.html')
 const audioCachePlugins = [
   new CacheableResponsePlugin({ statuses: [200] }),
   new RangeRequestsPlugin()
 ]
-
-function delay(ms) {
-  return new Promise(resolve => {
-    setTimeout(resolve, ms)
-  })
-}
 
 async function broadcast(message) {
   const clients = await self.clients.matchAll({ includeUncontrolled: true, type: 'window' })
@@ -77,36 +72,44 @@ async function broadcast(message) {
   })
 }
 
-async function countPrecacheEntries() {
-  const names = await caches.keys()
-  const precacheName = names.find(name => name.includes('precache'))
-  if (!precacheName) return 0
-  const cache = await caches.open(precacheName)
-  const keys = await cache.keys()
-  return keys.length
-}
-
-async function reportPrecacheProgress(total) {
-  const started = Date.now()
-  let lastPercent = -1
-  while (Date.now() - started < 60000) {
-    const done = await countPrecacheEntries()
-    const complete = total === 0 || done >= total
-    const percent = complete ? 100 : (total > 0 ? Math.min(99, Math.round((done / total) * 100)) : 0)
-    if (percent !== lastPercent) {
-      lastPercent = percent
-      await broadcast({ type: 'OFFLINE_PRECACHE', done, total, percent, ready: complete, boot: true })
-    }
-    if (complete) return
-    await delay(250)
+// IMP-e4bb4bd188af45a6bcf46e104bb52804 Compare exact revision keys once.
+// Workbox still validates responses and owns writes, activation and eviction.
+async function reportPrecacheProgress(event) {
+  const cache = await caches.open(boot.strategy.cacheName)
+  const present = new Set((await cache.keys()).map(request => request.url))
+  const keys = boot.getURLsToCacheKeys()
+  const pending = [...keys].filter(([, key]) => !present.has(key))
+  const total = keys.size
+  let done = total - pending.length
+  let next = 0
+  function report() {
+    const ready = done === total
+    const percent = ready ? 100 : Math.floor(100 * done / total)
+    return broadcast({ type: 'OFFLINE_PRECACHE', done, total, percent, ready, boot: true })
   }
+  await report()
+  async function download() {
+    while (next < pending.length) {
+      const [url, cacheKey] = pending[next++]
+      const request = new Request(url, {
+        credentials: 'same-origin',
+        cache: url === cacheKey ? 'default' : 'reload',
+        integrity: boot.getIntegrityForCacheKey(cacheKey)
+      })
+      await Promise.all(boot.strategy.handleAll({ request, event, params: { cacheKey } }))
+      done++
+      if (done === total || done % 8 === 0) await report()
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(6, pending.length) }, download))
 }
 
 // A new worker waits until the page asks it to take over. Never skipWaiting on install.
 self.addEventListener('install', (event) => {
-  event.waitUntil(reportPrecacheProgress(PRECACHE_MANIFEST.length))
+  event.waitUntil(reportPrecacheProgress(event))
 })
 
+self.addEventListener('activate', boot.activate)
 self.addEventListener('activate', (event) => {
   event.waitUntil((async() => {
     const names = await caches.keys()

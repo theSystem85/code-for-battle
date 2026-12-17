@@ -900,7 +900,7 @@ class Game {
 
     initSpatialQuadtree(MAP_TILES_X * TILE_SIZE, MAP_TILES_Y * TILE_SIZE)
 
-    updateDangerZoneMaps(gameState)
+    // IMP-e4bb4bd188af45a6bcf46e104bb52804 Build each player’s initial danger map once.
     updateDangerZoneMaps(gameState)
     updateShadowOfWar(gameState, units, mapGrid, factories)
     return terrainPromise
