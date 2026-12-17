@@ -2318,3 +2318,105 @@ body.save-game-editor-open { overflow: hidden; }
   margin-inline-end: 3px;
   color: #98c8ff;
 }
+
+/* IMP-fe12540b6e794995867dba84339c8931
+   The rail shares the expanded DOM. Keep all finishes inside this state. */
+body:not(.sidebar-condensed, .sidebar-collapsed) #sidebar.expanded-left-sidebar {
+  background-color: #101923;
+  background-image:
+    radial-gradient(ellipse at 20% 0%, #233d50, transparent 48%),
+    repeating-linear-gradient(135deg, #ffffff03 0 1px, transparent 1px 5px);
+
+  & :is(.action-button.icon-button, .sidebar-accordion__toggle):where(:not(#performanceMonitorButton)) {
+    border-radius: 5px;
+    box-shadow: none;
+    background-image: linear-gradient(#ffffff12, transparent 48%, #0002);
+
+    &:not(.active, .recording-active, [aria-pressed="true"], [aria-expanded="true"]) {
+      background-color: #253e51;
+      color: #e2f5ff;
+    }
+
+    &:is(.active, [aria-expanded="true"]) {
+      background-color: #135777;
+    }
+
+    &:hover:enabled {
+      background-image: linear-gradient(#6edaff36, #3fa6de12);
+    }
+
+    &:focus-visible {
+      outline: 2px solid #c5f6ff;
+      outline-offset: -2px;
+    }
+  }
+
+  & :is(.offline-mode-button, .perk-star-chip, .sidebar-release-notes, .sidebar-version, #stats) {
+    border-color: transparent;
+  }
+
+  & .play-pause-icon {
+    font-family: "Segoe UI Symbol", "DejaVu Sans", sans-serif;
+    font-variant-emoji: text;
+  }
+
+  & .volume-slider::-webkit-slider-thumb {
+    background: radial-gradient(circle, #d5faff 25%, #55cbe9 32%, #2694bf 75%);
+  }
+
+  & .volume-slider::-moz-range-thumb {
+    background: radial-gradient(circle, #d5faff 25%, #55cbe9 32%, #2694bf 75%);
+  }
+
+  & #repairBtn .button-icon {
+    filter: none;
+    content: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='2' stroke-linejoin='round'><path stroke='%23e4f6ff' d='M21 7a6 6 0 0 1-7 8l-7 7-5-5 7-7A6 6 0 0 1 17 3l-4 4 4 4z'/><path stroke='%2362defb' d='M6 18l5-5'/></svg>");
+  }
+
+  & .sidebar-accordion__toggle {
+    background-image: linear-gradient(90deg, #365a70, transparent 90%);
+  }
+
+  & :is(.sidebar-accordion__icon, .slider-inline-value) {
+    color: #79e1ff;
+  }
+
+  & .sidebar-input {
+    background-color: #0a141e;
+    border-color: transparent;
+    color: #e5f6ff;
+    caret-color: #72dcff;
+
+    &:focus {
+      background-color: #142f40;
+    }
+  }
+
+  & #mapSettingsBtn .button-icon {
+    content: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'><path stroke='%23e4f6ff' d='M3 5h9m4 0h5M3 12h4m4 0h10M3 19h11m4 0h3'/><path stroke='%2362defb' d='M12 3h4v4h-4zM7 10h4v4H7zM14 17h4v4h-4z'/></svg>");
+  }
+
+  & #userDocsBtn .button-icon {
+    content: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'><path stroke='%23e4f6ff' d='M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15'/><path stroke='%2362defb' d='M5 9l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1'/></svg>");
+  }
+
+  & #cheatMenuBtn .button-icon {
+    content: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'><path stroke='%23e4f6ff' d='M3 4h15l3 3v13H3z'/><path stroke='%2362defb' d='M7 9l3 3-3 3m6 0h4'/></svg>");
+  }
+
+  & #helpBtn .button-icon {
+    content: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'><path stroke='%23e4f6ff' d='M8 2h8l6 6v8l-6 6H8l-6-6V8z'/><path stroke='%2362defb' d='M12 11v6m-1-10h2'/></svg>");
+  }
+
+  & #performanceWidgetBtn .button-icon {
+    content: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'><path stroke='%23e4f6ff' d='M3 18V6m0 13h18'/><path stroke='%2362defb' d='M6 13h3l3-7 3 10 3-6h3'/></svg>");
+  }
+
+  & #restartBtn .button-icon {
+    content: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'><path stroke='%23e4f6ff' d='M4 10a8.5 8.5 0 1 1 2 8'/><path stroke='%2362defb' d='M3 4v7h7'/></svg>");
+  }
+
+  & #sellBtn .button-icon {
+    content: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'><path stroke='%23e4f6ff' d='M8 2h8l6 6v8l-6 6H8l-6-6V8z'/><path stroke='%2362defb' d='M15 8h-5a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H9m3-10v2m0 8v2'/></svg>");
+  }
+}
