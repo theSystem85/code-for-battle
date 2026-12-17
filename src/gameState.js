@@ -331,7 +331,8 @@ export const gameState = {
   mapBiomeWeights: { grass: 25, soil: 25, sand: 25, snow: 25 },
   mapShorelineWidth: 2,
   mapBiomeTransitionPixels: 8,
-  mapSnowOnPlateaus: false,
+  // IMP-b7a1f6115ad143b2b0d0dc155b319b2c — stored map preferences override this default.
+  mapSnowOnPlateaus: true,
   dynamicWaterLandBlendEnabled: true,
 
   // Lockstep deterministic multiplayer state (spec 015)

@@ -1147,7 +1147,7 @@ class Game {
         sanitizeBiomeWeight(input?.value, gameState.mapBiomeWeights?.[name])
       ]))
       if (!Object.values(biomeWeights).some(weight => weight > 0)) biomeWeights.grass = 100
-      const snowOnPlateaus = !!snowOnPlateausCheckbox?.checked
+      const snowOnPlateaus = snowOnPlateausCheckbox?.checked ?? gameState.mapSnowOnPlateaus
 
       if (mapWidthInput) mapWidthInput.value = widthTiles
       if (mapHeightInput) mapHeightInput.value = heightTiles
@@ -1946,7 +1946,7 @@ function regenerateMapForClient(seed, widthTiles, heightTiles, playerCount, mapO
     gameState.mapBiomeWeights = terrainSettings.mapBiomeWeights || gameState.mapBiomeWeights
     gameState.mapShorelineWidth = sanitizeShorelineWidth(terrainSettings.mapShorelineWidth, gameState.mapShorelineWidth)
     gameState.mapBiomeTransitionPixels = sanitizeTransitionPixels(terrainSettings.mapBiomeTransitionPixels, gameState.mapBiomeTransitionPixels)
-    gameState.mapSnowOnPlateaus = terrainSettings.mapSnowOnPlateaus === true
+    gameState.mapSnowOnPlateaus = terrainSettings.mapSnowOnPlateaus !== false
   }
 
   gameState.unitWrecks = []
