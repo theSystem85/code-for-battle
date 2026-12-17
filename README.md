@@ -15,7 +15,7 @@ The project is fully vibe coded.
 <p align="center">
 	<img
 		src="./public/images/docs/GamePlayDesktop.webp"
-		alt="Code for Battle gameplay on desktop"
+		alt="Desktop battle at two river bridges, with ships on the lake and a C-5 dropping a tank near a burning base"
 		width="900"
 	/>
 </p>
@@ -26,7 +26,7 @@ The project is fully vibe coded.
 			<strong>Mobile (Landscape)</strong><br />
 			<img
 				src="./public/images/docs/GamePlayLandscape.webp"
-				alt="Code for Battle gameplay on mobile in landscape"
+				alt="Landscape phone view of a fire engine protecting the base during the bridge battle"
 				width="520"
 			/>
 		</td>
@@ -34,7 +34,7 @@ The project is fully vibe coded.
 			<strong>Mobile (Portrait)</strong><br />
 			<img
 				src="./public/images/docs/GamePlayPortrait.webp"
-				alt="Code for Battle gameplay on mobile in portrait"
+				alt="Portrait phone view along the river from the air drop to the lake"
 				width="260"
 			/>
 		</td>

@@ -118,6 +118,9 @@ describe('mixed map biomes', () => {
     const grid = makeGrid(15, 15)
     for (let y = 5; y <= 9; y++) for (let x = 5; x <= 9; x++) grid[y][x].type = 'rock'
     assignMapBiomes(grid, 8, { activeSpriteSheetBiomeTag: 'soil' })
+    expect(grid[7][7].biome).toBe('snow')
+    expect(grid[2][2].biome).toBe('soil')
+    assignMapBiomes(grid, 8, { activeSpriteSheetBiomeTag: 'soil', mapSnowOnPlateaus: false })
     expect(grid[7][7].biome).toBe('soil')
     assignMapBiomes(grid, 8, {
       activeSpriteSheetBiomeTag: 'soil',

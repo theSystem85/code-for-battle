@@ -14,7 +14,8 @@ Current performance acceptance is governed by [rendering-pipeline-75fps.md](rend
 - Map Settings exposes a shoreline width in tiles; plateau snow is applied after shoreline processing and always dominates sand on plateau interiors.
 - Organic terrain renders water over adjacent land with the same warped transparent mask used by biome transitions, including enclosed lakes and 45-degree SOT corners; the legacy grass-only coastline lip is not used.
 - Graphics settings can toggle dynamic animated water blending over land; Map Settings exposes transition feather width in pixels.
-- `Snow on plateaus` independently paints rock/plateau tops without consuming one of the configured mixed-biome regions.
+- IMP-b7a1f6115ad143b2b0d0dc155b319b2c enables `Snow on plateau tops` by default. Applying an unchecked box saves the opt-out. Explicit host and save settings still take precedence.
+- `Snow on plateau tops` independently paints rock/plateau tops without consuming one of the configured mixed-biome regions.
 - Each generated tile caches its primary biome, optional neighboring biome, and blend opacity. The renderer uses that cached data during static terrain chunk baking, with warped boundaries and transparent cross-fades rather than straight or circular seams.
 - Mixed-biome transition assignment includes diagonal-only region contacts. At a turn, matching lower-region neighbors contribute a combined transition normal so the renderer receives corner metadata instead of leaving a full square biome tile in the boundary staircase.
 - Every mixed-biome transition tile caches four fractional source-biome junction weights from the immutable region map. Organic and integrated sprite-sheet renderers bilinearly interpolate those values into a continuous, one-sided mask; binary junction expansion must not recreate tile-sized steps at diagonal or inward turns.

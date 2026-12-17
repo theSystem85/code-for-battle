@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "39b882559d1c42dfa11d6b7fa2b53804",
+  "at": "2026-12-17T22:24:04.732Z",
+  "text": "I just saw the cliffs on their tops by default do not have snow so ensure this is always checked by default in game map settings",
+  "harness": "Codex",
+  "todoIds": [
+    "IMP-b7a1f6115ad143b2b0d0dc155b319b2c"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}
