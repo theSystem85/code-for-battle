@@ -804,23 +804,8 @@ export class OrganicTerrain {
     // Every non-plateau rock remains an ordinary boulder, regardless of whether
     // it belongs to a short pair, a bend, or a thin cardinal chain.
     for (let y = Math.max(0, top); y < bottom; y++) for (let x = Math.max(0, left); x < right; x++) {
-      if (grid[y][x].type !== 'rock') continue
-      if (!isPlateauTile(depth, x, y)) {
+      if (grid[y][x].type === 'rock' && !isPlateauTile(depth, x, y)) {
         this.drawBoulder(ctx, x, y, x * size - offsetX, y * size - offsetY, size)
-      } else if (depth.openings) {
-        // Put loose rock on the two blocked shoulders of a ramp. Each
-        // cluster stays inside its own tile, leaving the passage clear.
-        for (let i = 0; i < 4; i++) {
-          const [dx, dy] = DIRECTIONS[i]
-          const level = grid[y + dy]?.[x + dx]?.cliffLevel
-          if (!level || Number.isInteger(level)) continue
-          const hash = terrainHash(x, y, 409)
-          const extent = size * (.58 + (hash % 16) / 100)
-          ctx.drawImage(this.details, (hash % 6) * 48, 2304, 48, 48,
-            (x + .5 + dx * .12) * size - offsetX - extent / 2,
-            (y + .5 + dy * .12) * size - offsetY - extent / 2, extent, extent)
-          break
-        }
       }
     }
     return true

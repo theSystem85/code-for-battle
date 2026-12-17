@@ -19,7 +19,7 @@ Open the PNG at native resolution. Each panel gives the map seed and center tile
 | Panels | Before | Change and check |
 | --- | --- | --- |
 | 1–4 | One pier had a bright ring. The contact shadow ended abruptly and diagonals of asphalt extended over water at deck entrances. | Ground the supports symmetrically, fade the shadow within the gutter, lengthen the deck fade and restrict asphalt triangles at the bridge. Check both orientations. |
-| 5–8 | Bends stretched into long streaks. Short straight sections looked like posts. The inner rim had hard cuts. | Bake the material in map coordinates, smooth curved normals and weather inner edges. Place loose rock only on blocked ramp shoulders. Retain the 108/92/64 projected depths. Repeated small plateau outlines still follow map topology. |
+| 5–8 | The experimental cliff treatment lost the preferred stone appearance. | Compare the ramp and exposed wall with the original 2d54a112 stone faces. Keep the original atlas and ramp shoulders. Review any future corner changes separately. |
 | 8–10 | The diagonal shoulder was smoother and darker than the full asphalt. Water showed through dry corners. | Sample the same atlas interior at the road scale. Continue the natural bank through transparent approach corners. Keep open water under raised spans. |
 | 10–12 | A solid strip of grass or sand interrupted the blend along the shore. | Project adjacent corner weights onto the wet side before applying the shoreline alpha. Check the left bank in panel 11 and the three-way blend in panel 12. |
 
@@ -27,6 +27,8 @@ Terrain changes are offline or during chunk and bridge preparation. No additiona
 
 ## Desktop observations, December 17
 
-Chrome 159 on Apple hardware reported WebGPU water with composited terrain. The final 1× and 2× captures each included 372 callback intervals. P99 was 18.7 and 18.6 ms, with 208 and 227 intervals above 1000/60 ms. The longest intervals were 350 and 116 ms during these diagnostic runs with other browser checks active. These numbers include camera jumps and do not measure physical presentation. Mobile validation is still open.
+Chrome 159 on Apple hardware reported WebGPU water with composited terrain. The initial experiment’s 1× and 2× captures each included 372 callback intervals. P99 was 18.7 and 18.6 ms, with 208 and 227 intervals above 1000/60 ms. The longest intervals were 350 and 116 ms during these diagnostic runs with other browser checks active. These numbers include camera jumps and do not measure physical presentation. Mobile validation is still open.
 
 For 10,752 premultiplied channel comparisons at four-tile vertical strip joins, mean difference went from 1.68 to 1.64 and maximum from 45 to 47. The existing thresholds are 3 and 60. The two compressed atlases together grew by about 174 KiB. Texture dimensions are unchanged. Explicit shoreline materials take precedence over plateau snow.
+
+After visual review, the original cliff atlas and generator were restored. The restored strip joins measured 1.68 mean and 45 maximum across 10,752 samples. Repeat the 1× capture and compare panels 5 and 6 against the original. Water and vegetation can vary.
