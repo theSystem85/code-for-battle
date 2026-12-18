@@ -18,7 +18,11 @@ concurrency:
 jobs:
   e2e:
     name: shard ${{ matrix.shard }}/4
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    container:
+      # Browser binaries and Linux dependencies come from this image.
+      # Keep the version here aligned with the Playwright npm lockfile.
+      image: mcr.microsoft.com/playwright:v1.58.1-noble@sha256:feae0b1581609d3dc2ba22567b4703dd6a3e7a219984bb86a19ed35007148a91
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -27,6 +31,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -34,17 +40,11 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Cache Playwright browsers
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-ms-playwright-${{ hashFiles('package-lock.json') }}
-
       - name: Install dependencies
         run: npm ci
 
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+      - name: Verify the browser image matches the lockfile
+        run: node -e "const version = require('@playwright/test/package.json').version; if (version !== '1.58.1') { console.error('Update the pinned Playwright image for ' + version); process.exitCode = 1 }"
 
       - name: Run shard
         run: npx playwright test --shard=${{ matrix.shard }}/4 --grep-invert "@quarantine|@perf"
@@ -70,12 +70,14 @@ jobs:
   report:
     name: Merge HTML report
     needs: e2e
-    if: failure()
-    runs-on: ubuntu-latest
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -95,15 +97,60 @@ jobs:
           path: all-blob-reports
           merge-multiple: true
 
-      - name: Merge shard reports
-        if: steps.blobs.outcome == 'success'
-        run: npx playwright merge-reports --reporter html ./all-blob-reports
+      - name: Check report coverage
+        id: coverage
+        shell: bash
+        run: |
+          reports=()
+          if [[ -d all-blob-reports ]]; then
+            shopt -s nullglob
+            reports=(all-blob-reports/*.zip)
+          fi
+          echo "count=${#reports[@]}" >> "$GITHUB_OUTPUT"
+          if (( ${#reports[@]} < 4 )); then
+            echo "### Incomplete E2E report (${#reports[@]}/4 shards)" >> "$GITHUB_STEP_SUMMARY"
+            echo "Check the shard jobs for installation failures, timeouts, or missing artifacts." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
-      - name: Upload HTML report
-        if: steps.blobs.outcome == 'success'
+      - name: Merge shard reports
+        if: steps.coverage.outputs.count != '0'
+        run: |
+          npx playwright merge-reports --reporter html ./all-blob-reports
+          npx playwright merge-reports --reporter json ./all-blob-reports > playwright-results.json
+
+      - name: Report test counts
+        if: steps.coverage.outputs.count != '0'
+        env:
+          REPORT_SHARDS: ${{ steps.coverage.outputs.count }}
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFileSync, readFileSync } from 'node:fs'
+          const { stats } = JSON.parse(readFileSync('playwright-results.json', 'utf8'))
+          const counts = [stats.expected, stats.unexpected, stats.flaky, stats.skipped]
+          if (!counts.every(n => Number.isSafeInteger(n) && n >= 0)) throw new Error('Invalid Playwright result counts')
+          const heading = process.env.REPORT_SHARDS === '4' ? 'E2E nightly results' : 'Partial E2E results'
+          const lines = [
+            '### ' + heading,
+            '',
+            '| Passed | Failed | Flaky | Skipped |',
+            '| ---: | ---: | ---: | ---: |',
+            '| ' + counts.join(' | ') + ' |',
+            '',
+            'Counts are Playwright cases, not unique test IDs. Quarantined and performance tests are excluded.'
+          ]
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n')
+          JS
+
+      - name: Upload HTML and JSON reports
+        if: ${{ !cancelled() && steps.coverage.outputs.count != '0' }}
         uses: actions/upload-artifact@v4
         with:
           name: playwright-html-report
-          path: playwright-report/
+          path: |
+            playwright-report/
+            playwright-results.json
           retention-days: 7
-          if-no-files-found: ignore
+
+      - name: Reject a partial report
+        if: ${{ !cancelled() && steps.coverage.outputs.count != '4' }}
+        run: exit 1

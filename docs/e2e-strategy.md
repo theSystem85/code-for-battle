@@ -76,6 +76,6 @@ Screenshots and traces from the Playwright runner go to `test-results`, or to `P
 npx playwright test --shard=$SHARD/4 --grep-invert "@quarantine|@perf"
 ```
 
-Each shard caches npm and `~/.cache/ms-playwright`, installs Chromium with its system dependencies, and uploads traces when it fails. A failed run merges the shard blob reports into one HTML report. `.github/workflows/ci.yml` is unchanged and still does not run on `dev`.
+Each shard caches npm and uses the pinned official Playwright image, which supplies Chromium and its Linux dependencies. Update the image version and digest together with Playwright in the lockfile. Failed shards upload traces. The report job summarizes passed, failed, flaky, and skipped Playwright cases for every run and publishes HTML and JSON results when blobs exist. Missing shards are explicitly marked incomplete. Netlify deployment and `.github/workflows/ci.yml` are unchanged.
 
 Before a release, confirm the latest nightly run on `dev` is green (`gh run list --workflow e2e-nightly.yml --branch dev`). If it is not, start it with `gh workflow run e2e-nightly.yml --ref dev` and wait. See `skills/make-a-release/SKILL.md`.
