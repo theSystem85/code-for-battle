@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { requestedSpeedParity, beginSpeedParity, attachSpeedParity } from './helpers/speedParity.js'
 import { prepareRegressionScenario, observeSimulation, pollRegressionState } from './helpers/regressionScenario.js'
 
 test('[E00098] rocket tank hits an airborne Apache and fires no rockets after an ordinary move order', { tag: ['@smoke'] }, async({ page }) => {
@@ -48,9 +49,9 @@ test('[E00098] rocket tank hits an airborne Apache and fires no rockets after an
   })
 })
 
-async function startRocketRangeScenario(page, elevated) {
+async function startRocketRangeScenario(page, elevated, speedMode) {
   await prepareRegressionScenario(page, 212, 64)
-  await page.evaluate(({ elevated }) => {
+  await page.evaluate(({ elevated, auditEnabled }) => {
     const r = window.__regression
     const gs = window.gameState
     // A tile converted to land can still inherit a cliff tier from the seed.
@@ -64,8 +65,31 @@ async function startRocketRangeScenario(page, elevated) {
     r.initialX = r.rocket.x
     r.initialAmmo = r.rocket.ammunition
     window.unitCommandsHandler.handleAttackCommand([r.rocket], r.target, gs.mapGrid)
-    gs.gamePaused = false
-  }, { elevated })
+    if (auditEnabled) {
+      window.__cfbSpeedCaseRead = () => {
+        const { rocket, target, initialX, initialAmmo } = r
+        const moved = rocket.x > initialX
+        const fired = rocket.ammunition < initialAmmo
+        const stopped = !rocket.moveTarget && !rocket.path.length && !rocket.movement.isMoving
+        return {
+          terminal: Boolean(moved && fired && stopped),
+          state: {
+            terrain: elevated ? 'one-tier-lane' : 'flat',
+            owner: rocket.owner,
+            x: rocket.x, y: rocket.y, health: rocket.health, ammo: rocket.ammunition,
+            moved, fired, stopped: Boolean(stopped), targetOwner: target.owner, targetType: target.type,
+            targetX: target.x, targetY: target.y, targetHealth: target.health,
+            playerMoney: gs.money
+          }
+        }
+      }
+    }
+    if (!auditEnabled) gs.gamePaused = false
+  }, { elevated, auditEnabled: Boolean(speedMode) })
+  if (speedMode) {
+    await beginSpeedParity(page, speedMode)
+    await page.evaluate(() => { window.gameState.gamePaused = false })
+  }
 }
 
 async function observeStoppedRocketShot(page, minDistance, maxDistance, elevationDifference) {
@@ -95,12 +119,16 @@ async function observeStoppedRocketShot(page, minDistance, maxDistance, elevatio
   expect(distance).toBeLessThanOrEqual(maxDistance)
 }
 
-test('[E00280] an ordered rocket tank approaches an enemy building and fires from its extended range', async({ page }) => {
-  await startRocketRangeScenario(page, false)
+test('[E00280] an ordered rocket tank approaches an enemy building and fires from its extended range', async({ page }, testInfo) => {
+  const mode = requestedSpeedParity(testInfo, 'E00280')
+  await startRocketRangeScenario(page, false, mode)
   await observeStoppedRocketShot(page, 13.5, 16.2, 0)
+  await attachSpeedParity(page, testInfo, 'E00280', mode)
 })
 
-test('[E00320] a one-tier elevated rocket tank stops and fires beyond flat-ground range', async({ page }) => {
-  await startRocketRangeScenario(page, true)
+test('[E00320] a one-tier elevated rocket tank stops and fires beyond flat-ground range', async({ page }, testInfo) => {
+  const mode = requestedSpeedParity(testInfo, 'E00320')
+  await startRocketRangeScenario(page, true, mode)
   await observeStoppedRocketShot(page, 16.2, 17.2, 1)
+  await attachSpeedParity(page, testInfo, 'E00320', mode)
 })
