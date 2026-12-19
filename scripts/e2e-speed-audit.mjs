@@ -67,6 +67,7 @@ function fingerprint(entry) {
 
 const instruments = new Map([['E00321', 'speed-parity-results']])
 const registry = new Map([
+  ['E00043', { file: 'f22SequentialAirstripCycle.test.js', project: 'chromium-slow', timeoutMs: 260_000 }],
   ['E00016', { file: 'buildingLineOfSightRegression.test.js', project: 'chromium' }],
   ['E00030', { file: 'enemyHospitalCrewRegression.test.js', project: 'chromium' }],
   ['E00280', { file: 'rocketTankAirAndMoveRegression.test.js', project: 'chromium' }],
@@ -138,7 +139,7 @@ function runRegistered(entry) {
         PLAYWRIGHT_WEB_SERVER_COMMAND: `VITE_HEADLESS_E2E_MUTE_AUDIO=1 npm run dev -- --host 127.0.0.1 --port ${endpoint.port} --strictPort`,
         CFB_SPEED_CASE_MODE: mode,
         CFB_SPEED_CASE_CONTRACT: entry.id
-      }, 120_000)
+      }, registry.get(entry.id)?.timeoutMs ?? 120_000)
       const rows = collect(result.report.suites)
       const matching = rows.find(row => row.playwrightId === entry.playwrightId && row.project === entry.project && row.variant === entry.variant)
       const final = matching?.results.at(-1)
@@ -148,7 +149,7 @@ function runRegistered(entry) {
         return { status: 'unverified-case-or-evidence-failed', failedMode: mode,
           failure: final?.errors?.[0]?.message?.slice(0, 240) || 'Missing exact passing case and terminal evidence', sample }
       }
-      sample.push(recorded)
+      sample.push({ ...recorded, playwrightDurationMs: final.duration })
     }
     if (fingerprint(entry) !== before) return { status: 'unverified-source-changed', sample }
     return { fingerprint: before, sample, status: classifySpeedEvidence(entry.id, sample) }

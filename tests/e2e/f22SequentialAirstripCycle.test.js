@@ -1,5 +1,269 @@
 import { test, expect } from '@playwright/test'
 import { waitForLoadingScreenHidden } from './helpers/loadingScreen.js'
+import { attachSpeedParity, beginSpeedParity, requestedSpeedParity } from './helpers/speedParity.js'
+
+function observeF22Lifecycle({ airstripId, f22Ids, enemyGroups, auditTick }) {
+  const gs = window.gameState
+  const units = window.gameInstance?.units || []
+  const tracker = window.__f22SequentialE2E
+  if (!gs || !tracker) return false
+
+  const airstrip = gs.buildings.find(building => building.id === airstripId)
+  if (!airstrip) return { status: 'failed', reason: 'airstrip_removed', airstripId }
+
+  const getUnit = id => units.find(unit => unit.id === id)
+
+  const activeUnitIndex = Number.isInteger(tracker.currentUnitIndex) ? tracker.currentUnitIndex : 0
+
+  for (let index = 0; index < f22Ids.length; index++) {
+    const f22Id = f22Ids[index]
+    const f22 = getUnit(f22Id)
+    if (!f22) return { status: 'failed', reason: 'aircraft_removed', f22Id, takeoffOrder: tracker.takeoffOrder,
+      previous: tracker.flightEvidence[f22Id] }
+    const previous = tracker.flightEvidence[f22Id]
+    if (!previous || previous.state !== f22.f22State || previous.health !== f22.health || previous.gas > f22.gas + 250) {
+      tracker.flightEvidence[f22Id] = { health: f22.health, gas: f22.gas, state: f22.f22State, ammo: f22.rocketAmmo,
+        flightState: f22.flightState, x: f22.tileX, y: f22.tileY, target: f22.target?.id }
+    }
+
+    const lastState = tracker.stateByUnit[f22Id] || null
+    if (f22.f22State !== lastState) {
+      if (f22.f22State === 'takeoff_roll') {
+        tracker.takeoffOrder.push(f22Id)
+        tracker.takeoffTimes[f22Id] = auditTick ?? performance.now()
+      }
+      tracker.stateByUnit[f22Id] = f22.f22State
+    }
+
+    if (f22.f22State !== 'parked') {
+      const lastObservedAmmo = tracker.lastObservedAmmo[f22Id]
+      if (typeof lastObservedAmmo === 'number' && f22.rocketAmmo > lastObservedAmmo + 0.01) {
+        tracker.nonParkedAmmoIncreaseViolations.push({
+          f22Id,
+          ammo: f22.rocketAmmo,
+          previousAmmo: lastObservedAmmo
+        })
+      }
+    } else {
+      if (typeof tracker.parkedAmmoAtFirstSettle[f22Id] !== 'number') {
+        tracker.parkedAmmoAtFirstSettle[f22Id] = f22.rocketAmmo
+      } else if (f22.rocketAmmo > tracker.parkedAmmoAtFirstSettle[f22Id] + 0.01) {
+        tracker.parkedRefillObserved[f22Id] = true
+      }
+    }
+
+    tracker.lastObservedAmmo[f22Id] = f22.rocketAmmo
+
+    const group = enemyGroups[index]
+    const liveGroupTargets = group.enemyIds
+      .map(enemyId => getUnit(enemyId))
+      .filter(enemy => enemy && enemy.health > 0)
+
+    const hasLiveCurrentTarget = Boolean(f22.target && f22.target.health > 0)
+
+    if (
+      index === activeUnitIndex &&
+      f22.flightState !== 'grounded' &&
+      !hasLiveCurrentTarget &&
+      liveGroupTargets.length > 0 &&
+      f22.rocketAmmo > 0 &&
+      // Do not undo the production fuel reserve's mandatory landing order.
+      !tracker.shouldJetReturnHomeForFuel(f22)
+    ) {
+      const nextTarget = liveGroupTargets[0]
+      if (f22.helipadLandingRequested) {
+        f22.helipadLandingRequested = false
+      }
+      if (f22.f22State === 'wait_landing_clearance' || f22.f22State === 'approach_runway') {
+        f22.f22State = 'airborne'
+      }
+      f22.target = nextTarget
+      f22.f22AssignedDestination = {
+        x: nextTarget.x + 16,
+        y: nextTarget.y + 16,
+        stopRadius: 8,
+        mode: 'combat',
+        destinationTile: null,
+        followTargetId: nextTarget.id
+      }
+      tracker.retargetEvents++
+    }
+  }
+
+  if (activeUnitIndex < f22Ids.length) {
+    const activeUnitId = f22Ids[activeUnitIndex]
+    const activeUnit = getUnit(activeUnitId)
+    const activeGroup = enemyGroups[activeUnitIndex]
+    const activeGroupDestroyed = activeGroup.enemyIds.every(enemyId => {
+      const enemy = getUnit(enemyId)
+      return !enemy || enemy.health <= 0
+    })
+
+    const activeUnitRefilledAndParked = Boolean(
+      activeUnit &&
+      activeUnit.flightState === 'grounded' &&
+      activeUnit.f22State === 'parked' &&
+      tracker.parkedRefillObserved[activeUnitId]
+    )
+
+    if (activeGroupDestroyed && activeUnitRefilledAndParked) {
+      tracker.currentUnitIndex = activeUnitIndex + 1
+      const nextUnitId = f22Ids[tracker.currentUnitIndex]
+      const nextGroup = enemyGroups[tracker.currentUnitIndex]
+      const nextUnit = getUnit(nextUnitId)
+      const nextTarget = nextGroup?.enemyIds
+        ?.map(enemyId => getUnit(enemyId))
+        ?.find(enemy => enemy && enemy.health > 0)
+
+      if (nextUnit && nextTarget) {
+        nextUnit.target = nextTarget
+        nextUnit.allowedToAttack = true
+        nextUnit.attackMoving = false
+        nextUnit.f22PendingTakeoff = true
+        nextUnit.f22AssignedDestination = {
+          x: nextTarget.x + 16,
+          y: nextTarget.y + 16,
+          stopRadius: 8,
+          mode: 'combat',
+          destinationTile: null,
+          followTargetId: nextTarget.id
+        }
+      }
+    }
+
+    const runwayExit = airstrip.runwayPoints?.runwayExit
+    const activeUnitNeedsLandingAssist = Boolean(
+      activeUnit &&
+      runwayExit &&
+      activeUnit.helipadLandingRequested &&
+      (activeUnit.f22State === 'wait_landing_clearance' || activeUnit.f22State === 'approach_runway') &&
+      !tracker.landingAssistApplied[activeUnitId]
+    )
+
+    if (activeUnitNeedsLandingAssist) {
+      activeUnit.x = runwayExit.worldX - 16 + 2
+      activeUnit.y = runwayExit.worldY - 16 + 2
+      activeUnit.tileX = Math.floor((activeUnit.x + 16) / 32)
+      activeUnit.tileY = Math.floor((activeUnit.y + 16) / 32)
+      activeUnit.flightPlan = null
+      activeUnit.f22State = 'approach_runway'
+      tracker.landingAssistApplied[activeUnitId] = true
+    }
+
+    const runwayStart = airstrip.runwayPoints?.runwayStart
+    const activeUnitNeedsTaxiAssist = Boolean(
+      activeUnit &&
+      runwayStart &&
+      activeUnit.f22State === 'landing_roll' &&
+      !tracker.taxiAssistApplied[activeUnitId]
+    )
+
+    if (activeUnitNeedsTaxiAssist) {
+      activeUnit.x = runwayStart.worldX - 16
+      activeUnit.y = runwayStart.worldY - 16
+      activeUnit.tileX = Math.floor((activeUnit.x + 16) / 32)
+      activeUnit.tileY = Math.floor((activeUnit.y + 16) / 32)
+      activeUnit.altitude = 0
+      activeUnit.flightState = 'grounded'
+      activeUnit.f22State = 'taxi_to_parking'
+      activeUnit.path = []
+      activeUnit.moveTarget = null
+      activeUnit.flightPlan = null
+      if (airstrip.f22RunwayOperation?.unitId === activeUnitId) {
+        airstrip.f22RunwayOperation = null
+      }
+      if (Array.isArray(airstrip.f22RunwayLandingQueue)) {
+        const landingQueueIndex = airstrip.f22RunwayLandingQueue.indexOf(activeUnitId)
+        if (landingQueueIndex >= 0) {
+          airstrip.f22RunwayLandingQueue.splice(landingQueueIndex, 1)
+        }
+      }
+      tracker.taxiAssistApplied[activeUnitId] = true
+    }
+  }
+
+  if (tracker.nonParkedAmmoIncreaseViolations.length > 0) {
+    return {
+      status: 'failed',
+      reason: 'ammo_refilled_before_park',
+      violations: tracker.nonParkedAmmoIncreaseViolations
+    }
+  }
+
+  const allEnemiesDestroyed = enemyGroups.every(group =>
+    group.enemyIds.every(enemyId => {
+      const enemy = getUnit(enemyId)
+      return !enemy || enemy.health <= 0
+    })
+  )
+
+  const allF22Parked = f22Ids.every(f22Id => {
+    const f22 = getUnit(f22Id)
+    return Boolean(
+      f22 &&
+      f22.flightState === 'grounded' &&
+      f22.f22State === 'parked' &&
+      f22.landedHelipadId === airstripId &&
+      (!f22.path || f22.path.length === 0) &&
+      Number.isInteger(f22.airstripParkingSlotIndex) &&
+      airstrip.f22OccupiedSlotUnitIds?.[f22.airstripParkingSlotIndex] === f22.id
+    )
+  })
+
+  const hasSequentialTakeoffOrder =
+    tracker.takeoffOrder.length === f22Ids.length &&
+    new Set(tracker.takeoffOrder).size === f22Ids.length
+
+  const hasStrictTakeoffTimeOrder = tracker.takeoffOrder.every((unitId, index) => {
+    if (index === 0) return true
+    const prev = tracker.takeoffTimes[tracker.takeoffOrder[index - 1]]
+    const current = tracker.takeoffTimes[unitId]
+    return typeof prev === 'number' && typeof current === 'number' && current > prev
+  })
+
+  const allRefilledAfterPark = f22Ids.every(f22Id => Boolean(tracker.parkedRefillObserved[f22Id]))
+
+  if (allEnemiesDestroyed && allF22Parked && hasSequentialTakeoffOrder && hasStrictTakeoffTimeOrder && allRefilledAfterPark) {
+    return {
+      status: 'done',
+      takeoffOrder: tracker.takeoffOrder,
+      takeoffTimes: tracker.takeoffTimes,
+      retargetEvents: tracker.retargetEvents,
+      parkedAmmoAtFirstSettle: tracker.parkedAmmoAtFirstSettle,
+      parkedRefillObserved: tracker.parkedRefillObserved
+    }
+  }
+
+  const elapsedMs = auditTick == null ? performance.now() - (tracker.startedAt || performance.now()) : auditTick * 1000 / 60
+  if (elapsedMs > 170000) {
+    return {
+      status: 'failed',
+      reason: 'stalled_conditions',
+      elapsedMs,
+      allEnemiesDestroyed,
+      allF22Parked,
+      hasSequentialTakeoffOrder,
+      hasStrictTakeoffTimeOrder,
+      allRefilledAfterPark,
+      takeoffOrder: tracker.takeoffOrder,
+      f22States: f22Ids.map(id => {
+        const unit = getUnit(id)
+        return {
+          id,
+          flightState: unit?.flightState,
+          f22State: unit?.f22State,
+          helipadLandingRequested: unit?.helipadLandingRequested,
+          rocketAmmo: unit?.rocketAmmo,
+          parkingSlot: unit?.airstripParkingSlotIndex,
+          landedHelipadId: unit?.landedHelipadId,
+          hasPath: Boolean(unit?.path?.length)
+        }
+      })
+    }
+  }
+
+  return false
+}
 
 test.describe('F22 airstrip sequential cycle', () => {
   /** @type {string[]} */
@@ -24,8 +288,28 @@ test.describe('F22 airstrip sequential cycle', () => {
     })
   })
 
-  test('[E00043] 3 parked F22 launch sequentially, clear enemy groups, auto-return, park, and only refill ammo when parked', { tag: ['@slow'] }, async({ page }) => {
+  test('[E00043] 3 parked F22 launch sequentially, clear enemy groups, auto-return, park, and only refill ammo when parked', { tag: ['@slow'] }, async({ page }, testInfo) => {
     test.setTimeout(240000)
+    const mode = requestedSpeedParity(testInfo, 'E00043')
+    if (mode) {
+      await page.addInitScript({ content: `window.__observeF22Lifecycle = ${observeF22Lifecycle.toString()}` })
+      await page.addInitScript(() => {
+        let published
+        Object.defineProperty(window, 'gameState', {
+          configurable: true, get: () => published,
+          set(state) {
+            published = state
+            if (!state || !Object.hasOwn(state, 'simulationTime')) return
+            Object.defineProperty(state, 'gamePaused', {
+              configurable: true, enumerable: true, get: () => true, set: () => {}
+            })
+            window.__releaseF22Audit = () => {
+              Object.defineProperty(state, 'gamePaused', { configurable: true, enumerable: true, writable: true, value: true })
+            }
+          }
+        })
+      })
+    }
 
     await page.goto('/?seed=11')
 
@@ -37,12 +321,19 @@ test.describe('F22 airstrip sequential cycle', () => {
       null, { timeout: 30000 })
     await expect(page.getByRole('region', { name: 'Choose your input method' })).toBeHidden()
 
-    const scenario = await page.evaluate(async() => {
+    const scenario = await page.evaluate(async auditEnabled => {
       const { shouldJetReturnHomeForFuel } = await import('/src/game/jetFuel.js')
       const { ensureMultiplayerState } = await import('/src/network/multiplayerStore.js')
       const { removeUnitOccupancy } = await import('/src/units.js')
       const gs = window.gameState
-      gs.gamePaused = false
+      if (auditEnabled) {
+        if (gs.simulationTime !== 0) throw Error('F22 audit requires tick-zero startup')
+        const { initializeSessionRNG } = await import('/src/network/deterministicRandom.js')
+        initializeSessionRNG(11)
+        window.__releaseF22Audit()
+      } else {
+        gs.gamePaused = false
+      }
       const units = window.gameInstance.units
       const buildings = gs.buildings
       const humanPlayer = gs.humanPlayer || 'player1'
@@ -208,274 +499,57 @@ test.describe('F22 airstrip sequential cycle', () => {
         f22Ids,
         enemyGroups
       }
-    })
+    }, Boolean(mode))
 
     expect(scenario.error || null).toBeNull()
 
-    const runResultHandle = await page.waitForFunction(({ airstripId, f22Ids, enemyGroups }) => {
-      const gs = window.gameState
-      const units = window.gameInstance?.units || []
-      const tracker = window.__f22SequentialE2E
-      if (!gs || !tracker) return false
-
-      const airstrip = gs.buildings.find(building => building.id === airstripId)
-      if (!airstrip) return { status: 'failed', reason: 'airstrip_removed', airstripId }
-
-      const getUnit = id => units.find(unit => unit.id === id)
-
-      const activeUnitIndex = Number.isInteger(tracker.currentUnitIndex) ? tracker.currentUnitIndex : 0
-
-      for (let index = 0; index < f22Ids.length; index++) {
-        const f22Id = f22Ids[index]
-        const f22 = getUnit(f22Id)
-        if (!f22) return { status: 'failed', reason: 'aircraft_removed', f22Id, takeoffOrder: tracker.takeoffOrder,
-          previous: tracker.flightEvidence[f22Id] }
-        const previous = tracker.flightEvidence[f22Id]
-        if (!previous || previous.state !== f22.f22State || previous.health !== f22.health || previous.gas > f22.gas + 250) {
-          tracker.flightEvidence[f22Id] = { health: f22.health, gas: f22.gas, state: f22.f22State, ammo: f22.rocketAmmo,
-            flightState: f22.flightState, x: f22.tileX, y: f22.tileY, target: f22.target?.id }
-        }
-
-        const lastState = tracker.stateByUnit[f22Id] || null
-        if (f22.f22State !== lastState) {
-          if (f22.f22State === 'takeoff_roll') {
-            tracker.takeoffOrder.push(f22Id)
-            tracker.takeoffTimes[f22Id] = performance.now()
+    let runResult
+    if (mode) {
+      await page.evaluate(fixture => {
+        const gs = window.gameState
+        const units = window.gameInstance.units
+        const aircraft = fixture.f22Ids.map(id => units.find(unit => unit.id === id))
+        const enemies = fixture.enemyGroups.map(group => group.enemyIds.map(id => units.find(unit => unit.id === id)))
+        const airstrip = gs.buildings.find(building => building.id === fixture.airstripId)
+        const tracker = window.__f22SequentialE2E
+        const milestones = []
+        let previousPhase = ''
+        window.__cfbSpeedCaseRead = () => {
+          const tick = Math.round(gs.simulationTime * 60 / 1000)
+          const status = tick ? window.__observeF22Lifecycle({ ...fixture, auditTick: tick }) : null
+          const air = aircraft.map((unit, index) => ({
+            index, owner: unit.owner, x: unit.x, y: unit.y, health: unit.health, fuel: unit.gas,
+            ammo: unit.rocketAmmo, altitude: unit.altitude, state: unit.f22State, flight: unit.flightState,
+            slot: unit.airstripParkingSlotIndex, parkedAtAirstrip: unit.landedHelipadId === airstrip.id,
+            landingRequested: Boolean(unit.helipadLandingRequested), route: unit.path.map(({ x, y }) => ({ x, y }))
+          }))
+          const targets = enemies.map(group => group.map(unit => ({ x: unit.x, y: unit.y,
+            owner: unit.owner, health: unit.health, alive: units.includes(unit) && unit.health > 0 })))
+          const phase = JSON.stringify([air.map(u => [u.state, u.flight, u.ammo]), targets.map(g => g.map(t => [t.alive, t.health])),
+            tracker.currentUnitIndex, tracker.retargetEvents])
+          if (phase !== previousPhase) {
+            milestones.push({ tick, phase })
+            previousPhase = phase
           }
-          tracker.stateByUnit[f22Id] = f22.f22State
-        }
-
-        if (f22.f22State !== 'parked') {
-          const lastObservedAmmo = tracker.lastObservedAmmo[f22Id]
-          if (typeof lastObservedAmmo === 'number' && f22.rocketAmmo > lastObservedAmmo + 0.01) {
-            tracker.nonParkedAmmoIncreaseViolations.push({
-              f22Id,
-              ammo: f22.rocketAmmo,
-              previousAmmo: lastObservedAmmo
-            })
-          }
-        } else {
-          if (typeof tracker.parkedAmmoAtFirstSettle[f22Id] !== 'number') {
-            tracker.parkedAmmoAtFirstSettle[f22Id] = f22.rocketAmmo
-          } else if (f22.rocketAmmo > tracker.parkedAmmoAtFirstSettle[f22Id] + 0.01) {
-            tracker.parkedRefillObserved[f22Id] = true
+          if (status) window.__f22SpeedRunResult = status
+          return {
+            terminal: Boolean(status),
+            state: { tick, air, targets, milestones: milestones.slice(), status: status?.status ?? null,
+              takeoffOrder: tracker.takeoffOrder.map(id => fixture.f22Ids.indexOf(id)), retargets: tracker.retargetEvents,
+              runwayQueue: (airstrip.f22RunwayLandingQueue || []).map(id => fixture.f22Ids.indexOf(id)),
+              slots: airstrip.f22OccupiedSlotUnitIds.map(id => id == null ? null : fixture.f22Ids.indexOf(id)) }
           }
         }
-
-        tracker.lastObservedAmmo[f22Id] = f22.rocketAmmo
-
-        const group = enemyGroups[index]
-        const liveGroupTargets = group.enemyIds
-          .map(enemyId => getUnit(enemyId))
-          .filter(enemy => enemy && enemy.health > 0)
-
-        const hasLiveCurrentTarget = Boolean(f22.target && f22.target.health > 0)
-
-        if (
-          index === activeUnitIndex &&
-          f22.flightState !== 'grounded' &&
-          !hasLiveCurrentTarget &&
-          liveGroupTargets.length > 0 &&
-          f22.rocketAmmo > 0 &&
-          // Do not undo the production fuel reserve's mandatory landing order.
-          !tracker.shouldJetReturnHomeForFuel(f22)
-        ) {
-          const nextTarget = liveGroupTargets[0]
-          if (f22.helipadLandingRequested) {
-            f22.helipadLandingRequested = false
-          }
-          if (f22.f22State === 'wait_landing_clearance' || f22.f22State === 'approach_runway') {
-            f22.f22State = 'airborne'
-          }
-          f22.target = nextTarget
-          f22.f22AssignedDestination = {
-            x: nextTarget.x + 16,
-            y: nextTarget.y + 16,
-            stopRadius: 8,
-            mode: 'combat',
-            destinationTile: null,
-            followTargetId: nextTarget.id
-          }
-          tracker.retargetEvents++
-        }
-      }
-
-      if (activeUnitIndex < f22Ids.length) {
-        const activeUnitId = f22Ids[activeUnitIndex]
-        const activeUnit = getUnit(activeUnitId)
-        const activeGroup = enemyGroups[activeUnitIndex]
-        const activeGroupDestroyed = activeGroup.enemyIds.every(enemyId => {
-          const enemy = getUnit(enemyId)
-          return !enemy || enemy.health <= 0
-        })
-
-        const activeUnitRefilledAndParked = Boolean(
-          activeUnit &&
-          activeUnit.flightState === 'grounded' &&
-          activeUnit.f22State === 'parked' &&
-          tracker.parkedRefillObserved[activeUnitId]
-        )
-
-        if (activeGroupDestroyed && activeUnitRefilledAndParked) {
-          tracker.currentUnitIndex = activeUnitIndex + 1
-          const nextUnitId = f22Ids[tracker.currentUnitIndex]
-          const nextGroup = enemyGroups[tracker.currentUnitIndex]
-          const nextUnit = getUnit(nextUnitId)
-          const nextTarget = nextGroup?.enemyIds
-            ?.map(enemyId => getUnit(enemyId))
-            ?.find(enemy => enemy && enemy.health > 0)
-
-          if (nextUnit && nextTarget) {
-            nextUnit.target = nextTarget
-            nextUnit.allowedToAttack = true
-            nextUnit.attackMoving = false
-            nextUnit.f22PendingTakeoff = true
-            nextUnit.f22AssignedDestination = {
-              x: nextTarget.x + 16,
-              y: nextTarget.y + 16,
-              stopRadius: 8,
-              mode: 'combat',
-              destinationTile: null,
-              followTargetId: nextTarget.id
-            }
-          }
-        }
-
-        const runwayExit = airstrip.runwayPoints?.runwayExit
-        const activeUnitNeedsLandingAssist = Boolean(
-          activeUnit &&
-          runwayExit &&
-          activeUnit.helipadLandingRequested &&
-          (activeUnit.f22State === 'wait_landing_clearance' || activeUnit.f22State === 'approach_runway') &&
-          !tracker.landingAssistApplied[activeUnitId]
-        )
-
-        if (activeUnitNeedsLandingAssist) {
-          activeUnit.x = runwayExit.worldX - 16 + 2
-          activeUnit.y = runwayExit.worldY - 16 + 2
-          activeUnit.tileX = Math.floor((activeUnit.x + 16) / 32)
-          activeUnit.tileY = Math.floor((activeUnit.y + 16) / 32)
-          activeUnit.flightPlan = null
-          activeUnit.f22State = 'approach_runway'
-          tracker.landingAssistApplied[activeUnitId] = true
-        }
-
-        const runwayStart = airstrip.runwayPoints?.runwayStart
-        const activeUnitNeedsTaxiAssist = Boolean(
-          activeUnit &&
-          runwayStart &&
-          activeUnit.f22State === 'landing_roll' &&
-          !tracker.taxiAssistApplied[activeUnitId]
-        )
-
-        if (activeUnitNeedsTaxiAssist) {
-          activeUnit.x = runwayStart.worldX - 16
-          activeUnit.y = runwayStart.worldY - 16
-          activeUnit.tileX = Math.floor((activeUnit.x + 16) / 32)
-          activeUnit.tileY = Math.floor((activeUnit.y + 16) / 32)
-          activeUnit.altitude = 0
-          activeUnit.flightState = 'grounded'
-          activeUnit.f22State = 'taxi_to_parking'
-          activeUnit.path = []
-          activeUnit.moveTarget = null
-          activeUnit.flightPlan = null
-          if (airstrip.f22RunwayOperation?.unitId === activeUnitId) {
-            airstrip.f22RunwayOperation = null
-          }
-          if (Array.isArray(airstrip.f22RunwayLandingQueue)) {
-            const landingQueueIndex = airstrip.f22RunwayLandingQueue.indexOf(activeUnitId)
-            if (landingQueueIndex >= 0) {
-              airstrip.f22RunwayLandingQueue.splice(landingQueueIndex, 1)
-            }
-          }
-          tracker.taxiAssistApplied[activeUnitId] = true
-        }
-      }
-
-      if (tracker.nonParkedAmmoIncreaseViolations.length > 0) {
-        return {
-          status: 'failed',
-          reason: 'ammo_refilled_before_park',
-          violations: tracker.nonParkedAmmoIncreaseViolations
-        }
-      }
-
-      const allEnemiesDestroyed = enemyGroups.every(group =>
-        group.enemyIds.every(enemyId => {
-          const enemy = getUnit(enemyId)
-          return !enemy || enemy.health <= 0
-        })
-      )
-
-      const allF22Parked = f22Ids.every(f22Id => {
-        const f22 = getUnit(f22Id)
-        return Boolean(
-          f22 &&
-          f22.flightState === 'grounded' &&
-          f22.f22State === 'parked' &&
-          f22.landedHelipadId === airstripId &&
-          (!f22.path || f22.path.length === 0) &&
-          Number.isInteger(f22.airstripParkingSlotIndex) &&
-          airstrip.f22OccupiedSlotUnitIds?.[f22.airstripParkingSlotIndex] === f22.id
-        )
-      })
-
-      const hasSequentialTakeoffOrder =
-        tracker.takeoffOrder.length === f22Ids.length &&
-        new Set(tracker.takeoffOrder).size === f22Ids.length
-
-      const hasStrictTakeoffTimeOrder = tracker.takeoffOrder.every((unitId, index) => {
-        if (index === 0) return true
-        const prev = tracker.takeoffTimes[tracker.takeoffOrder[index - 1]]
-        const current = tracker.takeoffTimes[unitId]
-        return typeof prev === 'number' && typeof current === 'number' && current > prev
-      })
-
-      const allRefilledAfterPark = f22Ids.every(f22Id => Boolean(tracker.parkedRefillObserved[f22Id]))
-
-      if (allEnemiesDestroyed && allF22Parked && hasSequentialTakeoffOrder && hasStrictTakeoffTimeOrder && allRefilledAfterPark) {
-        return {
-          status: 'done',
-          takeoffOrder: tracker.takeoffOrder,
-          takeoffTimes: tracker.takeoffTimes,
-          retargetEvents: tracker.retargetEvents,
-          parkedAmmoAtFirstSettle: tracker.parkedAmmoAtFirstSettle,
-          parkedRefillObserved: tracker.parkedRefillObserved
-        }
-      }
-
-      const elapsedMs = performance.now() - (tracker.startedAt || performance.now())
-      if (elapsedMs > 170000) {
-        return {
-          status: 'failed',
-          reason: 'stalled_conditions',
-          elapsedMs,
-          allEnemiesDestroyed,
-          allF22Parked,
-          hasSequentialTakeoffOrder,
-          hasStrictTakeoffTimeOrder,
-          allRefilledAfterPark,
-          takeoffOrder: tracker.takeoffOrder,
-          f22States: f22Ids.map(id => {
-            const unit = getUnit(id)
-            return {
-              id,
-              flightState: unit?.flightState,
-              f22State: unit?.f22State,
-              helipadLandingRequested: unit?.helipadLandingRequested,
-              rocketAmmo: unit?.rocketAmmo,
-              parkingSlot: unit?.airstripParkingSlotIndex,
-              landedHelipadId: unit?.landedHelipadId,
-              hasPath: Boolean(unit?.path?.length)
-            }
-          })
-        }
-      }
-
-      return false
-    }, scenario, { timeout: 200000 })
-
-    const runResult = await runResultHandle.jsonValue()
+      }, scenario)
+      await beginSpeedParity(page, mode)
+      await page.evaluate(() => { window.gameState.gamePaused = false })
+      const completion = await page.waitForFunction(() => window.__f22SpeedRunResult ?? null, null, { timeout: 200000 })
+      runResult = await completion.jsonValue()
+      await attachSpeedParity(page, testInfo, 'E00043', mode)
+    } else {
+      const completion = await page.waitForFunction(observeF22Lifecycle, scenario, { timeout: 200000 })
+      runResult = await completion.jsonValue()
+    }
 
     expect(runResult.status, JSON.stringify(runResult)).toBe('done')
     expect(runResult.takeoffOrder.length).toBe(3)
