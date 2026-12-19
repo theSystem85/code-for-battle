@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { prepareRegressionScenario, pollRegressionState } from './helpers/regressionScenario.js'
+import { attachSpeedParity, beginSpeedParity, requestedSpeedParity } from './helpers/speedParity.js'
 
 test('[E00278] Plane Factory rolls out an F-22 and a C-5 resumes along newly built streets', async({ page }) => {
   await prepareRegressionScenario(page, 211)
@@ -65,9 +66,10 @@ test('[E00278] Plane Factory rolls out an F-22 and a C-5 resumes along newly bui
   }, { distinct: true, parked: true }, 60000)
 })
 
-test('[E00279] Factory-built Apache and F-35 take off before landing at their destinations', async({ page }) => {
+test('[E00279] Factory-built Apache and F-35 take off before landing at their destinations', async({ page }, testInfo) => {
+  const mode = requestedSpeedParity(testInfo, 'E00279')
   await prepareRegressionScenario(page, 211)
-  const ids = await page.evaluate(async() => {
+  const ids = await page.evaluate(async auditEnabled => {
     const { productionQueue } = await import('/src/productionQueue.js')
     const r = window.__regression
     const factory = r.building('planeFactory', r.human, 20, 24)
@@ -89,10 +91,38 @@ test('[E00279] Factory-built Apache and F-35 take off before landing at their de
       }
       if (!r.sawFlight.apache || !r.sawFlight.f35) requestAnimationFrame(trackFlight)
     }
-    requestAnimationFrame(trackFlight)
-    window.gameState.gamePaused = false
+    if (auditEnabled) {
+      window.__cfbSpeedCaseRead = () => {
+        for (const type of ['apache', 'f35']) {
+          if (r[type].altitude > 8) r.sawFlight[type] = true
+        }
+        const settled = !r.apache.aircraftDelivery && !r.f35.aircraftDelivery
+        return {
+          terminal: settled && r.apache.landedHelipadId === pad.id && r.f35.landedHelipadId === strip.id,
+          state: {
+            money: window.gameState.money,
+            destinations: [pad, strip].map(({ type, owner, x, y, health }) => ({ type, owner, x, y, health })),
+            aircraft: ['apache', 'f35'].map(type => {
+              const u = r[type]
+              return { type, owner: u.owner, x: u.x, y: u.y, altitude: u.altitude, health: u.health,
+                flightState: u.flightState, inDelivery: Boolean(u.aircraftDelivery),
+                inFactoryExit: Boolean(u.factoryExit), sawFlight: r.sawFlight[type],
+                landedAt: u.landedHelipadId === pad.id ? 'helipad' : u.landedHelipadId === strip.id ? 'airstrip' : null,
+                parkingSlot: u.airstripParkingSlotIndex ?? null }
+            })
+          }
+        }
+      }
+    } else {
+      requestAnimationFrame(trackFlight)
+      window.gameState.gamePaused = false
+    }
     return { pad: pad.id, strip: strip.id }
-  })
+  }, Boolean(mode))
+  if (mode) {
+    await beginSpeedParity(page, mode)
+    await page.evaluate(() => { window.gameState.gamePaused = false })
+  }
   await pollRegressionState(page, 'Both VTOL aircraft must be airborne before delivery', () => {
     const { apache, f35, sawFlight } = window.__regression
     return {
@@ -105,4 +135,5 @@ test('[E00279] Factory-built Apache and F-35 take off before landing at their de
     const { apache, f35 } = window.__regression
     return { apache: apache.landedHelipadId, f35: f35.landedHelipadId, settled: !apache.aircraftDelivery && !f35.aircraftDelivery }
   }, { apache: ids.pad, f35: ids.strip, settled: true })
+  await attachSpeedParity(page, testInfo, 'E00279', mode)
 })

@@ -8,10 +8,10 @@ import { classifySpeedEvidence, validSpeedEvidence } from './e2e-speed-evidence.
 
 const args = process.argv.slice(2)
 const selected = args[0] === '--run' && /^E\d+$/.test(args[1] || '') ? args[1] : null
-const batchIds = args[0] === '--batch' ? args.slice(1) : []
+const batchIds = args[0] === '--batch' ? (args.length === 1 ? ['E00280', 'E00320'] : args.slice(1)) : []
 const batch = args[0] === '--batch' && batchIds.length <= 2 && batchIds.every(id => /^E\d+$/.test(id)) && new Set(batchIds).size === batchIds.length
 if (args.length && !batch && (!selected || args.length !== 2)) {
-  console.error('Usage: npm run test:e2e:speed-audit [-- --run E00321 | --batch [E00280 E00320]]')
+  console.error('Usage: npm run test:e2e:speed-audit [-- --run E00321 | --batch [CASE_ID CASE_ID]]')
   process.exit(2)
 }
 
@@ -67,7 +67,11 @@ function fingerprint(entry) {
 
 const instruments = new Map([['E00321', 'speed-parity-results']])
 const registry = new Map([
+  ['E00016', { file: 'buildingLineOfSightRegression.test.js', project: 'chromium' }],
+  ['E00030', { file: 'enemyHospitalCrewRegression.test.js', project: 'chromium' }],
   ['E00280', { file: 'rocketTankAirAndMoveRegression.test.js', project: 'chromium' }],
+  ['E00105', { file: 'serviceBuildingRangeParity.test.js', project: 'chromium-slow' }],
+  ['E00279', { file: 'planeFactoryDelivery.test.js', project: 'chromium' }],
   ['E00320', { file: 'rocketTankAirAndMoveRegression.test.js', project: 'chromium' }]
 ])
 const discoveryProfiles = [
@@ -76,7 +80,7 @@ const discoveryProfiles = [
   { profile: 'headed-multiplayer', config: 'playwright.multiplayer.config.js', mode: 'headed' },
   { profile: 'narration', config: 'playwright.narration.config.js' }
 ]
-if (batchIds.some(id => !registry.has(id)) || (batch && !batchIds.length && registry.size > 2)) {
+if (batchIds.some(id => !registry.has(id))) {
   throw Error('Select at most two explicitly registered batch cases.')
 }
 const inventory = discoveryProfiles.flatMap(({ profile, config, mode }) => {
