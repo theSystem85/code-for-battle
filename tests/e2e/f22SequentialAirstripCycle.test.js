@@ -290,7 +290,12 @@ test.describe('F22 airstrip sequential cycle', () => {
 
   test('[E00043] 3 parked F22 launch sequentially, clear enemy groups, auto-return, park, and only refill ammo when parked', { tag: ['@slow'] }, async({ page }, testInfo) => {
     test.setTimeout(240000)
-    const mode = requestedSpeedParity(testInfo, 'E00043')
+    const auditMode = requestedSpeedParity(testInfo, 'E00043')
+    const nightly5x = !auditMode && process.env.CFB_NIGHTLY_E00043_SPEED === '5'
+    if (nightly5x && (testInfo.project.name !== 'chromium-slow' || !testInfo.project.use.headless)) {
+      throw Error('E00043 Nightly acceleration requires the standard headless slow project')
+    }
+    const mode = auditMode || (nightly5x ? 'maximum' : null)
     if (mode) {
       await page.addInitScript({ content: `window.__observeF22Lifecycle = ${observeF22Lifecycle.toString()}` })
       await page.addInitScript(() => {
@@ -542,10 +547,23 @@ test.describe('F22 airstrip sequential cycle', () => {
         }
       }, scenario)
       await beginSpeedParity(page, mode)
-      await page.evaluate(() => { window.gameState.gamePaused = false })
+      await page.evaluate(expected => {
+        if (expected !== null && window.gameState.speedMultiplier !== expected) {
+          throw Error('Nightly E00043 did not start at the reviewed 5× speed')
+        }
+        window.gameState.gamePaused = false
+      }, nightly5x ? 5 : null)
       const completion = await page.waitForFunction(() => window.__f22SpeedRunResult ?? null, null, { timeout: 200000 })
       runResult = await completion.jsonValue()
-      await attachSpeedParity(page, testInfo, 'E00043', mode)
+      await attachSpeedParity(page, testInfo, 'E00043', auditMode)
+      if (nightly5x) {
+        const { speed, completedTicks, elapsedMs } = await page.evaluate(() => window.__cfbSpeedCaseEvidence)
+        expect(speed).toBe(5)
+        await testInfo.attach('nightly-e00043-speed', {
+          body: JSON.stringify({ speed, completedTicks, elapsedMs }),
+          contentType: 'application/json'
+        })
+      }
     } else {
       const completion = await page.waitForFunction(observeF22Lifecycle, scenario, { timeout: 200000 })
       runResult = await completion.jsonValue()

@@ -47,6 +47,9 @@ jobs:
         run: node -e "const version = require('@playwright/test/package.json').version; if (version !== '1.58.1') { console.error('Update the pinned Playwright image for ' + version); process.exitCode = 1 }"
 
       - name: Run shard
+        env:
+          # Only the scheduled run opts this single validated case into 5×.
+          CFB_NIGHTLY_E00043_SPEED: ${{ github.event_name == 'schedule' && '5' || '' }}
         run: npx playwright test --shard=${{ matrix.shard }}/4 --grep-invert "@quarantine|@perf"
 
       - name: Upload blob report
