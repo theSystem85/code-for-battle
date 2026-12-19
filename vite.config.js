@@ -15,6 +15,8 @@ import { isLiveUpdateBuild, liveUpdateBuildInfoPlugin } from './scripts/liveUpda
 import { todoBuildRevisions, todoDevPlugin } from './scripts/todo-vite.mjs'
 import { GAME_STATE_SCHEMA_VERSION } from './src/gameStateSchema.js'
 
+import { manualTechTreePlugin } from './scripts/manual-tech-tree.mjs'
+
 const __dirname = dirname(fileURLToPath(import.meta.url))
 // Live updates (src/pwa/liveUpdate.js) run only on the dev branch deploy or
 // with CFB_LIVE_UPDATE=1. Production and deploy previews never enable them.
@@ -127,6 +129,7 @@ export default defineConfig({
       }
     },
     legalRoutePlugin,
+    manualTechTreePlugin(),
     todoDevPlugin(__dirname),
     liveUpdateBuildInfoPlugin({ root: __dirname, version: computeAppVersion(__dirname).version, enabled: LIVE_UPDATE, stateSchemaVersion: GAME_STATE_SCHEMA_VERSION }),
     offlineAssetManifestPlugin(),

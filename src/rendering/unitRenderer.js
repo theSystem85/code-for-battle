@@ -1023,7 +1023,7 @@ export class UnitRenderer {
       return
     }
 
-    const now = performance.now()
+    const now = getSimulationTime(gameState)
     const pulse = Math.sin(now * 0.005) * 0.3 + 0.7 // Pulsing effect between 0.4 and 1.0
 
     // Tank-v2 alert should only show the larger range indicator ring (no inner tile-sized ring).
@@ -1692,7 +1692,7 @@ export class UnitRenderer {
 
   drawAttackTargetIndicator(ctx, indicatorX, indicatorBaseY, shouldShowAttackIndicator, forcedAttackQueuePosition) {
     if (shouldShowAttackIndicator) {
-      const indicatorY = indicatorBaseY + Math.sin(performance.now() * ATTACK_TARGET_BOUNCE_SPEED) * 3
+      const indicatorY = indicatorBaseY + Math.sin(getSimulationTime(gameState) * ATTACK_TARGET_BOUNCE_SPEED) * 3
 
       // Draw semi-transparent red triangle (50% transparency, half size)
       ctx.save()
@@ -1796,7 +1796,7 @@ export class UnitRenderer {
       }
     }
 
-    const now = performance.now()
+    const now = getSimulationTime(gameState)
     const bounceOffset = Math.sin(now * UTILITY_SERVICE_INDICATOR_BOUNCE_SPEED) * 3
     const baseIndicatorY = centerY - TILE_SIZE / 2 - 15 + bounceOffset
     const indicatorX = centerX
@@ -1833,7 +1833,7 @@ export class UnitRenderer {
     }
 
     const iconSize = TILE_SIZE * 0.75
-    const bounce = Math.sin(performance.now() / 250) * 3
+    const bounce = Math.sin(getSimulationTime(gameState) / 250) * 3
     const iconX = centerX - iconSize / 2
     const iconY = centerY - TILE_SIZE / 2 - iconSize - 6 + bounce
 

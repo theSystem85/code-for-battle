@@ -31,7 +31,7 @@ For gameplay changes, especially new units and buildings, check every applicable
 - **Determinism and replay:** Use the seeded gameplay RNG and deterministic ordering for gameplay. Record and replay new commands where applicable; identical inputs at identical simulation ticks must produce the same meaningful state at normal and accelerated speed.
 - **Save/load and multiplayer:** Round-trip all new gameplay state, including in-progress work and timers; define safe defaults for older saves. Keep authoritative state changes synchronized and verify that other peers see the same results, including when joining or resyncing mid-action.
 - **AI and lifecycle:** Give AI players the build plan, prerequisites and production path, plus a strategy for when and how to use the feature; spawning it is not sufficient. Check production, upgrades, and destruction/cleanup where applicable. Follow rules 8 and 11 for factory assignments, tile centers and occupancy.
-- **Player and developer reference:** Update the relevant cheatsheets and documentation, including commands, controls and feature behavior.
+- **Player and developer reference:** Update the relevant cheatsheets and documentation, including commands, controls and feature behavior. For new or changed player-buildable units and buildings, update the canonical prerequisites, unlocks and production-button artwork, and verify that the generated Manual Tech Tree shows them correctly. Do not copy the registry into the Manual.
 
 ## Standing execution preferences
 

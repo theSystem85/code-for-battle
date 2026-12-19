@@ -131,8 +131,7 @@ export function createBuilding(type, x, y) {
     isBuilding: true,
     owner: 'neutral', // Default owner, should be set explicitly when added to gameState
     damageValue: 0,
-    // Timestamp for construction animation
-    constructionStartTime: performance.now(),
+    simulationConstructionStartedAt: getSimulationTime(gameState),
     constructionFinished: false
   }
 

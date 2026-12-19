@@ -1,3 +1,4 @@
+import { getBuildingConstructionElapsed } from '../game/buildingConstruction.js'
 import { bridges } from '../game/bridgeRoads.js'
 import { applyBridgeSnapshot } from '../game/bridgeDamage.js'
 import { showAircraftDeliveryBlock } from '../game/aircraftDelivery.js'
@@ -497,7 +498,6 @@ function createPartyMoneySnapshot() {
  * @returns {Object} Game state snapshot
  */
 export function createGameStateSnapshot({ fullAutomation = false } = {}) {
-  const now = performance.now()
   const simNow = getSimulationTime(gameState)
 
   // Serialize units with essential properties - use mainUnits from main.js as that's the authoritative array
@@ -614,9 +614,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
 
   // Serialize buildings with essential properties
   const buildings = (gameState.buildings || []).map(building => {
-    const constructionElapsed = typeof building.constructionStartTime === 'number'
-      ? Math.max(0, now - building.constructionStartTime)
-      : null
+    const constructionElapsed = getBuildingConstructionElapsed(building, simNow)
     const sellElapsed = typeof building.sellStartTime === 'number'
       ? Math.max(0, simNow - building.sellStartTime)
       : null
@@ -634,6 +632,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
       constructionProgress: building.constructionProgress,
       constructionStartTime: building.constructionStartTime,
       constructionElapsed,
+      simulationConstructionStartedAt: building.simulationConstructionStartedAt,
       constructionFinished: building.constructionFinished,
       isBeingBuilt: building.isBeingBuilt,
       isBeingSold: building.isBeingSold,
@@ -1210,6 +1209,12 @@ export function applyGameStateSnapshot(snapshot) {
       const constructionStartTime = snapshotBuilding.constructionElapsed != null
         ? now - snapshotBuilding.constructionElapsed
         : (snapshotBuilding.constructionStartTime ?? existing?.constructionStartTime ?? now)
+      // A joining client's local tick origin may differ from the host's.
+      // Rebase the authoritative elapsed progress onto the local visual clock.
+      const constructionElapsed = snapshotBuilding.constructionElapsed
+      const simulationConstructionStartedAt = Number.isFinite(constructionElapsed)
+        ? simNow - Math.max(0, constructionElapsed)
+        : existing?.simulationConstructionStartedAt ?? simNow
       const sellStartTime = snapshotBuilding.sellElapsed != null
         ? simNow - snapshotBuilding.sellElapsed
         : (snapshotBuilding.sellStartTime ?? existing?.sellStartTime ?? null)
@@ -1224,6 +1229,7 @@ export function applyGameStateSnapshot(snapshot) {
         existing.recoilStartTime = recoilStartTime
         restoreBuildingBarrelTimes(existing, snapshotBuilding, simNow)
         existing.constructionStartTime = constructionStartTime
+        existing.simulationConstructionStartedAt = simulationConstructionStartedAt
         existing.sellStartTime = sellStartTime
         return existing
       } else {
@@ -1237,6 +1243,7 @@ export function applyGameStateSnapshot(snapshot) {
           isBuilding: true,
           constructionFinished: snapshotBuilding.constructionFinished === true,
           constructionStartTime,
+          simulationConstructionStartedAt,
           sellStartTime
         }
         restoreBuildingBarrelTimes(newBuilding, snapshotBuilding, simNow)
@@ -1402,7 +1409,6 @@ export function applyGameStateSnapshot(snapshot) {
  * @returns {Object}
  */
 function createClientStateUpdate() {
-  const now = performance.now()
   const explosionTime = getSimulationTime(gameState)
   const partyId = gameState.humanPlayer
 
@@ -1438,7 +1444,8 @@ function createClientStateUpdate() {
     .map(building => ({
       id: building.id,
       health: building.health,
-      constructionElapsed: typeof building.constructionStartTime === 'number' ? Math.max(0, now - building.constructionStartTime) : null,
+      constructionElapsed: getBuildingConstructionElapsed(building, explosionTime),
+      simulationConstructionStartedAt: building.simulationConstructionStartedAt,
       constructionStartTime: building.constructionStartTime,
       sellElapsed: typeof building.sellStartTime === 'number' ? Math.max(0, explosionTime - building.sellStartTime) : null,
       constructionFinished: building.constructionFinished,

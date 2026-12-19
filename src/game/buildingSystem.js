@@ -19,7 +19,8 @@ import { getTurretImageConfig, turretImagesAvailable } from '../rendering/turret
 import { logPerformance } from '../performanceUtils.js'
 import { gameRandom } from '../utils/gameRandom.js'
 import { getSimulationTime } from './time.js'
-import { recordDestroyed } from '../ai-api/transitionCollector.js'
+import { advanceBuildingConstruction } from './buildingConstruction.js'
+import { recordBuildingCompleted, recordDestroyed } from '../ai-api/transitionCollector.js'
 import { gameState as globalGameState } from '../gameState.js'
 import { ROCKET_TURRET_IMAGE_COORDS_SIZE, ROCKET_TURRET_MUZZLE_OFFSETS } from './turretMuzzleConfig.js'
 import { spawnDestructionExplosion } from './spriteSheetEffects.js'
@@ -59,6 +60,16 @@ export const updateBuildings = logPerformance(function updateBuildings(gameState
   if (gameState.buildings && gameState.buildings.length > 0) {
     for (let i = gameState.buildings.length - 1; i >= 0; i--) {
       const building = gameState.buildings[i]
+
+      if (building.health > 0 && !building.isBeingSold && advanceBuildingConstruction(building, now) &&
+          !building.aiApiCompletionRecorded && gameState.gameStarted && !gameState.mapEditMode) {
+        recordBuildingCompleted({
+          building,
+          tick: gameState.frameCount,
+          timeSeconds: gameState.gameTime
+        })
+        building.aiApiCompletionRecorded = true
+      }
 
       // Handle buildings currently being sold
       if (building.isBeingSold) {

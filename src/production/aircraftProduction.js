@@ -1,20 +1,12 @@
 import { claimAirstripParkingSlot } from '../utils/airstripUtils.js'
 import { hasBlockingBuilding } from '../utils/buildingPassability.js'
 
-export const AIRCRAFT_TYPES = Object.freeze(['apache', 'f22Raptor', 'f35', 'c5Galaxy'])
+import { aircraftProductionSites } from './aircraftProductionRules.js'
+export { AIRCRAFT_TYPES, HANGAR_PREREQUISITES } from './aircraftProductionRules.js'
 
 export function isOperationalPlaneFactory(building, owner) {
   return building.type === 'planeFactory' && building.owner === owner &&
     building.health > 0 && !building.isBeingSold && !building.destroyed
-}
-
-// FEAT-4bf584a2341b80cf57d44d426138b599
-export const HANGAR_PREREQUISITES = Object.freeze(['helipad', 'airstrip'])
-const productionSites = {
-  apache: ['planeFactory', 'helipad', 'airstrip'],
-  f22Raptor: ['planeFactory', 'airstrip'],
-  f35: ['planeFactory'],
-  c5Galaxy: ['planeFactory']
 }
 
 export function aircraftProductionRequirement(type) {
@@ -25,11 +17,11 @@ export function aircraftProductionRequirement(type) {
 
 export function isAircraftProducer(building, type, owner) {
   return building?.owner === owner && building.health > 0 && !building.isBeingSold &&
-    !building.destroyed && productionSites[type]?.includes(building.type)
+    !building.destroyed && aircraftProductionSites[type]?.includes(building.type)
 }
 
 export function findAircraftProducer(buildings, type, owner, factoryId = null) {
-  const sites = productionSites[type]
+  const sites = aircraftProductionSites[type]
   let best = null
   let priority = Infinity
   for (const building of buildings) {

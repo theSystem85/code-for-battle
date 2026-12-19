@@ -6,7 +6,7 @@ import { gameState } from '../gameState.js'
 import { selectedUnits } from '../inputHandler.js'
 import { renderTurretWithImages, turretImagesAvailable } from './turretImageRenderer.js'
 import { getServiceRadiusPixels, isServiceBuilding } from '../utils/serviceRadius.js'
-import { recordBuildingCompleted } from '../ai-api/transitionCollector.js'
+import { BUILDING_CONSTRUCTION_DURATION_MS, getBuildingConstructionElapsed } from '../game/buildingConstruction.js'
 import { ROCKET_TURRET_IMAGE_COORDS_SIZE, ROCKET_TURRET_MUZZLE_OFFSETS } from '../game/turretMuzzleConfig.js'
 import { getSimulationTime } from '../game/time.js'
 import { getCanvasLogicalSize } from './renderingUtils.js'
@@ -103,8 +103,6 @@ export class BuildingRenderer {
     const img = this.getPreparedSprite(`building:${imageKey}:base`) || getBuildingImage(imageKey)
 
     if (img) {
-      const now = performance.now()
-
       if (building.isBeingSold) {
         const progress = Math.min((getSimulationTime(gameState) - building.sellStartTime) / BUILDING_SELL_DURATION, 1)
         const heightProgress = 1 - progress
@@ -112,25 +110,11 @@ export class BuildingRenderer {
         return
       }
 
-      const elapsed = now - (building.constructionStartTime || 0)
-
-      if (!building.constructionFinished) {
+      if (building.constructionFinished === false) {
+        const elapsed = getBuildingConstructionElapsed(building, getSimulationTime(gameState))
         // Calculate progress for construction animation
         const heightProgress = Math.min(elapsed / 3000, 1)
-        const colorProgress = elapsed > 3000 ? Math.min((elapsed - 3000) / 2000, 1) : 0
-
-        // Mark as finished after animation completes
-        if (elapsed >= 5000) {
-          building.constructionFinished = true
-          if (!building.aiApiCompletionRecorded && gameState.gameStarted && !gameState.mapEditMode) {
-            recordBuildingCompleted({
-              building,
-              tick: gameState.frameCount,
-              timeSeconds: gameState.gameTime
-            })
-            building.aiApiCompletionRecorded = true
-          }
-        }
+        const colorProgress = elapsed > 3000 ? Math.min((elapsed - 3000) / (BUILDING_CONSTRUCTION_DURATION_MS - 3000), 1) : 0
 
         this.drawBuildingUnderConstruction(
           ctx,
@@ -791,7 +775,7 @@ export class BuildingRenderer {
     paintStatusBarOutline(ctx, barX, barY, barWidth, barHeight)
 
     const cooldown = Math.max(1, building.fireCooldown || 1)
-    const now = performance.now()
+    const now = getSimulationTime(gameState)
     const elapsed = building.lastShotTime ? now - building.lastShotTime : cooldown
     const reloadRatio = building.currentBurst > 0 ? 0 : Math.max(0, Math.min(1, elapsed / cooldown))
     const reloadLineY = barY + barHeight - (barHeight * reloadRatio)
@@ -832,7 +816,7 @@ export class BuildingRenderer {
     const topX = baseX + poleWidth / 2
     const topY = baseY - poleHeight + 1
 
-    const time = performance.now()
+    const time = getSimulationTime(gameState)
     const amplitude = 1.5
     const segments = 3
 
@@ -935,7 +919,7 @@ export class BuildingRenderer {
 
   drawAttackTargetIndicator(ctx, indicatorX, indicatorBaseY, shouldShowAttackIndicator, forcedAttackQueuePosition) {
     if (shouldShowAttackIndicator) {
-      const indicatorY = indicatorBaseY + Math.sin(performance.now() * ATTACK_TARGET_BOUNCE_SPEED) * 3
+      const indicatorY = indicatorBaseY + Math.sin(getSimulationTime(gameState) * ATTACK_TARGET_BOUNCE_SPEED) * 3
 
       // Draw semi-transparent red triangle (50% transparency, half size)
       ctx.save()
@@ -975,7 +959,7 @@ export class BuildingRenderer {
       return
     }
 
-    const now = performance.now()
+    const now = getSimulationTime(gameState)
     const cycleTime = 4000 // 4 second cycle time
     const cycleProgress = (now % cycleTime) / cycleTime
 
@@ -1108,7 +1092,7 @@ export class BuildingRenderer {
       return
     }
 
-    const now = performance.now()
+    const now = getSimulationTime(gameState)
     const elapsed = now - (buildStartTime || 0)
     const progress = Math.min(elapsed / (buildDuration || 5000), 1)
 

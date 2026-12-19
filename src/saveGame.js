@@ -879,6 +879,8 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
     health: b.health,
     maxHealth: b.maxHealth,
     id: b.id,
+    constructionFinished: b.constructionFinished !== false,
+    simulationConstructionStartedAt: b.constructionFinished === false ? b.simulationConstructionStartedAt : undefined,
     rallyPoint: b.rallyPoint,
     fuel: typeof b.fuel === 'number' ? b.fuel : undefined,
     maxFuel: typeof b.maxFuel === 'number' ? b.maxFuel : undefined,
@@ -1844,7 +1846,7 @@ function loadGameFromSaveObject(saveObj, key) {
     factories.length = 0
     loaded.buildings.forEach(b => {
       // Rehydrate defensive buildings (turrets) so they work after loading
-      const building = { ...b }
+      const building = { ...b, constructionFinished: b.constructionFinished !== false }
       // Ensure we restore building flag so selection works correctly
       building.isBuilding = true
 

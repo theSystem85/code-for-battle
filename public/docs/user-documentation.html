@@ -183,11 +183,18 @@
       overflow-x: auto;
     }
     .tech-row {
-      display: flex;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(150px, 30%);
       align-items: center;
       gap: 8px;
-      flex-wrap: wrap;
+      border-bottom: 1px solid rgba(93, 194, 255, .13);
+      padding-bottom: 7px;
+      scroll-margin-top: 20px;
     }
+    .tech-row:target { outline: 1px solid var(--accent); }
+    .tech-prerequisites, .tech-or, .tech-edge-note { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+    .tech-or { border: 1px solid rgba(93, 194, 255, .18); border-radius: 6px; padding: 2px; }
+    .tech-edge-note { flex-basis: 100%; color: var(--muted); }
     .tech-node {
       display: inline-flex;
       align-items: center;
@@ -196,9 +203,9 @@
       border-radius: 8px;
       font-size: 12px;
       font-weight: 500;
-      white-space: nowrap;
+      white-space: normal;
     }
-    .tech-node img { width: 22px; height: 22px; border-radius: 4px; }
+    .tech-node img { width: 22px; height: 22px; flex: 0 0 22px; object-fit: contain; border-radius: 4px; }
     .tech-node--building { background: rgba(93, 194, 255, 0.1); color: var(--accent); }
     .tech-node--unit { background: rgba(110, 252, 75, 0.1); color: var(--green); }
     .tech-arrow { color: var(--muted); font-size: 14px; }
@@ -283,6 +290,8 @@
       /* Responsive tables → card layout on mobile */
       .responsive-table { overflow-x: auto; -webkit-overflow-scrolling: touch; }
       .tech-tree { padding: 12px 10px; }
+      .tech-row { grid-template-columns: minmax(0, 1fr) auto minmax(85px, 36%); }
+      .tech-node { padding: 4px; }
     }
 
     @media (max-width: 480px) {
@@ -491,157 +500,18 @@
       <h2>4. Tech Tree</h2>
       <p>Buildings and units unlock progressively. New items appear in the sidebar with a <span style="color: var(--yellow); font-weight: 600;">NEW</span> label and a sound cue.</p>
 
-      <h3>Building Unlocks</h3>
-      <div class="tech-tree">
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_factory.webp" alt="">Vehicle Factory</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/ammunition_factory_sidebar.webp" alt="">Ammunition Factory</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/fire_department.webp" alt="">Fire Department</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/radar_station.webp" alt="">Radar Station</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/turret_gun_v2.webp" alt="">Turret V2</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/turret_gun_v3.webp" alt="">Turret V3</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/rocket_turret.webp" alt="">Rocket Turret</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/tesla_coil.webp" alt="">Tesla Coil</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/artillery_turret.webp" alt="">Artillery Turret</span>
-        </div>
-      </div>
-
-      <h3>Unit Unlocks</h3>
-      <div class="tech-tree">
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_factory.webp" alt="">Vehicle Factory</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/tank.webp" alt="">Tank V1</span>
-          <span class="tech-node tech-node--unit">Light Tank</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_factory.webp" alt="">Factory</span>
-          <span class="tech-arrow">+</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/ore_refinery.webp" alt="">Refinery</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/harvester.webp" alt="">Harvester</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_factory.webp" alt="">Factory</span>
-          <span class="tech-arrow">+</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/gas_station.webp" alt="">Gas Station</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/tanker_truck.webp" alt="">Tanker Truck</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_factory.webp" alt="">Factory</span>
-          <span class="tech-arrow">+</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/ammunition_factory_sidebar.webp" alt="">Ammo Factory</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/ammunition_truck_sidebar.webp" alt="">Ammo Truck</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_factory.webp" alt="">Factory</span>
-          <span class="tech-arrow">+</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_workshop.webp" alt="">Workshop</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/recovery_tank.webp" alt="">Recovery Tank</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/mine_sweeper_sidebar.webp" alt="">Mine Sweeper</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_factory.webp" alt="">Factory</span>
-          <span class="tech-arrow">+</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_workshop.webp" alt="">Workshop</span>
-          <span class="tech-arrow">+</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/ammunition_factory_sidebar.webp" alt="">Ammo Factory</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/mine_layer_sidebar.webp" alt="">Mine Layer</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_factory.webp" alt="">Factory ×2</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/tank_v3.webp" alt="">Tank V3</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/radar_station.webp" alt="">Radar Station</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/tank_v2.webp" alt="">Tank V2</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_factory.webp" alt="">Factory</span>
-          <span class="tech-arrow">+</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/radar_station.webp" alt="">Radar</span>
-          <span class="tech-arrow">+</span><span class="tech-node tech-node--building">Artillery Turret</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/howitzer_sidebar.webp" alt="">Howitzer</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/hospital.webp" alt="">Hospital</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/ambulance.webp" alt="">Ambulance</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/radar_station.webp" alt="">Radar Station</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/air_strip.webp" alt="">Airstrip</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/helipad_sidebar.webp" alt="">Helipad</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/apache_sidebar.webp" alt="">Apache</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/air_strip.webp" alt="">Airstrip</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/f22_raptor_sidebar.webp" alt="">F22 Raptor</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/ammunition_factory_sidebar.webp" alt="">Ammo Factory</span>
-          <span class="tech-arrow">+</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/helipad_sidebar.webp" alt="">Helipad</span>
-          <span class="tech-arrow">or</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/air_strip.webp" alt="">Airstrip</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/f35_sidebar.webp" alt="">F35</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/rocket_turret.webp" alt="">Rocket Turret</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/rocket_tank.webp" alt="">Rocket Tank</span>
-        </div>
-      </div>
-      <h3>Naval Buildings &amp; Fleet Unlocks</h3>
-      <div class="tech-tree">
-        <div class="tech-row">
-          <span class="tech-node tech-node--building">Radar Station</span><span class="tech-arrow">+</span>
-          <span class="tech-node tech-node--building">Vehicle Factory</span><span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--building">Shipyard (water beside coast)</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building">Shipyard</span><span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit">Destroyer</span>
-          <span class="tech-node tech-node--unit">Battleship</span>
-          <span class="tech-node tech-node--unit">Submarine</span>
-          <span class="tech-node tech-node--unit">Aircraft Carrier</span>
-          <span class="tech-node tech-node--unit">Hovercraft</span>
-          <span class="tech-node tech-node--unit">Vehicle Ferry</span>
-          <span class="tech-node tech-node--unit">Naval Mine Layer</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building">Shipyard</span><span class="tech-arrow">+</span>
-          <span class="tech-node tech-node--building">Gas Station OR Hospital OR Ammunition Factory OR Workshop</span>
-          <span class="tech-arrow">→</span><span class="tech-node tech-node--unit">Supply Ship</span>
-        </div>
-      </div>
+      <p>Follow the arrows from prerequisites to each production button. AND means every requirement; OR means any one will do. An unlock can reveal an item before you have everything needed to produce it.</p>
+      <!-- GENERATED_PRODUCTION_TECH_TREE -->
       <p>All eight naval unit types are produced at the Shipyard. Its complete 5×5 footprint must be open water and at least one footprint tile must touch coastal land, including diagonally. It may be placed within four tiles of an owned base building, one tile farther than other structures. Green preview tiles are clear water; land and occupied water are red. These rules work on every shore orientation, islands, and lakes. Supply Ships provide the services unlocked by your support buildings: fuel from a Gas Station, crew from a Hospital, ammunition from an Ammunition Factory, and repairs from a Vehicle Workshop. Keep those buildings operational.</p>
       <h3>Air Power Notes</h3>
       <ul>
         <li><strong>Airstrip:</strong> late-game airbase unlocked by Radar Station. It is a large 12×6 building with runway parking logic for jets.</li>
-        <li><strong>F22 Raptor:</strong> produced only from an Airstrip and best used for high-speed interceptions or cracking exposed air threats before they reach your base.</li>
-        <li><strong>C-5 Galaxy.</strong> The Airstrip builds this unarmed transport for 4,000. It uses three lower parking slots and carries up to 122 t of empty ground vehicles. Select a vehicle and left-click the parked Galaxy when the boarding cursor appears, or select the Galaxy and left-click the vehicle. The cargo indicator shows the load in tonnes and lists the vehicles aboard.</li>
+        <li><strong>F22 Raptor:</strong> produced at an operational Plane Factory or Airstrip and best used for high-speed interceptions or cracking exposed air threats before they reach your base.</li>
+        <li><strong>C-5 Galaxy.</strong> The Plane Factory builds this unarmed transport for 4,000. It uses three lower parking slots and carries up to 122 t of empty ground vehicles. Select a vehicle and left-click the parked Galaxy when the boarding cursor appears, or select the Galaxy and left-click the vehicle. The cargo indicator shows the load in tonnes and lists the vehicles aboard.</li>
         <li>With the Galaxy selected, hold a click or touch on a free ground tile to open the map menu. Choose <em>Unload / cancel</em> to stop boarding or disembark and gather there. Choose <em>Airdrop here</em> to fly to a land target and release the vehicles one by one within three tiles. Enemy bases are valid targets.</li>
         <li>Anti-air weapons can hit vehicles during descent. If the Galaxy is destroyed, cargo still aboard leaves wrecks on the ground and released vehicles continue descending. A vehicle that is boarding the Galaxy, or descending under its parachute, cannot be selected or given orders until that animation finishes. The cheat console spawn name is <code>c5</code>.</li>
-        <li><strong>F35:</strong> requires an Ammunition Factory plus either a Helipad or an Airstrip, making it easier to field once your logistics chain is stable.</li>
-        <li>Both jets depend on fuel and ammo reserves, so protect your aviation infrastructure instead of parking it on the front line.</li>
+        <li><strong>F35:</strong> requires an operational Plane Factory.</li>
+        <li>Combat aircraft depend on fuel and ammo reserves, so protect your aviation infrastructure instead of parking it on the front line.</li>
       </ul>
     </section>
 

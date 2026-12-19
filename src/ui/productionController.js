@@ -1,3 +1,4 @@
+import { VEHICLE_FACTORY_UNIT_TYPES } from '../production/productionUnlockRules.js'
 // productionController.js
 // Handle production button setup and state management
 
@@ -44,7 +45,7 @@ import {
 
 export class ProductionController {
   constructor() {
-    this.vehicleUnitTypes = ['tank', 'tank-v2', 'tank-v3', 'lightTank', 'rocketTank', 'howitzer', 'ambulance', 'fireEngine', 'tankerTruck', 'recoveryTank', 'mineLayer', 'mineSweeper']
+    this.vehicleUnitTypes = [...VEHICLE_FACTORY_UNIT_TYPES]
     this.navalUnitTypes = ['destroyer', 'supplyShip', 'hovercraft', 'vehicleFerry', 'aircraftCarrier', 'navalMineLayer', 'battleship', 'submarine']
     this.unitButtons = new Map()
     this.buildingButtons = new Map()

@@ -57,7 +57,8 @@
     "lighthouse:mobile": "lighthouse https://localhost:4173 --preset=mobile --output=html --output=json --output-path=./tests/lighthouse/mobile",
     "lighthouse:ci": "lighthouse https://localhost:4173 --chrome-flags='--headless --no-sandbox' --output=json --output-path=./tests/lighthouse/ci.json",
     "make:terrain": "node scripts/build-terrain.mjs",
-    "make:map-sprite-sheets": "node scripts/build-map-sprite-sheets.mjs"
+    "make:map-sprite-sheets": "node scripts/build-map-sprite-sheets.mjs",
+    "test:e2e:speed-audit": "node scripts/e2e-speed-audit.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.1",

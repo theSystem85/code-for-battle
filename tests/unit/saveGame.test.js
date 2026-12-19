@@ -842,7 +842,7 @@ describe('saveGame.js', () => {
       })
     })
 
-    it('[U03855] should save buildings array', async() => {
+    it('[U03855] round trips pending building construction on the simulation clock', async() => {
       const { gameState } = await import('../../src/gameState.js')
       gameState.buildings = [{
         id: 'cy-1',
@@ -853,7 +853,9 @@ describe('saveGame.js', () => {
         width: 3,
         height: 3,
         health: 1000,
-        maxHealth: 1000
+        maxHealth: 1000,
+        constructionFinished: false,
+        simulationConstructionStartedAt: 2000
       }]
 
       saveGameModule.saveGame('BuildingsTest')
@@ -864,7 +866,16 @@ describe('saveGame.js', () => {
 
       expect(state.buildings).toBeInstanceOf(Array)
       expect(state.buildings.length).toBe(1)
-      expect(state.buildings[0].type).toBe('constructionYard')
+      expect(state.buildings[0]).toMatchObject({
+        type: 'constructionYard',
+        constructionFinished: false,
+        simulationConstructionStartedAt: 2000
+      })
+      saveGameModule.loadGame('rts_save_BuildingsTest')
+      expect(gameState.buildings[0]).toMatchObject({
+        constructionFinished: false,
+        simulationConstructionStartedAt: 2000
+      })
     })
 
     it('[U03856] should save ore positions from mapGrid', async() => {

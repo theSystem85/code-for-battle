@@ -166,13 +166,15 @@ describe('Building System', () => {
       expect(building).toBeNull()
     })
 
-    it('[U00600] should set constructionStartTime on creation', () => {
-      const before = performance.now()
-      const building = createBuilding('powerPlant', 10, 10)
-      const after = performance.now()
-
-      expect(building.constructionStartTime).toBeGreaterThanOrEqual(before)
-      expect(building.constructionStartTime).toBeLessThanOrEqual(after)
+    it('[U00600] captures the simulation clock when construction starts', () => {
+      const previousTime = gameState.simulationTime
+      try {
+        gameState.simulationTime = 4321
+        const building = createBuilding('powerPlant', 10, 10)
+        expect(building.simulationConstructionStartedAt).toBe(4321)
+      } finally {
+        gameState.simulationTime = previousTime
+      }
     })
 
     it('[U00601] should initialize constructionFinished to false', () => {
