@@ -67,6 +67,7 @@ function fingerprint(entry) {
 
 const instruments = new Map([['E00321', 'speed-parity-results']])
 const registry = new Map([
+  ['E00042', { file: 'f22RunwayRobustness.test.js', project: 'chromium-slow' }],
   ['E00043', { file: 'f22SequentialAirstripCycle.test.js', project: 'chromium-slow', timeoutMs: 260_000 }],
   ['E00016', { file: 'buildingLineOfSightRegression.test.js', project: 'chromium' }],
   ['E00030', { file: 'enemyHospitalCrewRegression.test.js', project: 'chromium' }],

@@ -1,9 +1,13 @@
 import { expect, test } from '@playwright/test'
 
-async function startAt(page, stepId) {
+async function startAt(page, stepId, { disableOpponentAI = false } = {}) {
   await page.goto('/?seed=41&size=64&players=2&oreFields=8')
   await page.waitForFunction(() => window.gameState?.gameStarted && window.tutorialSystem)
-  await page.evaluate(id => {
+  await page.evaluate(async({ id, disableOpponentAI }) => {
+    if (disableOpponentAI) {
+      const { ensureMultiplayerState } = await import('/src/network/multiplayerStore.js')
+      for (const party of ensureMultiplayerState()) party.aiActive = false
+    }
     const t = window.tutorialSystem
     t.settings.showTutorial = true
     t.settings.speechEnabled = false
@@ -13,19 +17,25 @@ async function startAt(page, stepId) {
     t.progress.completed = false
     t.showUI()
     t.runCurrentStep()
-  }, stepId)
+  }, { id: stepId, disableOpponentAI })
 }
 
 test('[E00230] guides building without clicking and waits for the player and narration', async({ page }) => {
-  await startAt(page, 'build-power')
+  await startAt(page, 'build-power', { disableOpponentAI: true })
   const before = await page.evaluate(async() => {
     const { productionQueue } = await import('/src/productionQueue.js')
-    return { buildings: window.gameState.buildings.length, queued: productionQueue.buildingItems.length }
+    const gs = window.gameState
+    const buildings = gs.buildings.filter(building => building.owner === gs.humanPlayer)
+    return { buildings: buildings.length, powerPlants: buildings.filter(building => building.type === 'powerPlant').length,
+      queued: productionQueue.buildingItems.length }
   })
   await expect(page.locator('#tutorialCursor')).toHaveAttribute('data-instruction', 'Click here!')
   expect(await page.evaluate(async() => {
     const { productionQueue } = await import('/src/productionQueue.js')
-    return { buildings: window.gameState.buildings.length, queued: productionQueue.buildingItems.length }
+    const gs = window.gameState
+    const buildings = gs.buildings.filter(building => building.owner === gs.humanPlayer)
+    return { buildings: buildings.length, powerPlants: buildings.filter(building => building.type === 'powerPlant').length,
+      queued: productionQueue.buildingItems.length }
   })).toEqual(before)
   const button = page.locator('.production-button[data-building-type="powerPlant"]')
   const rect = await button.boundingBox()
@@ -53,7 +63,10 @@ test('[E00230] guides building without clicking and waits for the player and nar
     x: parseFloat(window.tutorialSystem.cursor.style.left), y: parseFloat(window.tutorialSystem.cursor.style.top)
   }))
   await page.mouse.click(placement.x, placement.y)
-  await expect.poll(() => page.evaluate(() => window.gameState.buildings.length)).toBeGreaterThan(before.buildings)
+  await expect.poll(() => page.evaluate(() => {
+    const gs = window.gameState
+    return gs.buildings.filter(building => building.owner === gs.humanPlayer && building.type === 'powerPlant').length
+  })).toBe(before.powerPlants + 1)
   await expect(page.locator('.tutorial-title')).toHaveText('Build a Power Plant')
   await expect(page.locator('[data-tutorial-action="next"]')).toBeDisabled()
   await page.evaluate(() => { window.tutorialSystem.speaking = false })
