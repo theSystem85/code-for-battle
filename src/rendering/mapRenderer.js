@@ -2282,6 +2282,11 @@ export class MapRenderer {
         // IMP-18cc3a34151f4a6b8861ccb947089972 — sample downscaled road and cliff art
         // consistently. Nearest-neighbor ties at half texels can round in
         // opposite directions on a padded chunk and a full-map canvas.
+        // At native density sample a prepared fringe, not a rescaled atlas
+        // rectangle whose subpixel filtering can differ across chunk offsets.
+        const matrix = ctx.getTransform?.()
+        const nativeFringeRaster = matrix?.a === 1 && matrix.d === 1 && matrix.b === 0 && matrix.c === 0 &&
+          Number.isInteger(matrix.e - offsetX) && Number.isInteger(matrix.f - offsetY)
         const smoothing = ctx.imageSmoothingEnabled
         ctx.imageSmoothingEnabled = true
         try {
@@ -2297,7 +2302,7 @@ export class MapRenderer {
               for (let x = Math.max(0, startTileX - 2); x < Math.min(mapGrid[0].length, endTileX + 2); x++) {
                 const tile = mapGrid[y][x]
                 if (type === 'street' && (tile.type === 'land' || tile.type === 'water') && !tile.airstripStreet) {
-                  this.organicTerrain.drawRoadFringe(ctx, mapGrid, x, y, x * TILE_SIZE - offsetX, y * TILE_SIZE - offsetY, TILE_SIZE)
+                  this.organicTerrain.drawRoadFringe(ctx, mapGrid, x, y, x * TILE_SIZE - offsetX, y * TILE_SIZE - offsetY, TILE_SIZE, nativeFringeRaster)
                 }
                 if (tile.type !== type || tile.airstripStreet) continue
                 const sx = x * TILE_SIZE - offsetX

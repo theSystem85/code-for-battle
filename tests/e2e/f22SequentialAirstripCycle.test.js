@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { waitForLoadingScreenHidden } from './helpers/loadingScreen.js'
 
 test.describe('F22 airstrip sequential cycle', () => {
   /** @type {string[]} */
@@ -18,8 +19,8 @@ test.describe('F22 airstrip sequential cycle', () => {
     })
 
     await page.addInitScript(() => {
-      localStorage.setItem('tutorial-settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
-      localStorage.setItem('tutorial-progress', JSON.stringify({ completed: true, stepIndex: 0 }))
+      localStorage.setItem('rts_tutorial_settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
+      localStorage.setItem('rts_tutorial_progress', JSON.stringify({ completed: true, stepIndex: 0 }))
     })
   })
 
@@ -31,21 +32,28 @@ test.describe('F22 airstrip sequential cycle', () => {
     await page.waitForSelector('#gameCanvas', { state: 'visible', timeout: 30000 })
     await page.waitForSelector('#sidebar', { state: 'visible', timeout: 30000 })
 
-    await page.waitForFunction(() => {
-      const gs = window.gameState
-      if (!gs) return false
-      if (gs.gameStarted && gs.gamePaused) {
-        gs.gamePaused = false
-      }
-      return gs.gameStarted && !gs.gamePaused && window.cheatSystem && window.gameInstance?.units
-    }, { timeout: 30000 })
+    await waitForLoadingScreenHidden(page)
+    await page.waitForFunction(() => Boolean(window.gameState?.gameStarted && window.cheatSystem && window.gameInstance?.units),
+      null, { timeout: 30000 })
+    await expect(page.getByRole('region', { name: 'Choose your input method' })).toBeHidden()
 
-    const scenario = await page.evaluate(() => {
+    const scenario = await page.evaluate(async() => {
+      const { shouldJetReturnHomeForFuel } = await import('/src/game/jetFuel.js')
+      const { ensureMultiplayerState } = await import('/src/network/multiplayerStore.js')
+      const { removeUnitOccupancy } = await import('/src/units.js')
       const gs = window.gameState
+      gs.gamePaused = false
       const units = window.gameInstance.units
       const buildings = gs.buildings
       const humanPlayer = gs.humanPlayer || 'player1'
       const enemyPlayer = humanPlayer === 'player2' ? 'player1' : 'player2'
+
+      // This fixture covers the airstrip lifecycle, not fighting a growing AI
+      // army. Keep rival bases for game state, but remove their starting forces
+      // and use only the six idle targets created below.
+      for (const party of ensureMultiplayerState()) party.aiActive = false
+      for (const unit of units) removeUnitOccupancy(unit, gs.occupancyMap)
+      units.splice(0)
 
       const knownBuildingIds = new Set(buildings.map(building => building.id))
       const knownUnitIds = new Set(units.map(unit => unit.id))
@@ -136,6 +144,8 @@ test.describe('F22 airstrip sequential cycle', () => {
           .filter(unit => !knownBefore.has(unit.id) && unit.owner === enemyPlayer && unit.type === 'tank_v1')
           .map(unit => {
             unit.health = Math.min(unit.health, 2)
+            unit.alertMode = false
+            unit.target = null
             return unit.id
           })
 
@@ -185,6 +195,8 @@ test.describe('F22 airstrip sequential cycle', () => {
         parkedRefillObserved: {},
         nonParkedAmmoIncreaseViolations: [],
         stateByUnit: {},
+        flightEvidence: {},
+        shouldJetReturnHomeForFuel,
         retargetEvents: 0,
         currentUnitIndex: 0,
         landingAssistApplied: {},
@@ -207,7 +219,7 @@ test.describe('F22 airstrip sequential cycle', () => {
       if (!gs || !tracker) return false
 
       const airstrip = gs.buildings.find(building => building.id === airstripId)
-      if (!airstrip) return false
+      if (!airstrip) return { status: 'failed', reason: 'airstrip_removed', airstripId }
 
       const getUnit = id => units.find(unit => unit.id === id)
 
@@ -216,7 +228,13 @@ test.describe('F22 airstrip sequential cycle', () => {
       for (let index = 0; index < f22Ids.length; index++) {
         const f22Id = f22Ids[index]
         const f22 = getUnit(f22Id)
-        if (!f22) return false
+        if (!f22) return { status: 'failed', reason: 'aircraft_removed', f22Id, takeoffOrder: tracker.takeoffOrder,
+          previous: tracker.flightEvidence[f22Id] }
+        const previous = tracker.flightEvidence[f22Id]
+        if (!previous || previous.state !== f22.f22State || previous.health !== f22.health || previous.gas > f22.gas + 250) {
+          tracker.flightEvidence[f22Id] = { health: f22.health, gas: f22.gas, state: f22.f22State, ammo: f22.rocketAmmo,
+            flightState: f22.flightState, x: f22.tileX, y: f22.tileY, target: f22.target?.id }
+        }
 
         const lastState = tracker.stateByUnit[f22Id] || null
         if (f22.f22State !== lastState) {
@@ -258,7 +276,9 @@ test.describe('F22 airstrip sequential cycle', () => {
           f22.flightState !== 'grounded' &&
           !hasLiveCurrentTarget &&
           liveGroupTargets.length > 0 &&
-          f22.rocketAmmo > 0
+          f22.rocketAmmo > 0 &&
+          // Do not undo the production fuel reserve's mandatory landing order.
+          !tracker.shouldJetReturnHomeForFuel(f22)
         ) {
           const nextTarget = liveGroupTargets[0]
           if (f22.helipadLandingRequested) {

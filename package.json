@@ -39,6 +39,8 @@
     "test:e2e:nightly": "playwright test --grep-invert \"@quarantine|@perf\"",
     "test:e2e:narration": "playwright test --config=playwright.narration.config.js",
     "test:e2e:regressions": "playwright test tests/e2e/buildingLineOfSightRegression.test.js tests/e2e/rocketTankAirAndMoveRegression.test.js tests/e2e/apacheHelipadOccupancyRegression.test.js tests/e2e/enemyHospitalCrewRegression.test.js --project=chromium",
+    "test:e2e:multiplayer:headless": "PLAYWRIGHT_MULTIPLAYER_MODE=headless playwright test -c playwright.multiplayer.config.js",
+    "test:e2e:multiplayer:headed": "PLAYWRIGHT_MULTIPLAYER_MODE=headed PLAYWRIGHT_NETLIFY_DEV=1 playwright test -c playwright.multiplayer.config.js",
     "test:e2e:netlify": "PLAYWRIGHT_NETLIFY_DEV=1 playwright test",
     "test:e2e:multiplayer": "node scripts/runPlaywrightMultiplayer.js",
     "test:e2e:multiplayer:full": "PLAYWRIGHT_MULTIPLAYER_GREP='extended full assault.*blue structures' node scripts/runPlaywrightMultiplayer.js",

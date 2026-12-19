@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { launchMultiplayerRoleBrowser } from './helpers/multiplayerRoleBrowser.js'
 
 /* ------------------------------------------------------------------ *
  *  Multiplayer 4-party E2E test                                       *
@@ -33,9 +34,7 @@ const LARGEST_SCREEN_WIDTH = Number.parseInt(process.env.PLAYWRIGHT_LARGEST_SCRE
 const LARGEST_SCREEN_HEIGHT = Number.parseInt(process.env.PLAYWRIGHT_LARGEST_SCREEN_HEIGHT || '0', 10)
 const WINDOW_MAX_WIDTH = Number.parseInt(process.env.PLAYWRIGHT_WINDOW_MAX_WIDTH || '1280', 10)
 const WINDOW_MAX_HEIGHT = Number.parseInt(process.env.PLAYWRIGHT_WINDOW_MAX_HEIGHT || '900', 10)
-const PREFERRED_BROWSER_CHANNEL = process.env.PLAYWRIGHT_BROWSER_CHANNEL || ''
-const ENABLE_UNCAPPED_RENDERING = process.env.PLAYWRIGHT_UNCAPPED_RENDERING === '1'
-const ENABLE_GPU_ACCELERATION = process.env.PLAYWRIGHT_FORCE_GPU !== '0'
+const headlessSync = process.env.PLAYWRIGHT_MULTIPLAYER_MODE === 'headless'
 const FULL_ASSAULT_TANK_COUNT = 2
 
 function getWindowLayout() {
@@ -175,11 +174,11 @@ async function dismissInviteQrModalIfVisible(page) {
 async function configureTutorial(page, { showTutorial, completed }) {
   await page.addInitScript((cfg) => {
     localStorage.setItem(
-      'tutorial-settings',
+      'rts_tutorial_settings',
       JSON.stringify({ showTutorial: cfg.showTutorial, speechEnabled: false })
     )
     localStorage.setItem(
-      'tutorial-progress',
+      'rts_tutorial_progress',
       JSON.stringify({ completed: cfg.completed, stepIndex: 0 })
     )
   }, { showTutorial, completed })
@@ -448,7 +447,7 @@ async function selectBuildTileNearCurrentPartyBase(page, buildingType) {
   return candidates[0]
 }
 
-async function queueAndCompleteBuilding(page, buildingType, roleLabel) {
+async function queueAndCompleteBuilding(page, buildingType, roleLabel, placement = null) {
   const baseline = await page.evaluate((type) => {
     const gs = window.gameState
     const owner = gs?.humanPlayer || 'player1'
@@ -461,7 +460,7 @@ async function queueAndCompleteBuilding(page, buildingType, roleLabel) {
   await expect(button).toBeVisible({ timeout: 30000 })
   await expect(button).toBeEnabled({ timeout: 30000 })
 
-  const buildTile = await selectBuildTileNearCurrentPartyBase(page, buildingType)
+  const buildTile = placement ?? await selectBuildTileNearCurrentPartyBase(page, buildingType)
   await page.evaluate(async({ type, x, y }) => {
     const { productionQueue } = await import('/src/productionQueue.js')
     const buttonEl = document.querySelector(`.production-button[data-building-type="${type}"]`)
@@ -686,63 +685,9 @@ async function runMultiplayerScenario(browser, { fullAssault = false } = {}) {
   const windowLayout = getWindowLayout()
 
   const launchRoleBrowser = async(role, bounds) => {
-    const args = [
-      `--window-position=${bounds.left},${bounds.top}`,
-      `--window-size=${bounds.width},${bounds.height}`,
-      '--disable-background-timer-throttling',
-      '--disable-backgrounding-occluded-windows',
-      '--disable-renderer-backgrounding',
-      '--no-first-run',
-      '--no-default-browser-check'
-    ]
-
-    if (ENABLE_GPU_ACCELERATION) {
-      args.push(
-        '--enable-gpu-rasterization',
-        '--enable-zero-copy',
-        '--ignore-gpu-blocklist',
-        '--enable-accelerated-2d-canvas',
-        '--enable-accelerated-video-decode',
-        '--enable-webgl',
-        '--use-angle=metal'
-      )
-    }
-
-    if (ENABLE_UNCAPPED_RENDERING) {
-      args.push('--disable-frame-rate-limit', '--disable-gpu-vsync')
-    }
-
-    const launchOptions = {
-      headless: false,
-      args
-    }
-
-    if (ENABLE_GPU_ACCELERATION) {
-      launchOptions.ignoreDefaultArgs = ['--disable-gpu']
-    }
-
-    if (PREFERRED_BROWSER_CHANNEL) {
-      launchOptions.channel = PREFERRED_BROWSER_CHANNEL
-    }
-
-    let roleBrowser = null
-    try {
-      roleBrowser = await browserType.launch(launchOptions)
-      if (PREFERRED_BROWSER_CHANNEL) {
-        logStep(`${role}: launched using browser channel ${PREFERRED_BROWSER_CHANNEL}`)
-      }
-    } catch {
-      if (!PREFERRED_BROWSER_CHANNEL) {
-        throw new Error(`${role}: browser launch failed`)
-      }
-
-      roleBrowser = await browserType.launch({
-        headless: false,
-        args
-      })
-      logStep(`${role}: falling back to bundled chromium launch`)
-    }
-
+    const { browser: roleBrowser, headless } = await launchMultiplayerRoleBrowser(browserType, role, bounds, {
+      env: process.env, logStep
+    })
     const roleContext = await roleBrowser.newContext({
       baseURL: BASE_URL,
       viewport: {
@@ -751,7 +696,7 @@ async function runMultiplayerScenario(browser, { fullAssault = false } = {}) {
       }
     })
     const rolePage = await roleContext.newPage()
-    await positionBrowserWindow(rolePage, { ...bounds, label: role })
+    if (!headless) await positionBrowserWindow(rolePage, { ...bounds, label: role })
     return { roleBrowser, roleContext, rolePage }
   }
 
@@ -769,7 +714,7 @@ async function runMultiplayerScenario(browser, { fullAssault = false } = {}) {
     await hostContext.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE_URL }).catch(() => {})
     logStep(`Window layout source: ${LARGEST_SCREEN_WIDTH > 0 ? `${LARGEST_SCREEN_WIDTH}x${LARGEST_SCREEN_HEIGHT}` : 'default fallback'}`)
 
-    await configureTutorial(hostPage, { showTutorial: true, completed: false })
+    await configureTutorial(hostPage, { showTutorial: !headlessSync, completed: headlessSync })
     await gotoAndWaitGameReady(hostPage, `/?size=${MAP_SIZE}&players=4&seed=${MAP_SEED}`)
     await pauseGameImmediately(hostPage)
     await setHostMapAndPlayers(hostPage)
@@ -778,7 +723,7 @@ async function runMultiplayerScenario(browser, { fullAssault = false } = {}) {
 
     const redInvite = await invitePartyAndCaptureCopiedUrl(hostPage, 'player2')
     expect(redInvite.inviteUrl).toBeTruthy()
-    logStep(`RED invite URL ready: ${redInvite.inviteUrl}`)
+    logStep('RED invite URL ready: available')
 
     const redRole = await launchRoleBrowser('RED', windowLayout.red)
     redBrowser = redRole.roleBrowser
@@ -789,7 +734,7 @@ async function runMultiplayerScenario(browser, { fullAssault = false } = {}) {
 
     const yellowInvite = await invitePartyAndCaptureCopiedUrl(hostPage, 'player4')
     expect(yellowInvite.inviteUrl).toBeTruthy()
-    logStep(`YELLOW invite URL ready: ${yellowInvite.inviteUrl}`)
+    logStep('YELLOW invite URL ready: available')
     await dismissInviteQrModalIfVisible(hostPage)
 
     const yellowRole = await launchRoleBrowser('YELLOW', windowLayout.yellow)
@@ -807,6 +752,29 @@ async function runMultiplayerScenario(browser, { fullAssault = false } = {}) {
 
     await resumeHost(hostPage)
     logStep('Host resumed game after human connections')
+
+    if (headlessSync) {
+      // Exercise real remote construction, not just joining. Building-place
+      // sends owner/type/tile coordinates; entity IDs are assigned locally.
+      await ensureSidebarVisible(redPage)
+      await openProductionTab(redPage, 'buildings')
+      const placement = await selectBuildTileNearCurrentPartyBase(redPage, 'powerPlant')
+      const pages = [hostPage, redPage, yellowPage]
+      const countBuildingsAtPlacement = () => Promise.all(pages.map(page => page.evaluate(
+        ({ x, y }) => (window.gameState?.buildings || []).filter(building =>
+          building.x === x && building.y === y && building.owner === 'player2' &&
+          building.type === 'powerPlant' && building.health > 0).length,
+        placement
+      )))
+      expect(await countBuildingsAtPlacement()).toEqual([0, 0, 0])
+      await queueAndCompleteBuilding(redPage, 'powerPlant', 'RED', placement)
+      await expect.poll(countBuildingsAtPlacement, {
+        timeout: 45000,
+        message: 'HOST, RED, and YELLOW must each see exactly one live RED power plant on its new tile'
+      }).toEqual([1, 1, 1])
+      logStep('HOST, RED and YELLOW see the same newly built RED power plant')
+      return
+    }
 
     logStep('Starting parallel build progression for HOST, RED, and YELLOW')
     await Promise.all([
@@ -1011,11 +979,18 @@ test.describe('Netlify multiplayer 4-party sync', () => {
   test.setTimeout(420000)
 
   test('[E00074] host setup + invite flow → 3-party build/combat with blue AI', { tag: ['@slow'] }, async({ browser }) => {
+    test.skip(headlessSync, 'Interactive headed scenario')
     await runMultiplayerScenario(browser, { fullAssault: false })
   })
 
   test('[E00075] extended full assault → 2 tanks each + immediate AGF wipe blue structures', { tag: ['@slow'] }, async({ browser }) => {
+    test.skip(headlessSync, 'Interactive headed scenario')
     test.setTimeout(900000)
     await runMultiplayerScenario(browser, { fullAssault: true })
+  })
+
+  test('[E00319] headless peers join and synchronize a remote building', { tag: ['@slow'] }, async({ browser }) => {
+    test.skip(!headlessSync, 'Dedicated headless multiplayer scope')
+    await runMultiplayerScenario(browser)
   })
 })

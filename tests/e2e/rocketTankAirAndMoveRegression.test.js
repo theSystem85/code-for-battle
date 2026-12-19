@@ -48,31 +48,59 @@ test('[E00098] rocket tank hits an airborne Apache and fires no rockets after an
   })
 })
 
-test('[E00280] an ordered rocket tank approaches an enemy building and fires from its extended range', async({ page }) => {
+async function startRocketRangeScenario(page, elevated) {
   await prepareRegressionScenario(page, 212, 64)
-  await page.evaluate(() => {
+  await page.evaluate(({ elevated }) => {
     const r = window.__regression
     const gs = window.gameState
+    // A tile converted to land can still inherit a cliff tier from the seed.
+    // Deliberately put the firing lane one tier above the target in the
+    // elevated case, rather than inheriting random terrain.
+    for (let y = 16; y <= 40; y++) {
+      for (let x = 16; x <= 40; x++) gs.mapGrid[y][x].cliffLevel = elevated && x <= 31 ? 1 : 0
+    }
     r.rocket = r.unit('rocketTank', r.human, 17, 24)
     r.target = r.building('powerPlant', r.enemy, 38, 24)
     r.initialX = r.rocket.x
     r.initialAmmo = r.rocket.ammunition
     window.unitCommandsHandler.handleAttackCommand([r.rocket], r.target, gs.mapGrid)
     gs.gamePaused = false
-  })
+  }, { elevated })
+}
 
+async function observeStoppedRocketShot(page, minDistance, maxDistance, elevationDifference) {
   await pollRegressionState(page, 'The rocket tank must drive into range, stop and fire', () => {
     const { rocket, target, initialX, initialAmmo } = window.__regression
-    const distance = Math.hypot(
-      (target.x + target.width / 2) - (rocket.x / 32 + 0.5),
-      (target.y + target.height / 2) - (rocket.y / 32 + 0.5)
-    )
+    const { mapGrid } = window.gameState
+    const targetX = target.x + target.width / 2
+    const targetY = target.y + target.height / 2
+    const rocketX = rocket.x / 32 + 0.5
+    const rocketY = rocket.y / 32 + 0.5
     return {
       moved: rocket.x > initialX,
       fired: rocket.ammunition < initialAmmo,
-      inExtendedRange: distance > 13.5 && distance <= 16.2,
       stopped: !rocket.moveTarget && !rocket.path.length && !rocket.movement.isMoving,
-      distance
+      distance: Math.hypot(targetX - rocketX, targetY - rocketY),
+      elevationDifference: mapGrid[Math.floor(rocketY)][Math.floor(rocketX)].cliffLevel -
+        mapGrid[Math.floor(targetY)][Math.floor(targetX)].cliffLevel
     }
-  }, { moved: true, fired: true, inExtendedRange: true, stopped: true }, 30000)
+  }, { moved: true, fired: true, stopped: true, elevationDifference }, 30000)
+
+  const distance = await page.evaluate(() => {
+    const { rocket, target } = window.__regression
+    return Math.hypot(target.x + target.width / 2 - (rocket.x / 32 + 0.5),
+      target.y + target.height / 2 - (rocket.y / 32 + 0.5))
+  })
+  expect(distance).toBeGreaterThan(minDistance)
+  expect(distance).toBeLessThanOrEqual(maxDistance)
+}
+
+test('[E00280] an ordered rocket tank approaches an enemy building and fires from its extended range', async({ page }) => {
+  await startRocketRangeScenario(page, false)
+  await observeStoppedRocketShot(page, 13.5, 16.2, 0)
+})
+
+test('[E00320] a one-tier elevated rocket tank stops and fires beyond flat-ground range', async({ page }) => {
+  await startRocketRangeScenario(page, true)
+  await observeStoppedRocketShot(page, 16.2, 17.2, 1)
 })

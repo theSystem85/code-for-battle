@@ -293,6 +293,24 @@ export function isCliffChain(grid, x, y) {
   return false
 }
 
+// Bake the 16 road-fringe variants once at their native logical size.
+const ROAD_FRINGE_TILE = 32
+const ROAD_FRINGE_DRAW_SIZE = ROAD_FRINGE_TILE + SOT_EDGE_OVERLAP
+function prepareRoadFringeAtlas(details) {
+  if (!details || !globalThis.document?.createElement) return null
+  const canvas = document.createElement('canvas')
+  canvas.width = 16 * ROAD_FRINGE_DRAW_SIZE
+  canvas.height = ROAD_FRINGE_DRAW_SIZE
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  ctx.imageSmoothingEnabled = true
+  for (let index = 0; index < 16; index++) {
+    ctx.drawImage(details, index * ROAD_FRINGE_TILE, ROAD_FRINGE_TILE, ROAD_FRINGE_TILE, ROAD_FRINGE_TILE,
+      index * ROAD_FRINGE_DRAW_SIZE, 0, ROAD_FRINGE_DRAW_SIZE, ROAD_FRINGE_DRAW_SIZE)
+  }
+  return canvas
+}
+
 export class OrganicTerrain {
   constructor(onReady, textureManager = null, options = {}) {
     this.ready = false
@@ -310,6 +328,7 @@ export class OrganicTerrain {
     this.rasterBudgetSize = 0
     this.image = null
     this.details = null
+    this.roadFringeAtlas = null
     this.cliffs = null
     this.assetGeneration = 0
     this.assetState = 'idle'
@@ -385,6 +404,7 @@ export class OrganicTerrain {
       }
       this.image = byKey.get('atlas') || null
       this.details = byKey.get('details') || null
+      this.roadFringeAtlas = prepareRoadFringeAtlas(this.details)
       this.cliffs = byKey.get('cliffs') || null
       this.biomeImages = biomeImages
       this.biomeBlendMasks.clear()
@@ -415,6 +435,7 @@ export class OrganicTerrain {
     this.biomeImages = {}
     this.image = null
     this.details = null
+    this.roadFringeAtlas = null
     this.cliffs = null
     this.maskPixels = null
     if (this.scratchMaskCanvas) this.scratchMaskCanvas.width = this.scratchMaskCanvas.height = 0
@@ -707,11 +728,19 @@ export class OrganicTerrain {
       80, 80, sx - size / 8, sy - size / 8, size * 1.25, size * 1.25)
   }
 
-  drawRoadFringe(ctx, grid, x, y, sx, sy, size) {
+  drawRoadFringe(ctx, grid, x, y, sx, sy, size, nativeRaster = false) {
     const corners = roadFringeMask(grid, x, y)
     for (let corner = 0; corner < 4; corner++) {
       if (!(corners & (1 << corner))) continue
-      this.drawTriangle(ctx, x, y, sx, sy, size, ORIENTATIONS[corner], 'street')
+      const orientation = ORIENTATIONS[corner]
+      if (nativeRaster && size === ROAD_FRINGE_TILE && this.roadFringeAtlas) {
+        const index = corner * 4 + terrainHash(x, y) % 4
+        const offset = getSotDrawOffset(orientation)
+        ctx.drawImage(this.roadFringeAtlas, index * ROAD_FRINGE_DRAW_SIZE, 0, ROAD_FRINGE_DRAW_SIZE, ROAD_FRINGE_DRAW_SIZE,
+          sx + offset.x, sy + offset.y, ROAD_FRINGE_DRAW_SIZE, ROAD_FRINGE_DRAW_SIZE)
+      } else {
+        this.drawTriangle(ctx, x, y, sx, sy, size, orientation, 'street')
+      }
     }
   }
 
