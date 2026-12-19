@@ -135,9 +135,14 @@ jobs:
             shopt -s nullglob
             reports=(all-blob-reports/*.zip)
           fi
-          echo "count=${#reports[@]}" >> "$GITHUB_OUTPUT"
-          if (( ${#reports[@]} < 5 )); then
-            echo "### Incomplete E2E report (${#reports[@]}/5 jobs)" >> "$GITHUB_STEP_SUMMARY"
+          expected=5 # Four browser shards and the isolated multiplayer job.
+          count=${#reports[@]}
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          if (( count == expected )); then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "complete=false" >> "$GITHUB_OUTPUT"
+            echo "### Incomplete E2E report ($count/$expected jobs)" >> "$GITHUB_STEP_SUMMARY"
             echo "Check the shard and multiplayer jobs for installation failures, timeouts, or missing artifacts." >> "$GITHUB_STEP_SUMMARY"
           fi
 
@@ -150,14 +155,14 @@ jobs:
       - name: Report test counts
         if: steps.coverage.outputs.count != '0'
         env:
-          REPORT_SHARDS: ${{ steps.coverage.outputs.count }}
+          REPORT_COMPLETE: ${{ steps.coverage.outputs.complete }}
         run: |
           node --input-type=module <<'JS'
           import { appendFileSync, readFileSync } from 'node:fs'
           const { stats } = JSON.parse(readFileSync('playwright-results.json', 'utf8'))
           const counts = [stats.expected, stats.unexpected, stats.flaky, stats.skipped]
           if (!counts.every(n => Number.isSafeInteger(n) && n >= 0)) throw new Error('Invalid Playwright result counts')
-          const heading = process.env.REPORT_SHARDS === '5' ? 'E2E nightly results' : 'Partial E2E results'
+          const heading = process.env.REPORT_COMPLETE === 'true' ? 'E2E nightly results' : 'Partial E2E results'
           const lines = [
             '### ' + heading,
             '',
@@ -181,5 +186,5 @@ jobs:
           retention-days: 7
 
       - name: Reject a partial report
-        if: ${{ !cancelled() && steps.coverage.outputs.count != '4' }}
+        if: ${{ !cancelled() && steps.coverage.outputs.complete != 'true' }}
         run: exit 1
