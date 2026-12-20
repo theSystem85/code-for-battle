@@ -1,6 +1,7 @@
 import { canOrderQuadcopter } from '../game/quadcopterBattery.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { canQuadcopterStrike } from '../game/scoutQuadcopter.js'
+import { getCrewlessOrder } from '../game/crewlessRetrofits.js'
 import { repairableBridgeAt } from '../game/bridgeRoads.js'
 import { evaluateC5Load } from '../game/c5Cargo.js'
 import { needsAmmo as targetNeedsAmmo, getAmmoCapacityKey, getAmmoCurrentKey } from '../utils/ammunition.js'
@@ -1247,6 +1248,13 @@ export class CursorManager {
             setAttackCursor()
           }
         }
+        return
+      }
+
+      const retrofitFactory = hoveredTile.building?.type === 'droneFactory' && hoveredTile.building
+      if (retrofitFactory && selectedUnits.some(unit => isFriendlyOwner(unit.owner) &&
+        getCrewlessOrder(unit, retrofitFactory, units, gameState.buildings).ok)) {
+        setMoveIntoCursor()
         return
       }
 

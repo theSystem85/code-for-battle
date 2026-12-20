@@ -1,3 +1,4 @@
+import { isCrewlessOffline, isCrewlessUpgrading } from './crewlessRetrofits.js'
 import { updateBridgeRepair } from './bridgeRepair.js'
 import { serviceUnitDistanceTiles } from '../utils/serviceUnitDistance.js'
 import { TILE_SIZE, SERVICE_DISCOVERY_RANGE, SERVICE_SERVING_RANGE } from '../config.js'
@@ -281,7 +282,7 @@ export const updateRecoveryTankLogic = logPerformance(function(units, gameState,
   const unitCommands = getUnitCommandsHandler ? getUnitCommandsHandler() : null
 
   tanks.forEach(tank => {
-    if (tank.quadRecoveryOrder) return
+    if (tank.quadRecoveryOrder || isCrewlessOffline(tank) || isCrewlessUpgrading(tank)) return
     const friendly = serviceIndex?.friendly(tank.owner) || units
     const queueState = tank.utilityQueue
     const now = performance?.now ? performance.now() : Date.now()

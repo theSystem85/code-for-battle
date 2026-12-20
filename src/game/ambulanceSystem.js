@@ -1,3 +1,4 @@
+import { isCrewlessOffline, isCrewlessUpgrading } from './crewlessRetrofits.js'
 import { serviceUnitDistanceTiles } from '../utils/serviceUnitDistance.js'
 // ambulanceSystem.js - Handle ambulance healing functionality
 import { SERVICE_DISCOVERY_RANGE, SERVICE_SERVING_RANGE, TILE_SIZE } from '../config.js'
@@ -35,6 +36,7 @@ export const updateAmbulanceLogic = logPerformance(function(units, gameState, de
   const unitCommands = getUnitCommandsHandler ? getUnitCommandsHandler() : null
 
   ambulances.forEach(ambulance => {
+    if (isCrewlessOffline(ambulance) || isCrewlessUpgrading(ambulance)) return
     if (isReturningForSupplies(ambulance)) return
     const friendly = serviceIndex?.friendly(ambulance.owner) || units
     const queueState = ambulance.utilityQueue

@@ -5,6 +5,8 @@
 
 // Command types for synchronization
 export const COMMAND_TYPES = {
+  CREWLESS_RETROFIT: 'crewless_retrofit',
+  DRONE_FACTORY_RALLY: 'drone-factory-rally',
   PERK_PURCHASE: 'perk-purchase',
   DIPLOMACY: 'diplomacy',
   AUTOMATION_EDIT: 'automation-edit',

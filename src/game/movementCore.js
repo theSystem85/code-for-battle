@@ -1,4 +1,5 @@
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
+import { isCrewlessOffline, isCrewlessUpgrading } from './crewlessRetrofits.js'
 import {
   TILE_SIZE,
   SERVICE_SERVING_RANGE,
@@ -291,6 +292,10 @@ function clearBlockedMovement(unit) {
 
 export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [], gameState = globalGameState, factories = null, collisionIndex = null, combatWaypoint = null) {
   initializeUnitMovement(unit)
+  if (isCrewlessOffline(unit) || isCrewlessUpgrading(unit)) {
+    clearBlockedMovement(unit)
+    return
+  }
 
   // Runs once per unit per simulation tick: direct references, no entity scans.
   const serviceTarget = unit.type === 'ambulance' ? unit.healingTarget

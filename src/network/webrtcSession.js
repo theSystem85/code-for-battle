@@ -585,7 +585,7 @@ class HostInviteMonitor {
     // Handle game command synchronization messages
     if (payload.type === 'game-command') {
       window.logger('[Host WebRTC] Forwarding game-command to handleReceivedCommand')
-      handleReceivedCommand(payload, session.sourceId)
+      handleReceivedCommand(payload, session.sourceId, session.partyId)
       return
     }
 

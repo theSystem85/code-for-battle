@@ -1,3 +1,4 @@
+import { isCrewlessCenterOperational, RETROFIT_DURATION_MS } from '../game/crewlessRetrofits.js'
 import { diplomacyOwner, diplomacyPartyIds, diplomacyScore } from '../game/diplomacy.js'
 // rendering/buildingRenderer.js
 import { TILE_SIZE, TURRET_RECOIL_DISTANCE, RECOIL_DURATION, MUZZLE_FLASH_DURATION, MUZZLE_FLASH_SIZE, ATTACK_TARGET_INDICATOR_SIZE, ATTACK_TARGET_BOUNCE_SPEED, PARTY_COLORS, WIND_DIRECTION, BUILDING_SELL_DURATION, VIEW_FRUSTUM_MARGIN } from '../config.js'
@@ -215,6 +216,22 @@ export class BuildingRenderer {
     this.renderTurretAmmo(ctx, building, screenX, screenY, width, height)
     this.renderAttackTargetIndicator(ctx, building, screenX, screenY, width, height, entityIndex)
     this.renderFactoryProductionProgress(ctx, building, screenX, screenY, width, height, entityIndex)
+    // FEAT-1ff7f4cea45b4e94b68f91c367c72815: O(1) tick-derived factory HUD.
+    if (building.type === 'droneFactory' && building.crewlessRetrofitProgressMs != null) {
+      drawStatusBar(ctx, screenX, screenY + height + 5, width, 4,
+        Math.min(1, building.crewlessRetrofitProgressMs / RETROFIT_DURATION_MS), '#7ddbff', 'horizontal')
+    }
+    if (building.type === 'aiCenter' && building.selected &&
+        (building.owner === gameState.humanPlayer || (building.owner === 'player' && gameState.humanPlayer === 'player1'))) {
+      const used = building.crewlessUsed ?? 0
+      const capacity = building.crewlessCapacity ?? (isCrewlessCenterOperational(building) ? 10 : 0)
+      ctx.save()
+      ctx.font = 'bold 12px sans-serif'
+      ctx.textAlign = 'center'
+      ctx.fillStyle = '#7ddbff'
+      ctx.fillText(`🤖 ${used}/${capacity}`, screenX + width / 2, screenY + height + 15)
+      ctx.restore()
+    }
     this.renderWorkshopRestoration(ctx, building, screenX, screenY, width, height)
     this.renderHospitalHealing(ctx, building, screenX, screenY, width, height)
     this.renderPlayerAlias(ctx, building, screenX, screenY, width, height)

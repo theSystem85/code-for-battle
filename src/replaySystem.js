@@ -2,6 +2,7 @@ import { orderQuadcopterRecharge } from './game/quadcopterRecharge.js'
 import { cancelQuadcopterRecovery, orderQuadcopterRecovery } from './game/quadcopterRecovery.js'
 import { isQuadcopterType } from './production/aircraftProductionRules.js'
 import { orderScoutSupply } from './game/scoutQuadcopter.js'
+import { beginCrewlessRetrofit } from './game/crewlessRetrofits.js'
 import { repairableBridgeAt } from './game/bridgeRoads.js'
 import { orderBridgeRepair } from './game/bridgeRepair.js'
 import { applyDiplomacyCommand } from './game/diplomacy.js'
@@ -966,6 +967,18 @@ function executeReplayCommand(entry) {
     }
     if (command.type === 'automation-unit-command') {
       applyRecordedAutomationUnitCommand(command, resolveReplayEntityReference, replayUnitCommandsHandler)
+      return
+    }
+    if (command.type === COMMAND_TYPES.CREWLESS_RETROFIT) {
+      const factory = resolveReplayEntityReference(command.targetRef)
+      const units = gameState.units || []
+      const buildings = gameState.buildings || []
+      if (!factory || factory.type !== 'droneFactory' || factory.owner !== command.owner) return
+      if (!Array.isArray(command.unitIds) || !Array.isArray(command.unitRefs) ||
+          command.unitIds.length > 256 || command.unitIds.length !== command.unitRefs.length) return
+      for (const unit of resolveReplayCommandUnits(command)) {
+        if (unit.owner === command.owner) beginCrewlessRetrofit(unit, factory, units, buildings)
+      }
       return
     }
     if (command.type === COMMAND_TYPES.PERK_PURCHASE && command.payload) {

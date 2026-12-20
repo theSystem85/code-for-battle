@@ -1,8 +1,11 @@
+import { resolveCrewlessRetrofitCommand, resolveDroneFactoryRally } from './crewlessRetrofitCommand.js'
+import { beginCrewlessRetrofit } from '../game/crewlessRetrofits.js'
+import { getBuildingIdentifier } from '../utils.js'
 import { applyDiplomacyCommand } from '../game/diplomacy.js'
 import { applyProductionCompletionAck } from '../policies/completionReceipts.js'
 import { units as automationEntities } from '../main.js'
 import { applyAutomationMutation, getPolicyDocument, subscribeAutomationMutations, setAutomationAuthoringGuard } from '../policies/policyStore.js'
-import { recordReplayCommand } from '../replayCommandPrimitives.js'
+import { createReplayEntityReference, recordReplayCommand } from '../replayCommandPrimitives.js'
 import { applyPerkPurchase, canPurchasePerk, getPolicyLock, isCommandPerkActive, isPurchasedCommandPerkActive } from '../perks/perkState.js'
 import { AUTO_REPAIR_PERK_ID, START_PERK_BY_VARIANT } from '../perks/perkCatalog.js'
 import { applyC5Order } from '../game/c5GalaxySystem.js'
@@ -184,9 +187,10 @@ subscribeAutomationMutations(edit => {
  * Main entry point for processing commands from the network
  *
  * @param {Object} command - The received command
- * @param {string} _sourceId - Source peer ID (unused)
+ * @param {string} sourceId - Source peer ID
+ * @param {string} sourceSessionPartyId - Party assigned to the host-side WebRTC session
  */
-export function handleReceivedCommand(command, sourceId) {
+export function handleReceivedCommand(command, sourceId, sourceSessionPartyId) {
   if (!command || command.type !== GAME_COMMAND_MESSAGE_TYPE) {
     return
   }
@@ -222,6 +226,15 @@ export function handleReceivedCommand(command, sourceId) {
     // Accept if aiActive is false or undefined (human controlled)
     if (partyState.aiActive === true) {
       window.logger.warn('Received command from AI-controlled party:', sourceParty)
+      return
+    }
+
+    if (command.commandType === COMMAND_TYPES.CREWLESS_RETROFIT || command.commandType === COMMAND_TYPES.DRONE_FACTORY_RALLY) {
+      // The WebRTC session's party is authoritative, never its message payload.
+      if (sourceSessionPartyId !== sourceParty || gameState.replayMode) return
+      if (command.commandType === COMMAND_TYPES.CREWLESS_RETROFIT) commitCrewlessRetrofit(command.payload, sourceParty)
+      else commitDroneFactoryRally(command.payload, sourceParty)
+      // Clients receive the authoritative reservation/progress via host snapshots.
       return
     }
 
@@ -340,6 +353,49 @@ function applyCommand(command) {
     default:
       break
   }
+}
+
+function commitCrewlessRetrofit(payload, partyId) {
+  const buildings = gameState.buildings || []
+  const order = resolveCrewlessRetrofitCommand(payload, partyId, automationEntities, buildings)
+  if (!order) return false
+  const accepted = order.units.filter(unit => beginCrewlessRetrofit(unit, order.factory, automationEntities, buildings))
+  if (!accepted.length) return false
+  recordReplayCommand({
+    type: COMMAND_TYPES.CREWLESS_RETROFIT, owner: partyId,
+    targetRef: createReplayEntityReference({ ...order.factory, isBuilding: true }),
+    unitIds: accepted.map(unit => unit.id),
+    unitRefs: accepted.map(createReplayEntityReference)
+  })
+  return true
+}
+
+export function requestCrewlessRetrofit(selectedUnits, factory) {
+  if (!factory || !Array.isArray(selectedUnits) || gameState.replayMode) return false
+  const payload = { factoryId: getBuildingIdentifier(factory), unitIds: selectedUnits.map(unit => unit?.id) }
+  const owner = gameState.humanPlayer
+  if (isHost()) return commitCrewlessRetrofit(payload, owner)
+  if (!resolveCrewlessRetrofitCommand(payload, owner, automationEntities, gameState.buildings || [])) return false
+  broadcastGameCommand(COMMAND_TYPES.CREWLESS_RETROFIT, payload, owner)
+  return true
+}
+
+function commitDroneFactoryRally(payload, partyId) {
+  const resolved = resolveDroneFactoryRally(payload, partyId, gameState.buildings || [], gameState.mapGrid)
+  if (!resolved) return false
+  resolved.factory.rallyPoint = resolved.rallyPoint
+  recordReplayCommand({ type: 'set_rally', targetRef: createReplayEntityReference({ ...resolved.factory, isBuilding: true }), rallyPoint: resolved.rallyPoint })
+  return true
+}
+
+export function requestCrewlessRally(factory, tileX, tileY) {
+  if (!factory || gameState.replayMode) return false
+  const payload = { factoryId: getBuildingIdentifier(factory), tileX, tileY }
+  const owner = gameState.humanPlayer
+  if (isHost()) return commitDroneFactoryRally(payload, owner)
+  if (!resolveDroneFactoryRally(payload, owner, gameState.buildings || [], gameState.mapGrid)) return false
+  broadcastGameCommand(COMMAND_TYPES.DRONE_FACTORY_RALLY, payload, owner)
+  return true
 }
 
 const c5OrderActions = {

@@ -1,5 +1,8 @@
 import { findQuadcopterDock } from '../../game/quadcopterRecharge.js'
 import { canPickUpQuadcopter, canDeliverQuadcopters } from '../../game/quadcopterRecovery.js'
+import { getCrewlessOrder, getCrewlessRoster, isCrewlessActive } from '../../game/crewlessRetrofits.js'
+import { requestCrewlessRetrofit } from '../../network/gameCommandSync.js'
+import { getPlayableViewportWidth, getPlayableViewportHeight } from '../../utils/layoutMetrics.js'
 import { canSetCombatStance, canUseCombatStances, COMBAT_STANCES } from '../../game/combatStanceState.js'
 import { findOwnedUnitAtPoint } from '../../input/unitHitTest.js'
 import { patrolUnitAvailable, PATROL_PERK_ID } from '../../game/patrolRoutes.js'
@@ -44,6 +47,7 @@ const labels = {
   stance: 'Stance', patrol: 'Patrol', retreatTo: 'Retreat to…', retreatToBase: 'Retreat to base', planPath: 'Plan path', callSupply: 'Call supply',
   supplyAmmo: 'Ammo', supplyRepair: 'Repair', supplyGas: 'Gas', supplyCrew: 'Crew',
   defendBuilding: 'Defend building', repairAtBuilding: 'Get repair', fuelAtBuilding: 'Get fuel', crewAtBuilding: 'Get crew', ammoAtBuilding: 'Get ammo', unloadAtBuilding: 'Unload ore',
+  crewlessRetrofit: 'Retrofit crews',
   c5Airdrop: 'Airdrop here', c5Unload: 'Unload / cancel',
   forceAttackAt: 'Force attack here', defendHoldAt: 'Defend and hold here',
   applyAutomationOnArrival: 'Automation on arrival', holdFire: 'Hold fire', clearTarget: 'Clear target'
@@ -163,6 +167,44 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
     targetBuilding = gameState.buildings?.find(building => building.health > 0 &&
       point.x >= building.x * TILE_SIZE && point.x < (building.x + building.width) * TILE_SIZE &&
       point.y >= building.y * TILE_SIZE && point.y < (building.y + building.height) * TILE_SIZE) || null
+    if (targetBuilding?.type === 'aiCenter' &&
+      (targetBuilding.owner === owner() || (targetBuilding.owner === 'player' && owner() === 'player1'))) {
+      const center = targetBuilding
+      const { units: roster, used, capacity } = getCrewlessRoster(center, units, gameState.buildings)
+      const heading = `AI capacity ${used}/${capacity}`
+      menu.open(anchor, [{
+        id: 'ai-center-roster',
+        label: heading,
+        text: heading,
+        customTooltip: true,
+        disabled: roster.length === 0,
+        children: roster.map((unit, index) => {
+          const status = unit.crewlessInstalled ? (isCrewlessActive(unit) ? '🤖' : '🤖 Offline:') : '⏳'
+          const label = `${status} ${unit.name || unit.type} ${index + 1}`
+          return {
+            id: 'crewless-roster-' + unit.id, label, text: label, customTooltip: true,
+            onSelect() {
+              close()
+              if (locked() || !units.includes(unit) || unit.health <= 0 ||
+                !getCrewlessRoster(center, units, gameState.buildings).units.includes(unit)) return
+              const width = getPlayableViewportWidth(canvas)
+              const height = getPlayableViewportHeight(canvas)
+              const worldWidth = (gameState.mapGrid?.[0]?.length ?? 0) * TILE_SIZE
+              const worldHeight = (gameState.mapGrid?.length ?? 0) * TILE_SIZE
+              gameState.scrollOffset.x = Math.max(0, Math.min(worldWidth - width, unit.x + TILE_SIZE / 2 - width / 2))
+              gameState.scrollOffset.y = Math.max(0, Math.min(worldHeight - height, unit.y + TILE_SIZE / 2 - height / 2))
+              handler.selectionManager?.handleUnitSelection(unit, { detail: 1, shiftKey: false }, units,
+                [...(gameState.buildings || []), ...(gameState.factories || [])], selection)
+              handler.updateAGFCapability?.(selection)
+              handler.requestRenderFrame?.()
+            }
+          }
+        })
+      }])
+      fitMapActionLabels(menu.element)
+      resetInput()
+      return true
+    }
     targetUnit = units.find(unit => !selection.includes(unit) && unitContainsPoint(unit, point.x, point.y)) || null
     const stanceUnit = stanceUnitAt(point)
     stanceUnits = stanceUnit
@@ -170,6 +212,8 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
       : []
     const options = optionsForTarget()
     if (stanceUnits.length) options.push('stance')
+    if (targetBuilding?.type === 'droneFactory' && commandableSelection(selection, owner()).some(unit =>
+      getCrewlessOrder(unit, targetBuilding, units, gameState.buildings).ok)) options.unshift('crewlessRetrofit')
     if (!options.length) return false
     origin = { x: point.x, y: point.y }
     const items = options.map(id => ({
@@ -186,7 +230,10 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
         onSelect() { if (!dispatch(action)) showOrderFailure(); close() }
       })) : undefined,
       onSelect() {
-        if (id === 'planPath' || id === 'patrol') {
+        if (id === 'crewlessRetrofit') {
+          if (!locked() && !requestCrewlessRetrofit(commandableSelection(selection, owner()), targetBuilding)) showOrderFailure()
+          close()
+        } else if (id === 'planPath' || id === 'patrol') {
           const ids = (id === 'patrol' ? commandableSelection(selection, owner()).filter(patrolUnitAvailable) : groundSelection(selection, owner())).map(unit => unit.id)
           close()
           draft.start(id, ids)

@@ -1,3 +1,4 @@
+import { isCrewlessOffline } from './crewlessRetrofits.js'
 import { getQuadcopterRechargeSite, isQuadcopterRechargeSite } from './quadcopterRecharge.js'
 import { TILE_SIZE } from '../config.js'
 import { findPathForOwner } from '../units.js'
@@ -12,7 +13,8 @@ const tileCoord = px => Math.floor((px + TILE_SIZE / 2) / TILE_SIZE)
 const sameOwner = (a, b) => Boolean(a && b && normalizeServiceOwner(a) === normalizeServiceOwner(b))
 
 function canOperate(tank) {
-  return tank?.type === 'recoveryTank' && tank.health > 0 && !tank.factoryExit && !tank.embarkedOnId &&
+  return tank?.type === 'recoveryTank' && tank.health > 0 && !isCrewlessOffline(tank) && !tank.crewlessRetrofit &&
+    !tank.factoryExit && !tank.embarkedOnId &&
     !tank.transportTransfer && !tank.towedUnit && !tank.towedWreck && !tank.recoveryTask &&
     (!tank.crew || (tank.crew.commander && tank.crew.loader))
 }

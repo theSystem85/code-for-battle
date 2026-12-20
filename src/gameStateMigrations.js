@@ -1,3 +1,4 @@
+import { readCrewlessRetrofitState } from './game/crewlessRetrofitState.js'
 import { normalizeDecorationSettings } from './game/decorationSettings.js'
 import { GAME_STATE_SCHEMA_VERSION } from './gameStateSchema.js'
 
@@ -150,6 +151,12 @@ migrations[15] = state => ({ ...state })
 
 // Earlier saves have no quadcopter flights or carried quadcopters.
 migrations[16] = state => ({ ...state })
+
+// Older units retain their crew and receive no outstanding retrofit reservation.
+migrations[17] = state => ({
+  ...state,
+  units: Array.isArray(state.units) ? state.units.map(unit => ({ ...unit, ...readCrewlessRetrofitState(unit) })) : state.units
+})
 
 export function migrateLiveState(state, fromVersion, toVersion) {
   assertSchemaVersion(fromVersion, 'source version')

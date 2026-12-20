@@ -2,6 +2,7 @@ import { getQuadcopterBattery, getQuadcopterBatteryPercent, QUADCOPTER_BATTERY_D
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { drawQuadcopterRotors } from './quadcopterRotor.js'
 import { getAircraftAltitudeLift } from '../game/aircraftTargeting.js'
+import { isCrewlessActive, RETROFIT_DURATION_MS } from '../game/crewlessRetrofits.js'
 import { renderC5Airdrop } from './c5AirdropRenderer.js'
 import { getC5GalaxyRenderedSize } from './c5GalaxyImageRenderer.js'
 import { C5_MAX_PAYLOAD_TONS } from '../config.js'
@@ -599,7 +600,7 @@ export class UnitRenderer {
   }
 
   getCrewRects(unit, scrollOffset, hudBounds, centerX, centerY) {
-    if (!unit?.crew) return []
+    if (!unit?.crew || unit.crewlessInstalled) return []
 
     const size = 5
     const rectHeight = size * 2 * 0.7
@@ -1522,11 +1523,32 @@ export class UnitRenderer {
   }
 
   renderCrewStatus(ctx, unit, scrollOffset) {
-    if (!unit.selected || !unit.crew) return
+    if (!unit.selected || (!unit.crew && !unit.crewlessInstalled)) return
 
     const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
     const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y
     const hudBounds = this.getSelectedHudBounds(centerX, centerY, unit)
+    if (unit.crewlessInstalled) {
+      ctx.save()
+      const offline = !isCrewlessActive(unit)
+      const opacity = ctx.globalAlpha
+      ctx.globalAlpha *= offline ? 0.45 : 1
+      ctx.font = '12px sans-serif'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('🤖', centerX, hudBounds.top)
+      if (offline) {
+        ctx.globalAlpha = opacity
+        ctx.strokeStyle = '#ff746e'
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.moveTo(centerX - 6, hudBounds.top + 6)
+        ctx.lineTo(centerX + 6, hudBounds.top - 6)
+        ctx.stroke()
+      }
+      ctx.restore()
+      return
+    }
     const size = 5
     const aliveCrew = this.getAliveCrewRoles(unit)
     if (aliveCrew.length === 0) return
@@ -2161,6 +2183,16 @@ export class UnitRenderer {
       this.renderGasBar(ctx, unit, scrollOffset)
       this.renderAmmunitionBar(ctx, unit, scrollOffset)
       this.renderCrewStatus(ctx, unit, scrollOffset)
+    }
+    const retrofitProgress = unit.crewlessRetrofit?.progressMs
+    if (retrofitProgress > 0) {
+      ctx.save()
+      ctx.fillStyle = '#162033'
+      ctx.fillRect(centerX - TILE_SIZE / 2, centerY + TILE_SIZE / 2 + 5, TILE_SIZE, 4)
+      ctx.fillStyle = '#7ddbff'
+      ctx.fillRect(centerX - TILE_SIZE / 2, centerY + TILE_SIZE / 2 + 5,
+        TILE_SIZE * Math.min(1, retrofitProgress / RETROFIT_DURATION_MS), 4)
+      ctx.restore()
     }
     this.renderLevelStars(ctx, unit, scrollOffset)
     this.renderHarvesterProgress(ctx, unit, scrollOffset)

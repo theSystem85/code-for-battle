@@ -1,3 +1,4 @@
+import { isCrewlessOffline, isCrewlessUpgrading } from './crewlessRetrofits.js'
 import { getFireSeverity } from './fireSeverity.js'
 import { TILE_SIZE, FIRE_SPREAD_PROBABILITY, FIRE_DAMAGE_PER_SECOND, FIRE_WATER_CAPACITY, FIRE_WATER_PER_SECOND, FIRE_EXTINGUISH_SECONDS, FIRE_HOSE_RANGE, WIND_DIRECTION } from '../config.js'
 import { getRegisteredDecorationLayout } from './decorationLayoutRegistry.js'
@@ -183,6 +184,7 @@ export function updateFireSystem(units, state, grid, delta, findPath, random = g
   }
   for (const unit of units) {
     if (unit.type !== 'fireEngine' || unit.health <= 0 || unit.factoryExit) continue
+    if (isCrewlessOffline(unit) || isCrewlessUpgrading(unit)) continue
     unit.maxWater ??= FIRE_WATER_CAPACITY
     unit.water ??= unit.maxWater
     unit.extinguishing = null

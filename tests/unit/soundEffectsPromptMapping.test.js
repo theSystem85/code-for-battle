@@ -21,7 +21,7 @@ const VOICE_LINES = new Set([
   'ackMoveGround3', 'ackNavalAttack1', 'ackNavalAttack2', 'ackNavalMove1', 'ackNavalMove2',
   'ackNavalSelect1', 'ackNavalSelect2', 'ackSelectGround1', 'ackSelectGround2', 'ackSelectGround3',
   'ackSupportMove1', 'ackSupportMove2', 'ackSupportSelect1', 'ackSupportSelect2',
-  'aircraftLowFuel', 'attacking', 'battleLost', 'battleWon', 'building', 'chainOfCommandsReceived',
+  'aiCenterCapacityReached', 'aircraftLowFuel', 'attacking', 'battleLost', 'battleWon', 'building', 'chainOfCommandsReceived',
   'confirmed', 'constructionComplete', 'construction_cancelled', 'construction_obstructed',
   'construction_paused', 'construction_started', 'critical_damage', 'enemySpotted',
   'enemy_building_destroyed', 'enemy_unit_destroyed', 'fireEngineReady', 'i_am_out_of_ammo',

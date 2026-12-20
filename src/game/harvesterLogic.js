@@ -1,3 +1,4 @@
+import { isCrewlessOffline, isCrewlessUpgrading } from './crewlessRetrofits.js'
 // harvesterLogic.js - Handles all harvester-specific logic
 import {
   TILE_SIZE,
@@ -483,6 +484,7 @@ export const updateHarvesterLogic = logPerformance(function updateHarvesterLogic
   units.forEach(unit => {
     if (unit.factoryExit) return
     if (unit.type !== 'harvester') return
+    if (isCrewlessOffline(unit) || isCrewlessUpgrading(unit)) return
     if (!Number.isFinite(unit.level)) {
       unit.level = 0
     }

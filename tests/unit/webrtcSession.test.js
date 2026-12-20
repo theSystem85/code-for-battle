@@ -435,12 +435,12 @@ describe('Host invite monitoring', () => {
 
   it('[U05139] routes control messages to command sync and remote control handlers', () => {
     const monitor = watchHostInvite({ partyId: 'party-1', inviteToken: 'token-1' })
-    const session = { sourceId: 'remote-party-1-peer-1' }
+    const session = { sourceId: 'remote-party-1-peer-1', partyId: 'party-1' }
 
     monitor._handleControlMessage(session, { type: 'game-command', command: 'move' })
     monitor._handleControlMessage(session, { type: 'remote-control', payload: { axis: 'x' } })
 
-    expect(commandSync.handleReceivedCommand).toHaveBeenCalledWith({ type: 'game-command', command: 'move' }, session.sourceId)
+    expect(commandSync.handleReceivedCommand).toHaveBeenCalledWith({ type: 'game-command', command: 'move' }, session.sourceId, session.partyId)
     expect(remoteControlState.applyRemoteControlSnapshot).toHaveBeenCalledWith(session.sourceId, { type: 'remote-control', payload: { axis: 'x' } })
   })
 

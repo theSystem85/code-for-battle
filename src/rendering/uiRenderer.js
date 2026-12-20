@@ -134,7 +134,7 @@ export class UIRenderer {
     })
 
     // Check selected buildings that can produce units
-    // Vehicle factory and vehicle workshop should show rally points, not construction yard
+    // Selected production and retrofit buildings display their rally points.
     if (gameState.buildings) {
       gameState.buildings.forEach(building => {
         if (building.rallyPoint &&

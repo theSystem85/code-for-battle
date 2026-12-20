@@ -1,3 +1,4 @@
+import { isCrewlessOffline, isCrewlessUpgrading } from './crewlessRetrofits.js'
 import { isReturningForSupplies } from './serviceUnitIndex.js'
 import { serviceUnitDistanceTiles } from '../utils/serviceUnitDistance.js'
 import { needsAmmo as targetNeedsAmmo, getAmmoCapacityKey, getAmmoCurrentKey } from '../utils/ammunition.js'
@@ -66,6 +67,7 @@ export const updateAmmunitionTruckLogic = logPerformance(function(units, gameSta
   const unitCommands = getUnitCommandsHandler ? getUnitCommandsHandler() : null
 
   ammoTrucks.forEach(ammoTruck => {
+    if (isCrewlessOffline(ammoTruck) || isCrewlessUpgrading(ammoTruck)) return
     if (isReturningForSupplies(ammoTruck)) return
     // Ensure ammo truck has proper ammo cargo properties initialized
     if (ammoTruck.ammoCargo === undefined || ammoTruck.maxAmmoCargo === undefined) {

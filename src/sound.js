@@ -247,6 +247,7 @@ export const soundFiles = {
   lowPower: ['lowPower.mp3'],
   powerRestored: ['powerRestored.mp3'],
   insufficientFunds: ['insufficientFunds.mp3'],
+  aiCenterCapacityReached: ['aiCenterCapacityReached.mp3'],
   radarOnlineVO: ['radarOnlineVO.mp3'],
   radarOfflineVO: ['radarOfflineVO.mp3'],
   ourUnitsUnderAttack: ['ourUnitsUnderAttack.mp3'],

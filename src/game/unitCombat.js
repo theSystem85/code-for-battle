@@ -1,4 +1,5 @@
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
+import { isCrewlessOffline, isCrewlessUpgrading } from './crewlessRetrofits.js'
 import { clearTankerKamikazeState } from './tankerTruckUtils.js'
 import { areAllied } from './diplomacy.js'
 import { activeCombatStance } from './combatStanceState.js'
@@ -39,7 +40,7 @@ export const updateUnitCombat = logPerformance(function updateUnitCombat(units, 
   }
 
   units.forEach(unit => {
-    if (!unit || unit.health <= 0) return
+    if (!unit || unit.health <= 0 || isCrewlessOffline(unit) || isCrewlessUpgrading(unit)) return
     if (unit.factoryExit || unit.aircraftDelivery || unit.type === 'c5Galaxy' || unit.c5Drop || unit.c5Boarding || unit.embarkedOnId || unit.carrierOperation || unit.transportTransfer) return
 
     // Skip if unit has no combat capabilities

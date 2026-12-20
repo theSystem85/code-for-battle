@@ -1,3 +1,4 @@
+import { isCrewlessOffline, isCrewlessUpgrading } from './crewlessRetrofits.js'
 import {
   TILE_SIZE,
   TANK_FIRE_RANGE,
@@ -651,6 +652,7 @@ export function updateRemoteControlledUnits(units, bullets, mapGrid, occupancyMa
   try {
     appendCoopControlledUnits(units)
     selectedUnits.forEach(unit => {
+      if (isCrewlessOffline(unit) || isCrewlessUpgrading(unit)) return
       if (unit.factoryExit) return
       if (!unit || !unit.movement) return
       const scoped = coopSlotForUnit(unit)

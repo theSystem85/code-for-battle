@@ -1,4 +1,5 @@
 import { isQuadcopterType } from './production/aircraftProductionRules.js'
+import { readCrewlessRetrofitState } from './game/crewlessRetrofitState.js'
 import { bridges, restoreBridges } from './game/bridgeRoads.js'
 import { saveRiverRoute, restoreRiverRoute } from './game/riverFlow.js'
 import { CheckpointMapMirror } from './storage/checkpointMapMirror.js'
@@ -723,6 +724,7 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       damageValue: u.damageValue,
       totalRepairPaid: u.totalRepairPaid,
       isRestoredFromWreck: u.isRestoredFromWreck,
+      ...readCrewlessRetrofitState(u),
       crew: u.crew && typeof u.crew === 'object' ? { ...u.crew } : undefined,
       direction: u.direction,
       rotation: u.rotation
@@ -1671,7 +1673,9 @@ function loadGameFromSaveObject(saveObj, key) {
         // Fallback - assume can fire if not saved
         hydrated.canFire = true
       }
-      if (u.crew && typeof u.crew === 'object') {
+      Object.assign(hydrated, readCrewlessRetrofitState(u))
+      if (hydrated.crewlessInstalled) hydrated.crew = null
+      if (!hydrated.crewlessInstalled && u.crew && typeof u.crew === 'object') {
         const restoredCrew = {}
         for (const [role, status] of Object.entries(u.crew)) {
           restoredCrew[role] = Boolean(status)
@@ -1950,12 +1954,8 @@ function loadGameFromSaveObject(saveObj, key) {
         }
       }
 
-      // Restore rally point for vehicle factories only
-      if (building.rallyPoint && building.type === 'vehicleFactory') {
-        // Rally point is already in the building data from save
-      } else if (building.type === 'vehicleFactory') {
-        // Initialize rally point as null for vehicle factories
-        building.rallyPoint = null
+      if (building.type === 'vehicleFactory' || building.type === 'droneFactory') {
+        building.rallyPoint ??= null
       }
 
       gameState.buildings.push(building)

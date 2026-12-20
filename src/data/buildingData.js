@@ -135,7 +135,6 @@ export const buildingData = {
     displayName: 'AI Center',
     health: 450,
     armor: 2,
-    limit: 1,
     smokeSpots: []
   },
   rocketLaunchBase: {

@@ -128,6 +128,20 @@ describe('live game-state migrations', () => {
     expect(getMissingMigrationVersions()).not.toContain(16)
   })
 
+  it('[U07951] retains flight and carrier cargo through the crewless retrofit migration', () => {
+    const units = Object.freeze([
+      Object.freeze({ id: 'carrier', type: 'recoveryTank', quadRecoveryCargo: ['drone'] }),
+      Object.freeze({ id: 'drone', type: 'scoutQuadcopter', quadRecoveryCarrierId: 'carrier', quadcopterBattery: 0 })
+    ])
+    const original = Object.freeze({ schemaVersion: 16, gameState: {}, units })
+    const upgraded = migrateLiveState(original, 16, 17)
+    expect(upgraded.schemaVersion).toBe(17)
+    expect(upgraded.units[0]).toMatchObject({ quadRecoveryCargo: ['drone'], crewlessInstalled: false, crewlessRetrofit: null })
+    expect(upgraded.units[1]).toMatchObject({ quadRecoveryCarrierId: 'carrier', quadcopterBattery: 0 })
+    expect(original.units[0]).not.toHaveProperty('crewlessInstalled')
+    expect(getMissingMigrationVersions()).not.toContain(17)
+  })
+
   it('[U07441] initializes the automatic repair opt-in without touching existing policies', () => {
     const automationSession = Object.freeze({ enabled: ['existing-policy'] })
     const original = Object.freeze({ schemaVersion: 12, gameState: { money: 25 }, automationSession })

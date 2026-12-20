@@ -1,4 +1,6 @@
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
+import { notifyCrewlessCapacity } from '../audio/crewlessCapacityCue.js'
+import { readCrewlessRetrofitState } from '../game/crewlessRetrofitState.js'
 import { getBuildingConstructionElapsed } from '../game/buildingConstruction.js'
 import { bridges } from '../game/bridgeRoads.js'
 import { applyBridgeSnapshot } from '../game/bridgeDamage.js'
@@ -526,6 +528,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     maxAmmunition: unit.maxAmmunition,
     oreCarried: unit.oreCarried,
     crew: unit.crew,
+    ...readCrewlessRetrofitState(unit),
     // Animation/firing state uses the simulation clock on both peers
     muzzleFlashElapsed: simulationElapsed(simNow, unit.muzzleFlashStartTime),
     recoilElapsed: simulationElapsed(simNow, unit.recoilStartTime),
@@ -632,6 +635,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
       automationCompletion: building.automationCompletion || null,
       type: building.type,
       owner: building.owner,
+      ...(building.type === 'droneFactory' && { rallyPoint: building.rallyPoint ?? null }),
       x: building.x,
       y: building.y,
       width: building.width,
@@ -1094,6 +1098,7 @@ export function applyGameStateSnapshot(snapshot) {
     const snapshotUnitIds = new Set()
 
     // Build the updated units array, preserving local-only properties (like cached sprites)
+    let ownCrewlessCapacityLost = false
     const updatedUnits = snapshot.units.map(snapshotUnit => {
       if (snapshotUnit.automationCompletion && getCompletionReceipt(snapshotUnit.automationCompletion.receiptId)) applyProductionCompletionAck({ ...snapshotUnit.automationCompletion, ownerId: snapshotUnit.owner, status: 'completed' })
       snapshotUnitIds.add(snapshotUnit.id)
@@ -1126,7 +1131,11 @@ export function applyGameStateSnapshot(snapshot) {
         const previousFlightState = existing.flightState
         const wasDescending = Boolean(existing.c5Drop)
         const previousBlock = existing.aircraftDelivery?.blocked
+        const offlineBefore = existing.crewlessInstalled === true && existing.crewlessActive !== true
         Object.assign(existing, nonPositionData)
+        if (!offlineBefore && existing.owner === localPartyId && existing.crewlessInstalled === true && existing.crewlessActive !== true) {
+          ownCrewlessCapacityLost = true
+        }
         if (existing.owner === localPartyId && existing.aircraftDelivery?.blocked && existing.aircraftDelivery.blocked !== previousBlock) {
           showAircraftDeliveryBlock(existing)
         }
@@ -1175,6 +1184,7 @@ export function applyGameStateSnapshot(snapshot) {
     // Replace contents of mainUnits array in-place (so GameLoop reference stays valid)
     mainUnits.length = 0
     mainUnits.push(...updatedUnits)
+    if (ownCrewlessCapacityLost) notifyCrewlessCapacity(gameState, localPartyId)
 
     // Also keep gameState.units in sync
     gameState.units = mainUnits

@@ -1,3 +1,4 @@
+import { isCrewlessOffline, isCrewlessUpgrading } from './crewlessRetrofits.js'
 import { serviceUnitDistanceTiles } from '../utils/serviceUnitDistance.js'
 import { GAS_REFILL_TIME, TANKER_SUPPLY_CAPACITY, SERVICE_DISCOVERY_RANGE, SERVICE_SERVING_RANGE, TILE_SIZE } from '../config.js'
 import { logPerformance } from '../performanceUtils.js'
@@ -36,6 +37,7 @@ export const updateTankerTruckLogic = logPerformance(function(units, gameState, 
   const unitCommands = getUnitCommandsHandler ? getUnitCommandsHandler() : null
 
   tankers.forEach(tanker => {
+    if (isCrewlessOffline(tanker) || isCrewlessUpgrading(tanker)) return
     if (isReturningForSupplies(tanker)) return
     const friendly = serviceIndex?.friendly(tanker.owner) || units
     if (tanker.kamikazeMode) {

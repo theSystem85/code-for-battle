@@ -1,5 +1,6 @@
 import { tryDirectQuadcopterRecovery } from './quadRecoveryClick.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
+import { requestCrewlessRally, requestCrewlessRetrofit } from '../network/gameCommandSync.js'
 import { repairableBridgeAt } from '../game/bridgeRoads.js'
 import { orderBridgeRepair } from '../game/bridgeRepair.js'
 import { broadcastBridgeRepair } from '../network/commandBroadcast.js'
@@ -692,8 +693,15 @@ export function handleLeftMouseUp(handler, e, units, factories, mapGrid, selecte
       }
     }
 
-    selectedBuilding.rallyPoint = { x: rallyTileX, y: rallyTileY }
-    recordHumanRallyPointCommand(selectedBuilding, rallyTileX, rallyTileY)
+    if (selectedBuilding.type === 'droneFactory') {
+      if (!requestCrewlessRally(selectedBuilding, rallyTileX, rallyTileY)) {
+        showNotification('Could not set Drone Factory rally point', 1500)
+        return
+      }
+    } else {
+      selectedBuilding.rallyPoint = { x: rallyTileX, y: rallyTileY }
+      recordHumanRallyPointCommand(selectedBuilding, rallyTileX, rallyTileY)
+    }
     playPositionalSound('movement', worldX, worldY, 0.5)
 
     if (selectedUnits.indexOf(selectedBuilding) === -1) {
@@ -702,7 +710,9 @@ export function handleLeftMouseUp(handler, e, units, factories, mapGrid, selecte
     handler.updateAGFCapability(selectedUnits)
 
     let buildingName = 'Factory'
-    if (selectedBuilding.type === 'vehicleFactory') {
+    if (selectedBuilding.type === 'droneFactory') {
+      buildingName = 'Drone Factory'
+    } else if (selectedBuilding.type === 'vehicleFactory') {
       buildingName = 'Vehicle Factory'
     } else if (selectedBuilding.type === 'vehicleWorkshop') {
       buildingName = 'Vehicle Workshop'
@@ -1268,6 +1278,9 @@ function handleUnitSelection(handler, worldX, worldY, e, units, factories, selec
         )
 
         if (commandableUnits.length > 0) {
+          if (clickedBuilding.type === 'droneFactory' && selectionManager.isHumanPlayerBuilding(clickedBuilding) &&
+            !e.shiftKey && !e.altKey && !isForceAttackModifierActive(e) &&
+            requestCrewlessRetrofit(commandableUnits, clickedBuilding)) return
           if (e.shiftKey) {
             handleRetreatClick(handler, commandableUnits, worldX, worldY, unitCommands, mapGrid)
           } else if (e.altKey) {

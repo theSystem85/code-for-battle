@@ -84,6 +84,16 @@ function hashUnit(unit) {
   }
 
   if (unit.type === 'fireEngine') hash = hashCombine(hash, quantize(unit.water || 0, 100))
+  if (unit.crewlessRetrofit) {
+    hash = hashCombine(hash, hashString(unit.crewlessRetrofit.factoryId))
+    hash = hashCombine(hash, hashString(unit.crewlessRetrofit.centerId))
+    hash = hashCombine(hash, quantize(unit.crewlessRetrofit.progressMs, 1000))
+  }
+  if (unit.crewlessInstalled) {
+    hash = hashCombine(hash, hashString(unit.crewlessCenterId || ''))
+    hash = hashCombine(hash, unit.crewlessActive ? 2 : 1)
+  }
+
   // Hash health
   hash = hashCombine(hash, quantize(unit.health, 1))
   hash = hashCombine(hash, quantize(unit.maxHealth, 1))
@@ -167,6 +177,11 @@ function hashBuilding(building) {
   // Hash position
   hash = hashCombine(hash, quantize(building.x, 1))
   hash = hashCombine(hash, quantize(building.y, 1))
+
+  if (building.type === 'droneFactory' && building.rallyPoint) {
+    hash = hashCombine(hash, quantize(building.rallyPoint.x, 1))
+    hash = hashCombine(hash, quantize(building.rallyPoint.y, 1))
+  }
 
   // Hash health
   hash = hashCombine(hash, quantize(building.health, 1))

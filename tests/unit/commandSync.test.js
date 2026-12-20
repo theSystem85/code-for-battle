@@ -148,7 +148,7 @@ vi.mock('../../src/network/inputBuffer.js', () => ({
 
 import * as commandSync from '../../src/network/gameCommandSync.js'
 import { gameState } from '../../src/gameState.js'
-import { bullets as syncedBullets } from '../../src/main.js'
+import { bullets as syncedBullets, units as syncedUnits } from '../../src/main.js'
 import { getActiveRemoteConnection } from '../../src/network/remoteConnection.js'
 import { getActiveHostMonitor } from '../../src/network/webrtcSession.js'
 import { deterministicRNG, initializeSessionRNG } from '../../src/network/deterministicRandom.js'
@@ -1207,5 +1207,35 @@ describe('multiplayer client snapshot sync', () => {
     })
     expect(gameState.explosions).toHaveLength(0)
     syncedBullets.length = 0
+  })
+})
+
+describe('crewless retrofit authoritative dispatch', () => {
+  it('[U07598] discards mismatched session parties and records the accepted vehicle order', () => {
+    const unit = { id: 'guest-vehicle', owner: 'player2', type: 'tank', x: 32, y: 32, health: 100, crew: { driver: true, commander: true } }
+    const factory = { id: 'guest-bay', owner: 'player2', type: 'droneFactory', x: 1, y: 1, width: 2, height: 2, health: 100 }
+    const command = {
+      type: 'game-command', commandType: 'crewless_retrofit', sourcePartyId: 'player2',
+      payload: { factoryId: factory.id, unitIds: [unit.id, unit.id] }
+    }
+    gameState.partyStates = [{ partyId: 'player2', aiActive: false }]
+    gameState.buildings = [factory]
+    gameState.replay = { recordingActive: true, recordingStartedAt: 0, commands: [] }
+    gameState.simulationTime = 500
+    syncedUnits.push(unit)
+    try {
+      commandSync.handleReceivedCommand(command, 'relay', 'player3')
+      expect(unit.crewlessRetrofit).toBeUndefined()
+      commandSync.handleReceivedCommand(command, 'relay', 'player2')
+      expect(unit.crewlessRetrofit).toEqual({ factoryId: factory.id, centerId: null, progressMs: 0 })
+      expect(gameState.replay.commands).toEqual([expect.objectContaining({
+        at: 500,
+        command: expect.objectContaining({ unitIds: [unit.id], owner: 'player2', targetRef: expect.objectContaining({ kind: 'building' }) })
+      })])
+    } finally {
+      syncedUnits.pop()
+      delete gameState.replay
+      delete gameState.simulationTime
+    }
   })
 })

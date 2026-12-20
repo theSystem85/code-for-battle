@@ -2,6 +2,9 @@ import { canOrderQuadcopter } from './game/quadcopterBattery.js'
 import { tickQuadcopterRecovery, cancelQuadcopterRecovery } from './game/quadcopterRecovery.js'
 import { orderQuadcopterStrike } from './game/scoutQuadcopter.js'
 import { isQuadcopterType } from './production/aircraftProductionRules.js'
+import { runAsPolicy } from './policies/policyIssuer.js'
+import { withoutUnitCommandBroadcast } from './network/commandBroadcastScope.js'
+import { updateCrewlessRetrofits } from './game/crewlessRetrofits.js'
 import { repairableBridgeAt } from './game/bridgeRoads.js'
 import { orderBridgeRepair } from './game/bridgeRepair.js'
 import { resolveAiAllianceOffers } from './game/diplomacy.js'
@@ -38,6 +41,7 @@ import { updateEnemyAI } from './enemy.js'
 import { cleanupDestroyedSelectedUnits, getUnitCommandsHandler, selectedUnits } from './inputHandler.js'
 import './game/stuckClusterNotification.js'
 import { noteVisibleEnemies } from './audio/announcerCues.js'
+import { notifyCrewlessCapacity } from './audio/crewlessCapacityCue.js'
 import { closeRefuelPumpFrame, openRefuelPumpFrame } from './audio/serviceLoops.js'
 import { syncFireAudio } from './audio/fireAudio.js'
 import { startAutomationBuildingRepair, updateBuildingsUnderRepair, updateBuildingsAwaitingRepair, buildingData, cacheBuildingSmokeScales, canPlaceBuilding } from './buildings.js'
@@ -607,12 +611,18 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
     // === HOST-ONLY GAME LOGIC ===
     // Remote clients skip all game simulation - they receive state from host
     if (!isRemoteClient) {
+      const unitCommands = getUnitCommandsHandler()
+      updateCrewlessRetrofits(units, gameState.buildings || EMPTY_BUILDINGS, delta, mapGrid, unitCommands && ((unit, tile) => {
+        withoutUnitCommandBroadcast(() => runAsPolicy(() => unitCommands.handleMovementCommand(
+          [unit], (tile.x + 0.5) * TILE_SIZE, (tile.y + 0.5) * TILE_SIZE, mapGrid
+        )))
+        return Boolean(unit.path?.length)
+      }), gameState.powerSupplyByOwner, owner => notifyCrewlessCapacity(gameState, owner))
       beginCommandCenterTick()
       // Rebuild spatial quadtree for efficient neighbor queries this frame
       rebuildSpatialQuadtree(units)
 
       // Process queued unit commands before running unit systems
-      const unitCommands = getUnitCommandsHandler()
       processCommandQueues(units, mapGrid, unitCommands, gameState.buildings)
 
       // Programmable unit policies (no-op for units without bindings)
