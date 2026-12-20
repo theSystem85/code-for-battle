@@ -9,11 +9,11 @@
 .tech-graph__edges { display: none; }
 .tech-graph__viewport.is-connected .tech-graph__canvas { display: block; padding: 0; }
 .tech-graph__viewport.is-connected .tech-graph__edges { display: block; position: absolute; inset: 0; overflow: visible; pointer-events: none; }
-.tech-graph__edge { stroke: #769ac1; stroke-width: 1.6; fill: none; opacity: .73; }
+.tech-graph__edge { stroke: #769ac1; stroke-width: 1.6; fill: none; opacity: .44; }
 .tech-graph__edge[data-kind="alternative"] { stroke: #ddb06c; stroke-dasharray: 6 4; }
-.tech-graph__edge[data-kind="feedback"] { stroke: #bc9be0; stroke-dasharray: 3 5; }
+.tech-graph__edge[data-kind="feedback"] { stroke: #bc9be0; stroke-dasharray: 3 5; opacity: .25; }
 .tech-graph__edge.is-active { stroke: #69dbff; opacity: 1; stroke-width: 2.8; }
-.tech-graph__edge.is-dim { opacity: .16; }
+.tech-graph__edge.is-dim { opacity: .10; }
 .tech-graph__node {
   color: #ebf3ff; font-family: inherit;
   font-size: 14px; font-weight: 700; line-height: 1.15; text-align: left;
