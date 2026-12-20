@@ -1,9 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { aircraftProductionSites } from '../src/production/aircraftProductionRules.js'
-import { buildingPrerequisites, describeBuildingRequirements } from '../src/production/buildingPrerequisites.js'
-import { productionUnlockRules, VEHICLE_FACTORY_UNIT_TYPES } from '../src/production/productionUnlockRules.js'
-import { RESEARCH_PERKS } from '../src/perks/researchCatalog.js'
+import { buildManualTechGraph } from './manual-tech-graph-data.mjs'
 
 const manualPath = 'docs/user-documentation.html'
 const slot = '<!-- GENERATED_PRODUCTION_TECH_TREE -->'
@@ -30,51 +27,20 @@ export function readManualProductionButtons(index, assetExists) {
 }
 
 function productionTechGraph(buttons) {
-  const research = new Map(RESEARCH_PERKS.map(perk => [perk.id, perk]))
-  const node = (id, link = false) => {
-    const entry = buttons.get(id)
-    if (!entry) {
-      const perk = research.get(id)
-      if (!perk) throw new Error('Unknown Manual Tech Tree edge: ' + id)
-      return '<span class="tech-node tech-node--building">' + text(perk.name) + ' research</span>'
-    }
-    const start = link ? '<a href="#tech-item-' + id + '"' : '<span'
-    return start + ' class="tech-node tech-node--' + entry.kind + '"><img src="/' + text(entry.image) +
-      '" alt="" width="22" height="22" loading="lazy">' + text(entry.label) + (link ? '</a>' : '</span>')
-  }
-  const joins = (values, operator) => values.join('<span class="tech-arrow">' + operator + '</span>')
-  const group = values => Array.isArray(values) ? '<span class="tech-or">' + joins(values.map(id => node(id, true)), 'OR') + '</span>' : node(values, true)
-  const rulesFor = (id, kind) => productionUnlockRules.filter(rule => rule[kind]?.includes(id))
-  const joinsRules = rules => joins(rules.map(rule => '<span class="tech-or">' +
-    joins(rule.requires.map(group), 'AND') + (rule.count > 1 ? ' × ' + rule.count : '') +
-    (rule.operational ? ' <small>(operational)</small>' : '') + '</span>'), 'OR')
-  const rows = kind => [...buttons.values()].filter(entry => entry.kind === kind).map(({ id }) => {
-    let edge
-    if (kind === 'building') {
-      const metadata = buildingPrerequisites[id] || {}
-      const prerequisites = [...new Set(describeBuildingRequirements(id).map(requirement => group(requirement.type)))]
-      if (metadata.researchPerk) prerequisites.push(group(metadata.researchPerk))
-      const unlocks = rulesFor(id, 'buildings')
-      edge = (prerequisites.length ? joins(prerequisites, 'AND') : '<span>No tech prerequisite</span>') +
-        (unlocks.length ? '<small class="tech-edge-note">Sidebar unlock: ' + joinsRules(unlocks) + '</small>' : '')
-    } else {
-      const rules = rulesFor(id, 'units')
-      if (!rules.length) throw new Error('Missing unit unlock rule: ' + id)
-      edge = joinsRules(rules)
-      if (aircraftProductionSites[id]) edge += '<small class="tech-edge-note">Operational producer: ' + group(aircraftProductionSites[id]) + '</small>'
-      else if (VEHICLE_FACTORY_UNIT_TYPES.includes(id) && rules.some(rule => !rule.requires.includes('vehicleFactory'))) {
-        edge += '<small class="tech-edge-note">Also requires ' + node('vehicleFactory', true) + ' for production.</small>'
-      }
-    }
-    return '<div class="tech-row" id="tech-item-' + id + '" data-tech-' + kind + '="' + id + '"><div class="tech-prerequisites">' + edge +
-      '</div><span class="tech-arrow" aria-label="unlocks">→</span>' + node(id) + '</div>'
+  const graph = buildManualTechGraph(buttons)
+  const nodes = graph.nodes.map(node => {
+    const entity = node.kind === 'building' || node.kind === 'unit'
+    const artwork = node.image ? '<img src="/' + text(node.image) + '" alt="" width="32" height="32" loading="lazy">' : ''
+    return '<button type="button" class="tech-graph__node tech-graph__node--' + node.kind + '" id="tech-item-' + text(node.id) +
+      '" data-node-id="' + text(node.id) + '"' + (entity ? ' data-tech-' + node.kind + '="' + text(node.id) + '"' : '') +
+      ' title="' + text(node.description || '') + '">' + artwork + '<span>' + text(node.label) + '</span></button>'
   }).join('\n')
-  for (const rule of productionUnlockRules) {
-    for (const id of [...(rule.units || []), ...(rule.buildings || [])]) node(id)
-    for (const requirement of rule.requires) group(requirement)
-  }
-  return '<h3>Building branches</h3><div class="tech-tree">' + rows('building') + '</div>' +
-    '<h3>Unit branches</h3><div class="tech-tree">' + rows('unit') + '</div>'
+  // An escaped less-than prevents parser termination even if a future label
+  // includes a literal closing script tag.
+  const data = JSON.stringify(graph).replaceAll('<', '\\u003c')
+  return '<div class="tech-graph__viewport"><div class="tech-graph__canvas">' +
+    '<svg class="tech-graph__edges" aria-hidden="true"></svg>' + nodes + '</div></div>' +
+    '<script type="application/json" id="tech-graph-data">' + data + '</script>'
 }
 
 export function renderManualTechTree(root) {
