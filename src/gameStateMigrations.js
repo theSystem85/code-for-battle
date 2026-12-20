@@ -1,3 +1,5 @@
+import { QUADCOPTER_BATTERY_DISTANCE } from './game/quadcopterBattery.js'
+import { isQuadcopterType } from './production/aircraftProductionRules.js'
 import { readCrewlessRetrofitState } from './game/crewlessRetrofitState.js'
 import { normalizeDecorationSettings } from './game/decorationSettings.js'
 import { GAME_STATE_SCHEMA_VERSION } from './gameStateSchema.js'
@@ -156,6 +158,15 @@ migrations[16] = state => ({ ...state })
 migrations[17] = state => ({
   ...state,
   units: Array.isArray(state.units) ? state.units.map(unit => ({ ...unit, ...readCrewlessRetrofitState(unit) })) : state.units
+})
+
+// Keep the remaining charge percentage of existing quadcopters.
+migrations[18] = state => ({
+  ...state,
+  units: Array.isArray(state.units) ? state.units.map(unit =>
+    isQuadcopterType(unit?.type) && Number.isFinite(unit.quadcopterBattery)
+      ? { ...unit, quadcopterBattery: Math.min(QUADCOPTER_BATTERY_DISTANCE, Math.max(0, unit.quadcopterBattery * 2)) }
+      : unit) : state.units
 })
 
 export function migrateLiveState(state, fromVersion, toVersion) {

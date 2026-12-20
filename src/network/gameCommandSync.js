@@ -267,7 +267,7 @@ export function handleReceivedCommand(command, sourceId, sourceSessionPartyId) {
     }
 
     if (command.commandType === COMMAND_TYPES.MAP_ACTION &&
-        ['recoverQuadcopter', 'deliverQuadcopters'].includes(command.payload?.action) &&
+        ['recoverQuadcopter', 'recoverQuadcopterGroup', 'deliverQuadcopters'].includes(command.payload?.action) &&
         !sourceId?.startsWith('remote-' + sourceParty + '-')) return
 
     // Queue the command for processing

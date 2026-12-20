@@ -101,6 +101,6 @@ test('[E00332] recharges by the owned Drone Factory and Vehicle Workshop via the
       return { x: unit.tileX, battery: unit.quadcopterBattery, flight: unit.flightState, charging: unit.quadcopterCharging }
     }, point.id)
     await expect.poll(status).toMatchObject({ x: point.dockX, flight: 'grounded', charging: true })
-    await expect.poll(status, { timeout: 10000 }).toMatchObject({ x: point.dockX, flight: 'airborne', battery: 3200, charging: false })
+    await expect.poll(status, { timeout: 10000 }).toMatchObject({ x: point.dockX, flight: 'airborne', battery: 6400, charging: false })
   }
 })

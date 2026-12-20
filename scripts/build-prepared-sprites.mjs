@@ -145,7 +145,7 @@ const definitions = [
   ].map(([type, filename]) => ({
     id: `aircraft:${type}:body`,
     source: unitSource(filename),
-    target: { width: TILE_SIZE / 4, preserveAspect: true },
+    target: { width: TILE_SIZE / 2, preserveAspect: true },
     anchors: { center: [0.5, 0.5] },
     states: ['airborne']
   })),

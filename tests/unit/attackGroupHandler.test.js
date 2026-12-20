@@ -314,6 +314,23 @@ describe('AttackGroupHandler', () => {
       expect(unitCommands.handleAttackCommand).toHaveBeenCalled()
     })
 
+    it('[U07974] routes the recovery tank through AGF without consuming the combat selection', () => {
+      handler.attackGroupWasDragging = true
+      gameState.attackGroupStart = { x: 0, y: 0 }
+      gameState.attackGroupEnd = { x: 100, y: 100 }
+      gameState.altKeyDown = false
+      const recovery = { id: 'recovery', type: 'recoveryTank', owner: 'player1', health: 100, x: 200, y: 200 }
+      const drone = { id: 'drone', type: 'scoutQuadcopter', flightState: 'grounded', owner: 'player1', health: 10, x: 16, y: 16 }
+      const enemy = { id: 'foe', owner: 'enemy', health: 100, x: 24, y: 24 }
+      const units = [drone, enemy, recovery]
+      const recoverGroup = vi.fn(() => true)
+      handler.handleMouseUp(100, 100, units, [...selectedUnits, recovery], unitCommands, mapGrid, null, recoverGroup)
+
+      expect(recoverGroup).toHaveBeenCalledExactlyOnceWith([recovery], [drone], units, mapGrid)
+      expect(unitCommands.handleAttackCommand).toHaveBeenCalled()
+      expect(recovery.attackQueue).toBeUndefined()
+    })
+
     it('[U00228] should queue AGF command with alt key pressed', () => {
       handler.attackGroupWasDragging = true
       gameState.attackGroupStart = { x: 0, y: 0 }

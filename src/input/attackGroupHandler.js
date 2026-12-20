@@ -54,24 +54,29 @@ export class AttackGroupHandler {
     return hasSelectedUnits && (hasCombatUnits || hasTransports || hasDefensiveBuildings) && !hasSelectedFactory && notInSpecialMode
   }
 
-  handleMouseUp(worldX, worldY, units, selectedUnits, unitCommands, mapGrid, standardCommandFn) {
+  handleMouseUp(worldX, worldY, units, selectedUnits, unitCommands, mapGrid, standardCommandFn, recoverQuadcopterGroup) {
     this.isAttackGroupSelecting = false
     gameState.disableAGFRendering = true
 
     if (this.attackGroupWasDragging) {
       const guardTargets = this.findFriendlyUnitsInAttackGroup(units, selectedUnits)
-      this.loadSelectedTransports(selectedUnits, guardTargets, mapGrid, units)
-      this.activateGuardForGroup(selectedUnits, guardTargets)
+      const recoveryTanks = selectedUnits.filter(unit => unit.type === 'recoveryTank')
+      const recovering = recoveryTanks.length > 0 && recoverQuadcopterGroup?.(recoveryTanks, guardTargets, units, mapGrid)
+      // Recovery takes precedence for the service units; the other selected
+      // units still perform the normal AGF guard/attack orders.
+      const combatSelection = recovering ? selectedUnits.filter(unit => unit.type !== 'recoveryTank') : selectedUnits
+      this.loadSelectedTransports(combatSelection, guardTargets, mapGrid, units)
+      this.activateGuardForGroup(combatSelection, guardTargets)
       const enemyTargets = this.findEnemyUnitsInAttackGroup(units)
       if (enemyTargets.length > 0) {
         if (gameState.altKeyDown) {
-          selectedUnits.forEach(unit => {
+          combatSelection.forEach(unit => {
             if (!unit.commandQueue) unit.commandQueue = []
             unit.commandQueue.push({ type: 'agf', targets: enemyTargets })
           })
           markWaypointsAdded()
         } else {
-          this.setupAttackQueue(selectedUnits, enemyTargets, unitCommands, mapGrid)
+          this.setupAttackQueue(combatSelection, enemyTargets, unitCommands, mapGrid)
         }
       }
     } else if (standardCommandFn) {

@@ -5,7 +5,7 @@ vi.mock('../../src/units.js', () => ({
 }))
 
 import { TILE_SIZE } from '../../src/config.js'
-import { canDeliverQuadcopters, canPickUpQuadcopter, cancelQuadcopterRecovery, orderQuadcopterRecovery, tickQuadcopterRecovery, updateCarriedQuadcopter } from '../../src/game/quadcopterRecovery.js'
+import { canDeliverQuadcopters, canPickUpQuadcopter, cancelQuadcopterRecovery, orderQuadcopterRecovery, orderQuadcopterRecoveryGroup, tickQuadcopterRecovery, updateCarriedQuadcopter } from '../../src/game/quadcopterRecovery.js'
 
 const position = (unit, x, y) => Object.assign(unit, { x: x * TILE_SIZE, y: y * TILE_SIZE, tileX: x, tileY: y })
 
@@ -54,16 +54,52 @@ describe('quadcopter recovery', () => {
     }
   })
 
-  it('[U07943] rejects foreign, airborne or charged cargo and nonoperational, airport or foreign sites', () => {
+  it('[U07943] rejects foreign or airborne cargo and nonoperational, airport or foreign sites', () => {
     const { tank, drones: [drone], pickup, site } = fixture()
     expect(canPickUpQuadcopter(tank, { ...drone, owner: 'player2' })).toBe(false)
-    expect(canPickUpQuadcopter(tank, { ...drone, quadcopterBattery: 1 })).toBe(false)
+    expect(canPickUpQuadcopter(tank, { ...drone, quadcopterBattery: 1 })).toBe(true)
     expect(canPickUpQuadcopter(tank, { ...drone, flightState: 'airborne' })).toBe(false)
     pickup(drone)
     expect(canDeliverQuadcopters(tank, { ...site, type: 'airstrip' })).toBe(false)
     expect(canDeliverQuadcopters(tank, { ...site, owner: 'player2' })).toBe(false)
     expect(canDeliverQuadcopters(tank, { ...site, isBeingSold: true })).toBe(false)
     expect(canDeliverQuadcopters(tank, { ...site, constructionFinished: false })).toBe(false)
+  })
+
+  it('[U07960] recovers a charged owned drone diagonally in reach without moving or draining it', () => {
+    const { tank, drones: [drone], context, tick } = fixture()
+    position(tank, 1, 1)
+    drone.quadcopterBattery = 30
+    expect(orderQuadcopterRecovery(tank, drone, 'pickup', context)).toBe(true)
+    expect(tank.path).toEqual([])
+    tick()
+    expect(tank.quadRecoveryCargo).toEqual([drone.id])
+    expect(drone.quadcopterBattery).toBe(30)
+  })
+
+  it('[U07961] resumes a deterministic batch through serialization and skips a target that takes off', () => {
+    const { tank, drones, context, tick } = fixture()
+    drones.forEach((drone, i) => position(drone, 2 + i, 2))
+    expect(orderQuadcopterRecoveryGroup([tank], drones.toReversed(), context)).toHaveLength(1)
+    expect(tank.quadRecoveryOrder.nextTargetIds).toEqual(drones.slice(1, 5).map(drone => drone.id))
+    Object.assign(tank, JSON.parse(JSON.stringify(tank)))
+    drones[1].flightState = 'airborne'
+    while (tank.quadRecoveryOrder) {
+      position(tank, tank.quadRecoveryOrder.x, tank.quadRecoveryOrder.y)
+      tick()
+    }
+    expect(tank.quadRecoveryCargo).toEqual([drones[0], ...drones.slice(2, 5)].map(drone => drone.id))
+    expect(drones[1].embarkedOnId).toBeUndefined()
+    expect(drones[5].embarkedOnId).toBeUndefined()
+  })
+
+  it('[U07962] excludes crewless-offline and queued retrofit tanks from recovery groups', () => {
+    const { tank, drones, context } = fixture()
+    tank.crewlessInstalled = true
+    expect(orderQuadcopterRecoveryGroup([tank], drones, context)).toEqual([])
+    tank.crewlessActive = true
+    tank.crewlessRetrofit = { factoryId: 'refit' }
+    expect(orderQuadcopterRecoveryGroup([tank], drones, context)).toEqual([])
   })
 
   it('[U07944] keeps cargo through cancellation then drops it on carrier destruction or owner change', () => {

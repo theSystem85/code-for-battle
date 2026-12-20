@@ -1,0 +1,1 @@
+- [x] **Improve quadcopter readability and ground recovery** — Double map size, cruise speed and distance per charge, and support Recovery Tank AGF pickup. TODO: `IMP-6625d35b137643a39b5ef37b38ec6765`. Specs: [Quadcopters](../../specs/quadcopter-roles.md) and [Recovery](../../specs/quadcopter-recovery.md).

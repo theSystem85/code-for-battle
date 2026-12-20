@@ -8,7 +8,7 @@ import { normalizeServiceOwner } from './serviceUnitIndex.js'
 import { getSimulationTime } from './time.js'
 
 export const QUAD_RECOVERY_CAPACITY = 5
-const CARDINAL = [[0, -1], [1, 0], [0, 1], [-1, 0]]
+const PICKUP_OFFSETS = [[0, 0], [0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]]
 const tileCoord = px => Math.floor((px + TILE_SIZE / 2) / TILE_SIZE)
 const sameOwner = (a, b) => Boolean(a && b && normalizeServiceOwner(a) === normalizeServiceOwner(b))
 
@@ -22,7 +22,7 @@ function canOperate(tank) {
 export function canPickUpQuadcopter(tank, drone) {
   return canOperate(tank) && (tank.quadRecoveryCargo?.length || 0) < QUAD_RECOVERY_CAPACITY &&
     isQuadcopterType(drone?.type) && drone.health > 0 && sameOwner(tank.owner, drone.owner) &&
-    drone.flightState === 'grounded' && drone.quadcopterBattery === 0 && !drone.embarkedOnId
+    drone.flightState === 'grounded' && !drone.embarkedOnId
 }
 
 export function canDeliverQuadcopters(tank, building) {
@@ -81,7 +81,7 @@ function approach(tank, target, type, context) {
     return false
   }
   if (type === 'pickup') {
-    for (const [dx, dy] of CARDINAL) if (visit(tileCoord(target.x) + dx, tileCoord(target.y) + dy)) break
+    for (const [dx, dy] of PICKUP_OFFSETS) if (visit(tileCoord(target.x) + dx, tileCoord(target.y) + dy)) break
   } else {
     eachSiteTile(target, visit)
   }
@@ -103,6 +103,45 @@ export function orderQuadcopterRecovery(tank, target, type, context) {
   tank.repairTarget = tank.repairTargetUnit = tank.repairData = null
   tank.repairStarted = false
   return true
+}
+
+// A single deterministic command owns the whole drag-box operation. Store the
+// remaining IDs on the existing order so an in-flight batch survives a save.
+export function orderQuadcopterRecoveryGroup(tanks, targets, context) {
+  const claimed = new Set()
+  const assignments = []
+  const byId = (a, b) => String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0
+  for (const tank of [...new Set(tanks)].sort(byId)) {
+    const distance = target => Math.abs(target.x - tank.x) + Math.abs(target.y - tank.y)
+    const candidates = [...new Set(targets)].filter(target => !claimed.has(target.id) && canPickUpQuadcopter(tank, target))
+      .sort((a, b) => distance(a) - distance(b) || byId(a, b))
+    const first = candidates.find(target => orderQuadcopterRecovery(tank, target, 'pickup', context))
+    if (!first) continue
+    const pending = []
+    const remaining = QUAD_RECOVERY_CAPACITY - (tank.quadRecoveryCargo?.length || 0) - 1
+    for (const target of candidates) {
+      if (pending.length >= remaining) break
+      if (target !== first && approach(tank, target, 'pickup', context)) pending.push(target)
+    }
+    if (pending.length) tank.quadRecoveryOrder.nextTargetIds = pending.map(target => target.id)
+    const targetsForTank = [first, ...pending]
+    for (const target of targetsForTank) claimed.add(target.id)
+    assignments.push({ tank, targets: targetsForTank })
+  }
+  return assignments
+}
+
+function advanceQuadcopterRecovery(tank, order, context, byId) {
+  cancelQuadcopterRecovery(tank)
+  if (!sameOwner(order.owner, tank.owner) || !Array.isArray(order.nextTargetIds)) return false
+  for (let i = 0; i < order.nextTargetIds.length; i++) {
+    const target = byId.get(order.nextTargetIds[i])
+    if (!orderQuadcopterRecovery(tank, target, 'pickup', context)) continue
+    const nextTargetIds = order.nextTargetIds.slice(i + 1)
+    if (nextTargetIds.length) tank.quadRecoveryOrder.nextTargetIds = nextTargetIds
+    return true
+  }
+  return false
 }
 
 export function cancelQuadcopterRecovery(tank) {
@@ -127,16 +166,14 @@ export function tickQuadcopterRecovery(tank, context, byId) {
   if (!valid) {
     tank.path = []
     tank.moveTarget = null
-    cancelQuadcopterRecovery(tank)
-    return false
+    return advanceQuadcopterRecovery(tank, order, context, byId)
   }
   const now = getSimulationTime(context.state)
   if (tileCoord(tank.x) !== order.x || tileCoord(tank.y) !== order.y) {
     if (!tank.path?.length && now >= order.retryAt) {
       const plan = approach(tank, target, order.type, context)
       if (!plan) {
-        cancelQuadcopterRecovery(tank)
-        return false
+        return advanceQuadcopterRecovery(tank, order, context, byId)
       }
       Object.assign(order, { x: plan.x, y: plan.y, retryAt: now + 500 })
       tank.path = plan.path
@@ -145,11 +182,10 @@ export function tickQuadcopterRecovery(tank, context, byId) {
     return true
   }
   const isAdjacent = order.type === 'pickup'
-    ? Math.abs(order.x - tileCoord(target.x)) + Math.abs(order.y - tileCoord(target.y)) === 1
+    ? Math.max(Math.abs(order.x - tileCoord(target.x)), Math.abs(order.y - tileCoord(target.y))) <= 1
     : eachSiteTile(target, (x, y) => x === order.x && y === order.y)
   if (!isAdjacent) {
-    cancelQuadcopterRecovery(tank)
-    return false
+    return advanceQuadcopterRecovery(tank, order, context, byId)
   }
   tank.path = []
   tank.moveTarget = null
@@ -160,11 +196,12 @@ export function tickQuadcopterRecovery(tank, context, byId) {
     const selectionIndex = context.selectedUnits?.indexOf(target) ?? -1
     if (selectionIndex >= 0) context.selectedUnits.splice(selectionIndex, 1)
     target.path = []
-    target.moveTarget = target.scoutSupplyOrder = target.quadcopterStrikeOrder = null
+    target.moveTarget = target.scoutSupplyOrder = target.quadcopterStrikeOrder = target.quadcopterRechargeOrder = null
+    target.quadcopterCharging = false
     placeDrone(target, tileCoord(tank.x), tileCoord(tank.y))
     tank.quadRecoveryCargo ||= []
     tank.quadRecoveryCargo.push(target.id)
-    cancelQuadcopterRecovery(tank)
+    advanceQuadcopterRecovery(tank, order, context, byId)
     return true
   }
   if (now < order.retryAt) return true

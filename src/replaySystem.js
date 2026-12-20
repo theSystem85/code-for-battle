@@ -1,5 +1,5 @@
 import { orderQuadcopterRecharge } from './game/quadcopterRecharge.js'
-import { cancelQuadcopterRecovery, orderQuadcopterRecovery } from './game/quadcopterRecovery.js'
+import { cancelQuadcopterRecovery, orderQuadcopterRecovery, orderQuadcopterRecoveryGroup } from './game/quadcopterRecovery.js'
 import { isQuadcopterType } from './production/aircraftProductionRules.js'
 import { orderScoutSupply } from './game/scoutQuadcopter.js'
 import { beginCrewlessRetrofit } from './game/crewlessRetrofits.js'
@@ -803,6 +803,11 @@ function executeReplayUnitCommand(command) {
       let applied = false
       for (const unit of selectedUnits) if (orderQuadcopterRecharge(unit, site, mapGrid, gameState.occupancyMap)) applied = true
       return applied
+    }
+    case 'quad_recovery_group': {
+      const targets = (Array.isArray(command.targetRefs) ? command.targetRefs : [])
+        .map(resolveReplayEntityReference).filter(Boolean)
+      return orderQuadcopterRecoveryGroup(selectedUnits, targets, { mapGrid, occupancyMap: gameState.occupancyMap }).length > 0
     }
     case 'quad_recovery': {
       const target = resolveReplayEntityReference(command.targetRef)

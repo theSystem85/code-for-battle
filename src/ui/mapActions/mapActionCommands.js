@@ -1,5 +1,5 @@
 import { orderQuadcopterRecharge } from '../../game/quadcopterRecharge.js'
-import { orderQuadcopterRecovery } from '../../game/quadcopterRecovery.js'
+import { orderQuadcopterRecovery, orderQuadcopterRecoveryGroup } from '../../game/quadcopterRecovery.js'
 import { canSetCombatStance, canUseCombatStances } from '../../game/combatStanceState.js'
 import { setCombatStance } from '../../game/combatStances.js'
 import { beginPatrol, patrolUnitAvailable } from '../../game/patrolRoutes.js'
@@ -60,6 +60,24 @@ export function applyMapAction(payload, owner, context) {
     if (!orderedIds.length) return false
     recordReplayCommand({ type: 'unit_command', owner, command: 'quad_recharge', unitIds: orderedIds,
       unitRefs: createReplayUnitReferences(orderedIds), targetRef: createReplayEntityReference(site) }, { source: 'human' })
+    return true
+  }
+  if (action === 'recoverQuadcopterGroup') {
+    const { targetIds } = payload
+    if (!owner || !Array.isArray(entityIds) || !Array.isArray(targetIds) ||
+        !entityIds.length || !targetIds.length || entityIds.length > 256 || targetIds.length > 256 ||
+        ![...entityIds, ...targetIds].every(id => typeof id === 'string' && id.length > 0 && id.length <= 160)) return false
+    const tankIds = new Set(entityIds)
+    const droneIds = new Set(targetIds)
+    const tanks = context.units.filter(unit => tankIds.has(unit.id) && unit.type === 'recoveryTank' &&
+      (unit.owner === owner || (owner === 'player1' && unit.owner === 'player')))
+    const targets = context.units.filter(unit => droneIds.has(unit.id))
+    const assignments = orderQuadcopterRecoveryGroup(tanks, targets, context)
+    if (!assignments.length) return false
+    const ordered = assignments.map(({ tank }) => tank.id)
+    recordReplayCommand({ type: 'unit_command', owner, command: 'quad_recovery_group',
+      unitIds: ordered, unitRefs: createReplayUnitReferences(ordered),
+      targetRefs: assignments.flatMap(({ targets }) => targets.map(createReplayEntityReference)) }, { source: 'human' })
     return true
   }
   if (action === 'recoverQuadcopter' || action === 'deliverQuadcopters') {

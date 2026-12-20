@@ -1,3 +1,11 @@
+import { QUADCOPTER_FLIGHT_ALTITUDE } from '../game/quadcopterBattery.js'
+
+// Grounded aircraft are slightly smaller; follow the existing lift on descent.
+export function getQuadcopterRenderScale(unit, liftProgress = 1) {
+  const altitude = unit.flightState === 'grounded' ? 0 : (unit.altitude ?? QUADCOPTER_FLIGHT_ALTITUDE)
+  return 0.90 + 0.10 * Math.min(1, Math.max(0, Math.min(altitude / QUADCOPTER_FLIGHT_ALTITUDE, liftProgress)))
+}
+
 // Fixed blade vectors in sprite space; render-only, with no simulation writes.
 const D = Math.SQRT1_2
 const PHASES = [[1, 0], [D, D], [0, 1], [-D, D]]

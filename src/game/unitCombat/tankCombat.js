@@ -1,3 +1,4 @@
+import { isQuadcopterType } from '../../production/aircraftProductionRules.js'
 import { areAllied } from '../diplomacy.js'
 import { combatManeuverActive } from '../combatManeuvers.js'
 import { TILE_SIZE, TANK_FIRE_RANGE } from '../../config.js'
@@ -40,7 +41,10 @@ export function updateTankCombat(unit, units, bullets, mapGrid, now, occupancyMa
     const canAttack = isHumanControlledParty(unit.owner) || unit.allowedToAttack === true
     const effectiveRange = getEffectiveFireRange(unit, unit.target, mapGrid)
     if (distance <= effectiveRange && canAttack && clearShot) {
-      const effectiveFireRate = getEffectiveFireRate(unit, getBaseFireRateForTankType(unit.type))
+      // Preserve the light tank's two-shot response window against faster game drones.
+      const antiQuadcopter = unit.type === 'lightTank' && isQuadcopterType(unit.target.type) && unit.target.flightState !== 'grounded'
+      const rate = getBaseFireRateForTankType(unit.type)
+      const effectiveFireRate = getEffectiveFireRate(unit, antiQuadcopter ? rate * 0.5 : rate)
       handleTankFiring(unit, unit.target, bullets, now, effectiveFireRate, targetCenterX, targetCenterY, 'bullet', units, mapGrid, false, null, clearShot)
     }
   }

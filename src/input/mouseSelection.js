@@ -1,4 +1,4 @@
-import { tryDirectQuadcopterRecovery } from './quadRecoveryClick.js'
+import { tryDirectQuadcopterRecovery, tryGroupQuadcopterRecovery } from './quadRecoveryClick.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { requestCrewlessRally, requestCrewlessRetrofit } from '../network/gameCommandSync.js'
 import { repairableBridgeAt } from '../game/bridgeRoads.js'
@@ -137,6 +137,7 @@ export function processUtilityQueueSelection(handler, units, mapGrid, selectedUn
   const repairTargets = []
   const ammoTargets = []
   const wreckTargets = []
+  const groundedQuadcopters = []
 
   units.forEach(unit => {
     if (!unit || selectedIds.has(unit.id)) return
@@ -145,6 +146,11 @@ export function processUtilityQueueSelection(handler, units, mapGrid, selectedUn
 
     const { centerX, centerY } = getUnitSelectionCenter(unit)
     if (centerX < x1 || centerX > x2 || centerY < y1 || centerY > y2) return
+
+    if (isQuadcopterType(unit.type) && unit.flightState === 'grounded' && !unit.embarkedOnId) {
+      groundedQuadcopters.push(unit)
+      return
+    }
 
     if (unit.crew && typeof unit.crew === 'object' && Object.values(unit.crew).some(alive => !alive)) {
       healTargets.push(unit)
@@ -193,7 +199,9 @@ export function processUtilityQueueSelection(handler, units, mapGrid, selectedUn
   }
 
   const recoveryTanks = selectedUnits.filter(unit => unit.type === 'recoveryTank')
-  if (recoveryTanks.length > 0) {
+  if (recoveryTanks.length > 0 && tryGroupQuadcopterRecovery(recoveryTanks, groundedQuadcopters, units, mapGrid)) {
+    anyQueued = true
+  } else if (recoveryTanks.length > 0) {
     const combinedRepairTargets = [...repairTargets, ...wreckTargets]
     if (combinedRepairTargets.length > 0 && unitCommands.queueUtilityTargets(recoveryTanks, combinedRepairTargets, 'repair', mapGrid)) {
       anyQueued = true
@@ -743,7 +751,7 @@ export function handleLeftMouseUp(handler, e, units, factories, mapGrid, selecte
 
   if (handler.attackGroupHandler.isAttackGroupSelecting && gameState.attackGroupMode) {
     handler.attackGroupHandler.handleMouseUp(worldX, worldY, units, selectedUnits, unitCommands, mapGrid,
-      handler.handleStandardCommands.bind(handler))
+      handler.handleStandardCommands.bind(handler), tryGroupQuadcopterRecovery)
     return
   }
 

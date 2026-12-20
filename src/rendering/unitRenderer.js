@@ -1,6 +1,6 @@
 import { getQuadcopterBattery, getQuadcopterBatteryPercent, QUADCOPTER_BATTERY_DISTANCE } from '../game/quadcopterBattery.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
-import { drawQuadcopterRotors } from './quadcopterRotor.js'
+import { drawQuadcopterRotors, getQuadcopterRenderScale } from './quadcopterRotor.js'
 import { getAircraftAltitudeLift } from '../game/aircraftTargeting.js'
 import { isCrewlessActive, RETROFIT_DURATION_MS } from '../game/crewlessRetrofits.js'
 import { renderC5Airdrop } from './c5AirdropRenderer.js'
@@ -66,6 +66,7 @@ export class UnitRenderer {
     this.donutGlowColorStops = new Map()
     this.donutGlowGradients = new WeakMap()
     this.shadowMaskDrawers = new Map()
+    this.quadcopterLiftStarted = new WeakMap()
     this.loadRepairIcon()
   }
 
@@ -81,16 +82,30 @@ export class UnitRenderer {
   renderScoutQuadcopter(ctx, unit, centerX, centerY) {
     const center = centerY - getAircraftAltitudeLift(unit)
     const sprite = getPreparedSprite(QUADCOPTER_SPRITES[unit.type])
+    const now = getSimulationTime(gameState)
+    let liftProgress = 1
+    if (unit.flightState === 'airborne') {
+      let started = this.quadcopterLiftStarted.get(unit)
+      if (started === undefined || started > now) {
+        started = now
+        this.quadcopterLiftStarted.set(unit, started)
+      }
+      liftProgress = (now - started) / 220
+    } else {
+      this.quadcopterLiftStarted.delete(unit)
+    }
+    const scale = getQuadcopterRenderScale(unit, liftProgress)
     if (sprite) {
       ctx.save()
       ctx.translate(centerX, center)
       ctx.rotate(unit.direction - Math.PI / 2)
-      drawPreparedSpriteCentered(ctx, sprite, 0, 0)
-      if (unit.flightState !== 'grounded') drawQuadcopterRotors(ctx, unit.type, sprite.logicalWidth, sprite.logicalHeight, getSimulationTime(gameState))
+      drawPreparedSpriteCentered(ctx, sprite, 0, 0, scale)
+      if (unit.flightState !== 'grounded') drawQuadcopterRotors(ctx, unit.type, sprite.logicalWidth * scale, sprite.logicalHeight * scale, now)
       ctx.restore()
     } else {
       ctx.fillStyle = UNIT_TYPE_COLORS[unit.type]
-      ctx.fillRect(centerX - 7, center - 7, 14, 14)
+      const size = TILE_SIZE / 2 * scale
+      ctx.fillRect(centerX - size / 2, center - size / 2, size, size)
     }
     this.renderSelection(ctx, unit, centerX, center)
   }

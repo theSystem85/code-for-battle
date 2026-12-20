@@ -142,6 +142,17 @@ describe('live game-state migrations', () => {
     expect(getMissingMigrationVersions()).not.toContain(17)
   })
 
+  it('[U07963] preserves existing quadcopter charge percentage with the extended range', () => {
+    const scout = Object.freeze({ type: 'scoutQuadcopter', quadcopterBattery: 1600 })
+    const empty = Object.freeze({ type: 'supplyQuadcopter', quadcopterBattery: 0 })
+    const other = Object.freeze({ type: 'tank_v1', gas: 10 })
+    const save = Object.freeze({ schemaVersion: 17, gameState: {}, units: Object.freeze([scout, empty, other]) })
+    const migrated = migrateLiveState(save, 17, 18)
+    expect(migrated.units.map(unit => unit.quadcopterBattery)).toEqual([3200, 0, undefined])
+    expect(migrated.units[2]).toBe(other)
+    expect(save.units[0].quadcopterBattery).toBe(1600)
+  })
+
   it('[U07441] initializes the automatic repair opt-in without touching existing policies', () => {
     const automationSession = Object.freeze({ enabled: ['existing-policy'] })
     const original = Object.freeze({ schemaVersion: 12, gameState: { money: 25 }, automationSession })

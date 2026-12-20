@@ -111,6 +111,12 @@ function hashUnit(unit) {
     hash = hashCombine(hash, hashString(unit.flightState))
     if (unit.quadcopterRechargeOrder) hash = hashCombine(hash, hashString(unit.quadcopterRechargeOrder.siteId))
   }
+  if (unit.quadRecoveryOrder) {
+    hash = hashCombine(hash, hashString(unit.quadRecoveryOrder.type))
+    hash = hashCombine(hash, hashString(unit.quadRecoveryOrder.targetId))
+    for (const id of unit.quadRecoveryOrder.nextTargetIds || []) hash = hashCombine(hash, hashString(id))
+  }
+  for (const id of unit.quadRecoveryCargo || []) hash = hashCombine(hash, hashString(id))
   if (unit.gas !== undefined) {
     hash = hashCombine(hash, quantize(unit.gas, 1))
   }

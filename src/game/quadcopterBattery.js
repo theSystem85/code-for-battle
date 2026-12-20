@@ -1,6 +1,6 @@
 import { TILE_SIZE } from '../config.js'
 
-export const QUADCOPTER_BATTERY_DISTANCE = 100 * TILE_SIZE
+export const QUADCOPTER_BATTERY_DISTANCE = 200 * TILE_SIZE
 export const QUADCOPTER_FLIGHT_ALTITUDE = 35
 const LANDING_DURATION_MS = 320
 

@@ -19,3 +19,11 @@ export function tryDirectQuadcopterRecovery(selected, units, x, y, mapGrid) {
     x, y, targetId: (deliver ? destination : drone).id, entityIds: tanks.map(tank => tank.id)
   }, { mapGrid, units, buildings, occupancyMap: gameState.occupancyMap })
 }
+
+export function tryGroupQuadcopterRecovery(tanks, targets, units, mapGrid) {
+  const recoverable = targets.filter(drone => tanks.some(tank => canPickUpQuadcopter(tank, drone)))
+  if (!recoverable.length) return false
+  return dispatchMapAction({ action: 'recoverQuadcopterGroup', entityIds: tanks.map(tank => tank.id).slice(0, 256),
+    targetIds: recoverable.map(drone => drone.id).slice(0, 256) },
+  { mapGrid, units, buildings: gameState.buildings || [], occupancyMap: gameState.occupancyMap })
+}

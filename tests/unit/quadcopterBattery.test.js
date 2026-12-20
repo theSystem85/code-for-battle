@@ -18,21 +18,21 @@ const grid = (width = 180, height = 8) => Array.from({ length: height }, () =>
   Array.from({ length: width }, () => ({ type: 'land' })))
 
 describe('quadcopter flight battery', () => {
-  it('[U07930] starts at 100 tiles, spends actual travel, and does not drain in a stationary hover', () => {
-    const map = grid()
+  it('[U07930] starts at 200 tiles, spends actual travel, and does not drain in a stationary hover', () => {
+    const map = grid(260)
     for (const type of QUADCOPTER_TYPES) {
       const unit = createUnit(player, type, 3, 3)
-      expect(unit.quadcopterBattery).toBe(100 * TILE_SIZE)
+      expect(unit.quadcopterBattery).toBe(200 * TILE_SIZE)
       expect(unit.maxGas).toBeUndefined()
       updateScoutQuadcopter(unit, map, 100000)
       expect(unit.quadcopterBattery).toBe(QUADCOPTER_BATTERY_DISTANCE)
       unit.moveTarget = { x: 6, y: 7 }
       updateScoutQuadcopter(unit, map, 100000)
-      expect(unit.quadcopterBattery).toBeCloseTo(95 * TILE_SIZE, 8)
+      expect(unit.quadcopterBattery).toBeCloseTo(195 * TILE_SIZE, 8)
       expect(unit).toMatchObject({ tileX: 6, tileY: 7, moveTarget: null })
-      unit.moveTarget = { x: 150, y: 7 }
+      unit.moveTarget = { x: 240, y: 7 }
       updateScoutQuadcopter(unit, map, 100000)
-      expect(unit).toMatchObject({ tileX: 101, tileY: 7, quadcopterBattery: 0, flightState: 'landing', moveTarget: null })
+      expect(unit).toMatchObject({ tileX: 201, tileY: 7, quadcopterBattery: 0, flightState: 'landing', moveTarget: null })
     }
   })
 
@@ -113,8 +113,8 @@ describe('quadcopter flight battery', () => {
     process.stdout.write(`Steady movement measured in tiles/s on plain terrain: ${JSON.stringify({ ground, air })}\n`)
     const fastestGround = Math.max(...Object.values(ground))
     for (const type of QUADCOPTER_TYPES) {
-      expect(air[type] / fastestGround).toBeGreaterThan(1.05)
-      expect(air[type] / fastestGround).toBeLessThan(1.10)
+      expect(air[type]).toBeCloseTo(3.60, 2)
+      expect(air[type]).toBeGreaterThan(fastestGround)
       expect(air[type]).toBeLessThan(air.apache)
     }
   })
@@ -178,11 +178,11 @@ describe('quadcopter charging sites', () => {
   })
 })
 
-it('[U07937] reserves flight distance and diverts to a reachable coast without exceeding 100 tiles of total flight', () => {
+it('[U07937] reserves flight distance and diverts to a reachable coast without exceeding 200 tiles of total flight', () => {
   const map = grid(230, 15)
   for (const row of map) for (let x = 70; x < row.length; x++) row[x] = { type: 'water' }
   const unit = createUnit(player, 'scoutQuadcopter', 5, 6)
-  unit.moveTarget = { x: 205, y: 6 }
+  unit.moveTarget = { x: 225, y: 6 }
   let travelled = 0
   let diverted = false
   let overWater = false
