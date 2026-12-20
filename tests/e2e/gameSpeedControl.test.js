@@ -18,34 +18,39 @@ async function loadReadyGame(page) {
   })
 }
 
-// The simulation deliberately clips slow foreground frames to 100 ms. Measure
-// against the time actually offered to the game, not a window of timer callbacks.
-async function sampleGame(page) {
-  return page.evaluate(async() => {
+// Use identical frame input for the speed assertion. Under host contention,
+// the production loop caps catch-up at five ticks; wall-clock FPS sampling
+// must not mistake that safety limit for a broken speed control.
+async function sampleSimulation(page) {
+  return page.evaluate(() => {
     const { gameState, gameInstance: { gameLoop } } = window
-    const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve))
-    await nextFrame()
-    const startGameTime = gameState.gameTime
-    const startFrames = gameState.frameCount
+    const schedule = gameLoop.scheduleNextFrame
+    gameLoop.cancelScheduledFrame()
+    gameLoop.scheduleNextFrame = () => {}
+    try {
+      const start = performance.now()
+      const before = gameState.gameTime
+      gameLoop.lastFrameTime = start
+      gameState.simulationAccumulator = 0
+      for (let frame = 1; frame <= 60; frame++) {
+        gameLoop.animate(start + frame * 8)
+      }
+      return gameState.gameTime - before
+    } finally {
+      gameLoop.lastFrameTime = performance.now()
+      gameLoop.scheduleNextFrame = schedule
+      gameLoop.scheduleNextFrame()
+    }
+  })
+}
+
+async function sampleRenderCadence(page) {
+  return page.evaluate(async() => {
+    const startFrames = window.gameState.frameCount
     const start = performance.now()
     const end = start + 1200
-    let previousFrameTime = gameLoop.lastFrameTime
-    let simulationInputMs = 0
-
-    while (performance.now() < end) {
-      await nextFrame()
-      const currentFrameTime = gameLoop.lastFrameTime
-      simulationInputMs += Math.min(Math.max(0, currentFrameTime - previousFrameTime), 100)
-      previousFrameTime = currentFrameTime
-    }
-
-    return {
-      speedMultiplier: gameState.speedMultiplier,
-      gameTimeDelta: gameState.gameTime - startGameTime,
-      frameDelta: gameState.frameCount - startFrames,
-      simulationInputMs,
-      elapsedMs: performance.now() - start
-    }
+    while (performance.now() < end) await new Promise(resolve => requestAnimationFrame(resolve))
+    return (window.gameState.frameCount - startFrames) / (performance.now() - start) * 1000
   })
 }
 
@@ -56,7 +61,9 @@ test.describe('Game speed control', () => {
     const speedInput = page.locator('#speedMultiplier')
     await expect(speedInput).toBeVisible()
 
-    const baseline = await sampleGame(page)
+    expect(await page.evaluate(() => window.gameState.speedMultiplier)).toBe(1)
+    const baseline = await sampleSimulation(page)
+    const baselineFps = await sampleRenderCadence(page)
 
     await speedInput.evaluate(input => {
       input.value = '2'
@@ -64,19 +71,16 @@ test.describe('Game speed control', () => {
       input.dispatchEvent(new Event('change', { bubbles: true }))
     })
 
-    const boosted = await sampleGame(page)
+    expect(await page.evaluate(() => window.gameState.speedMultiplier)).toBe(2)
+    const boosted = await sampleSimulation(page)
+    // 480 ms of input evaluates the real fixed-step update in each run, with
+    // tolerance only for the fixed-step phase at each sample boundary.
+    const fixedStepSeconds = await page.evaluate(() => (window.gameState.simulationStepMs || 1000 / 60) / 1000)
+    expect(Math.abs(baseline - 0.48)).toBeLessThanOrEqual(fixedStepSeconds + 1e-8)
+    expect(Math.abs(boosted - 0.96)).toBeLessThanOrEqual(fixedStepSeconds + 1e-8)
+    expect(boosted).toBeGreaterThan(baseline * 1.6)
 
-    expect(baseline.speedMultiplier).toBe(1)
-    expect(boosted.speedMultiplier).toBe(2)
-    expect(baseline.simulationInputMs).toBeGreaterThan(0)
-    expect(boosted.simulationInputMs).toBeGreaterThan(0)
-    expect(baseline.gameTimeDelta).toBeGreaterThan(0)
-    expect(boosted.gameTimeDelta / boosted.simulationInputMs).toBeGreaterThan(
-      baseline.gameTimeDelta / baseline.simulationInputMs * 1.6
-    )
-
-    const baselineFps = baseline.frameDelta / baseline.elapsedMs * 1000
-    const boostedFps = boosted.frameDelta / boosted.elapsedMs * 1000
+    const boostedFps = await sampleRenderCadence(page)
     expect(baselineFps).toBeGreaterThan(0)
     expect(boostedFps).toBeGreaterThan(0)
     expect(Math.abs(boostedFps - baselineFps)).toBeLessThan(Math.max(20 / 1.2, baselineFps * 0.35))
