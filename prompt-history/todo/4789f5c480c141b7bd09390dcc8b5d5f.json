@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "4789f5c480c141b7bd09390dcc8b5d5f",
+  "at": "2026-12-11T21:37:49.799Z",
+  "text": "Continue with the remaining E2E TODOs, #1264–#1301. Check each test against the current requirements, fix the code or update the test as appropriate, and commit each verified fix separately. Keep everything local and do not push. Use separate GPT-6.1 Terra agents to implement the fixes, with GPT-6.2 Sol as orchestrator.",
+  "harness": "Codex desktop",
+  "todoIds": [
+    "TEST-4955296921e742c0b3a4d1c5bf882b8a"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

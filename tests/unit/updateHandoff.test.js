@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { Blob as NodeBlob } from 'node:buffer'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createLiveUpdater } from '../../src/pwa/liveUpdate.js'
-import { stageGameUpdate } from '../../src/pwa/updateHandoff.js'
+import { captureUpdateFrame, stageGameUpdate } from '../../src/pwa/updateHandoff.js'
 
 const info = { commit: 'bbbbbbb', version: '1.0.1' }
 const storage = () => {
@@ -9,6 +10,7 @@ const storage = () => {
 }
 
 describe('background game update handoff', () => {
+  afterEach(() => vi.unstubAllGlobals())
   it('[U06998] keeps simulation running through download, rejects duplicate clicks, and saves only after pausing', async() => {
     const state = { gameStarted: true, gamePaused: false }
     let finishDownload
@@ -68,6 +70,38 @@ describe('background game update handoff', () => {
     expect([...entries.keys()]).toEqual(assets.map(asset => asset.url))
   })
 
+  it('[U07550] only downloads the changed boot revision and reuses fingerprinted code', async() => {
+    // Keep Node's Response and Blob implementations paired in jsdom.
+    vi.stubGlobal('Blob', NodeBlob)
+    const origin = 'https://game.test'
+    const name = 'workbox-precache-v2-' + origin + '/'
+    const assets = [
+      { url: '/index.html', revision: 'new' },
+      { url: '/cursors/default.svg', revision: 'same' },
+      { url: '/assets/game-12345678.js', revision: 'code' }
+    ]
+    const boot = {
+      keys: async() => ['index.html?__WB_REVISION__=old', 'cursors/default.svg?__WB_REVISION__=same', 'assets/game-12345678.js']
+        .map(path => ({ url: origin + '/' + path })),
+      match: async request => new Response(request.url)
+    }
+    const writes = new Map()
+    const target = { keys: async() => [], put: async(key, response) => writes.set(key, await response.text()) }
+    const win = { location: { origin }, navigator: { serviceWorker: { controller: {} } },
+      caches: { keys: async() => [name], open: async key => key === name ? boot : target } }
+    const downloads = []
+    await stageGameUpdate(info, { win, fetchImpl: async url => {
+      if (url === '/game-update-manifest.json') return { ok: true, json: async() => ({ ...info, assets }) }
+      if (url === '/build-info.json') return { ok: true, json: async() => info }
+      downloads.push(url)
+      return new Response('fresh')
+    } })
+    expect(downloads).toEqual(['/index.html'])
+    expect(writes.get('/index.html')).toBe('fresh')
+    expect(writes.get(assets[1].url)).toContain('__WB_REVISION__=same')
+    expect(writes.get(assets[2].url)).toBe(origin + assets[2].url)
+  })
+
   it('[U07002] rejects a manifest from a different deploy before downloading or pausing', async() => {
     const open = vi.fn()
     await expect(stageGameUpdate(info, { win: { caches: { open, keys: async() => [] }, navigator: { serviceWorker: { controller: {} } } },
@@ -111,5 +145,67 @@ describe('seamless update opt-in and feedback', () => {
     ui.showError(info, new Error('offline'), vi.fn())
     expect(document.getElementById('liveUpdateProgress')).toBeNull()
     expect(document.getElementById('liveUpdateBubble').hidden).toBe(false)
+  })
+})
+
+describe('update snapshot storage quota', () => {
+  const originalToDataURL = globalThis.HTMLCanvasElement.prototype.toDataURL
+  const originalGetContext = globalThis.HTMLCanvasElement.prototype.getContext
+
+  afterEach(() => {
+    globalThis.HTMLCanvasElement.prototype.toDataURL = originalToDataURL
+    globalThis.HTMLCanvasElement.prototype.getContext = originalGetContext
+    document.getElementById('gameCanvas')?.remove()
+    document.getElementById('gameUpdateFrame')?.remove()
+  })
+
+  function installCanvas() {
+    globalThis.HTMLCanvasElement.prototype.getContext = () => ({ drawImage() {} })
+    globalThis.HTMLCanvasElement.prototype.toDataURL = function() {
+      return `data:image/webp;base64,${'A'.repeat(this.width * 40)}`
+    }
+    const canvas = document.createElement('canvas')
+    canvas.id = 'gameCanvas'
+    canvas.width = 30
+    canvas.height = 10
+    canvas.getBoundingClientRect = () => ({ x: 0, y: 0, width: 320, height: 180, top: 0, left: 0, right: 320, bottom: 180 })
+    document.body.appendChild(canvas)
+  }
+
+  it('[U07056] stores a smaller battlefield snapshot when session storage rejects the full capture', () => {
+    installCanvas()
+    const stored = []
+    const removed = []
+    const win = {
+      getComputedStyle: () => ({ display: 'block' }),
+      sessionStorage: {
+        setItem(_key, value) {
+          if (value.length > 900) throw new DOMException('quota', 'QuotaExceededError')
+          stored.push(value)
+        },
+        removeItem(key) { removed.push(key) }
+      }
+    }
+    const frame = captureUpdateFrame({ win, doc: document, commit: 'ddddddd' })
+    expect(stored).toHaveLength(1)
+    expect(removed.length).toBeGreaterThan(0)
+    expect(frame.commit).toBe('ddddddd')
+    expect(frame.layers[0].width).toBe(320)
+    expect(frame.layers[0].height).toBe(180)
+    expect(JSON.parse(stored[0]).layers[0].src.length).toBeLessThanOrEqual(900)
+    expect(document.getElementById('gameUpdateFrame')).not.toBeNull()
+  })
+
+  it('[U07057] rethrows storage failures that are not a quota limit', () => {
+    installCanvas()
+    const win = {
+      getComputedStyle: () => ({ display: 'block' }),
+      sessionStorage: {
+        setItem() { throw new Error('storage blocked') },
+        removeItem() {}
+      }
+    }
+    expect(() => captureUpdateFrame({ win, doc: document, commit: 'ddddddd' })).toThrow('storage blocked')
+    expect(document.getElementById('gameUpdateFrame')).toBeNull()
   })
 })

@@ -7,7 +7,7 @@ Open work is grouped by game area. Finished work is under [Done](#done) in the s
     - [ ] **Short title** — One-line description.
       - Spec: none
 
-When a spec exists, replace `Spec: none` with a relative link such as `[Title](../specs/021-f22-raptor-unit.md)`. Do not invent a spec file. When the work is finished, mark the checkbox `[x]` and move the entry under Done for that area.
+When a spec exists, replace `Spec: none` with a relative link such as `[Title](../specs/021-f22-raptor-unit.md)`. Do not invent a spec file. When the work is finished, mark the checkbox `[x]` and move the entry under Done for that area. Add the completion date, implementation commit, and version using the [completion format](../AGENTS.md#to-do-completion-records).
 
 ## Contents
 
@@ -23,19 +23,10 @@ When a spec exists, replace `Spec: none` with a relative link such as `[Title](.
 
 ## Rendering and WebGPU
 
-- [ ] **When the game is paused, rotating the screen should trigger a fresh** — map render so the canvas is drawn in the new orientation.
-  - Spec: [Paused Rotation Render Refresh](../specs/024-paused-rotation-render/spec.md)
-
 ## Units and Combat
-
-- [ ] **Defense turrets should not fire through buildings; block shots when line of** — sight is obstructed for player and AI turrets.
-  - Spec: none
 
 - [ ] **Rocket tanks should advance into range and fire through obstacles; attack cursor** — should show out-of-range targets for all units.
   - Spec: [Combat System Enhancements](../specs/006-combat-system-enhancements/spec.md)
-
-- [ ] **Tanks must respect building line-of-sight** — blocked shots should prevent firing for both player and AI and trigger repositioning until clear.
-  - Spec: none
 
 ## Air and Jets
 
@@ -45,7 +36,7 @@ When a spec exists, replace `Spec: none` with a relative link such as `[Title](.
 - [ ] **F22 validation follow-up** — user-confirmed regressions remain on runway sequencing (`A4`), takeoff/landing motion profile (`A7`/`A8`/`A9`/`A10`), post-takeoff approach continuity (`A11`), ground push behavior (`B3`), and combat wave orbit behavior (`B4`); additionally unclear pending checks for `A5`/`A6`/`B1`/`B2`/`C2`/`C3`/`C4`.
   - Spec: [F22 runway robustness and combat command reliability](../specs/048-f22-runway-robustness-and-combat-command.md)
 
-- [ ] **Prevent multiple Apaches from landing on the same helipad; show blocked cursor when hovering over occupied helipads.**
+- [x] **Prevent multiple Apaches from landing on the same helipad; show blocked cursor when hovering over occupied helipads.**
   - Spec: [Advanced Unit Control](../specs/004-advanced-unit-control/spec.md)
 
 - [ ] **Rocket tank rockets should detonate on airborne targets and stop firing at** — move destinations (range and impact behavior regression).
@@ -56,18 +47,19 @@ When a spec exists, replace `Spec: none` with a relative link such as `[Title](.
 
 ## Economy and Buildings
 
-- [x] **Enemy base power display shows NaN when selecting an enemy construction yard; ensure it shows the correct power value.**
-  - Spec: none
-
 - [ ] **ensure when using drag and drop on the mobile build buttons that** — the unit or building info tooltip does not pop up. Only show it when the user hold the button but not when is pressed and then the finger is moved. It can pop up when the button is hold but as soon as the finger is moved by about half the size of the button the tooltip should go away again.
   - Spec: [Mobile Portrait Sidebar Expand Button](../specs/022-mobile-portrait-sidebar-expand-button.md)
+  - Status: Tooltip dismissal while dragging landed in [49e144fb](https://github.com/theSystem85/code-for-battle/commit/49e144fbaf1dd24aeeaadf660eb12b6f38c44e2e) (build v0.19.0). That change uses an 8 px threshold. The requested half-button threshold remains unverified.
+
+- [x] **Enemy base power display shows NaN when selecting an enemy construction yard; ensure it shows the correct power value.**
+  - Spec: none
 
 ## AI
 
 - [ ] **Local AI host-party enemy ownership (2026-03-25)** — when the host opts to let its own party run under local AI or LLM control, all AI subsystems must treat that party as friendly, treat every other party as hostile, and avoid legacy two-side assumptions that make the host AI attack its own units/buildings or skip support logic.
   - Spec: [LLM Strategic AI & Commentary Integration](../specs/032-llm-strategic-ai.md)
 
-- [ ] **7) Ensure that the enemy AI will move the tanks with missing crew members back to hospital before continuing the battle.**
+- [x] **7) Ensure that the enemy AI will move the tanks with missing crew members back to hospital before continuing the battle.**
   - Spec: [Hospital & Crew System](../specs/003-hospital-crew-system/spec.md)
 
 ## UI, Sidebar, and Settings
@@ -75,18 +67,12 @@ When a spec exists, replace `Spec: none` with a relative link such as `[Title](.
 - [ ] **Prevent iOS long-press text selection from appearing on production build buttons so tooltips stay visible.**
   - Spec: none
 
-- [ ] **Fix attack cursor to toggle between in-range and out-of-range states on hover** — based on distance, and ensure range labels render in red.
+- [x] **Fix attack cursor to toggle between in-range and out-of-range states on hover** — based on distance, and ensure range labels render in red.
   - Spec: [Combat System Enhancements](../specs/006-combat-system-enhancements/spec.md)
-
-- [ ] **On mobile PWA portrait mode, stretch the sidebar to the very bottom so no unused black bar remains.**
-  - Spec: none
-
-- [ ] **Remove the blue progress bar from sidebar build buttons once a unit finishes production.**
-  - Spec: none
 
 ## Missions and Campaign
 
-- [ ] **Tutorial window should be allowed to overlap the sidebar; on portrait mode** — it should mount at the top-left corner over the sidebar and span the full width when expanded.
+- [x] **Tutorial window should be allowed to overlap the sidebar; on portrait mode** — it should mount at the top-left corner over the sidebar and span the full width when expanded.
   - Spec: [Tutorial System](../specs/021-tutorial-system.md)
 
 ## Saves and Replay
@@ -100,7 +86,7 @@ When a spec exists, replace `Spec: none` with a relative link such as `[Title](.
 - [x] **Replay determinism mismatch-only diffing (2026-03-25)** — the replay determinism E2E should canonicalize compared save payloads by stripping UI/analytics-only branches, sorting comparable collections, and reporting only grouped mismatch branches so remaining overlap failures point at real simulation drift instead of save noise.
   - Spec: [Replay Feature](../specs/056-replay-feature.md)
 
-- [ ] **Replay determinism wall-clock timestamp drift (2026-03-25)** — saved mine arming/deploy timers and wreck creation/recycling timestamps must use simulation time, not `performance.now()`, otherwise live-match and replay saves drift even when the underlying gameplay sequence is deterministic.
+- [x] **Replay determinism wall-clock timestamp drift (2026-03-25)** — saved mine arming/deploy timers and wreck creation/recycling timestamps must use simulation time, not `performance.now()`, otherwise live-match and replay saves drift even when the underlying gameplay sequence is deterministic.
   - Spec: [Replay Feature](../specs/056-replay-feature.md)
 
 - [x] **Replay determinism stop-marker boundary (2026-03-25)** — replay playback must include an explicit terminal marker at the paused stop-recording timestamp, otherwise playback can end at the last gameplay command one fixed step early and miss the final ore spread/economy changes present in the live-match save.
@@ -120,6 +106,10 @@ When a spec exists, replace `Spec: none` with a relative link such as `[Title](.
 Completed entries stay here so the detail is not dropped. Do not add new work in this section.
 
 ### Rendering and WebGPU
+
+- [x] **When the game is paused, rotating the screen should trigger a fresh** — map render so the canvas is drawn in the new orientation.
+  - Spec: [Paused Rotation Render Refresh](../specs/024-paused-rotation-render/spec.md)
+  - Completed 2026-01-26 (commit date) · Commit: [7a41da06](https://github.com/theSystem85/code-for-battle/commit/7a41da06076914b3d944f3b11c73e6f17a60971e) · Version: v0.14.1 (build)
 
 - [x] **Settings and FPS widget disagreed about WebGPU (2026-09-25)** — After a successful probe, settings said "Using WebGPU." whenever the sticky active flag was not WebGL, including while every terrain frame still drew with WebGL. The default water-only path has no sprite-sheet image, so texture sync returned false after a validation scope was already open and WebGPU never retried. Both read the latest drawn frame now. A handoff records not ready, validation pending, texture sync failed, no instances, restore, or the init failure, shows that reason on the widget's renderer row, and logs it once per change with a `[WebGPU]` prefix. Water-only frames bind a 1×1 placeholder atlas until a real sprite sheet exists.
   - Spec: [GPU Terrain and Sprite Rendering](../specs/014-webgl-rendering-upgrade/spec.md)
@@ -326,6 +316,14 @@ Completed entries stay here so the detail is not dropped. Do not add new work in
   - Spec: none
 
 ### Units and Combat
+
+- [x] **Tanks must respect building line-of-sight** — blocked shots should prevent firing for both player and AI and trigger repositioning until clear.
+  - Spec: none
+  - Completed 2025-12-16 (commit date) · Commit: [034abd9a](https://github.com/theSystem85/code-for-battle/commit/034abd9a00e7ae5b9da8be20e1bf198e9050d805) · Version: v0.13.0 (build)
+
+- [x] **Defense turrets should not fire through buildings; block shots when line of** — sight is obstructed for player and AI turrets.
+  - Spec: none
+  - Completed 2026-02-01 (commit date) · Commit: [6383ad29](https://github.com/theSystem85/code-for-battle/commit/6383ad294dfcccdf2f5cd09074ce7aaf8ac64e15) · Version: v0.15.0 (build)
 
 - [x] **Enemy tank target-without-firing LOS stall follow-up (2026-04-14)** — the prior `allowedToAttack` fix was necessary but not sufficient. Tanks could still target enemies, move into nominal range, fail `hasClearShot()`, and then stand still forever because `findPositionWithClearShot()` assigned a sidestep path that `handleTankMovement()` immediately cleared again just because the unit was already within firing range. Tank combat now only auto-stops on range when there is already a clear shot, so blocked in-range tanks keep their reposition path and sidestep into a firing lane.
   - Spec: [Combat System Enhancements](../specs/006-combat-system-enhancements/spec.md)
@@ -995,6 +993,14 @@ Completed entries stay here so the detail is not dropped. Do not add new work in
   - Spec: [Online Multiplayer Takeover](../specs/001-add-online-multiplayer/spec.md)
 
 ### UI, Sidebar, and Settings
+
+- [x] **On mobile PWA portrait mode, stretch the sidebar to the very bottom so no unused black bar remains.**
+  - Spec: none
+  - Completed 2025-12-10 (commit date) · Commit: [4b8af5bc](https://github.com/theSystem85/code-for-battle/commit/4b8af5bc4f15ae139a258c9d3c3f6eefa916d9d8) · Version: v0.12.0 (build)
+
+- [x] **Remove the blue progress bar from sidebar build buttons once a unit finishes production.**
+  - Spec: none
+  - Completed 2025-12-16 (commit date) · Commit: [79c71a5b](https://github.com/theSystem85/code-for-battle/commit/79c71a5b50be2622ed66c4a0c7e6edb2c2db1fac) · Version: v0.13.0 (build)
 
 - [x] **iPhone offline cache stalls and the offline relaunch never boots (2026-09-27)** — the Workbox precache was all-or-nothing, so a suspended or failed install never activated the worker. The boot shell now precaches on its own, bulk assets resume in a separate cache, audio Range requests are served offline, and readiness is the real Cache API count.
   - Spec: [Offline mode](../specs/095-offline-mode.md)

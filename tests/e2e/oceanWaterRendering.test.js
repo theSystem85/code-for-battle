@@ -62,9 +62,12 @@ for (const backend of ['webgl', 'webgpu']) {
     test.skip(Boolean(setup.unavailable), setup.unavailable)
     const result = await page.evaluate(() => {
       const f = window.waterFixture
-      const first = f.render()
+      // Compare resolved wavelengths (the default zoom filters fine waves
+      // differently per DPR). Isolate SOT clipping from sandy depth shading.
+      f.config.setCoastalShallowsEnabled(false)
+      const first = f.render({ zoom: 1 })
       f.resize(3)
-      const high = f.render()
+      const high = f.render({ zoom: 1 })
       let densityError = 0
       // DPR 3 pixel centres coincide with DPR 1: x*3+1, y*3+1.
       for (let y = 16; y < 176; y++) {
@@ -79,7 +82,7 @@ for (const backend of ['webgl', 'webgpu']) {
       f.sotMask[6] = []
       f.sotMask[6][6] = { type: 'water', orientation: 'top-left' }
       f.options.topologyRevision++
-      const clipped = f.render()
+      const clipped = f.render({ zoom: 1 })
       // Land cell is at screen (64,64); its top-left water SOT keeps the same phase.
       const inside = f.pixel(clipped, 68, 68)
       const expected = f.pixel(first, 68, 68)
@@ -149,4 +152,77 @@ test('[E00204] records full-screen DPR 2 water scrolling cost and retained uploa
   await testInfo.attach('ocean-water-performance.json', { body: JSON.stringify(report, null, 2), contentType: 'application/json' })
   expect(result.uploadsAfter).toBe(result.uploadsBefore)
   expect(result.intervals.length).toBe(119)
+})
+
+// IMP-04f1d4e991c04ec08229cd048ac9665e
+test('[E00313] retained current follows a bend, fades into open water and stays anchored on both GPUs', async({ page }) => {
+  const samples = []
+  for (const backend of ['webgl', 'webgpu']) {
+    const setup = await openOceanWaterFixture(page, backend)
+    test.skip(Boolean(setup.unavailable), setup.unavailable)
+    const result = await page.evaluate(async() => {
+      const { setRiverRoute } = await import('/src/game/riverFlow.js')
+      const f = window.waterFixture
+      const strips = f.map[0].map((_, x) => {
+        const lo = 4 + Math.max(0, Math.min(3, x - 8))
+        for (let y = 0; y < f.map.length; y++) {
+          f.map[y][x].type = x >= 15 || (y >= lo && y < lo + 7) ? 'water' : 'land'
+        }
+        return { lo, hi: lo + 6 }
+      })
+      for (let y = 4; y <= 10; y++) f.map[y][7].type = 'street'
+      f.resize(1, 640, 384)
+      f.options.topologyRevision++
+      const original = f.render()
+      setRiverRoute(f.map, { across: true, strips })
+      f.options.topologyRevision++
+      const first = f.render()
+      const bytes = f.renderer.stats.topologyUploadBytes
+      const shifted = f.render({ x: 141 })
+      const later = f.render({ time: 1600 })
+      // In the straight reach before the ford, the central wave travels
+      // roughly six logical pixels east in 400 ms. Compare with upstream.
+      let downstream = 0, upstream = 0, centerMotion = 0, bankMotion = 0
+      for (let x = 16; x < 84; x++) for (let y = 104; y < 120; y++) {
+        const i = (y * 640 + x) * 4 + 1
+        const bank = i - 100 * 640 * 4
+        downstream += Math.abs(first[i] - later[i + 6 * 4])
+        upstream += Math.abs(first[i] - later[i - 6 * 4])
+        centerMotion += Math.abs(first[i] - later[i])
+        bankMotion += Math.abs(first[bank] - later[bank])
+      }
+      const colors = []
+      let movement = 0, pan = 0, ocean = 0, signal = 0, ford = 0
+      for (let y = 4; y < 380; y += 3) for (let x = 16; x < 640; x += 3) {
+        const i = (y * 640 + x) * 4
+        if (x >= 96 && x < 128) ford += first[i + 3]
+        for (let c = i; c < i + 3; c++) {
+          if (x > 545) ocean += Math.abs(first[c] - original[c])
+          if (x >= 128 && x < 300) {
+            signal += Math.abs(first[c] - original[c])
+            movement += Math.abs(first[c] - later[c])
+            pan = Math.max(pan, Math.abs(first[c] - shifted[c - 13 * 4]))
+            if (y % 12 === 4 && x % 12 === 4) colors.push(first[c])
+          }
+        }
+      }
+      const uploads = f.renderer.stats.topologyUploadBytes - bytes
+      setRiverRoute(f.map, null)
+      f.options.topologyRevision++
+      const restored = f.render()
+      return { downstream, upstream, bankMotion, centerMotion, movement, pan, signal, ocean, ford, uploads, colors, parity: restored.every((v, i) => original[i] === v) }
+    })
+    expect(result.downstream).toBeLessThan(result.upstream)
+    expect(result.bankMotion).toBeLessThan(result.centerMotion)
+    expect(result.parity).toBe(true)
+    expect(result.uploads).toBe(0)
+    expect(result.ford).toBe(0)
+    expect(result.ocean).toBe(0)
+    expect(result.signal).toBeGreaterThan(10000)
+    expect(result.movement).toBeGreaterThan(10000)
+    expect(result.pan).toBeLessThanOrEqual(2)
+    samples.push(result.colors)
+  }
+  expect(samples[0].length).toBeGreaterThan(0)
+  expect(Math.max(...samples[0].map((v, i) => Math.abs(v - samples[1][i])))).toBeLessThanOrEqual(2)
 })

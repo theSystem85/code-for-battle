@@ -40,6 +40,7 @@ export const ENEMY_UNIT_TYPES = Object.freeze([
   { value: 'howitzer', label: 'Howitzer' },
   { value: 'harvester', label: 'Harvester' },
   { value: 'ambulance', label: 'Ambulance' },
+  { value: 'fireEngine', label: 'Fire engine' },
   { value: 'tankerTruck', label: 'Tanker truck' },
   { value: 'ammunitionTruck', label: 'Ammunition truck' },
   { value: 'recoveryTank', label: 'Recovery tank' },
@@ -64,11 +65,13 @@ export const BUILDING_TYPES = Object.freeze([
   { value: 'powerPlant', label: 'Power plant' },
   { value: 'oreRefinery', label: 'Ore refinery' },
   { value: 'vehicleFactory', label: 'Vehicle factory' },
+  { value: 'fireDepartment', label: 'Fire department' },
   { value: 'vehicleWorkshop', label: 'Vehicle workshop' },
   { value: 'hospital', label: 'Hospital' },
   { value: 'gasStation', label: 'Fuel station' },
   { value: 'ammunitionFactory', label: 'Ammo factory' },
   { value: 'radarStation', label: 'Radar station' },
+  { value: 'commandCenter', label: 'Command Center' },
   { value: 'helipad', label: 'Helipad' },
   { value: 'airstrip', label: 'Airstrip' },
   { value: 'turretGunV1', label: 'Turret gun V1' },
@@ -87,6 +90,7 @@ export const SERVICE_BUILDING_OPTIONS = Object.freeze([
   { value: 'hospital', label: 'hospital' },
   { value: 'ammunitionFactory', label: 'ammo factory' },
   { value: 'gasStation', label: 'fuel station' },
+  { value: 'fireDepartment', label: 'fire department' },
   { value: 'vehicleWorkshop', label: 'workshop' }
 ])
 
@@ -126,6 +130,7 @@ export const NUMERIC_FIELDS = Object.freeze({
   enemyUnitCount: { group: 'sensing', buildGroup: 'enemies', variants: AUTOMATION_ONLY, label: 'Number of visible enemy units', modes: [ABSOLUTE], absRange: [0, 1000], absTolerance: 0, params: [{ key: 'unitType', label: 'of type', options: ENEMY_UNIT_TYPES, default: 'any' }] },
   enemyBuildingCount: { group: 'sensing', buildGroup: 'enemies', variants: AUTOMATION_ONLY, label: 'Number of visible enemy buildings', modes: [ABSOLUTE], absRange: [0, 1000], absTolerance: 0, params: [{ key: 'buildingType', label: 'of type', options: BUILDING_TYPES, default: 'any' }] },
   buildingCount: { group: 'external', buildGroup: 'base', variants: BOTH_VARIANTS, label: 'Number of my buildings', modes: [ABSOLUTE], absRange: [0, 1000], absTolerance: 0, params: [{ key: 'buildingType', label: 'of type', options: BUILDING_TYPES, default: 'any' }] },
+  burningBuildingCount: { group: 'external', buildGroup: 'base', variants: AUTOMATION_ONLY, label: 'Number of my burning buildings', modes: [ABSOLUTE], absRange: [0, 1000], absTolerance: 0, params: [{ key: 'buildingType', label: 'of type', options: BUILDING_TYPES, default: 'any' }] },
   distance: { variants: [VARIANT_UNIT, VARIANT_DEFENCE], group: 'sensing', label: 'Distance to a visible…', modes: [ABSOLUTE], absRange: [0, 1000], absTolerance: 0.25, absSuffix: 'tiles', params: [{ key: 'kind', label: 'target', options: KIND_OPTIONS.map(item => ({ value: item.value, label: item.label })), default: 'unit' }, { key: 'targetType', label: 'of type', options: ENEMY_UNIT_TYPES, default: 'any' }] },
   enemyDistance: { variants: [VARIANT_UNIT, VARIANT_DEFENCE], group: 'sensing', label: 'Nearest enemy (tiles)', modes: [ABSOLUTE], absRange: [0, 1000], absTolerance: 0.25, absSuffix: 'tiles', legacy: true }
 })
@@ -136,6 +141,7 @@ const SERVICE_PARAM = { key: 'building', label: 'of a', options: SERVICE_BUILDIN
 /** Yes/no checks. `available` lists unit types that can show the condition; empty means all. */
 export const CHECKS = Object.freeze({
   ownUnitDestroyed: { group: 'external', buildGroup: 'base', variants: [VARIANT_UNIT_BUILD], label: 'My unit was destroyed', params: [{ key: 'unitType', label: 'of type', options: ENEMY_UNIT_TYPES, default: 'any' }] },
+  onFire: { variants: [VARIANT_UNIT, VARIANT_DEFENCE], group: 'external', label: 'Is on fire' },
   airborne: { group: 'internal', label: 'Is airborne' },
   moving: { group: 'internal', label: 'Is moving' },
   attacking: { variants: [VARIANT_UNIT, VARIANT_DEFENCE], group: 'internal', label: 'Is attacking', params: [{ key: 'kind', label: 'a', options: KIND_OPTIONS, default: 'unit' }] },

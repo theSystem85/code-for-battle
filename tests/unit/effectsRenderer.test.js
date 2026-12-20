@@ -71,6 +71,7 @@ describe('EffectsRenderer', () => {
         save: vi.fn(),
         restore: vi.fn(),
         translate: vi.fn(),
+        moveTo: vi.fn(),
         beginPath: vi.fn(),
         arc: vi.fn(),
         stroke: vi.fn(),

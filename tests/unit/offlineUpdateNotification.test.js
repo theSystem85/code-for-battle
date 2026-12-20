@@ -5,11 +5,53 @@ const previousGameState = window.gameState
 afterEach(() => {
   controller?.stop()
   window.gameState = previousGameState
+  vi.unstubAllGlobals()
   vi.unstubAllEnvs()
   vi.useRealTimers()
 })
 
 describe('available update notification', () => {
+  it('[U07466] starts offline sync after an early startup notification while the loading overlay is still visible', async() => {
+    vi.resetModules()
+    vi.stubEnv('PROD', true)
+    vi.useFakeTimers()
+    document.body.innerHTML = '<div id="loadingScreen" class="loading-screen"></div>'
+    const entries = new Map()
+    const cache = {
+      keys: async() => [],
+      match: async key => entries.get(key)?.clone(),
+      put: async(key, response) => entries.set(key, response.clone())
+    }
+    vi.stubGlobal('caches', { keys: async() => ['cfb-offline-assets-v1'], open: async() => cache })
+    const registration = new window.EventTarget()
+    const serviceWorker = new window.EventTarget()
+    serviceWorker.controller = {}
+    serviceWorker.register = vi.fn(async() => registration)
+    serviceWorker.ready = Promise.resolve(registration)
+    const events = new window.EventTarget()
+    const win = {
+      document, navigator: { onLine: true, serviceWorker }, sessionStorage,
+      location: { href: 'http://localhost/', reload: vi.fn() },
+      addEventListener: events.addEventListener.bind(events),
+      removeEventListener: events.removeEventListener.bind(events)
+    }
+    const fetchImpl = vi.fn(async url => {
+      if (url === '/offline-assets-manifest.json') return {
+        ok: true, json: async() => ({ cache: 'cfb-offline-assets-v1', boot: [], assets: [{ url: '/unit.webp', revision: 'v1', size: 6 }] })
+      }
+      return new Response('sprite', { status: 200 })
+    })
+    const { startOfflineMode } = await import('../../src/pwa/offlineController.js')
+    controller = startOfflineMode({ window: win, fetchImpl })
+    await controller.refreshProbe()
+    await vi.advanceTimersByTimeAsync(2100)
+    expect(fetchImpl.mock.calls.some(([url]) => url === '/unit.webp')).toBe(false)
+    document.getElementById('loadingScreen').classList.add('loading-screen--hidden')
+    await vi.advanceTimersByTimeAsync(2100)
+    expect(fetchImpl.mock.calls.some(([url]) => url === '/unit.webp')).toBe(true)
+    expect(entries.has('/unit.webp')).toBe(true)
+  })
+
   it('[U05400] leaves a waiting worker silent when live updates own deploy notices', async() => {
     vi.resetModules()
     vi.stubEnv('PROD', true)
@@ -59,7 +101,9 @@ describe('available update notification', () => {
       </div></div>`
       window.gameState = { gameStarted: true, gameOver: false }
       const worker = new window.EventTarget()
-      worker.postMessage = vi.fn()
+      worker.postMessage = vi.fn(({ type }, [port] = []) => {
+        if (type === 'GET_APP_VERSION') port({ data: { version: '999.0.0', commit: 'next' } })
+      })
       const registration = new window.EventTarget()
       registration.waiting = worker
       const serviceWorker = new window.EventTarget()
@@ -70,6 +114,10 @@ describe('available update notification', () => {
       const reload = vi.fn()
       const win = {
         document, navigator: { onLine: true, serviceWorker }, sessionStorage,
+        MessageChannel: class {
+          port1 = { close() {} }
+          port2 = event => this.port1.onmessage(event)
+        },
         location: { href: 'http://localhost/', reload },
         addEventListener: events.addEventListener.bind(events),
         removeEventListener: events.removeEventListener.bind(events)
@@ -83,7 +131,7 @@ describe('available update notification', () => {
       registration.dispatchEvent(new Event('updatefound'))
       await controller.refreshProbe()
       expect(document.querySelectorAll('.notification__inline-link')).toHaveLength(1)
-      expect(worker.postMessage).not.toHaveBeenCalled()
+      expect(worker.postMessage).not.toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
       let action
       if (target === 'sidebar') action = document.getElementById('offlineUpdateReload')
       else if (target === 'notification') action = document.querySelector('.notification__inline-link')
@@ -98,7 +146,7 @@ describe('available update notification', () => {
       action.click()
       action.click()
       expect(applyGameUpdate).toHaveBeenCalledOnce()
-      expect(worker.postMessage).not.toHaveBeenCalled()
+      expect(worker.postMessage).not.toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
       expect(reload).not.toHaveBeenCalled()
       completeUpdate()
       await vi.advanceTimersByTimeAsync(0)

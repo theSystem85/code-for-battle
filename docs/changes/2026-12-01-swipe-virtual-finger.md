@@ -1,0 +1,4 @@
+- [x] **Steer Swipe to Code with a virtual finger**
+  - The phone stick moves a fingertip cursor with a dead zone and a gentle speed curve, and that cursor highlights, taps, and swipes through the existing list controls.
+  - TODO ID: `IMP-ce38a88ea8564f479e9d077611eae70d`
+  - Spec: [automation-swipe-to-code](../../specs/automation-swipe-to-code.md)

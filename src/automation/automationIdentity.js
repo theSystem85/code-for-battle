@@ -2,7 +2,7 @@
 // constructs retain identity across insertions/reordering; ordinary field edits
 // retain the positional identity only when no structural insertion occurred.
 const signature = node => JSON.stringify(node, (key, value) =>
-  ['id', 'index', 'to', 'elseTo', 'initialStateId', 'range'].includes(key) ? undefined : value)
+  ['id', 'index', 'to', 'elseTo', 'initialStateId', 'name', 'range'].includes(key) ? undefined : value)
 
 function correspond(previous, next) {
   const unused = new Set(previous.map((_, index) => index))

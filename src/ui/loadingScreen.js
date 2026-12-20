@@ -1,6 +1,7 @@
 import { completeBoot, createReleaseDigest, getBootReleaseDigest, getHighlightIndex, getLoadingHighlights, LAST_DURATION_KEY, readBootStorage } from './releaseDigest.js'
 import { APP_VERSION } from '../version.js'
 import { getBootProgress } from './bootProgress.js'
+import { LOADING_SCREEN_DIAGNOSTIC_EVENT } from '../pwa/sessionErrors.js'
 
 const state = {
   visible: true,
@@ -141,6 +142,14 @@ export function getLoadingScreenState() {
   }
 }
 
+// IMP-d696109c78d142f1a15a7b5c23a8f295: track loading-screen transitions
+// independently of document navigation, without recording progress frames.
+function reportTransition(action) {
+  window.dispatchEvent(new CustomEvent(LOADING_SCREEN_DIAGNOSTIC_EVENT, {
+    detail: { action, session: activeSession, phase: state.phase, message: state.detail }
+  }))
+}
+
 export function showLoadingScreen(options = {}) {
   if (!bootCompleted && options.phase === 'update-check') {
     bootStartedAt = performance.now()
@@ -155,20 +164,24 @@ export function showLoadingScreen(options = {}) {
   state.detail = options.detail || 'Preparing the battlefield'
   state.progress = Object.prototype.hasOwnProperty.call(options, 'progress') ? options.progress : null
   render()
+  reportTransition('shown')
   return activeSession
 }
 
 export function updateLoadingScreen(patch = {}, sessionId = null) {
   if (sessionId != null && sessionId !== activeSession) return
+  const showingError = state.visible && state.phase !== 'error' && patch.phase === 'error'
   if (patch.phase != null) state.phase = patch.phase
   if (patch.kicker != null) state.kicker = patch.kicker
   if (patch.detail != null) state.detail = patch.detail
   if (Object.prototype.hasOwnProperty.call(patch, 'progress')) state.progress = patch.progress
   if (state.visible) render()
+  if (showingError) reportTransition('failed')
 }
 
 export function hideLoadingScreen(sessionId = null) {
   if (sessionId != null && sessionId !== activeSession) return
+  const wasVisible = state.visible
   if (state.visible && !bootCompleted && state.phase === 'ready') {
     completeBoot(performance.now() - bootStartedAt, bootDigest)
     bootCompleted = true
@@ -179,6 +192,7 @@ export function hideLoadingScreen(sessionId = null) {
   digestComponent = null
   state.visible = false
   render()
+  if (wasVisible) reportTransition('hidden')
 }
 
 export function waitForLoadingPaint() {

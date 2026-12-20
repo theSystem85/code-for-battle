@@ -1,5 +1,9 @@
-import { unitContainsPoint } from './unitHitTest.js'
+import { repairableBridgeAt } from '../game/bridgeRoads.js'
+import { evaluateC5Load } from '../game/c5Cargo.js'
+import { needsAmmo as targetNeedsAmmo, getAmmoCapacityKey, getAmmoCurrentKey } from '../utils/ammunition.js'
+import { findOwnedUnitAtPoint, unitContainsPoint } from './unitHitTest.js'
 import { canSupplyShipServe } from '../game/shipyardServiceLogic.js'
+import { getWorkshopUnitSalePrice } from '../game/workshopUnitSales.js'
 // cursorManager.js
 import { TILE_SIZE, CURSOR_METERS_PER_TILE } from '../config.js'
 import { gameState } from '../gameState.js'
@@ -35,6 +39,7 @@ const AIRSTRIP_SUPPLY_UNIT_TYPES = new Set([
   'recoveryTank'
 ])
 const NAVAL_TRANSPORT_TYPES = new Set(['hovercraft', 'vehicleFerry'])
+const isBoardableTransport = unit => NAVAL_TRANSPORT_TYPES.has(unit?.type) || unit?.type === 'c5Galaxy'
 const CARRIER_AIRCRAFT_SLOT_WEIGHT = Object.freeze({ f22Raptor: 1, f35: 2, apache: 2 })
 
 export class CursorManager {
@@ -262,7 +267,8 @@ export class CursorManager {
       return
     }
 
-    const { distance: distanceValue, maxRange, displayText } = this.rangeCursorInfo
+    const { distance: distanceValue, maxRange, displayText, above } = this.rangeCursorInfo
+    container.classList.toggle('range-cursor-info--above', Boolean(above))
     if (typeof displayText === 'string' && displayText.length > 0) {
       rangeText.textContent = displayText
     } else {
@@ -448,7 +454,7 @@ export class CursorManager {
     gameState.cursorX = worldX
     gameState.cursorY = worldY
 
-    if (this.isCursorOverSelectedUnitOrHud(worldX, worldY, selectedUnits)) {
+    if (!gameState.sellMode && this.isCursorOverSelectedUnitOrHud(worldX, worldY, selectedUnits)) {
       setCursor('default')
       this.updateRangeCursorDisplay(rangeCursorPosition, false)
       return
@@ -464,13 +470,38 @@ export class CursorManager {
     const tileWithinBounds = gridReady && tileX >= 0 && tileY >= 0 && tileX < gridWidth && tileY < gridHeight
     const hoveredTile = tileWithinBounds && mapGrid[tileY] ? mapGrid[tileY][tileX] : null
 
+    if (gameState.sellMode && !gameState.repairMode) {
+      this.isOverSellableBuilding = false
+      if (!this.isOverGameCanvas) {
+        setCursor('default')
+        return
+      }
+      const owner = gameState.humanPlayer
+      const unit = findOwnedUnitAtPoint(units, worldX, worldY, owner)
+      const price = getWorkshopUnitSalePrice(unit, gameState.buildings, owner)
+      if (!unit && tileWithinBounds) {
+        this.isOverSellableBuilding = Boolean(gameState.buildings?.some(building =>
+          building.owner === owner && !building.isBeingSold &&
+          tileX >= building.x && tileX < building.x + building.width &&
+          tileY >= building.y && tileY < building.y + building.height
+        ))
+      }
+      setCursor('none', price || this.isOverSellableBuilding ? 'sell-mode' : 'sell-blocked-mode')
+      if (price) {
+        this.setRangeCursorInfo({ displayText: `$${price.toLocaleString()}`, above: true })
+        this.updateRangeCursorDisplay(rangeCursorPosition, true)
+      }
+      return
+    }
+    this.isOverSellableBuilding = false
+
     const isFriendlyOwner = owner => owner === gameState.humanPlayer || (gameState.humanPlayer === 'player1' && owner === 'player')
     const hoveredUnits = (units || [])
       .filter(unit => unit && unit.health > 0 && !unit.factoryExit && !unit.embarkedOnId && isFriendlyOwner(unit.owner))
       .map(unit => {
         const centerX = unit.x + TILE_SIZE / 2
         const centerY = unit.y + TILE_SIZE / 2
-        const radius = unit.isNaval
+        const radius = unit.type === 'c5Galaxy' ? TILE_SIZE * 1.5 : unit.isNaval
           ? TILE_SIZE * Math.max(0.8, getNavalRenderLengthTiles(unit.type) / 2)
           : TILE_SIZE * 0.8
         return { unit, score: Math.hypot(worldX - centerX, worldY - centerY) / radius }
@@ -487,13 +518,13 @@ export class CursorManager {
       !unit?.embarkedOnId &&
       isFriendlyOwner(unit?.owner)
     )
-    const selectedTransports = selectedUnits.filter(unit => NAVAL_TRANSPORT_TYPES.has(unit?.type) && isFriendlyOwner(unit.owner))
+    const selectedTransports = selectedUnits.filter(unit => isBoardableTransport(unit) && isFriendlyOwner(unit.owner))
     const selectedCarrierAircraft = selectedUnits.filter(unit => CARRIER_AIRCRAFT_SLOT_WEIGHT[unit?.type] && isFriendlyOwner(unit.owner))
     this.isOverFleetBoardingTarget = false
     this.isOverBlockedFleetBoardingTarget = false
 
     const hoveredTransport = selectedGroundCargo.length > 0
-      ? hoveredUnits.find(unit => NAVAL_TRANSPORT_TYPES.has(unit.type))
+      ? hoveredUnits.find(isBoardableTransport)
       : null
     const hoveredGroundCargo = selectedTransports.length > 0
       ? hoveredUnits.find(unit =>
@@ -507,10 +538,15 @@ export class CursorManager {
 
     if (hoveredTransport) {
       const reserved = (hoveredTransport.embarkedUnitIds?.length || 0) + (hoveredTransport.pendingLoadUnitIds?.length || (hoveredTransport.pendingLoadUnitId ? 1 : 0))
-      this.isOverFleetBoardingTarget = reserved < (hoveredTransport.transportCapacity || 0)
+      this.isOverFleetBoardingTarget = hoveredTransport.type === 'c5Galaxy'
+        ? hoveredTransport.flightState === 'grounded' && selectedGroundCargo.some(unit => evaluateC5Load(hoveredTransport, unit, units).allowed)
+        : reserved < (hoveredTransport.transportCapacity || 0)
       this.isOverBlockedFleetBoardingTarget = !this.isOverFleetBoardingTarget
     } else if (hoveredGroundCargo && selectedGroundCargo.length === 0) {
       this.isOverFleetBoardingTarget = selectedTransports.some(transport => {
+        if (transport.type === 'c5Galaxy') {
+          return transport.flightState === 'grounded' && evaluateC5Load(transport, hoveredGroundCargo, units).allowed
+        }
         const reserved = (transport.embarkedUnitIds?.length || 0) + (transport.pendingLoadUnitIds?.length || (transport.pendingLoadUnitId ? 1 : 0))
         return reserved < (transport.transportCapacity || 0)
       })
@@ -529,7 +565,7 @@ export class CursorManager {
       this.isOverBlockedFleetBoardingTarget = !this.isOverFleetBoardingTarget
     }
 
-    this.isOverFleetDisembarkTarget = selectedTransports.some(transport => (transport.embarkedUnitIds?.length || 0) > 0) &&
+    this.isOverFleetDisembarkTarget = selectedTransports.some(transport => NAVAL_TRANSPORT_TYPES.has(transport.type) && (transport.embarkedUnitIds?.length || 0) > 0) &&
       hoveredTile &&
       (hoveredTile.type === 'land' || hoveredTile.type === 'street') &&
       !hoveredTile.building &&
@@ -729,12 +765,12 @@ export class CursorManager {
       if (hasSelectedAmmoTrucks && units && Array.isArray(units)) {
         // Check units that can receive ammo
         for (const unit of units) {
-          const canReceiveAmmo = typeof unit.maxAmmunition === 'number' || typeof unit.maxRocketAmmo === 'number'
+          const canReceiveAmmo = typeof unit[getAmmoCapacityKey(unit)] === 'number'
           if (unit.owner === gameState.humanPlayer && canReceiveAmmo) {
             const unitTileX = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
             const unitTileY = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
-            const ammoCurrent = typeof unit.maxRocketAmmo === 'number' ? unit.rocketAmmo : unit.ammunition
-            const ammoMax = typeof unit.maxRocketAmmo === 'number' ? unit.maxRocketAmmo : unit.maxAmmunition
+            const ammoCurrent = unit[getAmmoCurrentKey(unit)]
+            const ammoMax = unit[getAmmoCapacityKey(unit)]
             if (unitTileX === tileX && unitTileY === tileY && ammoCurrent < ammoMax) {
               this.isOverAmmoReceivableTarget = true
               break
@@ -775,13 +811,7 @@ export class CursorManager {
         )
         const needsAmmo = selectedUnits.some(unit => {
           if (unit.owner !== gameState.humanPlayer) return false
-          if (unit.isBuilding) {
-            return typeof unit.maxAmmo === 'number' && unit.ammo < unit.maxAmmo
-          }
-          if (unit.type === 'apache' || unit.type === 'f35') {
-            return typeof unit.maxRocketAmmo === 'number' && unit.rocketAmmo < unit.maxRocketAmmo
-          }
-          return typeof unit.maxAmmunition === 'number' && unit.ammunition < unit.maxAmmunition
+          return targetNeedsAmmo(unit)
         })
 
         for (const unit of units) {
@@ -811,7 +841,28 @@ export class CursorManager {
           }
         }
       }
+      // Mine layers can request factory service in either selection direction.
+      if (!this.isOverServiceProvider && selectedUnits.some(unit =>
+        unit.type === 'mineLayer' || unit.type === 'ammunitionFactory'
+      )) {
+        const hoveredFactory = (gameState.buildings || []).some(building =>
+          building.type === 'ammunitionFactory' && building.owner === gameState.humanPlayer && building.health > 0 &&
+          tileX >= building.x && tileX < building.x + building.width &&
+          tileY >= building.y && tileY < building.y + building.height
+        )
+        if (hoveredFactory && selectedUnits.some(unit => unit.type === 'mineLayer' &&
+            unit.owner === gameState.humanPlayer && unit.health > 0 && targetNeedsAmmo(unit))) {
+          this.isOverServiceProvider = true
+        } else if (selectedUnits.some(building => building.type === 'ammunitionFactory' &&
+            building.owner === gameState.humanPlayer && building.health > 0)) {
+          this.isOverServiceProvider = (units || []).some(unit => unit.type === 'mineLayer' &&
+            unit.owner === gameState.humanPlayer && unit.health > 0 && targetNeedsAmmo(unit) &&
+            Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE) === tileX &&
+            Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE) === tileY)
+        }
+      }
       // Check for repairable units when recovery tanks are selected
+      if (hasSelectedRecoveryTanks && repairableBridgeAt(mapGrid, tileX, tileY)) this.isOverRepairableUnit = true
       if (hasSelectedRecoveryTanks && units && Array.isArray(units)) {
         for (const unit of units) {
           if (unit.owner === gameState.humanPlayer && unit.type !== 'recoveryTank') {
@@ -949,26 +1000,6 @@ export class CursorManager {
       }
     }
 
-    // Check if mouse is over a sellable building (when in sell mode)
-    this.isOverSellableBuilding = false
-    if (gameState.sellMode && this.isOverGameCanvas) {
-      // Check player factory first - Player factory can't be sold
-
-      // Check player buildings
-      if (gameState.buildings && gameState.buildings.length > 0 && gridReady && tileWithinBounds) {
-        for (const building of gameState.buildings) {
-          if (building.owner === gameState.humanPlayer &&
-              tileX >= building.x && tileX < (building.x + building.width) &&
-              tileY >= building.y && tileY < (building.y + building.height) &&
-              !building.isBeingSold) {
-            // All player buildings can be sold if not currently being sold
-            this.isOverSellableBuilding = true
-            break
-          }
-        }
-      }
-    }
-
     // If not over the game canvas, just use default cursor
     if (!this.isOverGameCanvas) {
       setCursor('default')
@@ -979,14 +1010,6 @@ export class CursorManager {
     if (gameState.repairMode) {
       // Use CSS class for cursors and hide system cursor
       const cursorClass = this.isOverRepairableBuilding ? 'repair-mode' : 'repair-blocked-mode'
-      setCursor('none', cursorClass)
-      return // Exit early to prevent other cursors from showing
-    }
-
-    // SELL MODE TAKES SECOND PRIORITY
-    if (gameState.sellMode) {
-      // Use CSS class for cursors and hide system cursor
-      const cursorClass = this.isOverSellableBuilding ? 'sell-mode' : 'sell-blocked-mode'
       setCursor('none', cursorClass)
       return // Exit early to prevent other cursors from showing
     }
@@ -1193,6 +1216,10 @@ export class CursorManager {
       }
 
       if (this.isForceAttackMode) {
+        if (hoveredTile?.building?.type === 'street' && !this.isOverEnemy && !this.isOverFriendlyUnit && !findWreckAtTile(gameState, tileX, tileY)) {
+          setCursor('default')
+          return
+        }
         if (isArtilleryTurretSelected) {
           if (this.isInArtilleryRange) {
             setAttackCursor()

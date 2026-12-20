@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-test('[E00058] allows mixed-provider LLM model pool and per-party Local/LLM assignment', async({ page }) => {
+test('[E00058] allows mixed-provider LLM model pool and per-party Local/LLM assignment', { tag: ['@smoke'] }, async({ page }) => {
   await page.route('**/models', async route => {
     const url = route.request().url()
     if (url.includes('inceptionlabs')) {
@@ -69,8 +69,9 @@ test('[E00058] allows mixed-provider LLM model pool and per-party Local/LLM assi
   await expect(commentaryModelSelect).toBeVisible()
   await expect(commentaryModelSelect.locator('option')).toContainText(['🤖 Mercury 2 (15s)', '🤖 gpt-5-nano (60s)'])
   await commentaryModelSelect.selectOption('inceptionlabs:mercury-2')
-  await expect.poll(async() => page.evaluate(() => {
-    const raw = localStorage.getItem('rts_llm_settings')
+  await expect.poll(async() => page.evaluate(async() => {
+    const { getStoredItem } = await import('/src/storage/indexedDbStorage.js')
+    const raw = getStoredItem('rts_llm_settings') || localStorage.getItem('rts_llm_settings')
     return raw ? JSON.parse(raw)?.commentary?.modelKey : null
   })).toBe('inceptionlabs:mercury-2')
 

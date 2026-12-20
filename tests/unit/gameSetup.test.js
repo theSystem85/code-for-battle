@@ -148,6 +148,59 @@ describe('gameSetup.js', () => {
       mapGrid = []
     })
 
+    describe('optional rivers', () => {
+      let original
+      const settings = { mapRiver: true, playerCount: 4, mapOreFieldCount: 8, mapOreTotalValue: 64000,
+        mapShoreNorth: true, mapShoreWest: true, mapShoreSouth: true, mapShoreEast: true,
+        mapCenterLake: true, mapWaterPercent: 10, mapRockPercent: 10 }
+      beforeEach(() => {
+        original = { ...gameState }
+        Object.assign(gameState, settings)
+      })
+      afterEach(() => {
+        for (const key of Object.keys(settings)) gameState[key] = original[key]
+      })
+
+      it('[U07515] keeps legacy layouts for disabled, zero-budget and undersized channels', () => {
+        for (const [size, water] of [[96, 10], [64, 0], [24, 10]]) {
+          gameState.mapWaterPercent = water
+          gameState.mapRiver = undefined
+          generateMap(42, mapGrid, size, size)
+          const other = []
+          gameState.mapRiver = size !== 96
+          generateMap(42, other, size, size)
+          expect(other).toEqual(mapGrid)
+        }
+      })
+
+      it('[U07516] connects all starts and nearby ore after roads on reproducible maps', () => {
+        for (const [w, h] of [[48, 64], [120, 120], [150, 90]]) {
+          for (const seed of [17, 42, 301, 997]) {
+            generateMap(seed, mapGrid, w, h)
+            const other = []
+            generateMap(seed, other, w, h)
+            const layout = grid => grid.map(row => row.map(t => t.ore ? 'o' : t.type[0]).join(''))
+            expect(layout(other)).toEqual(layout(mapGrid))
+            const starts = [0.1, 0.9].flatMap(x => [0.1, 0.9].map(y => [Math.floor(w * x), Math.floor(h * y)]))
+            const queue = [starts[0]]
+            const visited = new Set()
+            const ore = []
+            for (const [x, y] of queue) {
+              const tile = mapGrid[y]?.[x]
+              if (!tile || visited.has(y * w + x) || !['street', 'land'].includes(tile.type)) continue
+              visited.add(y * w + x)
+              if (tile.ore) ore.push([x, y])
+              queue.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1])
+            }
+            for (const [x, y] of starts) {
+              expect(visited.has(y * w + x)).toBe(true)
+              expect(ore.some(([a, b]) => Math.hypot(a - x, b - y) <= 38), `${w}x${h} seed ${seed} base ${x},${y}`).toBe(true)
+            }
+          }
+        }
+      })
+    })
+
     describe('Grid Initialization', () => {
       it('[U01703] should create map grid with correct dimensions', () => {
         generateMap(12345, mapGrid, 50, 50)
@@ -248,6 +301,9 @@ describe('gameSetup.js', () => {
     })
 
     describe('Terrain Features - Rock Clusters', () => {
+      // Walkable plateau cells still contribute to the rendered rock footprint.
+      const isRockFootprint = tile => tile.type === 'rock' || tile.cliffLevel > 0
+
       it('[U01710] should generate rock clusters', () => {
         generateMap(12345, mapGrid, 100, 100)
 
@@ -289,7 +345,7 @@ describe('gameSetup.js', () => {
             let solid = true
             for (let oy = -1; oy <= 1 && solid; oy++) {
               for (let ox = -1; ox <= 1; ox++) {
-                if (mapGrid[y + oy][x + ox].type !== 'rock') {
+                if (!isRockFootprint(mapGrid[y + oy][x + ox])) {
                   solid = false
                   break
                 }
@@ -312,14 +368,14 @@ describe('gameSetup.js', () => {
         for (let y = 0; y < 99; y++) for (let x = 0; x < 97; x++) {
           let horizontal = true
           for (let oy = 0; oy < 2 && horizontal; oy++) for (let ox = 0; ox < 4; ox++) {
-            if (mapGrid[y + oy][x + ox].type !== 'rock') horizontal = false
+            if (!isRockFootprint(mapGrid[y + oy][x + ox])) horizontal = false
           }
           if (horizontal) compatibleBlocks++
         }
         for (let y = 0; y < 97; y++) for (let x = 0; x < 99; x++) {
           let vertical = true
           for (let oy = 0; oy < 4 && vertical; oy++) for (let ox = 0; ox < 2; ox++) {
-            if (mapGrid[y + oy][x + ox].type !== 'rock') vertical = false
+            if (!isRockFootprint(mapGrid[y + oy][x + ox])) vertical = false
           }
           if (vertical) compatibleBlocks++
         }
@@ -878,7 +934,7 @@ describe('gameSetup.js', () => {
               const ny = y + dy
               const key = `${nx},${ny}`
               if (seen.has(key)) return
-              if (lakeGrid[ny]?.[nx]?.type !== 'water') return
+              if (lakeGrid[ny]?.[nx]?.type !== 'water' && !lakeGrid[ny]?.[nx]?.bridge) return
               seen.add(key)
               queue.push([nx, ny])
             })
@@ -887,7 +943,7 @@ describe('gameSetup.js', () => {
           let waterCount = 0
           for (let y = 0; y < 90; y++) {
             for (let x = 0; x < 90; x++) {
-              if (lakeGrid[y][x].type === 'water') waterCount++
+              if (lakeGrid[y][x].type === 'water' || lakeGrid[y][x].bridge) waterCount++
             }
           }
           expect(seen.size).toBe(waterCount)

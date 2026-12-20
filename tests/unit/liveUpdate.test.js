@@ -160,6 +160,21 @@ describe('dev live update', () => {
     expect(earlyUi.showBreaking).toHaveBeenCalledTimes(1)
   })
 
+  it('[U07445] ignores stale manifest responses before and after establishing the baseline', async() => {
+    const running = { ...base, builtAt: '2026-12-03T05:30:00Z' }
+    const older = { ...running, commit: 'older', version: '0.62.1' }
+    const earlier = { ...running, commit: 'earlier', builtAt: '2026-12-03T05:00:00Z' }
+    const ui = fakeUi()
+    const reload = vi.fn()
+    const updater = createLiveUpdater({ running, ui, reload, fetchImpl: fakeFetch([older, running, earlier]) })
+    expect(await updater.check()).toBe('none')
+    expect(await updater.check()).toBe('baseline')
+    expect(await updater.check()).toBe('none')
+    expect(await updater.applyBreakingUpdate(earlier)).toBe('none')
+    expect(ui.showBreaking).not.toHaveBeenCalled()
+    expect(reload).not.toHaveBeenCalled()
+  })
+
   it('[U05216] only treats network matches with other humans as multiplayer, never a local game against AI', () => {
     expect(isMultiplayerActive({ multiplayerSession: { isRemote: false, status: 'idle' }, humanPlayer: 'player1', partyStates: [{ partyId: 'player1', aiActive: false, lastConnectedAt: null }] })).toBe(false)
     expect(isMultiplayerActive({ multiplayerSession: { isRemote: false, status: 'disconnected' }, partyStates: [] })).toBe(false)
@@ -191,11 +206,13 @@ describe('dev live update', () => {
     expect(bubble.querySelectorAll('.live-update-bubble__changes li')).toHaveLength(3)
     noticeUi.showApplied({ version: '0.63.0', commit: 'eeeeeee' }, digest)
     expect(bubble.querySelectorAll('.live-update-bubble__changes li')).toHaveLength(3)
+    noticeUi.showSafe({ version: '0.63.0', commit: 'fffffff' }, 0, 0, { features: [], improvements: [], bugfixes: [] })
+    expect(bubble.querySelector('.live-update-bubble__changes')).toBeNull()
 
     const storage = memoryStorage()
     storage.setItem(LIVE_UPDATE_APPLIED_KEY, JSON.stringify({ version: '0.62.3', commit: 'bbbbbbb', previousVersion: '0.62.2', previousReleases: base.releases }))
     const ui = fakeUi()
-    const running = { version: '0.62.3', commit: 'bbbbbbb', releases: [...base.releases, { version: '0.62.3', features: ['Restored feature'], improvements: [], bugfixes: [] }] }
+    const running = { version: '0.62.3', commit: 'bbbbbbb', releases: [{ version: '0.62.3', features: ['Existing feature', 'Restored feature'], improvements: [], bugfixes: [] }] }
     expect(announceAppliedUpdate({ win: { sessionStorage: storage }, ui, running })).toBe(true)
     expect(ui.showApplied).toHaveBeenCalledWith(expect.objectContaining({ version: '0.62.3', commit: 'bbbbbbb' }), expect.objectContaining({ features: ['Restored feature'] }))
     expect(storage.getItem(LIVE_UPDATE_APPLIED_KEY)).toBe(null)

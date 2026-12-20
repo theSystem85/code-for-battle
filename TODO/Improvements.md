@@ -7,7 +7,7 @@ Open work is grouped by game area. Finished work is under [Done](#done) in the s
     - [ ] **Short title** — One-line description.
       - Spec: none
 
-When a spec exists, replace `Spec: none` with a relative link such as `[Title](../specs/021-f22-raptor-unit.md)`. Do not invent a spec file. When the work is finished, mark the checkbox `[x]` and move the entry under Done for that area.
+When a spec exists, replace `Spec: none` with a relative link such as `[Title](../specs/021-f22-raptor-unit.md)`. Do not invent a spec file. When the work is finished, mark the checkbox `[x]` and move the entry under Done for that area. Add the completion date, implementation commit, and version using the [completion format](../AGENTS.md#to-do-completion-records).
 
 ## Contents
 
@@ -57,7 +57,7 @@ When a spec exists, replace `Spec: none` with a relative link such as `[Title](.
 - [x] **Show numbered movement waypoints for active unit paths using the PPF marker** — style, with a W-key toggle to show/hide them.
   - Spec: none
 
-- [ ] **Show out-of-range attack cursor only for combat units, switch to in-range attack** — cursor appropriately, and include distance/max-range labels on the out-of-range cursor.
+- [x] **Show out-of-range attack cursor only for combat units, switch to in-range attack** — cursor appropriately, and include distance/max-range labels on the out-of-range cursor.
   - Spec: [Combat System Enhancements](../specs/006-combat-system-enhancements/spec.md)
 
 - [ ] **remove "tank" in favour of "tankV1" from codebase (redundant?)**
@@ -71,13 +71,14 @@ When a spec exists, replace `Spec: none` with a relative link such as `[Title](.
 - [ ] **Speed up Apache helicopter production based on vehicle factory count using the same multiplier as ground vehicles.**
   - Spec: none
 
-- [ ] **Enforce one-Apache-per-helipad when issuing group landing commands by assigning each heli to** — a distinct available pad near the clicked target.
+- [x] **Enforce one-Apache-per-helipad when issuing group landing commands by assigning each heli to** — a distinct available pad near the clicked target.
   - Spec: [Advanced Unit Control](../specs/004-advanced-unit-control/spec.md)
 
 ## Economy and Buildings
 
 - [ ] **Expand the sell buildings function so that also unit can be sold** — when they are in the repair workshop and fully repaired and the player clicks on them while in repair mode. When in repair mode and the user hovers over a unit that does not fulfill these conditions show the selling_blocked cursor instead of the sell cursor.
   - Spec: none
+  - Status: Unit sales near a workshop for fully repaired units landed in [bb2fa205](https://github.com/theSystem85/code-for-battle/commit/bb2fa2053fdd2b024a74aed86e0935077f4e757f) (build v0.102.95). The original location, mode, and blocked-cursor requirements remain to be checked.
 
 - [ ] **Enable symmetrical supply interactions** — supply vehicles should travel to the requesting units (not vice versa), dragging a box with any selected service unit queues every serviceable unit inside (ammo truck, ambulance, tanker, recovery), show move-into cursor, and queue requests LIFO when the provider is busy.
   - [ ] Deterministic lockstep visuals: ensure multiplayer clients render explosion animations correctly, remote building construction plays its full animation instead of popping in, and building smoke only starts after the build animation completes.
@@ -96,6 +97,9 @@ When a spec exists, replace `Spec: none` with a relative link such as `[Title](.
 
 ## UI, Sidebar, and Settings
 
+- [ ] **Command Center perk polish leftovers (after d052b13e)** — add inertia / faster scrolling to the automation editor pan surface; add touch-sequence tests and verify iPhone activation; open the perk tree only from a small Command Center context menu and remove the ★ Perks action-bar button; add a compact landing-page perk section with badge images (EN/DE); lock or hide the automation menu until a Command Center with at least one owned perk exists; replace the 34 shared placeholder perk entries in the user manual with real text and badge images (the capstone already has unique text).
+  - Spec: [Command Center perk follow-up](../specs/command-center-perks.md#16-follow-up-after-d052b13e-2026-11-21)
+
 - [x] **Add HUD mode 4 with quarter-donut corner bars and crew at top/right/bottom/left** — centers with 3px spacing from arc starts; refine HUD 3 corner-centering and HUD 2 outline/bar alignment.
   - Spec: [Selected Unit HUD Refactor](../specs/034-selected-unit-hud-refactor.md)
 
@@ -111,22 +115,16 @@ When a spec exists, replace `Spec: none` with a relative link such as `[Title](.
 - [x] **Refactor main.js via code-splitting (<1k LOC per file) into orchestrator, device lifecycle,** — and mobile layout modules while keeping tests passing.
   - Spec: none
 
-- [ ] **Show the money/energy status bar in portrait condensed mode within the safe-area** — gap beneath the build buttons without shifting the build bar upward.
+- [x] **Show the money/energy status bar in portrait condensed mode within the safe-area** — gap beneath the build buttons without shifting the build bar upward.
   - Spec: none
 
 - [ ] **In non-PWA portrait condensed mode, dock the money/energy bars to the right** — of the build bar after the toggle, with vertical fill and rotated labels that do not increase sidebar height.
-  - Spec: [Mobile Portrait Sidebar Toggle](../specs/010-mobile-portrait-sidebar-toggle/spec.md)
-
-- [ ] **Persist mobile portrait sidebar expanded/collapsed/condensed preference across reloads and default to condensed** — on first load.
   - Spec: [Mobile Portrait Sidebar Toggle](../specs/010-mobile-portrait-sidebar-toggle/spec.md)
 
 - [x] **Disable the Buildings tab when the construction yard is destroyed and auto-switch** — to the Units tab if a vehicle factory remains available.
   - Spec: none
 
 ## Missions and Campaign
-
-- [ ] **Ensure tutorial voice narration also reads the hint/subtext guidance for each step.**
-  - Spec: [Tutorial System](../specs/021-tutorial-system.md)
 
 ## Performance
 
@@ -177,6 +175,7 @@ When a spec exists, replace `Spec: none` with a relative link such as `[Title](.
 
 - [ ] **Add a JSON file that determines the whole tech tree. Refactor the code to obey this file.**
   - Spec: none
+  - Related (does not replace this item): [Technology Center (draft)](../specs/139-technology-center/spec.md)
 
 ## Done
 
@@ -863,6 +862,10 @@ Completed entries stay here so the detail is not dropped. Do not add new work in
 
 ### UI, Sidebar, and Settings
 
+- [x] **Persist mobile portrait sidebar expanded/collapsed/condensed preference across reloads and default to condensed** — on first load.
+  - Spec: [Mobile Portrait Sidebar Toggle](../specs/010-mobile-portrait-sidebar-toggle/spec.md)
+  - Completed 2026-02-02 (commit date) · Commit: [2951286a](https://github.com/theSystem85/code-for-battle/commit/2951286ae6b3d87dede66a1ec5c316f012bc9a0e) · Version: v0.16.2 (build)
+
 - [x] **Single sidebar online/offline toggle (2026-09-27)** — remove the map pill and the second sidebar chip. One gamepad-style button stays at the top of the sidebar in both states, with a body-level cache tooltip and no native `title`.
   - Spec: [Offline mode](../specs/095-offline-mode.md)
 
@@ -1013,6 +1016,10 @@ Completed entries stay here so the detail is not dropped. Do not add new work in
   - Spec: none
 
 ### Missions and Campaign
+
+- [x] **Ensure tutorial voice narration also reads the hint/subtext guidance for each step.**
+  - Spec: [Tutorial System](../specs/021-tutorial-system.md)
+  - Completed 2026-01-26 (commit date) · Commit: [ab04bb96](https://github.com/theSystem85/code-for-battle/commit/ab04bb961b713cee159f70706132869a1a35007a) · Version: v0.14.1 (build)
 
 - [x] **Refine sidebar floating-label inputs to stay compact at 40px height with solid** — brightened backgrounds, no borders/gradients, tutorial-green labels, and desktop-only styled number spinners.
   - Spec: [Sidebar Floating Label Inputs](../specs/050-sidebar-floating-label-inputs.md)

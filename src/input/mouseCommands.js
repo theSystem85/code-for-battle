@@ -1,4 +1,7 @@
+import { findPathForOwner } from '../units.js'
+import { needsAmmo as targetNeedsAmmo } from '../utils/ammunition.js'
 import { applyMapAction } from '../ui/mapActions/mapActionCommands.js'
+import { dispatchMapAction } from '../ui/mapActions/mapActionDispatch.js'
 import { broadcastGameCommand } from '../network/commandBroadcast.js'
 import { COMMAND_TYPES } from '../network/commandTypes.js'
 import { canSupplyShipServe } from '../game/shipyardServiceLogic.js'
@@ -11,7 +14,7 @@ import { findWreckAtTile } from '../game/unitWreckManager.js'
 import { playSound } from '../sound.js'
 import { findEnemyTarget } from './mouseHelpers.js'
 import { isForceAttackModifierActive } from '../utils/inputUtils.js'
-import { initiateRetreat } from '../behaviours/retreat.js'
+import { appendMoveWaypoint } from '../game/moveWaypoints.js'
 import { isLocalPartyAutomationLocked } from '../network/multiplayerStore.js'
 import { createReplayEntityReference, createReplayUnitReferences, isReplayInteractionLocked, recordReplayCommand } from '../replaySystem.js'
 import {
@@ -52,7 +55,7 @@ function findForcedAttackTargetForBuilding(worldX, worldY, units, selectionManag
 
   if (gameState.buildings && gameState.buildings.length > 0) {
     for (const building of gameState.buildings) {
-      if (!building || building.health <= 0 || selectionManager.isHumanPlayerBuilding(building)) {
+      if (!building || building.type === 'street' || building.health <= 0 || selectionManager.isHumanPlayerBuilding(building)) {
         continue
       }
       const buildingX = building.x * TILE_SIZE
@@ -94,7 +97,7 @@ export function handleForceAttackCommand(handler, worldX, worldY, units, selecte
     } else {
       if (gameState.buildings && gameState.buildings.length > 0) {
         for (const building of gameState.buildings) {
-          if (selectionManager.isHumanPlayerBuilding(building)) {
+          if (building.type !== 'street' && selectionManager.isHumanPlayerBuilding(building)) {
             const buildingX = building.x * TILE_SIZE
             const buildingY = building.y * TILE_SIZE
             const buildingWidth = building.width * TILE_SIZE
@@ -134,6 +137,8 @@ export function handleForceAttackCommand(handler, worldX, worldY, units, selecte
     }
 
     if (!forceAttackTarget) {
+      if (mapGrid[targetTileY]?.[targetTileX]?.building?.type === 'street') return false
+
       forceAttackTarget = {
         id: `ground_${targetTileX}_${targetTileY}_${Date.now()}`,
         type: 'groundTarget',
@@ -230,10 +235,10 @@ export function handleGuardCommand(_handler, worldX, worldY, units, selectedUnit
 }
 
 export function handleGuardTargetCommand(selectedUnits, guardTarget, selectionManager) {
-  if (NAVAL_TRANSPORT_TYPES.has(guardTarget?.type)) return false
+  if (NAVAL_TRANSPORT_TYPES.has(guardTarget?.type) || guardTarget?.type === 'c5Galaxy') return false
   const commandableUnits = selectedUnits.filter(u =>
     u.id !== guardTarget?.id &&
-    !NAVAL_TRANSPORT_TYPES.has(u.type) &&
+    !NAVAL_TRANSPORT_TYPES.has(u.type) && u.type !== 'c5Galaxy' &&
     selectionManager.isCommandableUnit(u) &&
     u.isBuilding !== true
   )
@@ -431,7 +436,7 @@ export function handleStandardCommands(handler, worldX, worldY, selectedUnits, u
     })
 
     const clickedFriendlyBuilding = (gameState.buildings || []).some(building => {
-      if (!building || building.health <= 0) return false
+      if (!building || building.type === 'street' || building.health <= 0) return false
       const isFriendly =
         building.owner === humanPlayer ||
         (humanPlayer === 'player1' && building.owner === 'player')
@@ -489,6 +494,7 @@ export function handleStandardCommands(handler, worldX, worldY, selectedUnits, u
           queueAppend: true
         })
         markWaypointsAdded()
+        handler.requestRenderFrame?.()
       } else {
         const carriers = commandableUnits.filter(unit => unit.type === 'aircraftCarrier')
         carriers.forEach(unit => commandCarrierStrike(unit, target, handler.gameUnits || [], false))
@@ -506,16 +512,14 @@ export function handleStandardCommands(handler, worldX, worldY, selectedUnits, u
       }
     } else {
       if (altPressed) {
-        commandableUnits.forEach(unit => {
-          if (!unit.commandQueue) unit.commandQueue = []
-          unit.commandQueue.push({ type: 'move', x: worldX, y: worldY })
-        })
+        appendMoveWaypoint(commandableUnits, worldX, worldY)
         recordHumanUnitCommand(commandableUnits.map(unit => unit.id), {
           command: 'move',
           targetPos: { space: 'world', x: worldX, y: worldY },
           queueAppend: true
         })
         markWaypointsAdded()
+        handler.requestRenderFrame?.()
       } else {
         unitCommands.handleMovementCommand(commandableUnits, worldX, worldY, mapGrid)
         recordHumanUnitCommand(commandableUnits.map(unit => unit.id), {
@@ -557,11 +561,7 @@ export function handleServiceProviderClick(handler, provider, selectedUnits, uni
   if (provider.type === 'ammunitionTruck') {
     let handled = false
     requesters.forEach(requester => {
-      const needsAmmo = requester.isBuilding
-        ? (typeof requester.maxAmmo === 'number' && requester.ammo < requester.maxAmmo)
-        : ((requester.type === 'apache' || requester.type === 'f35')
-          ? (typeof requester.maxRocketAmmo === 'number' && requester.rocketAmmo < requester.maxRocketAmmo)
-          : (typeof requester.maxAmmunition === 'number' && requester.ammunition < requester.maxAmmunition))
+      const needsAmmo = targetNeedsAmmo(requester)
       if (needsAmmo) {
         unitCommands.handleAmmunitionTruckResupplyCommand([provider], requester, mapGrid, { suppressNotifications: true })
         handled = true
@@ -594,6 +594,12 @@ export function handleServiceProviderClick(handler, provider, selectedUnits, uni
   return handled
 }
 
+export function handleRetreatClick(handler, selected, x, y, commands, mapGrid) {
+  if (isReplayInteractionLocked() || isLocalPartyAutomationLocked()) return
+  if (dispatchMapAction({ action: 'retreatTo', x, y, entityIds: selected.map(unit => unit.id) },
+    { units: selected, buildings: gameState.buildings, commands, mapGrid })) handler.requestRenderFrame?.()
+}
+
 export function handleFallbackCommand(handler, worldX, worldY, selectedUnits, unitCommands, mapGrid, e, units = [], factories = []) {
   if (selectedUnits.length === 0 || gameState.buildingPlacementMode || gameState.repairMode || gameState.sellMode) {
     return
@@ -620,15 +626,11 @@ export function handleFallbackCommand(handler, worldX, worldY, selectedUnits, un
   }
 
   if (e.shiftKey) {
-    initiateRetreat(commandableUnits, worldX, worldY, mapGrid)
-    recordHumanUnitCommand(commandableUnits.map(unit => unit.id), {
-      command: 'retreat',
-      targetPos: { space: 'world', x: worldX, y: worldY }
-    })
+    handleRetreatClick(handler, commandableUnits, worldX, worldY, unitCommands, mapGrid)
     return
   }
 
-  if (e.altKey) {
+  if (e.altKey || gameState.altKeyDown) {
     handleStandardCommands(handler, worldX, worldY, commandableUnits, unitCommands, mapGrid, true)
   } else if (!isForceAttackModifierActive(e)) {
     handleStandardCommands(handler, worldX, worldY, commandableUnits, unitCommands, mapGrid, false)
@@ -647,4 +649,37 @@ export function handleSupplyShipServiceCommand(selectedUnits, target, selectionM
   })) return false
   broadcastGameCommand(COMMAND_TYPES.MAP_ACTION, payload)
   return true
+}
+
+// Use reachable tiles outside the factory footprint; servicing itself is automatic.
+export function handleMineLayerFactoryServiceCommand(factory, requesters, unitCommands, mapGrid) {
+  if (isReplayInteractionLocked() || factory?.type !== 'ammunitionFactory' || factory.health <= 0) return false
+  const layers = requesters.filter(unit => unit.type === 'mineLayer' && unit.health > 0 &&
+    unit.owner === factory.owner && targetNeedsAmmo(unit))
+  let handled = false
+  for (const unit of layers) {
+    let destination = null
+    let shortestPath = Infinity
+    for (let y = factory.y - 1; y <= factory.y + factory.height; y++) {
+      for (let x = factory.x - 1; x <= factory.x + factory.width; x++) {
+        if (x >= factory.x && x < factory.x + factory.width && y >= factory.y && y < factory.y + factory.height) continue
+        if (mapGrid[y]?.[x] == null) continue
+        const path = findPathForOwner(
+          { x: Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE), y: Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE) },
+          { x, y }, mapGrid, gameState.occupancyMap, unit.owner
+        )
+        if (path?.length > 0 && path.length < shortestPath) {
+          shortestPath = path.length
+          destination = { x: x * TILE_SIZE + TILE_SIZE / 2, y: y * TILE_SIZE + TILE_SIZE / 2 }
+        }
+      }
+    }
+    if (destination) {
+      unit.deployingMine = false
+      unitCommands.handleMovementCommand([unit], destination.x, destination.y, mapGrid)
+      recordHumanUnitCommand([unit.id], { command: 'move', targetPos: { space: 'world', ...destination } })
+      handled = true
+    }
+  }
+  return handled
 }

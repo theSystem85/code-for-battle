@@ -85,7 +85,13 @@ export class PerformanceDialog {
     const gpuLabel = gpuTiming?.available && Number.isFinite(gpuTiming.milliseconds)
       ? `GPU ${format(gpuTiming.milliseconds)} ms (instrumented passes)`
       : `GPU timing unavailable (${gpuTiming?.reason || 'not instrumented'})`
-    this.capabilitiesEl.textContent = `${heapLabel} · ${gpuLabel} · Frame residual is unattributed wait`
+    const terrain = gameState.renderStats?.mapChunks
+    const terrainCanvasCount = terrain?.liveCacheCanvasCount
+    const terrainCanvasPixels = terrain?.liveCacheCanvasPixels
+    const terrainCanvasLabel = Number.isFinite(terrainCanvasCount) && Number.isFinite(terrainCanvasPixels)
+      ? `Terrain canvases ${terrainCanvasCount} · ${(terrainCanvasPixels * 4 / (1024 * 1024)).toFixed(1)} MiB backing`
+      : 'Terrain canvases unavailable'
+    this.capabilitiesEl.textContent = `${heapLabel} · ${gpuLabel} · ${terrainCanvasLabel} · Frame residual is unattributed wait`
   }
 
   render() {

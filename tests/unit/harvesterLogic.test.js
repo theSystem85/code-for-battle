@@ -16,7 +16,8 @@ import { findPath } from '../../src/units.js'
 import { findClosestOre } from '../../src/logic.js'
 
 // Mock dependencies
-vi.mock('../../src/config.js', () => ({
+vi.mock('../../src/config.js', async importOriginal => ({
+  ...await importOriginal(),
   TILE_SIZE: 32,
   HARVESTER_CAPPACITY: 1,
   HARVESTER_UNLOAD_TIME: 5000,
@@ -166,6 +167,25 @@ describe('Harvester Logic', () => {
       return null
     })
     resetHarvesterRuntimeState(gameState)
+  })
+
+  it('[U07355] credits only the cargo on board when a harvester is ordered to unload early', () => {
+    const refinery = createTestRefinery(8, 8)
+    const harvester = createTestHarvester('partial-load', 9, 11)
+    harvester.oreCarried = 300
+    mapGrid[11][9].ore = true
+    gameState.buildings.push(refinery)
+    units.push(harvester)
+    forceHarvesterUnloadPriority(harvester, refinery, units)
+
+    updateHarvesterLogic(units, mapGrid, gameState.occupancyMap, gameState, factories, now)
+    expect(harvester.harvesting).toBe(false)
+    expect(harvester.unloadingAtRefinery).toBe(true)
+
+    updateHarvesterLogic(units, mapGrid, gameState.occupancyMap, gameState, factories, now + 5001)
+    expect(harvester.oreCarried).toBe(0)
+    expect(gameState.money).toBe(5300)
+    expect(gameState.refineryRevenue[refinery.id]).toBe(300)
   })
 
   describe('Ore Detection and Harvesting', () => {

@@ -1,3 +1,4 @@
+import { areAllied } from '../game/diplomacy.js'
 import { noteDefenceDirectOrder } from '../policies/defenceCommandApi.js'
 import { getSimulationTime } from '../game/time.js'
 // attackGroupHandler.js
@@ -180,7 +181,7 @@ export class AttackGroupHandler {
     const humanPlayer = gameState.humanPlayer || 'player1'
 
     const isHumanPlayerTarget = (target) => {
-      return target.owner === humanPlayer || (humanPlayer === 'player1' && target.owner === 'player')
+      return target.owner === humanPlayer || (humanPlayer === 'player1' && target.owner === 'player') || areAllied(gameState, humanPlayer, target.owner)
     }
 
     for (const unit of units) {
@@ -196,7 +197,7 @@ export class AttackGroupHandler {
 
     if (gameState.buildings) {
       for (const building of gameState.buildings) {
-        if (!isHumanPlayerTarget(building) && building.health > 0) {
+        if (building.type !== 'street' && !isHumanPlayerTarget(building) && building.health > 0) {
           const buildingCenterX = (building.x + building.width / 2) * TILE_SIZE
           const buildingCenterY = (building.y + building.height / 2) * TILE_SIZE
 

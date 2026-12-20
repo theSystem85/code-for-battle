@@ -1,13 +1,13 @@
+import { areAllied } from '../diplomacy.js'
+import { isHoldingStance } from '../combatStanceState.js'
+import { combatManeuverActive } from '../combatManeuvers.js'
+import { getEffectiveFireRange } from './fireRange.js'
 import {
   TILE_SIZE,
-  TANK_FIRE_RANGE,
   TURRET_AIMING_THRESHOLD,
-  HOWITZER_FIRE_RANGE,
   HOWITZER_MIN_RANGE,
   HOWITZER_FIREPOWER,
-  HOWITZER_FIRE_COOLDOWN,
-  APACHE_RANGE_REDUCTION,
-  BATTLESHIP_FIRE_RANGE
+  HOWITZER_FIRE_COOLDOWN
 } from '../../config.js'
 import { hasClearShot, angleDiff, findPositionWithClearShot } from '../../logic.js'
 import { stopUnitMovement } from '../unifiedMovement.js'
@@ -49,7 +49,8 @@ export function isAirborneCombatTarget(target) {
 }
 
 export function canUnitTargetEntity(unit, target) {
-  if (!unit || !target) return false
+  if (!unit || !target || target.type === 'street') return false
+  if (areAllied(gameState, unit.owner, target.owner)) return false
   if (target.factoryExit || target.embarkedOnId) return false
   if (unit.type === 'submarine') {
     return canSubmarineTargetEntity(unit, target)
@@ -92,7 +93,7 @@ export function isTurretAimedAtTarget(unit, target) {
     if (unit.type === 'rocketTank') targetCenterY -= getAircraftAltitudeLift(target)
 
     const angleToTarget = Math.atan2(targetCenterY - unitCenterY, targetCenterX - unitCenterX)
-    const angleDifference = Math.abs(angleDiff(unit.direction || 0, angleToTarget))
+    const angleDifference = Math.abs(angleDiff((combatManeuverActive(unit) ? unit.turretDirection : unit.direction) || 0, angleToTarget))
     return angleDifference <= TURRET_AIMING_THRESHOLD
   }
 
@@ -279,7 +280,7 @@ export function computeLeadAimPoint({ shooterX, shooterY, spawnX, spawnY, target
 
 export function handleTankMovement(unit, target, now, occupancyMap, chaseThreshold, mapGrid, rangeOverride = null, stopWhenInRange = true) {
   // Skip movement handling if unit is retreating (retreat behavior handles movement)
-  if (unit.isRetreating || unit.mapHoldPosition || unit.mapArrivalAction) {
+  if (unit.isRetreating || combatManeuverActive(unit) || isHoldingStance(unit) || unit.patrol || unit.mapHoldPosition || unit.mapArrivalAction) {
     // Still calculate distance for firing decisions
     const unitCenterX = unit.x + TILE_SIZE / 2
     const unitCenterY = unit.y + TILE_SIZE / 2
@@ -321,7 +322,7 @@ export function handleTankMovement(unit, target, now, occupancyMap, chaseThresho
 
   // Combat movement logic - stop and attack if in range
   // Exception: Don't stop movement if unit is retreating
-  const effectiveRange = typeof rangeOverride === 'number' ? rangeOverride : getEffectiveFireRange(unit)
+  const effectiveRange = typeof rangeOverride === 'number' ? rangeOverride : getEffectiveFireRange(unit, target, mapGrid)
   if (stopWhenInRange && distance <= effectiveRange && !unit.isRetreating && !unit.remoteControlActive) {
     // In firing range - stop all movement and clear path
     if (unit.path && unit.path.length > 0) {
@@ -350,7 +351,7 @@ export function ensureLineOfSight(unit, target, units, mapGrid) {
 
   // A packed formation blocks the shot every tick. Searching a sidestep every
   // frame cloned work and rewrote the path; a few searches per second is enough.
-  if (!clearShot && !unit.mapHoldPosition && !unit.mapArrivalAction) {
+  if (!clearShot && !combatManeuverActive(unit) && !isHoldingStance(unit) && !unit.patrol && !unit.mapHoldPosition && !unit.mapArrivalAction) {
     const now = getSimulationTime(gameState)
     if (now >= (unit.clearShotSearchAt || 0)) {
       unit.clearShotSearchAt = now + CLEAR_SHOT_SEARCH_INTERVAL_MS
@@ -385,42 +386,7 @@ export function getDamageForUnitType(unitType) {
  * @param {Object} unit - The unit to get fire range for
  * @returns {number} Effective fire range in pixels
  */
-export function getEffectiveFireRange(unit) {
-  if (unit.type === 'howitzer') {
-    let baseRange = HOWITZER_FIRE_RANGE * TILE_SIZE
-    if (unit.rangeMultiplier) {
-      baseRange *= unit.rangeMultiplier
-    }
-    return baseRange
-  }
-
-  let baseRange = TANK_FIRE_RANGE * TILE_SIZE
-
-  if (unit.type === 'apache') {
-    baseRange *= APACHE_RANGE_REDUCTION
-  } else if (unit.type === 'f22Raptor') {
-    baseRange = 16 * TILE_SIZE
-  } else if (unit.type === 'f35') {
-    baseRange = 14 * TILE_SIZE
-  } else if (unit.type === 'destroyer') {
-    baseRange = 18 * TILE_SIZE
-  } else if (unit.type === 'battleship') {
-    baseRange = BATTLESHIP_FIRE_RANGE
-  } else if (unit.type === 'submarine') {
-    baseRange = 12 * TILE_SIZE
-  }
-
-  if (unit.level >= 1) {
-    baseRange *= (unit.rangeMultiplier || 1.2)
-  }
-
-  if (unit.type === 'f22Raptor') {
-    baseRange = Math.min(baseRange, 20 * TILE_SIZE)
-  }
-
-  return baseRange
-}
-
+export { getEffectiveFireRange }
 /**
  * Get the effective fire rate for a unit (including level bonuses)
  * @param {Object} unit - The unit to get fire rate for
@@ -438,9 +404,8 @@ export function getEffectiveFireRate(unit, baseFireRate) {
   return effectiveRate
 }
 
-export function getHowitzerRange(unit) {
-  const rangeMultiplier = unit.rangeMultiplier || 1
-  return HOWITZER_FIRE_RANGE * TILE_SIZE * rangeMultiplier
+export function getHowitzerRange(unit, target, grid) {
+  return getEffectiveFireRange(unit, target, grid)
 }
 
 export function getHowitzerMinRange() {

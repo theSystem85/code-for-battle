@@ -1,3 +1,4 @@
+import { areAllied } from '../game/diplomacy.js'
 import { unitContainsPoint } from './unitHitTest.js'
 import { TILE_SIZE } from '../config.js'
 import { gameState } from '../gameState.js'
@@ -11,7 +12,7 @@ function normalizeOwner(owner) {
 
 function isEnemyRelativeToHuman(owner) {
   const humanPlayer = normalizeOwner(gameState.humanPlayer || 'player1')
-  return normalizeOwner(owner) !== humanPlayer
+  return normalizeOwner(owner) !== humanPlayer && !areAllied(gameState, humanPlayer, owner)
 }
 
 export function isRallyPointTileBlocked(tileX, tileY) {
@@ -105,7 +106,11 @@ export function getTouchCenter(pointerIds, activePointers) {
 
 export function handleContextMenu(e, gameCanvas) {
   e.preventDefault()
+  if (!gameState.isRightDragging) cancelActionMode(gameCanvas)
+  return false
+}
 
+export function cancelActionMode(gameCanvas) {
   let modeWasCanceled = false
 
   if (gameState.repairMode) {
@@ -133,13 +138,13 @@ export function handleContextMenu(e, gameCanvas) {
     showNotification('Action mode canceled')
   }
 
-  return false
+  return modeWasCanceled
 }
 
 export function findEnemyTarget(worldX, worldY, gameFactories, units) {
   if (gameState.buildings && gameState.buildings.length > 0) {
     for (const building of gameState.buildings) {
-      if (isEnemyRelativeToHuman(building.owner)) {
+      if (building.type !== 'street' && isEnemyRelativeToHuman(building.owner)) {
         const buildingX = building.x * TILE_SIZE
         const buildingY = building.y * TILE_SIZE
         const buildingWidth = building.width * TILE_SIZE

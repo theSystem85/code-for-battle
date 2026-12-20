@@ -1,4 +1,4 @@
-// Elevation is visual only. Never write to gameplay tiles or occupancy.
+// Shared read-only contour geometry for generation and chunk baking.
 export const CLIFF_LEVELS = [1, 3, 5]
 export const CLIFF_CELL = 160
 export const CLIFF_PADDING = 48
@@ -40,14 +40,30 @@ function distanceTransform(values, width, height) {
   }
 }
 
+export function isCliffFootprint(tile) {
+  return tile?.type === 'rock' || tile?.cliffLevel > 0
+}
+
 export function buildCliffDepth(grid, startX, startY, endX, endY) {
   // Two distance-transform sweeps over a bounded patch, only during chunk bake.
   // Five-cell padding gives exact distances through the deepest visible tier.
   const left = startX - 5, top = startY - 5
   const width = endX - startX + 10, height = endY - startY + 10
   const rockDepth = new Uint8Array(width * height)
+  // Mark ramp cells in the same pass. Ordinary chunks allocate no extra mask.
+  let openings = null
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-    if (grid[top + y]?.[left + x]?.type === 'rock') rockDepth[y * width + x] = 5
+    const tile = grid[top + y]?.[left + x]
+    if (isCliffFootprint(tile)) rockDepth[y * width + x] = 5
+    const level = tile?.cliffLevel
+    if (!level || Number.isInteger(level) || !x || !y) continue
+    openings ??= new Uint8Array(rockDepth.length)
+    const i = y * width + x
+    const bit = 1 << (level * 2)
+    openings[i] |= bit
+    openings[i - 1] |= bit
+    openings[i - width] |= bit
+    openings[i - width - 1] |= bit
   }
   distanceTransform(rockDepth, width, height)
 
@@ -74,7 +90,7 @@ export function buildCliffDepth(grid, startX, startY, endX, endY) {
   // so the two height classes never meet along one connected cliff line.
   const heightClass = plateau.slice()
   for (let i = 0; i < heightClass.length; i++) if (heightClass[i]) heightClass[i] = 2
-  return { values, plateau, heightClass, rockDepth, width, left, top }
+  return { values, plateau, heightClass, rockDepth, openings, width, left, top }
 }
 
 export function prepareCliffDescriptor(grid, startX, startY, endX, endY, generation) {
@@ -84,7 +100,7 @@ export function prepareCliffDescriptor(grid, startX, startY, endX, endY, generat
     ...depth,
     generation,
     byteLength: depth.values.byteLength + depth.plateau.byteLength +
-      depth.heightClass.byteLength + depth.rockDepth.byteLength
+      depth.heightClass.byteLength + depth.rockDepth.byteLength + (depth.openings?.byteLength || 0)
   })
 }
 
@@ -97,6 +113,7 @@ export function isPlateauTile(depth, x, y) {
 
 export function cliffContourMask(depth, x, y, level) {
   const i = (y - depth.top) * depth.width + x - depth.left
+  if (depth.openings?.[i] & (1 << level)) return 0
   return (depth.values[i] >= level ? 1 : 0) |
     (depth.values[i + 1] >= level ? 2 : 0) |
     (depth.values[i + depth.width + 1] >= level ? 4 : 0) |

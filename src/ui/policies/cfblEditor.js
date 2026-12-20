@@ -122,8 +122,8 @@ export function createCFBLEditor(controller, { capabilityReason = () => null } =
 
   function structuralOptions() {
     const policy = controller.getSnapshot().policy
-    const declarations = [...source.matchAll(/\bstate\s+(\d+)\s*\{/g)]
-    const index = declarations.findLastIndex(match => match.index <= selection.start)
+    const declarations = parseCFBL(source).ast?.states || []
+    const index = declarations.findIndex(state => state.range.start <= selection.start && state.range.end >= selection.end)
     if (index < 0 || !policy.states[index]) return []
     const state = policy.states[index]
     const options = []
@@ -144,7 +144,7 @@ export function createCFBLEditor(controller, { capabilityReason = () => null } =
         return machine
       }))
     }
-    const ranges = parseCFBL(source).ast.states[index].transitions
+    const ranges = declarations[index].transitions
     const ruleIndex = ranges.findIndex(rule => rule.range?.start <= selection.start && rule.range?.end >= selection.end)
     const rule = state.transitions[ruleIndex]
     if (rule) {
@@ -333,5 +333,9 @@ export function createCFBLEditor(controller, { capabilityReason = () => null } =
     try { paint(source); input.style.color = '' } catch { input.style.color = '#f8f8f2'; mirror.replaceChildren() }
     input.setSelectionRange(Math.min(start, source.length), Math.min(end, source.length))
   })
-  return { element: root, input, closeChoices, hasChoices: () => !flyout.hidden, destroy: () => { unsubscribe(); window.removeEventListener('resize', positionChoices); window.visualViewport?.removeEventListener('resize', positionChoices); window.visualViewport?.removeEventListener('scroll', positionChoices) } }
+  function previewSource(preview = source) {
+    input.value = preview
+    paint(preview)
+  }
+  return { element: root, input, closeChoices, previewSource, hasChoices: () => !flyout.hidden, destroy: () => { unsubscribe(); window.removeEventListener('resize', positionChoices); window.visualViewport?.removeEventListener('resize', positionChoices); window.visualViewport?.removeEventListener('scroll', positionChoices) } }
 }

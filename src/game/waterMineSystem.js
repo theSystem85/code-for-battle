@@ -1,3 +1,4 @@
+import { recordDiplomacyDamage } from './diplomacy.js'
 import {
   TILE_SIZE,
   MINE_HEALTH,
@@ -9,6 +10,7 @@ import {
 import { gameState } from '../gameState.js'
 import { getUniqueId } from '../utils.js'
 import { notifyEntityUnderAttack } from './attackAlertBridge.js'
+import { playVisiblePositionalSound } from '../audio/worldSound.js'
 
 const waterMineLookup = new Map()
 
@@ -89,7 +91,9 @@ function applyWaterMineDamage(mine, units, now) {
     if (distance > WATER_MINE_DAMAGE_RADIUS) return
     const falloff = Math.max(0.2, 1 - distance / WATER_MINE_DAMAGE_RADIUS)
     if (unit.type === 'navalMineLayer' && unit.waterMineSweepMode) return
-    unit.health = Math.max(0, unit.health - WATER_MINE_DAMAGE * falloff)
+    const previousHealth = unit.health
+    unit.health = Math.max(0, previousHealth - WATER_MINE_DAMAGE * falloff)
+    recordDiplomacyDamage(gameState, mine, unit, previousHealth - unit.health)
     unit.lastAttackedTime = now
     notifyEntityUnderAttack(unit, { id: mine.id, owner: mine.owner }, now)
   })
@@ -107,6 +111,7 @@ export function detonateWaterMine(mine, units, now = 0) {
     duration: 650,
     underwater: true
   })
+  playVisiblePositionalSound('waterMineBlast', center.x, center.y, 0.7, mine.owner, 0.25)
   removeWaterMine(mine)
 
   ;[...(gameState.waterMines || [])].forEach(other => {

@@ -1,3 +1,4 @@
+import { canShareDiplomacyVictory } from './diplomacy.js'
 // Game State Management Module - Handles win/loss conditions, cleanup, and map scrolling
 import {
   INERTIA_DECAY,
@@ -21,6 +22,7 @@ import { unregisterAutomationEntity } from '../policies/policyStore.js'
 import { resolveUnitCollisions, removeUnitOccupancy } from '../units.js'
 import { explosions } from '../logic.js'
 import { isHost } from '../network/gameCommandSync.js'
+import { playVisiblePositionalSound } from '../audio/worldSound.js'
 import { playSound, playPositionalSound, audioContext } from '../sound.js'
 import { clearFactoryFromMapGrid } from '../factories.js'
 import { setBuildingDebrisDecals, setWorldDecal } from './tileDecals.js'
@@ -513,6 +515,7 @@ export function cleanupDestroyedUnits(units, gameState) {
   for (let i = units.length - 1; i >= 0; i--) {
     if (units[i].health <= 0) {
       const unit = units[i]
+      const isApache = unit.type === 'apache'
 
       if (!Number.isFinite(unit.destructionQueuedAt)) {
         unit.destructionQueuedAt = now
@@ -520,16 +523,8 @@ export function cleanupDestroyedUnits(units, gameState) {
         unit.frozenDestructionTurretDirection = Number.isFinite(unit.turretDirection)
           ? unit.turretDirection
           : (Number.isFinite(unit.direction) ? unit.direction : 0)
-        if (unit.type === 'apache') {
-          const currentAltitude = Number.isFinite(unit.altitude) ? unit.altitude : 0
-          const fallbackAltitude = Number.isFinite(unit.maxAltitude) ? unit.maxAltitude * 0.8 : TILE_SIZE * 1.5
-          unit.apacheDestructionInitialAltitude = Math.max(currentAltitude, fallbackAltitude, TILE_SIZE * 0.6)
-          unit.apacheDestructionBaseDirection = unit.frozenDestructionDirection
-          unit.apacheDestructionRotorStartAngle = Number.isFinite(unit.rotor?.angle) ? unit.rotor.angle : 0
-          const sampledRotorSpeed = Number.isFinite(unit.rotor?.speed) ? unit.rotor.speed : APACHE_DESTRUCTION_DEFAULT_ROTOR_SPEED
-          unit.apacheDestructionRotorInitialSpeed = Math.max(0, sampledRotorSpeed)
-        }
-        if (!unit.destructionExplosionSpawned) {
+        // Keep the Apache visible until the fall reaches the ground.
+        if (!isApache && !unit.destructionExplosionSpawned) {
           const unitCenterX = unit.x + TILE_SIZE / 2
           const unitCenterY = unit.y + TILE_SIZE / 2
           playPositionalSound('explosion', unitCenterX, unitCenterY, unit.isNaval ? 0.65 : 0.5)
@@ -560,45 +555,41 @@ export function cleanupDestroyedUnits(units, gameState) {
       }
 
       const usesAirDestructionSequence = unit.isAirUnit === true ||
-        unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35'
-      if (usesAirDestructionSequence && now - unit.destructionQueuedAt < UNIT_DESTRUCTION_FREEZE_DELAY_MS) {
-        if (unit.type === 'apache') {
-          const elapsed = Math.max(0, now - unit.destructionQueuedAt)
-          const progress = Math.max(0, Math.min(1, elapsed / UNIT_DESTRUCTION_FREEZE_DELAY_MS))
-          const easedFallProgress = 1 - ((1 - progress) ** 2)
-          const startAltitude = Number.isFinite(unit.apacheDestructionInitialAltitude)
-            ? unit.apacheDestructionInitialAltitude
-            : Math.max(Number.isFinite(unit.altitude) ? unit.altitude : 0, TILE_SIZE * 0.6)
-          const baseDirection = Number.isFinite(unit.apacheDestructionBaseDirection)
-            ? unit.apacheDestructionBaseDirection
-            : (Number.isFinite(unit.direction) ? unit.direction : 0)
+        isApache || unit.type === 'f22Raptor' || unit.type === 'f35'
+      const elapsed = now - unit.destructionQueuedAt
+      if (isApache) {
+        const startAltitude = unit.apacheDestructionInitialAltitude ??= Math.max(0, unit.altitude || 0)
+        const baseDirection = unit.apacheDestructionBaseDirection ??= unit.frozenDestructionDirection ?? (unit.direction || 0)
+        const rotorStartAngle = unit.apacheDestructionRotorStartAngle ??= unit.rotor?.angle || 0
+        const rotorInitialSpeed = unit.apacheDestructionRotorInitialSpeed ??= Math.max(0,
+          unit.rotor?.speed ?? (startAltitude > 0 ? APACHE_DESTRUCTION_DEFAULT_ROTOR_SPEED : 0))
+        const progress = Math.max(0, Math.min(1, elapsed / UNIT_DESTRUCTION_FREEZE_DELAY_MS))
+        const remaining = 1 - progress
+        const altitudeFactor = remaining ** 2
 
-          unit.apacheDestructionFallProgress = progress
-          unit.apacheDestructionRenderDirection = baseDirection + (APACHE_DESTRUCTION_TOTAL_ROTATION_RADIANS * progress)
-          unit.altitude = Math.max(0, startAltitude * (1 - easedFallProgress))
-          unit.direction = unit.apacheDestructionRenderDirection
-          const rotorStartAngle = Number.isFinite(unit.apacheDestructionRotorStartAngle) ? unit.apacheDestructionRotorStartAngle : 0
-          const rotorInitialSpeed = Number.isFinite(unit.apacheDestructionRotorInitialSpeed)
-            ? Math.max(0, unit.apacheDestructionRotorInitialSpeed)
-            : APACHE_DESTRUCTION_DEFAULT_ROTOR_SPEED
-          const rotorAngleProgress = (1 - ((1 - progress) ** 3)) / 3
-          const rotor = unit.rotor || { angle: 0, speed: 0, targetSpeed: 0 }
-          rotor.angle = (rotorStartAngle + (rotorInitialSpeed * UNIT_DESTRUCTION_FREEZE_DELAY_MS * rotorAngleProgress)) % (Math.PI * 2)
-          rotor.speed = rotorInitialSpeed * ((1 - progress) ** 2)
-          rotor.targetSpeed = 0
-          unit.rotor = rotor
-          unit.shadow = {
-            offset: unit.altitude * 0.18,
-            scale: Math.max(0.6, 1 - (unit.altitude / Math.max(startAltitude, 0.001)) * 0.35)
-          }
-        }
+        unit.apacheDestructionFallProgress = progress
+        unit.apacheDestructionRenderDirection = baseDirection + (APACHE_DESTRUCTION_TOTAL_ROTATION_RADIANS * progress)
+        unit.altitude = startAltitude * altitudeFactor
+        unit.direction = unit.apacheDestructionRenderDirection
+        const rotorAngleProgress = (1 - remaining ** 3) / 3
+        const rotor = unit.rotor ??= { angle: 0, speed: 0, targetSpeed: 0 }
+        rotor.angle = (rotorStartAngle + (rotorInitialSpeed * UNIT_DESTRUCTION_FREEZE_DELAY_MS * rotorAngleProgress)) % (Math.PI * 2)
+        rotor.speed = rotorInitialSpeed * altitudeFactor
+        rotor.targetSpeed = 0
+        const shadow = unit.shadow ??= { offset: 0, scale: 1 }
+        shadow.offset = unit.altitude * 0.18
+        shadow.scale = startAltitude > 0 ? 1 - altitudeFactor * 0.35 : 1
+      }
+      if (usesAirDestructionSequence && elapsed < UNIT_DESTRUCTION_FREEZE_DELAY_MS) {
         unit.vx = 0
         unit.vy = 0
         continue
       }
 
       if ((unit.type === 'f22Raptor' || unit.type === 'f35') && unit.flightState !== 'grounded' && unit.f22State !== 'crashed') {
-        const crashTriggered = beginF22CrashSequence(unit, performance.now())
+        // Crash progress is advanced with the same simulation clock as
+        // updateF22FlightState. A wall-clock stamp never reaches the impact.
+        const crashTriggered = beginF22CrashSequence(unit, now)
         if (crashTriggered) {
           unit.health = Math.max(1, unit.health)
           continue
@@ -627,16 +618,16 @@ export function cleanupDestroyedUnits(units, gameState) {
         })
       }
 
-      if (unit.type === 'ammunitionTruck') {
+      if (unit.type === 'ammunitionTruck' && !unit.c5CargoDestroyed) {
         detonateAmmunitionTruck(unit, units, gameState.factories || [], gameState)
       }
 
-      if (unit.type === 'mineLayer') {
+      if (unit.type === 'mineLayer' && !unit.c5CargoDestroyed) {
         distributeMineLayerPayload(unit, units, gameState.buildings)
       }
 
       // Register a wreck so the destroyed unit leaves recoverable remnants
-      if (unit.type !== 'apache' && unit.type !== 'ammunitionTruck') {
+      if (unit.type !== 'apache' && (unit.type !== 'ammunitionTruck' || unit.c5CargoDestroyed)) {
         if (Number.isFinite(unit.frozenDestructionDirection)) {
           unit.direction = unit.frozenDestructionDirection
         }
@@ -646,13 +637,8 @@ export function cleanupDestroyedUnits(units, gameState) {
         registerUnitWreck(unit, gameState)
       }
 
-      if (unit.type === 'tankerTruck') {
+      if (unit.type === 'tankerTruck' && !unit.c5CargoDestroyed) {
         detonateTankerTruck(unit, units, gameState.factories || [], gameState)
-      }
-
-      if (unit.type === 'apache' && unit.rotor) {
-        unit.rotor.speed = 0
-        unit.rotor.targetSpeed = 0
       }
 
       if (!unit.destructionExplosionSpawned) {
@@ -672,37 +658,31 @@ export function cleanupDestroyedUnits(units, gameState) {
         playSound('enemyUnitDestroyed', 1.0, 0, true)
       }
 
-      // Remove unit from cheat system tracking if it exists
-      if (window.cheatSystem) {
-        window.cheatSystem.removeUnitFromTracking(unit.id)
-      }
-
-      if (!unit.occupancyRemoved) {
-        removeUnitOccupancy(unit, gameState.occupancyMap)
-      }
-
-      // Mark unit as destroyed before stopping sounds so async audio start callbacks also self-cancel.
-      unit.destroyed = true
-
-      if (unit.engineSound) {
-        try {
-          unit.engineSound.gainNode.gain.cancelScheduledValues(audioContext.currentTime)
-          unit.engineSound.source.stop()
-        } catch (e) {
-          console.error('Error stopping engine sound:', e)
-        }
-        unit.engineSound = null
-      }
-
-      if (unit.type === 'apache' || unit.type === 'f35') {
-        stopApacheRotorSound(unit)
-      }
-
-      noteCompletionTargetDestroyed(unit, 'unit')
-      unregisterAutomationEntity(unit)
-      units.splice(i, 1)
+      removeUnitFromGame(unit, i, units, gameState)
     }
   }
+}
+
+export function removeUnitFromGame(unit, index, units, state) {
+  globalThis.window?.cheatSystem?.removeUnitFromTracking?.(unit.id)
+  if (!unit.occupancyRemoved) removeUnitOccupancy(unit, state.occupancyMap)
+  unit.destroyed = true
+
+  if (unit.engineSound) {
+    try {
+      unit.engineSound.gainNode.gain.cancelScheduledValues(audioContext.currentTime)
+      unit.engineSound.source.stop()
+    } catch (error) {
+      console.error('Error stopping engine sound:', error)
+    }
+    unit.engineSound = null
+  }
+
+  if (unit.type === 'apache' || unit.type === 'f35') stopApacheRotorSound(unit)
+
+  noteCompletionTargetDestroyed(unit, 'unit')
+  unregisterAutomationEntity(unit)
+  units.splice(index, 1)
 }
 
 /**
@@ -755,8 +735,7 @@ export function cleanupDestroyedFactories(factories, mapGrid, gameState) {
         playSound('enemyBuildingDestroyed', 1.0, 0, true)
       }
 
-      // Play explosion sound with reduced volume (0.5)
-      playPositionalSound('explosion', explosionX, explosionY, 0.5)
+      playVisiblePositionalSound('buildingCollapse', explosionX, explosionY, 0.55, factory.owner || factory.id)
 
       // Add one-shot destruction animation at factory center
       spawnDestructionExplosion(gameState, explosionX, explosionY)
@@ -870,7 +849,7 @@ export function checkGameEndConditions(factories, gameState) {
   const allPlayers = ['player1', 'player2', 'player3', 'player4'].slice(0, playerCount)
   const otherPlayerIds = allPlayers.filter(p => p !== gameState.humanPlayer)
 
-  let remainingOtherPlayers = 0
+  const remainingOtherPlayers = []
   const defeatedPlayers = []
 
   for (const playerId of otherPlayerIds) {
@@ -883,7 +862,7 @@ export function checkGameEndConditions(factories, gameState) {
     const totalPlayerBuildings = playerBuildings.length + playerFactories.length
 
     if (totalPlayerBuildings > 0) {
-      remainingOtherPlayers++
+      remainingOtherPlayers.push(playerId)
     } else {
       // Check if this player was just defeated (not already marked as defeated)
       if (!(gameState.defeatedPlayers instanceof Set)) {
@@ -903,8 +882,26 @@ export function checkGameEndConditions(factories, gameState) {
     }, index * 500) // Stagger the defeat sounds by 500ms each
   })
 
+  if (gameState.diplomacy?.allianceCount) {
+    const survivors = totalHumanPlayerBuildings > 0
+      ? [gameState.humanPlayer, ...remainingOtherPlayers]
+      : remainingOtherPlayers
+    if (canShareDiplomacyVictory(gameState, survivors)) {
+      gameState.diplomacy.winners = survivors
+      gameState.gameOver = true
+      const localVictory = !gameState.isSpectator
+      gameState.gameResult = localVictory ? 'victory' : 'spectator_end'
+      gameState.gameOverMessage = localVictory ? 'VICTORY - Your alliance won!' : 'GAME OVER - Alliance victory!'
+      if (localVictory) {
+        gameState.wins++
+        playSound('battleWon', 0.8, 0, true)
+      }
+      return true
+    }
+  }
+
   // Check if human player has eliminated all other players (and is not a spectator)
-  if (remainingOtherPlayers === 0 && otherPlayerIds.length > 0 && !gameState.isSpectator) {
+  if (remainingOtherPlayers.length === 0 && otherPlayerIds.length > 0 && !gameState.isSpectator) {
     gameState.gameOver = true
     gameState.gameResult = 'victory'
     gameState.gameOverMessage = 'VICTORY - All enemy buildings destroyed!'

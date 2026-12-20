@@ -18,12 +18,17 @@ import { logPerformance } from '../performanceUtils.js'
 import { RECOVERY_TANK_RATIO, UNIT_COSTS } from '../config.js'
 import { isPartyUsingLlmStrategic } from './llmStrategicAccess.js'
 import { processLlmBuildQueue, processLlmUnitQueue, markLlmBuildComplete, markLlmUnitComplete } from '../ai-api/applier.js'
-import { ensureAirstripOperations, claimAirstripParkingSlot } from '../utils/airstripUtils.js'
+import { AIRCRAFT_TYPES, findAircraftProducer, getAircraftSpawnBlock, getAircraftProductionSpeed, isAircraftProducer, isOperationalPlaneFactory } from '../production/aircraftProduction.js'
+import { buildAircraftStreet } from './aircraftStreets.js'
 import { handleStuckHarvester } from '../game/harvesterLogic.js'
 import { createReplayEntityReference, createReplayUnitReference, recordReplayCommand } from '../replaySystem.js'
 import { getClosestEnemyFactory } from './enemyUtils.js'
 import { beginBaseDefensePass, beginBaseDefenseUnit, finishBaseDefenseUnit, endBaseDefensePass } from './enemySupportBehavior.js'
 import { ensureAdvancedForcePreference } from './advancedForcePreference.js'
+import { getOpeningDefenseStep, OPENING_HARVESTER_COUNT } from './openingDefense.js'
+import { hasCoreBaseDefenses } from './attackCoordination.js'
+import { chooseNextSquadUnit, updateGroundAssaultStrategy } from './groundAssaultStrategy.js'
+import { isBaseDefence, planBaseDefence, nextBaseDefence, relocateBaseDefences } from './baseDefence.js'
 
 const AI_SELL_PRIORITY = [
   'turretGunV1',
@@ -36,6 +41,7 @@ const AI_SELL_PRIORITY = [
   'helipad',
   'shipyard',
   'airstrip',
+  'planeFactory',
   'ammunitionFactory',
   'gasStation',
   'hospital',
@@ -43,6 +49,7 @@ const AI_SELL_PRIORITY = [
   'vehicleFactory',
   'powerPlant'
 ]
+import { updateHarvesterStreets } from './harvesterStreets.js'
 import { gameRandom } from '../utils/gameRandom.js'
 
 const AI_SELL_PRIORITY_MAP = AI_SELL_PRIORITY.reduce((acc, type, index) => {
@@ -51,6 +58,9 @@ const AI_SELL_PRIORITY_MAP = AI_SELL_PRIORITY.reduce((acc, type, index) => {
 }, {})
 
 const PROTECTED_AI_BUILDINGS = new Set(['constructionYard', 'oreRefinery'])
+const HOLD_ASSAULT = { defensesReady: false }
+const OPENING_BUILD_COOLDOWN = 1000
+const STANDARD_BUILD_COOLDOWN = 6000
 const ENEMY_HARVESTER_STUCK_SCAN_INTERVAL = 60000
 const ENEMY_HARVESTER_STUCK_MOVEMENT_THRESHOLD = 8
 
@@ -252,6 +262,17 @@ function ensureAIEconomyRecovery(aiPlayerId, aiFactory, aiBuildings, aiHarvester
   sellBuildingsForEmergencyFunds(aiPlayerId, aiFactory, aiBuildings, requiredBudget, now)
 }
 
+function keepsBaseRoadsOpen(type, x, y, mapGrid) {
+  if (type === 'shipyard') return true
+  const data = buildingData[type]
+  for (let row = y; row < y + data.height; row++) {
+    for (let column = x; column < x + data.width; column++) {
+      if (mapGrid[row]?.[column]?.type === 'street') return false
+    }
+  }
+  return true
+}
+
 export function findSimpleBuildingPosition(buildingType, mapGrid, buildings, factories, aiPlayerId) {
   // Validate inputs
   if (!buildingType) {
@@ -330,7 +351,7 @@ export function findSimpleBuildingPosition(buildingType, mapGrid, buildings, fac
           if (by >= y && by < y + buildingHeight && bx >= x && bx < x + buildingWidth) {
             if (by >= 0 && by < mapGrid.length && bx >= 0 && bx < mapGrid[0].length) {
               const tile = mapGrid[by][bx]
-              if (tile.type === 'water' || tile.type === 'rock' || tile.building || tile.seedCrystal ||
+              if (tile.type === 'water' || tile.type === 'rock' || tile.type === 'street' || tile.building || tile.seedCrystal ||
                   isDecorativeBuildBlocker(mapGrid, bx, by)) {
                 valid = false
               }
@@ -430,12 +451,20 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
   }
 
   // Calculate AI's current buildings and harvesters (used by both recovery and building logic)
-  const aiBuildings = gameState.buildings.filter(b => b.owner === aiPlayerId)
+  const aiBuildings = gameState.buildings.filter(b => b.owner === aiPlayerId && b.health > 0 && !b.isBeingSold)
   const aiHarvesters = units.filter(
     u => u.owner === aiPlayerId && u.type === 'harvester' && u.health > 0
   )
+  const newStreet = updateHarvesterStreets(aiFactory, aiHarvesters, mapGrid, gameState, occupancyMap, now)
+  if (newStreet) recordAiBuildingPlacement(aiPlayerId, newStreet)
   const llmStrategicActive = isPartyUsingLlmStrategic(aiPlayerId, gameState)
   const allowStrategicDecisions = !llmStrategicActive
+
+  const planeFactory = aiBuildings.find(building => isOperationalPlaneFactory(building, aiPlayerId))
+  if (planeFactory) {
+    const street = buildAircraftStreet(aiFactory, units, aiBuildings, mapGrid, occupancyMap, gameState, now)
+    if (street) recordAiBuildingPlacement(aiPlayerId, street)
+  }
 
   // Process LLM building & unit queues when LLM strategic AI is active.
   // This uses the same timer-based construction system as the local AI,
@@ -451,11 +480,27 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
     ensureAIEconomyRecovery(aiPlayerId, aiFactory, aiBuildings, aiHarvesters, now)
   }
 
-  // Debug logging (enable temporarily to debug building issues)
-  // Enhanced build order: Core buildings -> Defense -> Advanced structures
-  // Building construction runs independently from unit production
-  if (allowStrategicDecisions && now - (gameState[lastBuildingTimeKey] || 0) >= 6000 && aiFactory.budget > 1000 &&
-      !aiFactory.currentlyBuilding) {
+  const finishingOpeningDefense = aiFactory.currentlyBuilding === 'teslaCoil' ||
+    aiFactory.currentlyProducingUnit === 'howitzer'
+  const harvesterGoalMet = aiHarvesters.length >= OPENING_HARVESTER_COUNT
+  const elapsedSinceBuild = now - (gameState[lastBuildingTimeKey] || 0)
+  const canPlanBuilding = allowStrategicDecisions && !aiFactory.currentlyBuilding &&
+    elapsedSinceBuild >= OPENING_BUILD_COOLDOWN
+  const openingStep = canPlanBuilding && harvesterGoalMet
+    ? getOpeningDefenseStep(aiPlayerId, aiBuildings, units, aiFactory)
+    : null
+
+  const waitingForOpeningUnit = openingStep && !buildingData[openingStep]
+  const needsInfrastructure = waitingForOpeningUnit && (
+    gameState.powerSupplyByOwner?.[aiPlayerId] <= 0 ||
+    !aiBuildings.some(b => b.type === 'powerPlant') ||
+    !aiBuildings.some(b => b.type === 'oreRefinery') ||
+    !aiBuildings.some(b => b.type === 'vehicleFactory')
+  )
+
+  if (canPlanBuilding && (!waitingForOpeningUnit || needsInfrastructure) &&
+      (openingStep || elapsedSinceBuild >= STANDARD_BUILD_COOLDOWN)) {
+    gameState[lastBuildingTimeKey] = now
     const powerPlants = aiBuildings.filter(b => b.type === 'powerPlant')
     const vehicleFactories = aiBuildings.filter(b => b.type === 'vehicleFactory')
     const oreRefineries = aiBuildings.filter(b => b.type === 'oreRefinery')
@@ -465,8 +510,6 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
         b.type === 'rocketTurret' ||
         b.type === 'artilleryTurret'
     )
-    const rocketTurrets = aiBuildings.filter(b => b.type === 'rocketTurret')
-    const artilleryTurrets = aiBuildings.filter(b => b.type === 'artilleryTurret')
     const radarStations = aiBuildings.filter(b => b.type === 'radarStation')
     const teslaCoils = aiBuildings.filter(b => b.type === 'teslaCoil')
     const hospitals = aiBuildings.filter(b => b.type === 'hospital')
@@ -493,19 +536,6 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
     const completedAiJets = units.filter(u => u.owner === aiPlayerId && (u.type === 'f22Raptor' || u.type === 'f35') && u.health > 0)
     const advancedForcePreference = ensureAdvancedForcePreference(gameState, aiPlayerId)
 
-    const REQUIRED_HARVESTERS = 4
-    const harvesterGoalMet = aiHarvesters.length >= REQUIRED_HARVESTERS
-    const hasVehicleFactory = vehicleFactories.length > 0
-    const hasOreRefinery = oreRefineries.length > 0
-
-    // Check if first tank has been produced (harvester hunter)
-    const harvesterHunterQueuedKey = `${aiPlayerId}HarvesterHunterQueued`
-    const harvesterHunterExists = units.some(
-      u => u.owner === aiPlayerId && u.harvesterHunter && u.health > 0
-    )
-    const harvesterHunterQueued = Boolean(gameState[harvesterHunterQueuedKey])
-    const firstTankProduced = harvesterHunterExists || (!harvesterHunterQueued && aiTanks.length > 0)
-
     const { totalPower: currentPower } = calculateAIPowerState(aiPlayerId, aiBuildings, aiFactory)
     const canAffordPowerPlant = aiFactory.budget >= buildingData.powerPlant.cost
     const hasPowerPlant = powerPlants.length > 0
@@ -513,27 +543,22 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
     let buildingType = null
     let cost = 0
 
-    // Prevent the AI from pursuing optional buildings until the early economy is established AND first tank is produced
-    const allowAdditionalBuildings = harvesterGoalMet && firstTankProduced
-
-    // Always prioritise power plants if the AI has none or is out of power
-    if (!hasPowerPlant) {
-      if (canAffordPowerPlant) {
-        buildingType = 'powerPlant'
-        cost = buildingData.powerPlant.cost
-      }
-    } else if (currentPower <= 0 && canAffordPowerPlant) {
+    if (!hasPowerPlant || currentPower <= 0) {
       buildingType = 'powerPlant'
       cost = buildingData.powerPlant.cost
-
-    // Early economy - first Ore Refinery once power is secured
-    } else if (oreRefineries.length === 0 && aiFactory.budget >= buildingData.oreRefinery.cost) {
+    } else if (oreRefineries.length === 0) {
       buildingType = 'oreRefinery'
       cost = buildingData.oreRefinery.cost
-    // Production - Vehicle Factory for unit production
-    } else if (vehicleFactories.length === 0 && aiFactory.budget >= buildingData.vehicleFactory.cost) {
+    } else if (vehicleFactories.length === 0) {
       buildingType = 'vehicleFactory'
       cost = buildingData.vehicleFactory.cost
+    } else if (!harvesterGoalMet) {
+      // Reserve the budget for the first four harvesters.
+    } else if (openingStep) {
+      if (buildingData[openingStep]) {
+        buildingType = openingStep
+        cost = buildingData[openingStep].cost
+      }
     } else if (
       vehicleFactories.length > 0 &&
       aiHarvesters.length > 0 &&
@@ -543,7 +568,10 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
       // Build gas station only after the first harvester is produced
       buildingType = 'gasStation'
       cost = buildingData.gasStation.cost
-    } else if (aiBuildings.filter(b => b.type === 'vehicleWorkshop').length === 0) {
+    } else if (gameState.fires?.length && aiFactory.budget >= buildingData.fireDepartment.cost && !aiBuildings.some(b => b.type === 'fireDepartment')) {
+      buildingType = 'fireDepartment'
+      cost = buildingData.fireDepartment.cost
+    } else if (vehicleWorkshops.length === 0) {
       // Build a vehicle workshop once a factory exists
       buildingType = 'vehicleWorkshop'
       cost = buildingData.vehicleWorkshop.cost
@@ -579,6 +607,9 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
     ) {
       buildingType = 'helipad'
       cost = buildingData.helipad.cost
+    } else if (!planeFactory && ((helipads.length > 0 && completedAiApaches.length > 0) || airstrips.length > 0) && aiFactory.budget >= buildingData.planeFactory.cost) {
+      buildingType = 'planeFactory'
+      cost = buildingData.planeFactory.cost
     } else if (
       radarStations.length > 0 &&
       helipads.length > 0 &&
@@ -635,20 +666,6 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
         buildingType = 'turretGunV1'
         cost = buildingData.turretGunV1.cost
       }
-    } else if (radarStations.length === 0 && aiFactory.budget >= buildingData.radarStation.cost) {
-      // Radar station for advanced defense and map control
-      buildingType = 'radarStation'
-      cost = buildingData.radarStation.cost
-    } else if (rocketTurrets.length === 0 && radarStations.length > 0 && aiFactory.budget >= 4000) {
-      // Early special defenses - build at least one of each before expansion
-      buildingType = 'rocketTurret'
-      cost = buildingData.rocketTurret.cost
-    } else if (teslaCoils.length === 0 && radarStations.length > 0 && aiFactory.budget >= buildingData.teslaCoil.cost) {
-      buildingType = 'teslaCoil'
-      cost = buildingData.teslaCoil.cost
-    } else if (artilleryTurrets.length === 0 && aiFactory.budget >= buildingData.artilleryTurret.cost) {
-      buildingType = 'artilleryTurret'
-      cost = buildingData.artilleryTurret.cost
     } else if (oreRefineries.length === 1 && aiHarvesters.length >= 4 && aiFactory.budget >= buildingData.oreRefinery.cost) {
       // Second refinery (max 2 before advanced buildings)
       buildingType = 'oreRefinery'
@@ -697,41 +714,23 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
       cost = buildingData.powerPlant.cost
     }
 
-    if (!allowAdditionalBuildings) {
-      // Before the AI has four active harvesters AND first tank, only allow essential economic structures
-      const isPowerPlant = buildingType === 'powerPlant'
-      const isRefinery = buildingType === 'oreRefinery'
-      const isVehicleFactory = buildingType === 'vehicleFactory'
-
-      const allowPowerPlant = isPowerPlant && (!powerPlants.length || currentPower <= 0)
-      const allowRefinery = isRefinery && !hasOreRefinery
-      const allowVehicleFactory = isVehicleFactory && !hasVehicleFactory
-
-      if (!(allowPowerPlant || allowRefinery || allowVehicleFactory)) {
-        buildingType = null
-        cost = 0
+    let defencePosition = null
+    const canPlanDefence = harvesterGoalMet && oreRefineries.length > 0 && vehicleFactories.length > 0 &&
+      hasPowerPlant && currentPower > 0 && buildingType !== 'powerPlant'
+    if (canPlanDefence && isBaseDefence(openingStep) && aiFactory.budget >= cost) {
+      const plan = planBaseDefence(aiPlayerId, mapGrid, gameState.buildings, factories)
+      defencePosition = nextBaseDefence(plan, aiPlayerId, mapGrid, units, gameState.buildings, factories, aiFactory.budget, openingStep)
+    } else if (canPlanDefence && !openingStep) {
+      const plan = planBaseDefence(aiPlayerId, mapGrid, gameState.buildings, factories)
+      const firstWall = aiBuildings.some(b => b.type === 'concreteWall') ? null
+        : nextBaseDefence(plan, aiPlayerId, mapGrid, units, gameState.buildings, factories, aiFactory.budget, 'concreteWall')
+      if (firstWall || !buildingType || isBaseDefence(buildingType)) {
+        defencePosition = firstWall ||
+          nextBaseDefence(plan, aiPlayerId, mapGrid, units, gameState.buildings, factories, aiFactory.budget)
+        buildingType = defencePosition?.type || null
+        cost = buildingType ? buildingData[buildingType].cost : 0
       }
-    }
-
-    if (!buildingType && currentPower <= 0 && canAffordPowerPlant) {
-      buildingType = 'powerPlant'
-      cost = buildingData.powerPlant.cost
-    }
-
-    if (!allowAdditionalBuildings && buildingType) {
-      // Re-validate after any fallback logic assigns a building (must have 4 harvesters AND first tank)
-      const isPowerPlant = buildingType === 'powerPlant'
-      const isRefinery = buildingType === 'oreRefinery'
-      const isVehicleFactory = buildingType === 'vehicleFactory'
-
-      const allowPowerPlant = isPowerPlant && (!powerPlants.length || currentPower <= 0)
-      const allowRefinery = isRefinery && !hasOreRefinery
-      const allowVehicleFactory = isVehicleFactory && !hasVehicleFactory
-
-      if (!(allowPowerPlant || allowRefinery || allowVehicleFactory)) {
-        buildingType = null
-        cost = 0
-      }
+      relocateBaseDefences(plan, aiPlayerId, gameState.buildings, aiFactory, now)
     }
 
     if (buildingType && buildingType !== 'powerPlant') {
@@ -740,6 +739,7 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
       if (buildingPowerImpact < 0 && currentPower + buildingPowerImpact < 0) {
         if (canAffordPowerPlant) {
           buildingType = 'powerPlant'
+          defencePosition = null
           cost = buildingData.powerPlant.cost
         } else {
           buildingType = null
@@ -751,7 +751,8 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
     // Attempt to start building construction (don't place immediately)
     if (buildingType && aiFactory.budget >= cost) {
       // Try advanced positioning first, then fallback to simple positioning
-      let position = findBuildingPosition(buildingType, mapGrid, units, gameState.buildings, factories, aiPlayerId)
+      let position = defencePosition || findBuildingPosition(buildingType, mapGrid, units, gameState.buildings, factories, aiPlayerId,
+        (x, y) => keepsBaseRoadsOpen(buildingType, x, y, mapGrid))
 
       if (!position) {
         window.logger(`AI ${aiPlayerId} could not find position for ${buildingType}, trying simpler placement`)
@@ -776,10 +777,8 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
           aiFactory.buildDuration = aiFactory.buildDuration / Math.max(gameState.enemyBuildSpeedModifier, 0.01)
         }
         aiFactory.buildingPosition = position // Store position for completion
-        gameState[lastBuildingTimeKey] = now
       } else {
         window.logger(`AI ${aiPlayerId} failed to find any position for ${buildingType}`)
-        gameState[lastBuildingTimeKey] = now
       }
     }
   }
@@ -817,7 +816,9 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
 
     if (position) {
       // Double-check position is still valid before placing
-      const placementRemainsSafe = isExplosiveBuildingPlacementSafe(
+      const defencePlan = allowStrategicDecisions && isBaseDefence(buildingType)
+        ? planBaseDefence(aiPlayerId, mapGrid, gameState.buildings, factories) : null
+      const placementRemainsSafe = (!allowStrategicDecisions || keepsBaseRoadsOpen(buildingType, position.x, position.y, mapGrid)) && isExplosiveBuildingPlacementSafe(
         position.x,
         position.y,
         buildingData[buildingType].width,
@@ -842,10 +843,16 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
         // Position became invalid, try to find an alternative position immediately
 
         // Try the advanced algorithm first
-        let alternativePosition = findBuildingPosition(buildingType, mapGrid, units, gameState.buildings, factories, aiPlayerId)
+        const plannedAlternative = defencePlan && nextBaseDefence(
+          defencePlan, aiPlayerId, mapGrid, units, gameState.buildings, factories, Infinity, buildingType
+        )
+        let alternativePosition = plannedAlternative
+        if (!alternativePosition && buildingType !== 'concreteWall') {
+          alternativePosition = findBuildingPosition(buildingType, mapGrid, units, gameState.buildings, factories, aiPlayerId,
+            (x, y) => keepsBaseRoadsOpen(buildingType, x, y, mapGrid))
+        }
 
-        // If that fails, try the simple algorithm
-        if (!alternativePosition) {
+        if (!alternativePosition && buildingType !== 'concreteWall') {
           alternativePosition = findSimpleBuildingPosition(
             buildingType,
             mapGrid,
@@ -884,7 +891,13 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
   // Complete unit production when timer finishes
   if (aiFactory && aiFactory.currentlyProducingUnit && now - aiFactory.unitBuildStartTime > aiFactory.unitBuildDuration) {
     const unitType = aiFactory.currentlyProducingUnit
-    const spawnFactory = aiFactory.unitSpawnBuilding || aiFactory
+    const aircraft = AIRCRAFT_TYPES.includes(unitType)
+    const assignedProducer = aiFactory.unitSpawnBuilding
+    const spawnFactory = aircraft
+      ? isAircraftProducer(assignedProducer, unitType, aiPlayerId) && aiBuildings.includes(assignedProducer)
+        ? assignedProducer : findAircraftProducer(aiBuildings, unitType, aiPlayerId, assignedProducer?.id)
+      : assignedProducer || aiFactory
+    if (aircraft && spawnFactory && getAircraftSpawnBlock(spawnFactory, unitType, mapGrid, occupancyMap)) return
 
     // If the spawn factory was destroyed before production completed, cancel the spawn
     if (!(!spawnFactory || spawnFactory.health <= 0 || !gameState.buildings.includes(spawnFactory))) {
@@ -919,6 +932,11 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
       }
     }
 
+    const harvesterHunterQueuedKey = `${aiPlayerId}HarvesterHunterQueued`
+    if (unitType === 'tank_v1' && gameState[harvesterHunterQueuedKey]) {
+      gameState[harvesterHunterQueuedKey] = false
+    }
+
     // Clear unit production state
     aiFactory.currentlyProducingUnit = null
     aiFactory.unitBuildStartTime = null
@@ -938,30 +956,16 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
       gameState.buildings.filter(b => b.owner === aiPlayerId && b.type === 'vehicleFactory').length > 0 &&
       gameState.buildings.filter(b => b.owner === aiPlayerId && b.type === 'oreRefinery').length > 0) {
 
-    // Check if we need to produce the harvester hunter immediately
-    const harvesterHunterQueuedKey = `${aiPlayerId}HarvesterHunterQueued`
-    const harvesterHunterExists = units.some(
-      u => u.owner === aiPlayerId && u.harvesterHunter && u.health > 0
-    )
-    const harvesterHunterQueued = Boolean(gameState[harvesterHunterQueuedKey])
-    const aiHarvestersForCheck = units.filter(u => u.owner === aiPlayerId && u.type === 'harvester')
-    const needsHarvesterHunter = !harvesterHunterExists && !harvesterHunterQueued && aiHarvestersForCheck.length >= 4
-
-    // Reduce cooldown to 1 second when harvester hunter needs to be produced immediately
-    const productionCooldown = needsHarvesterHunter ? 1000 : 8000
-
-    // Don't produce units if already producing a unit
-    if ( aiFactory && !aiFactory.currentlyProducingUnit && now - (gameState[lastProductionKey] || 0) >= productionCooldown ) {
-      const aiHarvesters = units.filter(u => u.owner === aiPlayerId && u.type === 'harvester')
+    if (!aiFactory.currentlyProducingUnit && now - (gameState[lastProductionKey] || 0) >= 8000) {
+      const aiHarvesters = units.filter(u => u.owner === aiPlayerId && u.type === 'harvester' && u.health > 0)
       const aiAmbulances = units.filter(u => u.owner === aiPlayerId && u.type === 'ambulance')
       const aiTankers = units.filter(u => u.owner === aiPlayerId && u.type === 'tankerTruck')
-      const aiAmmoTrucks = units.filter(u => u.owner === aiPlayerId && u.type === 'ammunitionTruck')
       const aiApaches = units.filter(u => u.owner === aiPlayerId && u.type === 'apache' && u.health > 0)
       const aiDestroyers = units.filter(u => u.owner === aiPlayerId && u.type === 'destroyer' && u.health > 0)
       const aiSupplyShips = units.filter(u => u.owner === aiPlayerId && u.type === 'supplyShip' && u.health > 0)
       const aiF22s = units.filter(u => u.owner === aiPlayerId && u.type === 'f22Raptor' && u.health > 0)
       const aiF35s = units.filter(u => u.owner === aiPlayerId && u.type === 'f35' && u.health > 0)
-      const aiBuildings = gameState.buildings.filter(b => b.owner === aiPlayerId)
+      const aiBuildings = gameState.buildings.filter(b => b.owner === aiPlayerId && b.health > 0 && !b.isBeingSold)
       const aiRefineries = aiBuildings.filter(b => b.type === 'oreRefinery')
       const gasStations = aiBuildings.filter(b => b.type === 'gasStation')
       const ammunitionFactoriesForProduction = aiBuildings.filter(b => b.type === 'ammunitionFactory')
@@ -969,10 +973,13 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
       const helipadsForProduction = aiBuildings.filter(b => b.type === 'helipad' && b.health > 0)
       const shipyardsForProduction = aiBuildings.filter(b => b.type === 'shipyard' && b.health > 0)
       const airstripsForProduction = aiBuildings.filter(b => b.type === 'airstrip' && b.health > 0)
-      const rocketTurretsBuilt = aiBuildings.filter(b => b.type === 'rocketTurret').length
-      const teslaCoilsBuilt = aiBuildings.filter(b => b.type === 'teslaCoil').length
-      const artilleryTurretsBuilt = aiBuildings.filter(b => b.type === 'artilleryTurret').length
-      const specialDefensesReady = rocketTurretsBuilt > 0 && teslaCoilsBuilt > 0 && artilleryTurretsBuilt > 0
+      const harvesterHunterQueuedKey = `${aiPlayerId}HarvesterHunterQueued`
+      const needsHarvesterHunter = !gameState[harvesterHunterQueuedKey] &&
+        aiHarvesters.length >= OPENING_HARVESTER_COUNT &&
+        !units.some(u => u.owner === aiPlayerId && u.harvesterHunter && u.health > 0)
+      const nextOpeningStep = aiHarvesters.length >= OPENING_HARVESTER_COUNT
+        ? getOpeningDefenseStep(aiPlayerId, aiBuildings, units, aiFactory)
+        : null
       let unitType = 'tank_v1'
       let forceHarvesterHunter = false
 
@@ -981,7 +988,6 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
       // 2. Build a tanker truck when none exists and a harvester is present
       // 3. Always build ambulance if none exists and hospital is available
       // 4. Check if we need recovery tanks based on combat unit ratio
-      // 5. Only build tanks if hospital exists (for crew support)
       // 6. Then build diverse combat units
       // 7. Focus on advanced units when budget is high
       // 8. Maintain harvester count but prioritize combat
@@ -993,10 +999,6 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
       const destroyerCountInProduction = aiFactory.currentlyProducingUnit === 'destroyer' ? 1 : 0
       const f22CountInProduction = aiFactory.currentlyProducingUnit === 'f22Raptor' ? 1 : 0
       const f35CountInProduction = aiFactory.currentlyProducingUnit === 'f35' ? 1 : 0
-      const HIGH_BUDGET_THRESHOLD = 12000
-      const VERY_HIGH_BUDGET_THRESHOLD = 20000
-      const isHighBudget = aiFactory.budget >= HIGH_BUDGET_THRESHOLD
-      const isVeryHighBudget = aiFactory.budget >= VERY_HIGH_BUDGET_THRESHOLD
       const apacheCapacity = helipadsForProduction.length
       const needApache = apacheCapacity > 0 && (aiApaches.length + apacheCountInProduction) < apacheCapacity
       const destroyerCapacity = shipyardsForProduction.length * 2
@@ -1010,31 +1012,29 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
       const f22Capacity = airstripsForProduction.length * f22PerAirstripTarget
       const needF22 = f22Capacity > 0 && (aiF22s.length + f22CountInProduction) < f22Capacity
       const totalF22Planned = aiF22s.length + f22CountInProduction
-      const needF35 = totalF22Planned > 0 && (aiF35s.length + f35CountInProduction) < totalF22Planned
+      const needF35 = planeFactory && totalF22Planned > 0 && (aiF35s.length + f35CountInProduction) < totalF22Planned
 
-      // Check if we need to force the harvester hunter (use variables from above)
-      if (needsHarvesterHunter) {
+      if (aiHarvesters.length < OPENING_HARVESTER_COUNT) {
+        unitType = 'harvester'
+      } else if (nextOpeningStep) {
+        unitType = buildingData[nextOpeningStep] ? 'none' : nextOpeningStep
+      } else if (finishingOpeningDefense && !aiBuildings.some(b => b.type === 'concreteWall' || b.type === 'hospital')) {
+        // Let the construction planner start the perimeter before resuming other production.
+        unitType = 'none'
+      } else if (needApache && aiFactory.budget >= getUnitCost('apache')) {
+        unitType = 'apache'
+      } else if (needsHarvesterHunter) {
         unitType = 'tank_v1'
         forceHarvesterHunter = true
       } else if (aiTankers.length === 0 && aiHarvesters.length > 0 && gasStations.length > 0) {
         // Ensure at least one tanker truck exists to refuel units
         unitType = 'tankerTruck'
-      } else if (
-        ammunitionFactoriesForProduction.length > 0 &&
-        aiAmmoTrucks.length < ammunitionFactoriesForProduction.length * 2 &&
-        aiFactory.budget >= getUnitCost('ammunitionTruck')
-      ) {
-        // FR-031, FR-036: Build 1-2 ammunition supply trucks per ammunition factory
-        // This handles both initial production and replacement after destruction
-        unitType = 'ammunitionTruck'
       } else if (currentHarvesterTotal < MAX_HARVESTERS) {
         // Priority: Build up harvesters first, but strict limit of 4 per refinery
         unitType = 'harvester'
       } else if (hasHospital && aiAmbulances.length === 0) {
         // Always ensure at least one ambulance exists if hospital is available
         unitType = 'ambulance'
-      } else if (needApache && aiFactory.budget >= getUnitCost('apache')) {
-        unitType = 'apache'
       } else if (needDestroyer && aiFactory.budget >= getUnitCost('destroyer')) {
         unitType = 'destroyer'
       } else if (needSupplyShip && aiFactory.budget >= getUnitCost('supplyShip')) {
@@ -1058,36 +1058,13 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
         if (needsRecoveryTank && aiFactory.budget >= getUnitCost('recoveryTank')) {
           unitType = 'recoveryTank'
         } else {
-          // We have enough harvesters and ambulance, hospital exists, now focus on diverse combat units
-          const rand = gameRandom()
-          if (forceHarvesterHunter) {
-            // Always produce the harvester hunter tank immediately
-            unitType = 'tank_v1'
-          } else if (!specialDefensesReady) {
-            // Delay other tank production until key defenses are built
-            unitType = 'none' // No combat units until defenses are ready
-          } else if (isVeryHighBudget) {
-            // Very high budget: Focus on elite units
-            if (rand < 0.1) unitType = 'tank_v1'
-            else if (rand < 0.3) unitType = 'tank-v2'
-            else if (rand < 0.6) unitType = 'tank-v3'
-            else unitType = 'rocketTank'
-          } else if (isHighBudget) {
-            // High budget: Balanced advanced units
-            if (rand < 0.12) unitType = 'tank_v1'
-            else if (rand < 0.2) unitType = 'lightTank'
-            else if (rand < 0.5) unitType = 'tank-v2'
-            else if (rand < 0.75) unitType = 'rocketTank'
-            else unitType = 'tank-v3'
-          } else {
-            // Normal budget: Mix of basic and medium units
-            if (rand < 0.35) unitType = 'tank_v1'
-            else if (rand < 0.55) unitType = 'lightTank'
-            else if (rand < 0.8) unitType = 'tank-v2'
-            else unitType = 'rocketTank'
-          }
+          unitType = chooseNextSquadUnit(units, aiPlayerId, {
+            hasHospital,
+            hasAmmunitionFactory: ammunitionFactoriesForProduction.length > 0
+          })
         }
       }
+      if (gameState.fires?.length && aiBuildings.some(b => b.type === 'fireDepartment' && b.health > 0) && !units.some(u => u.type === 'fireEngine' && u.owner === aiPlayerId && u.health > 0)) unitType = 'fireEngine'
       // Determine cost based on unit type
       const cost = getUnitCost(unitType)
 
@@ -1104,12 +1081,13 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
           unitType === 'lightTank' ||
           unitType === 'rocketTank' ||
           unitType === 'ambulance' ||
+          unitType === 'fireEngine' ||
           unitType === 'tankerTruck' ||
-          unitType === 'ammunitionTruck'
+          unitType === 'ammunitionTruck' ||
+          unitType === 'recoveryTank' ||
+          unitType === 'howitzer'
         ) {
-          const aiVehicleFactories = gameState.buildings.filter(
-            b => b.type === 'vehicleFactory' && b.owner === aiPlayerId
-          )
+          const aiVehicleFactories = aiBuildings.filter(b => b.type === 'vehicleFactory')
 
           if (aiVehicleFactories.length > 0) {
             // Use round-robin to select the next vehicle factory
@@ -1123,53 +1101,14 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
             gameState[lastProductionKey] = now
             return
           }
-        } else if (unitType === 'apache') {
-          if (helipadsForProduction.length > 0) {
-            const helipadIndexKey = `next${aiPlayerId}HelipadIndex`
-            gameState[helipadIndexKey] = gameState[helipadIndexKey] ?? 0
-            spawnFactory = helipadsForProduction[gameState[helipadIndexKey] % helipadsForProduction.length]
-            gameState[helipadIndexKey]++
-          } else {
-            console.error(`Cannot spawn apache: AI player ${aiPlayerId} has no Helipad.`)
-            gameState[lastProductionKey] = now
-            return
-          }
+        } else if (AIRCRAFT_TYPES.includes(unitType)) {
+          spawnFactory = findAircraftProducer(aiBuildings, unitType, aiPlayerId)
         } else if (unitType === 'destroyer' || unitType === 'supplyShip') {
           if (shipyardsForProduction.length > 0) {
             const shipyardIndexKey = `next${aiPlayerId}ShipyardIndex`
             gameState[shipyardIndexKey] = gameState[shipyardIndexKey] ?? 0
             spawnFactory = shipyardsForProduction[gameState[shipyardIndexKey] % shipyardsForProduction.length]
             gameState[shipyardIndexKey]++
-          } else {
-            gameState[lastProductionKey] = now
-            return
-          }
-        } else if (unitType === 'f22Raptor') {
-          const availableAirstrips = airstripsForProduction.filter(airstrip => {
-            ensureAirstripOperations(airstrip)
-            return claimAirstripParkingSlot(airstrip) >= 0
-          })
-
-          if (availableAirstrips.length > 0) {
-            const airstripIndexKey = `next${aiPlayerId}AirstripIndex`
-            gameState[airstripIndexKey] = gameState[airstripIndexKey] ?? 0
-            spawnFactory = availableAirstrips[gameState[airstripIndexKey] % availableAirstrips.length]
-            gameState[airstripIndexKey]++
-          } else {
-            gameState[lastProductionKey] = now
-            return
-          }
-        } else if (unitType === 'f35') {
-          const availableAirstrips = airstripsForProduction.filter(airstrip => {
-            ensureAirstripOperations(airstrip)
-            return claimAirstripParkingSlot(airstrip) >= 0
-          })
-
-          if (availableAirstrips.length > 0) {
-            const airstripIndexKey = `next${aiPlayerId}AirstripIndex`
-            gameState[airstripIndexKey] = gameState[airstripIndexKey] ?? 0
-            spawnFactory = availableAirstrips[gameState[airstripIndexKey] % availableAirstrips.length]
-            gameState[airstripIndexKey]++
           } else {
             gameState[lastProductionKey] = now
             return
@@ -1183,7 +1122,7 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
         aiFactory.currentlyProducingUnit = unitType
         aiFactory.unitBuildStartTime = now
         // Base unit production time
-        aiFactory.unitBuildDuration = 10000
+        aiFactory.unitBuildDuration = 10000 / getAircraftProductionSpeed(spawnFactory)
         // Slow production if enemy power is negative
         if (gameState.enemyPowerSupply < 0) {
           aiFactory.unitBuildDuration = aiFactory.unitBuildDuration / Math.max(gameState.enemyBuildSpeedModifier, 0.01)
@@ -1205,11 +1144,27 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
 
   scanAndRecoverStuckEnemyHarvesters(aiPlayerId, units, mapGrid, occupancyMap, gameState, factories, now)
 
+  const defensesReady = llmStrategicActive || hasCoreBaseDefenses(aiPlayerId, aiBuildings)
+  if (!llmStrategicActive) {
+    updateGroundAssaultStrategy(aiPlayerId, units, gameState, mapGrid, now, defensesReady ? undefined : HOLD_ASSAULT)
+  }
+
   // --- Update AI Units ---
   beginBaseDefensePass(units, gameState, aiPlayerId)
   try {
     for (const unit of units) {
       if (unit.owner !== aiPlayerId) continue
+      if (!defensesReady && unit.aiAssault) {
+        if (unit.aiAssault.mode === 'attack') {
+          unit.target = null
+          unit.targetId = null
+          unit.targetType = null
+          unit.path = []
+          unit.moveTarget = null
+        }
+        unit.aiAssault = null
+        unit.squadId = null
+      }
       beginBaseDefenseUnit(unit)
       try {
         updateAIUnit(unit, units, gameState, mapGrid, now, aiPlayerId, targetedOreTiles, bullets)

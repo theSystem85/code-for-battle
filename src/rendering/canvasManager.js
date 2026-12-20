@@ -1,7 +1,8 @@
 // canvasManager.js
 // Handle canvas setup, resizing, and management
-import { MOBILE_CANVAS_PIXEL_RATIO_CAP } from '../config.js'
+import { MOBILE_CANVAS_PIXEL_RATIO_CAP, RENDER_PIXEL_DENSITY } from '../config.js'
 import { publishCanvasViewport } from './prepared/canvasViewportRegistry.js'
+import { IOS_MAX_CANVAS_PIXEL_RATIO, isIosWebKit } from './iosCanvasBudget.js'
 
 export class CanvasManager {
   constructor() {
@@ -14,6 +15,7 @@ export class CanvasManager {
     this.minimapCtx = this.minimapCanvas ? this.minimapCanvas.getContext('2d') : null
     this.adaptivePixelRatioCap = MOBILE_CANVAS_PIXEL_RATIO_CAP
     this.graphicsPixelRatioCap = Infinity
+    this.platformPixelRatioCap = isIosWebKit() ? IOS_MAX_CANVAS_PIXEL_RATIO : Infinity
     this.automaticDensityAdjustmentEnabled = false
     this.pixelRatio = this.resolvePixelRatio()
     this.overlayPixelRatio = this.resolveOverlayPixelRatio()
@@ -26,6 +28,10 @@ export class CanvasManager {
     this.stableCameraSince = 0
     this.resetTerrainDensityGovernor()
     this.handleLayoutChange = () => this.resizeCanvases()
+    this.handleContextRestored = () => {
+      this.gameCtx = this.gameCanvas.getContext('2d')
+      this.resizeCanvases()
+    }
     this.resizeObserver = null
 
     this.setupEventListeners()
@@ -41,6 +47,7 @@ export class CanvasManager {
   }
 
   resolvePixelRatio(rawPixelRatio = (typeof window !== 'undefined' && window.devicePixelRatio) || 1) {
+    if (RENDER_PIXEL_DENSITY !== null) return RENDER_PIXEL_DENSITY
     const touchLayout = this.isTouchLayout()
     const configuredCap = touchLayout && Number.isFinite(MOBILE_CANVAS_PIXEL_RATIO_CAP)
       ? MOBILE_CANVAS_PIXEL_RATIO_CAP
@@ -49,12 +56,15 @@ export class CanvasManager {
       ? this.adaptivePixelRatioCap
       : Infinity
     const graphicsCap = Number.isFinite(this.graphicsPixelRatioCap) ? this.graphicsPixelRatioCap : configuredCap
-    const cap = Math.min(configuredCap, adaptiveCap, graphicsCap)
+    const platformCap = Number.isFinite(this.platformPixelRatioCap) ? this.platformPixelRatioCap : Infinity
+    const cap = Math.min(configuredCap, adaptiveCap, graphicsCap, platformCap)
     return Math.max(1, Math.min(rawPixelRatio || 1, cap))
   }
 
   resolveOverlayPixelRatio(rawPixelRatio = (typeof window !== 'undefined' && window.devicePixelRatio) || 1) {
-    return Math.max(1, rawPixelRatio || 1)
+    const ratio = RENDER_PIXEL_DENSITY ?? Math.max(1, rawPixelRatio || 1)
+    const platformCap = Number.isFinite(this.platformPixelRatioCap) ? this.platformPixelRatioCap : Infinity
+    return Math.max(1, Math.min(ratio, platformCap))
   }
 
   resetAdaptivePixelRatioCap() {
@@ -80,6 +90,7 @@ export class CanvasManager {
     const rawPixelRatio = (typeof window !== 'undefined' && window.devicePixelRatio) || 1
     if (
       !this.automaticDensityAdjustmentEnabled ||
+      RENDER_PIXEL_DENSITY !== null ||
       !this.isTouchLayout() ||
       rawPixelRatio <= 1 ||
       !Number.isFinite(fps) ||
@@ -150,6 +161,7 @@ export class CanvasManager {
     const governor = this.terrainGovernor
     if (
       this.automaticDensityAdjustmentEnabled ||
+      RENDER_PIXEL_DENSITY !== null ||
       !this.isTouchLayout() ||
       rawPixelRatio <= 1 ||
       this.adaptivePixelRatioCap <= 1 ||
@@ -194,6 +206,7 @@ export class CanvasManager {
   }
 
   setupEventListeners() {
+    this.gameCanvas?.addEventListener('contextrestored', this.handleContextRestored)
     window.addEventListener('resize', this.handleLayoutChange)
     window.addEventListener('orientationchange', this.handleLayoutChange)
     window.visualViewport?.addEventListener('resize', this.handleLayoutChange)
@@ -209,6 +222,7 @@ export class CanvasManager {
   }
 
   dispose() {
+    this.gameCanvas?.removeEventListener('contextrestored', this.handleContextRestored)
     window.removeEventListener('resize', this.handleLayoutChange)
     window.removeEventListener('orientationchange', this.handleLayoutChange)
     window.visualViewport?.removeEventListener('resize', this.handleLayoutChange)
@@ -217,7 +231,7 @@ export class CanvasManager {
     this.resizeObserver = null
   }
 
-  resizeCanvases() {
+  resizeCanvases({ notifyDensity = true } = {}) {
     const rawPixelRatio = window.devicePixelRatio || 1
     const terrainPixelRatio = this.resolvePixelRatio(rawPixelRatio)
     const overlayPixelRatio = this.resolveOverlayPixelRatio(rawPixelRatio)
@@ -468,7 +482,7 @@ export class CanvasManager {
           layoutGeneration: this.layoutGeneration
         }
       }))
-      if (densityChanged) {
+      if (densityChanged && notifyDensity) {
         document.dispatchEvent(new CustomEvent('canvas-density-changed', {
           detail: {
             generation: this.densityGeneration,

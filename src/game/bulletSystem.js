@@ -1,3 +1,5 @@
+import { areAllied, recordDiplomacyDamage } from './diplomacy.js'
+import { igniteApacheImpact, igniteDecorationImpact, igniteFromProjectile } from './fireSystem.js'
 import { COMBAT_CONFIG } from './unitCombat/combatConfig.js'
 import { getCityAtWorld, applyCityDamage } from './cityBuildings.js'
 import { gameState } from '../gameState.js'
@@ -5,6 +7,7 @@ import { recordMusicAttack } from '../audio/musicDirector.js'
 // Bullet System Module - Handles all bullet/projectile updates and collision detection
 import { TILE_SIZE, BULLET_DAMAGES, CREW_KILL_CHANCE } from '../config.js'
 import { triggerExplosion } from '../logic.js'
+import { playVisiblePositionalSound } from '../audio/worldSound.js'
 import { playSound, playPositionalSound } from '../sound.js'
 import { awardExperience } from '../utils.js'
 import {
@@ -31,7 +34,7 @@ import { recordDamageValue } from '../utils/combatStats.js'
 import { recordDamage } from '../ai-api/transitionCollector.js'
 import { getSimulationTime } from './time.js'
 import { setWorldDecal } from './tileDecals.js'
-import { getAircraftAltitudeLift } from './aircraftTargeting.js'
+import { getAircraftAltitudeLift, isAirborneCombatTarget } from './aircraftTargeting.js'
 import { isIndirectShooter, recordUnitHit } from './hitRecord.js'
 
 const APACHE_REMOTE_DAMAGE = 10
@@ -72,6 +75,7 @@ function getDecalTagForBullet(bullet) {
 }
 
 function spawnImpactDecal(gameState, mapGrid, bullet, x, y) {
+  if (bullet.originType !== 'apacheRocket') igniteDecorationImpact(gameState, mapGrid, bullet, x, y)
   if (!shouldSpawnImpactDecal(bullet)) return
   setWorldDecal(mapGrid, gameState, x, y, getDecalTagForBullet(bullet))
 }
@@ -152,6 +156,10 @@ export const updateBullets = logPerformance(function updateBullets(bullets, unit
           rocketExplosionOptions,
           bullet
         )
+        const impactSound = bullet.projectileType === 'artillery' || bullet.shooter?.type === 'howitzer' || bullet.shooter?.type === 'artilleryTurret'
+          ? 'explosionArtillery'
+          : 'explosion'
+        playVisiblePositionalSound(impactSound, bullet.targetPosition.x, bullet.targetPosition.y, 0.7, bullet.shooter?.owner)
         bullets.splice(i,1)
         continue
       } else {
@@ -477,15 +485,14 @@ export const updateBullets = logPerformance(function updateBullets(bullets, unit
           // Apache rockets create 1 explosion at their current position
           // Base damage 10 * 0.9 multiplier * 1.67 tank multiplier ~= 15 damage per rocket
           // 8 rockets * 15 ~= 120 damage (tough tanks now survive a full volley)
+          if (!targetIsAirborneImpact(apacheTargetUnit)) igniteApacheImpact(gameState, mapGrid, bullet)
           const baseDamage = bullet.baseDamage * 0.9
 
           const explosionX = bullet.x
           const explosionY = bullet.y
 
           const targetIsAirborneApache =
-            apacheTargetUnit &&
-            (apacheTargetUnit.type === 'apache' || apacheTargetUnit.type === 'f22Raptor' || apacheTargetUnit.type === 'f35') &&
-            apacheTargetUnit.flightState !== 'grounded'
+            isAirborneCombatTarget(apacheTargetUnit)
 
           const airborneTargetStillNearImpact = targetIsAirborneApache && apacheTargetUnit && (() => {
             const targetCenterX = apacheTargetUnit.x + TILE_SIZE / 2
@@ -508,6 +515,7 @@ export const updateBullets = logPerformance(function updateBullets(bullets, unit
                 : directDamage
 
               apacheTargetUnit.health -= adjustedDamage
+              recordDiplomacyDamage(gameState, bullet.shooter, apacheTargetUnit, adjustedDamage)
               updateUnitSpeedModifier(apacheTargetUnit)
               if (gameState.gameStarted && !gameState.mapEditMode) {
                 recordDamage({
@@ -552,7 +560,7 @@ export const updateBullets = logPerformance(function updateBullets(bullets, unit
             // Check if explosion will hit any tanks
             const explosionRadius = TILE_SIZE * 2
             const hasTankNearby = units.some(u => {
-              if (u.factoryExit || u.health <= 0 || u.owner === bullet.shooter.owner) return false
+              if (u.factoryExit || u.health <= 0 || (u.owner === bullet.shooter.owner || areAllied(gameState, u.owner, bullet.shooter.owner))) return false
               const tankTypes = ['tank', 'tank_v1', 'tank-v2', 'tank-v3', 'lightTank']
               if (!tankTypes.includes(u.type)) return false
               const explosionOriginX = bullet.x
@@ -953,6 +961,7 @@ export const updateBullets = logPerformance(function updateBullets(bullets, unit
         if (city && checkBuildingCollision(bullet, city)) {
           const damage = Math.round(bullet.baseDamage * (0.8 + gameRandom() * 0.4) * (bullet.projectileType === 'rocket' ? 2 : 1))
           applyCityDamage(city, damage, mapGrid, gameState, playPositionalSound)
+          igniteFromProjectile(gameState, mapGrid, city, bullet)
           triggerExplosion(bullet.x, bullet.y, bullet.baseDamage, units, factories, bullet.shooter, now, mapGrid, bullet.explosionRadius, undefined, rocketExplosionOptions)
           bullets.splice(i, 1)
           bullet.active = false
@@ -977,19 +986,14 @@ export const updateBullets = logPerformance(function updateBullets(bullets, unit
               actualDamage = window.cheatSystem.preventDamage(building, actualDamage)
             }
 
-            const isStreetTileBuilding = building.type === 'street'
-
             // Only apply damage if actualDamage > 0 (god mode protection).
-            // Streets should still be destroyed by direct projectile impacts, including apache rockets.
-            if (actualDamage > 0 && (bullet.originType !== 'apacheRocket' || bullet.originType === 'f35Bomb' || isStreetTileBuilding)) {
-              if (isStreetTileBuilding) {
-                actualDamage = Math.max(actualDamage, building.health)
-              }
+            if (actualDamage > 0 && (bullet.originType !== 'apacheRocket' || bullet.originType === 'f35Bomb')) {
               const previousHealth = building.health
               building.health -= actualDamage
 
               // Ensure health doesn't go below 0
               building.health = Math.max(0, building.health)
+              igniteFromProjectile(gameState, mapGrid, building, bullet)
               recordDamageValue(bullet.shooter, building, previousHealth - building.health)
               const damageAmount = Math.max(0, previousHealth - building.health)
               if (damageAmount > 0 && gameState.gameStarted && !gameState.mapEditMode) {
@@ -1035,8 +1039,8 @@ export const updateBullets = logPerformance(function updateBullets(bullets, unit
               playPositionalSound('bulletHit', bullet.x, bullet.y, 0.5)
             }
 
-            // Handle building destruction (streets can also be destroyed by Apache rockets)
-            if (building.health <= 0 && (bullet.originType !== 'apacheRocket' || bullet.originType === 'f35Bomb' || isStreetTileBuilding)) {
+            // Handle building destruction
+            if (building.health <= 0 && (bullet.originType !== 'apacheRocket' || bullet.originType === 'f35Bomb')) {
               playPositionalSound('explosion', bullet.x, bullet.y, 0.5)
               building.health = 0
               // Award experience to the shooter for destroying ANY building (except harvesters cannot receive XP)
@@ -1348,4 +1352,8 @@ export function fireBullet(unit, target, bullets, now) {
     return bullet
   }
   return null
+}
+
+function targetIsAirborneImpact(target) {
+  return isAirborneCombatTarget(target)
 }

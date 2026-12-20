@@ -66,6 +66,7 @@ const definitions = [
     ['harvester', 'harvester.webp'],
     ['rocketTank', 'rocket_tank.webp'],
     ['ambulance', 'ambulance.webp'],
+    ['fireEngine', 'fire_engine.webp'],
     ['tankerTruck', 'tanker_truck.webp'],
     ['recoveryTank', 'recovery_tank.webp'],
     ['ammunitionTruck', 'ammunition_truck_map.webp'],
@@ -146,7 +147,8 @@ const definitions = [
   },
   ...[
     ['f22', 'f22_raptor_map.webp', TILE_SIZE * 1.4, { rocketSource: [32, 39.68] }],
-    ['f35', 'f35_map.webp', TILE_SIZE * 1.32, { bombSource: [32, 35.2] }]
+    ['f35', 'f35_map.webp', TILE_SIZE * 1.32, { bombSource: [32, 35.2] }],
+    ['c5Galaxy', 'c5_galaxy_map.webp', TILE_SIZE * 3.5, {}]
   ].flatMap(([type, filename, flightWidth, anchors]) => [
     {
       id: `aircraft:${type}:ground`,
@@ -163,13 +165,29 @@ const definitions = [
       states: ['airborne', 'takeoff-resize', 'landing-resize']
     }
   ]),
+  ...[0.69, 0.87, 0.85, 0.83, 0.81].map((scale, band) => ({
+    id: `effect:c5:shadow:${band}`,
+    source: unitSource('c5_galaxy_map.webp'),
+    target: { width: TILE_SIZE * 3.5 * scale, preserveAspect: true },
+    alphaMask: true,
+    states: ['shadow']
+  })),
+  {
+    id: 'effect:c5:parachute',
+    source: 'images/effects/c5_parachute_canopy.webp',
+    target: { width: 18, preserveAspect: true },
+    anchors: { center: [0.5, 0.5] },
+    states: ['descending']
+  },
   ...[
     ['powerPlant', 'power_plant.webp', 3, 3],
     ['oreRefinery', 'refinery.webp', 3, 3],
     ['vehicleFactory', 'vehicle_factory.webp', 3, 3],
+    ['fireDepartment', 'fire_department.webp', 3, 3],
     ['vehicleWorkshop', 'vehicle_workshop.webp', 3, 3],
     ['constructionYard', 'construction_yard.webp', 3, 3],
     ['radarStation', 'radar_station.webp', 2, 2],
+    ['commandCenter', 'command_center.webp', 3, 3],
     ['hospital', 'hospital.webp', 3, 3],
     ['helipad', 'helipad_map.webp', 2, 2],
     ['airstrip', 'airstrip_map.webp', 12, 6],
@@ -186,7 +204,12 @@ const definitions = [
     ['concreteWallHorizontal', 'concrete_wall_horizontal.webp', 1, 1],
     ['concreteWallVertical', 'concrete_wall_vertical.webp', 1, 1],
     ['mineClearance', 'mineclearance_map.webp', 1, 1],
-    ['technologyResearchCenter', 'technology_research_center_map.webp', 3, 3]
+    ['technologyResearchCenter', 'technology_research_center_map.webp', 3, 3],
+    ['planeFactory', 'plane_factory_open_hangar_map.webp', 3, 3],
+    ['spaceshipFactory', 'spaceship_factory_map.webp', 3, 3],
+    ['rocketLaunchBase', 'rocket_launch_base_map.webp', 3, 3],
+    ['aiCenter', 'ai_center_map.webp', 3, 3],
+    ['droneFactory', 'drone_factory_map.webp', 3, 3]
   ].map(([type, filename, widthTiles, heightTiles]) => ({
     id: `building:${type}:base`,
     source: buildingSource(filename),
@@ -211,6 +234,18 @@ const definitions = [
     states: ['base', 'rotating', 'firing']
   }))
 ]
+
+const navalHullDefinitions = definitions.filter(({ id }) => id.startsWith('naval:') && id.endsWith(':hull'))
+for (const { id, source, target } of navalHullDefinitions) {
+  const type = id.split(':')[1]
+  definitions.push({
+    id: `effect:${type}:shadow`,
+    source,
+    target,
+    alphaMask: true,
+    states: ['shadow']
+  })
+}
 
 function absolutePublicPath(publicPath) {
   return path.join(ROOT, 'public', publicPath)
@@ -296,9 +331,10 @@ async function buildSpriteVariant(definition, logicalSize, density) {
   const relativeOutput = outputName(definition.id, density)
   const output = path.join(OUTPUT_ROOT, relativeOutput)
   await mkdir(path.dirname(output), { recursive: true })
-  await sharp(absolutePublicPath(definition.source))
+  const pipeline = sharp(absolutePublicPath(definition.source))
     .resize(width, height, { fit: 'fill', kernel: sharp.kernel.lanczos3 })
-    .webp(webpOptionsForSprite(definition.id))
+  if (definition.alphaMask) pipeline.recomb([[0, 0, 0], [0, 0, 0], [0, 0, 0]])
+  await pipeline.webp(webpOptionsForSprite(definition.id))
     .toFile(output)
   return {
     density,

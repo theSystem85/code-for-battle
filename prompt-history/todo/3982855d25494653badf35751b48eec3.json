@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "3982855d25494653badf35751b48eec3",
+  "at": "2026-12-04T23:19:20.363Z",
+  "text": "Non-aircraft e2e fixes: milestone videos must load without console errors, and a move-until-done automation must complete when the unit stops on the destination tile.",
+  "harness": "Grok 4.7",
+  "todoIds": [
+    "BUG-011e3f5970464f37a9a2c5864ffae348",
+    "BUG-a770eb70a6534b51a73db92a7eb41827"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

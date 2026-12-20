@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "d5207a9a039e4dfe855ff08ea29bf911",
+  "at": "2026-11-29T23:30:39.494Z",
+  "text": "ensure the fire department gets unlocked directly after vehicle fab so the requirements are less strict now. Ensure to also update the user manual (docs) accordingly. also ensure the max height of the build button bar (in extended sidebar mode) is at most 6 buttons so when there are more buttons then the build bar is scrollable on its own but do not show the scroller itself (hide it).",
+  "harness": "Codex",
+  "todoIds": [
+    "IMP-3615a36f89cc4002b05823a3ef2f4252",
+    "IMP-227f750a648f4a6f80223083785c937e"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

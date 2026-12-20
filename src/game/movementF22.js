@@ -1,5 +1,7 @@
+import { areAllied } from './diplomacy.js'
 import { TILE_SIZE } from '../config.js'
 import { gameState } from '../gameState.js'
+import { announceAircraftLowFuel } from '../audio/announcerCues.js'
 import { playPositionalSound } from '../sound.js'
 import { findPath } from '../units.js'
 import { emitSmokeParticles } from '../utils/smokeUtils.js'
@@ -159,7 +161,7 @@ function updateF22CrashState(unit, movement, now) {
 }
 
 export function beginF22CrashSequence(unit, now = performance.now()) {
-  if (!unit || (unit.type !== 'f22Raptor' && unit.type !== 'f35')) return false
+  if (!unit || (unit.type !== 'f22Raptor' && unit.type !== 'f35' && unit.type !== 'c5Galaxy')) return false
   if (unit.f22State === 'crashing' || unit.f22State === 'crashed') return true
   if (unit.flightState === 'grounded') return false
 
@@ -380,12 +382,12 @@ function getFollowTargetEntity(unit) {
   if (!followTargetId) return null
 
   if (Array.isArray(gameState.units)) {
-    const unitTarget = gameState.units.find(candidate => candidate && candidate.id === followTargetId && candidate.health > 0)
+    const unitTarget = gameState.units.find(candidate => candidate && candidate.id === followTargetId && candidate.health > 0 && !areAllied(gameState, unit.owner, candidate.owner))
     if (unitTarget) return unitTarget
   }
 
   if (Array.isArray(gameState.buildings)) {
-    const buildingTarget = gameState.buildings.find(candidate => candidate && candidate.id === followTargetId && candidate.health > 0)
+    const buildingTarget = gameState.buildings.find(candidate => candidate && candidate.id === followTargetId && candidate.health > 0 && !areAllied(gameState, unit.owner, candidate.owner))
     if (buildingTarget) return buildingTarget
   }
 
@@ -1208,6 +1210,7 @@ export function updateF22FlightState(unit, movement, now) {
     }
 
     if (!unit.helipadLandingRequested && (shouldReturnForFuel || shouldReturnForAmmo || shouldReturnAfterCombat)) {
+      if (shouldReturnForFuel) announceAircraftLowFuel(unit)
       unit.helipadLandingRequested = true
       unit.flightPlan = null
       if (shouldReturnForAmmo || shouldReturnAfterCombat) {

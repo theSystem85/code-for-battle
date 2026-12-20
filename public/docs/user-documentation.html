@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Code for Battle — User Documentation</title>
+  <link rel="stylesheet" href="/docs/manual-tech-graph.css">
+  <script defer src="/docs/manual-tech-graph.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&display=swap');
 
@@ -37,6 +39,9 @@
       font-size: max(14px, 1em);
     }
     .wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 64px; }
+
+    .game-back-link { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; margin: 8px 0; color: var(--accent); }
+    .game-back-link:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 
     /* ─── Hero ─── */
     .hero {
@@ -180,11 +185,18 @@
       overflow-x: auto;
     }
     .tech-row {
-      display: flex;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(150px, 30%);
       align-items: center;
       gap: 8px;
-      flex-wrap: wrap;
+      border-bottom: 1px solid rgba(93, 194, 255, .13);
+      padding-bottom: 7px;
+      scroll-margin-top: 20px;
     }
+    .tech-row:target { outline: 1px solid var(--accent); }
+    .tech-prerequisites, .tech-or, .tech-edge-note { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+    .tech-or { border: 1px solid rgba(93, 194, 255, .18); border-radius: 6px; padding: 2px; }
+    .tech-edge-note { flex-basis: 100%; color: var(--muted); }
     .tech-node {
       display: inline-flex;
       align-items: center;
@@ -193,9 +205,9 @@
       border-radius: 8px;
       font-size: 12px;
       font-weight: 500;
-      white-space: nowrap;
+      white-space: normal;
     }
-    .tech-node img { width: 22px; height: 22px; border-radius: 4px; }
+    .tech-node img { width: 22px; height: 22px; flex: 0 0 22px; object-fit: contain; border-radius: 4px; }
     .tech-node--building { background: rgba(93, 194, 255, 0.1); color: var(--accent); }
     .tech-node--unit { background: rgba(110, 252, 75, 0.1); color: var(--green); }
     .tech-arrow { color: var(--muted); font-size: 14px; }
@@ -280,6 +292,8 @@
       /* Responsive tables → card layout on mobile */
       .responsive-table { overflow-x: auto; -webkit-overflow-scrolling: touch; }
       .tech-tree { padding: 12px 10px; }
+      .tech-row { grid-template-columns: minmax(0, 1fr) auto minmax(85px, 36%); }
+      .tech-node { padding: 4px; }
     }
 
     @media (max-width: 480px) {
@@ -326,6 +340,7 @@
 </head>
 <body>
   <div class="wrap">
+    <a class="game-back-link" href="/">← Back to game</a>
 
     <!-- ═══════════ HERO ═══════════ -->
     <section class="hero">
@@ -383,6 +398,7 @@
             <li><strong>Click</strong> a build button — building enters queue; click a second time to place on map.</li>
             <li><strong>Drag</strong> a build button onto the map — enters blueprint mode; building auto-places when ready.</li>
             <li><strong>Hold</strong> a build button — tooltip shows full stats (cost, HP, power, etc.).</li>
+            <li><strong>Extended sidebar:</strong> the build grid starts at three rows. Scroll or swipe it to see more buttons; once the list is at its end, the same swipe continues down the rest of the sidebar. Drag the grip under the list to show more or fewer rows. That height is remembered on this device.</li>
             <li><strong>Shift + Scroll</strong> on a build button — batch-queue multiple units/buildings.</li>
             <li><strong>Shift + Click upper half</strong> of a stack — add 5 to queue.</li>
             <li><strong>Shift + Click lower half</strong> — remove 5 from queue.</li>
@@ -486,153 +502,18 @@
       <h2>4. Tech Tree</h2>
       <p>Buildings and units unlock progressively. New items appear in the sidebar with a <span style="color: var(--yellow); font-weight: 600;">NEW</span> label and a sound cue.</p>
 
-      <h3>Building Unlocks</h3>
-      <div class="tech-tree">
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_factory.webp" alt="">Vehicle Factory</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/ammunition_factory_sidebar.webp" alt="">Ammunition Factory</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/radar_station.webp" alt="">Radar Station</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/turret_gun_v2.webp" alt="">Turret V2</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/turret_gun_v3.webp" alt="">Turret V3</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/rocket_turret.webp" alt="">Rocket Turret</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/tesla_coil.webp" alt="">Tesla Coil</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/artillery_turret.webp" alt="">Artillery Turret</span>
-        </div>
-      </div>
-
-      <h3>Unit Unlocks</h3>
-      <div class="tech-tree">
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_factory.webp" alt="">Vehicle Factory</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/tank.webp" alt="">Tank V1</span>
-          <span class="tech-node tech-node--unit">Light Tank</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_factory.webp" alt="">Factory</span>
-          <span class="tech-arrow">+</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/ore_refinery.webp" alt="">Refinery</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/harvester.webp" alt="">Harvester</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_factory.webp" alt="">Factory</span>
-          <span class="tech-arrow">+</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/gas_station.webp" alt="">Gas Station</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/tanker_truck.webp" alt="">Tanker Truck</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_factory.webp" alt="">Factory</span>
-          <span class="tech-arrow">+</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/ammunition_factory_sidebar.webp" alt="">Ammo Factory</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/ammunition_truck_sidebar.webp" alt="">Ammo Truck</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_factory.webp" alt="">Factory</span>
-          <span class="tech-arrow">+</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_workshop.webp" alt="">Workshop</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/recovery_tank.webp" alt="">Recovery Tank</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/mine_sweeper_sidebar.webp" alt="">Mine Sweeper</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_factory.webp" alt="">Factory</span>
-          <span class="tech-arrow">+</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_workshop.webp" alt="">Workshop</span>
-          <span class="tech-arrow">+</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/ammunition_factory_sidebar.webp" alt="">Ammo Factory</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/mine_layer_sidebar.webp" alt="">Mine Layer</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_factory.webp" alt="">Factory ×2</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/tank_v3.webp" alt="">Tank V3</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/radar_station.webp" alt="">Radar Station</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/tank_v2.webp" alt="">Tank V2</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/vehicle_factory.webp" alt="">Factory</span>
-          <span class="tech-arrow">+</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/radar_station.webp" alt="">Radar</span>
-          <span class="tech-arrow">+</span><span class="tech-node tech-node--building">Artillery Turret</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/howitzer_sidebar.webp" alt="">Howitzer</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/hospital.webp" alt="">Hospital</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/ambulance.webp" alt="">Ambulance</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/radar_station.webp" alt="">Radar Station</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/air_strip.webp" alt="">Airstrip</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/helipad_sidebar.webp" alt="">Helipad</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/apache_sidebar.webp" alt="">Apache</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/air_strip.webp" alt="">Airstrip</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/f22_raptor_sidebar.webp" alt="">F22 Raptor</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/ammunition_factory_sidebar.webp" alt="">Ammo Factory</span>
-          <span class="tech-arrow">+</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/helipad_sidebar.webp" alt="">Helipad</span>
-          <span class="tech-arrow">or</span>
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/air_strip.webp" alt="">Airstrip</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/f35_sidebar.webp" alt="">F35</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building"><img src="/images/sidebar/rocket_turret.webp" alt="">Rocket Turret</span>
-          <span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit"><img src="/images/sidebar/rocket_tank.webp" alt="">Rocket Tank</span>
-        </div>
-      </div>
-      <h3>Naval Buildings &amp; Fleet Unlocks</h3>
-      <div class="tech-tree">
-        <div class="tech-row">
-          <span class="tech-node tech-node--building">Radar Station</span><span class="tech-arrow">+</span>
-          <span class="tech-node tech-node--building">Vehicle Factory</span><span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--building">Shipyard (water beside coast)</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building">Shipyard</span><span class="tech-arrow">→</span>
-          <span class="tech-node tech-node--unit">Destroyer</span>
-          <span class="tech-node tech-node--unit">Battleship</span>
-          <span class="tech-node tech-node--unit">Submarine</span>
-          <span class="tech-node tech-node--unit">Aircraft Carrier</span>
-          <span class="tech-node tech-node--unit">Hovercraft</span>
-          <span class="tech-node tech-node--unit">Vehicle Ferry</span>
-          <span class="tech-node tech-node--unit">Naval Mine Layer</span>
-        </div>
-        <div class="tech-row">
-          <span class="tech-node tech-node--building">Shipyard</span><span class="tech-arrow">+</span>
-          <span class="tech-node tech-node--building">Gas Station OR Hospital OR Ammunition Factory OR Workshop</span>
-          <span class="tech-arrow">→</span><span class="tech-node tech-node--unit">Supply Ship</span>
-        </div>
-      </div>
+      <p>Follow the arrows from prerequisites to each production button. AND means every requirement; OR means any one will do. An unlock can reveal an item before you have everything needed to produce it.</p>
+      <!-- GENERATED_PRODUCTION_TECH_TREE -->
       <p>All eight naval unit types are produced at the Shipyard. Its complete 5×5 footprint must be open water and at least one footprint tile must touch coastal land, including diagonally. It may be placed within four tiles of an owned base building, one tile farther than other structures. Green preview tiles are clear water; land and occupied water are red. These rules work on every shore orientation, islands, and lakes. Supply Ships provide the services unlocked by your support buildings: fuel from a Gas Station, crew from a Hospital, ammunition from an Ammunition Factory, and repairs from a Vehicle Workshop. Keep those buildings operational.</p>
       <h3>Air Power Notes</h3>
       <ul>
         <li><strong>Airstrip:</strong> late-game airbase unlocked by Radar Station. It is a large 12×6 building with runway parking logic for jets.</li>
-        <li><strong>F22 Raptor:</strong> produced only from an Airstrip and best used for high-speed interceptions or cracking exposed air threats before they reach your base.</li>
-        <li><strong>F35:</strong> requires an Ammunition Factory plus either a Helipad or an Airstrip, making it easier to field once your logistics chain is stable.</li>
-        <li>Both jets depend on fuel and ammo reserves, so protect your aviation infrastructure instead of parking it on the front line.</li>
+        <li><strong>F22 Raptor:</strong> produced at an operational Plane Factory or Airstrip and best used for high-speed interceptions or cracking exposed air threats before they reach your base.</li>
+        <li><strong>C-5 Galaxy.</strong> The Plane Factory builds this unarmed transport for 4,000. It uses three lower parking slots and carries up to 122 t of empty ground vehicles. Select a vehicle and left-click the parked Galaxy when the boarding cursor appears, or select the Galaxy and left-click the vehicle. The cargo indicator shows the load in tonnes and lists the vehicles aboard.</li>
+        <li>With the Galaxy selected, hold a click or touch on a free ground tile to open the map menu. Choose <em>Unload / cancel</em> to stop boarding or disembark and gather there. Choose <em>Airdrop here</em> to fly to a land target and release the vehicles one by one within three tiles. Enemy bases are valid targets.</li>
+        <li>Anti-air weapons can hit vehicles during descent. If the Galaxy is destroyed, cargo still aboard leaves wrecks on the ground and released vehicles continue descending. A vehicle that is boarding the Galaxy, or descending under its parachute, cannot be selected or given orders until that animation finishes. The cheat console spawn name is <code>c5</code>.</li>
+        <li><strong>F35:</strong> requires an operational Plane Factory.</li>
+        <li>Combat aircraft depend on fuel and ammo reserves, so protect your aviation infrastructure instead of parking it on the front line.</li>
       </ul>
     </section>
 
@@ -767,6 +648,9 @@
         </table>
       </div>
 
+      <h3 id="fire-system">Fire and firefighting</h3>
+      <p>The Vehicle Factory unlocks the Fire Department as soon as it is built. Build a Fire Department to unlock Fire Engines for production at the Vehicle Factory. Each department hosts up to four engines. Move an engine within four tiles of a fire: its crew sprays automatically, using 40 water per second from an 1,800-water tank. Each severity level takes half a second of spray, so a level-5 fire takes 2.5 seconds. The ammo slot in the unit panel shows remaining water. An empty engine returns to its department; adjacent engines refill at 200 water per second. Remote-control fire input enables the hose while driving. A move order keeps the engine on that route.</p>
+      <p>Tank, artillery and rocket impacts can ignite a building once per shot; damaged buildings ignite more readily. Each burning tile deals damage every second and pauses repairs for the normal ten-second cooldown. Units on or next to a fire take damage, and a tank standing on the burning tile takes less. Trees and other vegetation burn out after 30 seconds and then cannot ignite again. Unattended fires attempt neighbour spread every five seconds. Embers can cross a one-tile gap to another building downwind, using the smoke wind direction. Fire is a tile tag and does not replace terrain. Nearby fires and hoses are audible when you can see them, and a completed engine announces that it is ready. Fire and water supplies are retained in saves, replays and multiplayer snapshots. CFBL can inspect the engine's water using the existing <code>load</code> field in relative or absolute mode. Spawn engines with the standard <code>fireEngine</code> unit cheat and departments with the <code>fireDepartment</code> building cheat.</p>
       <h3>Support &amp; Logistics Units</h3>
       <div class="responsive-table">
         <table>
@@ -1178,7 +1062,9 @@
     <!-- ═══════════ 9. XP & PROMOTIONS ═══════════ -->
     <section id="xp" class="section">
       <h2>9. XP &amp; Promotions</h2>
-      <p>Combat units earn XP by killing enemy units (XP = enemy cost × 3). Harvesters cannot level up.</p>
+      <p>Combat units earn XP by destroying enemies (XP = the unit or building's real cost × 3). Unknown targets award no XP, and excess XP carries into the next level.</p>
+      <p>Destroying a starred enemy grants an additional 50% of its stars as XP on the killer's own level ladder. Harvesters also earn promotions: every 10 full-load-equivalent deliveries grants one star.</p>
+      <p>Defence buildings begin earning and displaying veterancy only after their owner unlocks the <strong>Turret Veterancy</strong> capstone perk. Veteran turrets gain range, fire rate, and at three stars improved armor plus automatic repair.</p>
 
       <h3>Level Thresholds</h3>
       <p>Based on the unit's own cost:</p>
@@ -1352,6 +1238,10 @@
 
       <h3>Mobile</h3>
       <p>On touch devices, dual virtual joysticks appear when one friendly unit is selected. Three control profiles: <strong>tank</strong>, <strong>vehicle</strong>, <strong>apache</strong>. Phone landscape keeps the sticks at the lower corners, clear of the side action column and the build menu. Phone portrait places the same sticks directly above the action buttons so they stay clear of that row, the bottom build bar, and the notch or home-indicator safe area. Rotating the phone while a unit is under remote control keeps movement, aiming, fire, and release working; landscape placement does not change.</p>
+      <h3>Gyro Control</h3>
+      <p>Double tap the right control stick to toggle gyro mode. Its icon shows <strong>Gyro on</strong> or <strong>Gyro off</strong>. Hold your device comfortably when enabling gyro or entering remote control: that orientation becomes neutral. Pitch forward to drive faster and pitch backward to slow, stop, and reverse. Roll left or right to steer. Yaw rotates a tank’s turret; for an Apache it drifts left or right.</p>
+      <p>Open <strong>Settings → Key bindings</strong> to map pitch, roll, and yaw independently to drive, turn, aim/Apache drift, strafe, or none, and invert any axis. Gyro availability defaults on; motion driving starts when you double tap. Backgrounding the game switches gyro off.</p>
+      <p><strong>Settings → Graphics → Tilt parallax</strong> controls airborne-unit and smoke parallax independently and adjusts their offset impact. Both effects default on. If your browser requires permission, press <strong>Allow device tilt</strong> there, or grant motion access when enabling gyro. A warning icon means motion access is unavailable, denied, or disabled. Landed units stay fixed.</p>
     </section>
 
     <!-- ═══════════ 13. REPLAYS ═══════════ -->
@@ -1439,6 +1329,113 @@
       <p style="margin-top: 10px;">Key bindings can be customized in <strong>Settings → Key Bindings</strong>.</p>
     </section>
 
+    <section id="command-center" class="section">
+      <h2>Command Center</h2>
+      <p>Build one Command Center after a Radar Station to purchase and operate automation perks. Right-click or touch and hold the Command Center and choose <strong>Automation Perks</strong>. If it is destroyed, owned perks remain but automation and new purchases pause until it is rebuilt. Select it or press <kbd>K</kbd> to open the tree.</p>
+    </section>
+    <section id="technology-research-center" class="section">
+      <h2>Technology Research Center</h2>
+      <p>Build a Radar Station and a Command Center to unlock the 3×3 Technology Research Center. It costs $5,000 and uses 100 power. Right-click or touch and hold it, then choose <strong>Research Perks</strong> to spend stars earned through veterancy.</p>
+      <ul>
+        <li>Research Program (2 stars) opens the advanced research branches.</li>
+        <li>Autonomous Systems (3 stars) unlocks the Drone Factory and AI Center. The Drone Factory costs $4,500, uses 80 power, and assembles support vehicles 25% faster. The AI Center costs $5,500, uses 130 power, and awards one extra star per combat veterancy level-up event.</li>
+        <li>Orbital Engineering (4 stars) unlocks the Rocket Launch Base and Spaceship Factory. The Rocket Launch Base requires a Radar Station, costs $7,500, uses 180 power, and provides reconnaissance within 14 tiles. The Spaceship Factory costs $6,500, uses 160 power, and speeds building construction by 20%.</li>
+      </ul>
+      <p>Research is saved even if you lose the center. Rebuild it to purchase more research. Build cards appear after you buy the corresponding perk. You need a living Technology Research Center and any other listed prerequisites to queue and place them.</p>
+    </section>
+    <section id="plane-factory" class="section">
+      <h2>Plane Factory</h2>
+      <p>Build a Plane Factory after an operational Airstrip. It costs $5,500, uses 120 power, and builds the Apache, F-22, F-35 and C-5 Galaxy.</p>
+    </section>
+    <section id="perks" class="section">
+      <h2>Automation Perks and Stars</h2>
+      <p>Units contribute a permanent match-wide star whenever they gain a veterancy level. Spend available stars on the four Base Build, Unit Build, Unit Control and Base Defence trees. Start perks include their first IF and DO unlocks. The overlay reports earned, used and available stars.</p>
+      <p>Destroying or selling your last Command Center suspends its perks. Rebuilding restores purchased perks and enabled automations.</p>
+      <h3 id="perk-cc.unit.start">Unit Command Link</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.unit.if.own">Self Diagnostics</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.unit.if.world">Battlefield Awareness</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.unit.if.sensing">Threat Sensors</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.unit.do.service">Logistics Protocols</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.unit.do.combat">Combat Doctrine</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.unit.do.movement">Maneuver Drills</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.unit.do.evade">Move While Under Attack</h3>
+      <p>Spend 2 stars after Patrol Routes to let your ground units sidestep incoming fire automatically.</p>
+      <h3 id="perk-cc.unit.do.strafe">Move While Attacking</h3>
+      <p>Spend 2 stars after Move While Under Attack to let armed ground units circle their target near maximum weapon range while firing.</p>
+      <h3 id="perk-cc.unit.do.stance">Combat Stances</h3>
+      <p>Spend 2 stars after Move While Attacking. Open the circle menu on a combat unit and choose <strong>Stance</strong>. Choose Passive, Flee to base on attack, Hold position and fire back, Fire back and chase attacker, Attack enemies in range, or Attack enemies in range and chase.</p>
+      <p>Opening the menu on a selected combat unit applies the choice to the selected combat units. Opening it on an unselected combat unit applies the choice to that unit. Move and attack orders preserve your choice.</p>
+      <h3 id="perk-cc.unit.do.air">Flight Control</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.def.start">Defence Grid Uplink</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.def.if.sensing">Perimeter Sensors</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.def.if.own">Turret Telemetry</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.def.if.world">Grid Status</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.def.do.discipline">Fire Discipline</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.def.do.engage">Engagement Rules</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.def.do.lock">Target Lock</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.def.do.manual">Manual Gunnery</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.base.autoRepair">Auto Repair Any Building</h3>
+      <p>Spend 3 stars at the top of Base Build to reveal this switch in Base automations. Turn it on to start repairs on all damaged buildings as soon as fire is out and the 10-second attack cooldown ends. Repairs use your normal repair budget.</p>
+      <h3 id="perk-cc.base.start">Base Planner</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.base.if.economy">Treasury Feed</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.base.if.census">Base Census</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.base.if.enemies">Recon Uplink</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.base.do.economy">Economy Blueprints</h3>
+      <p>Base Planner includes Economy Blueprints. It unlocks economy construction plus the CFBL actions <code>repairBuilding</code> and <code>sellBuilding</code>.</p>
+      <h3 id="perk-cc.base.do.support">Support Blueprints</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.base.do.production">Production Blueprints</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.base.do.defence">Fortification Blueprints</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.prod.start">Production Scheduler</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.prod.if.economy">Treasury Feed</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.prod.if.census">Force Census</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.prod.if.losses">Casualty Reports</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.prod.if.enemies">Recon Uplink</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.prod.do.ground">Armour Line</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.prod.do.support">Support Fleet</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.prod.do.orders">Deployment Orders</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.prod.do.air">Air Wing</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+      <h3 id="perk-cc.prod.do.naval">Naval Yard</h3>
+      <p>This command perk unlocks the matching conditions, actions, or option values shown in its in-game tooltip. Normal technology and production requirements still apply.</p>
+    </section>
+    <section id="turret-veterancy" class="section">
+      <h2>Turret Veterancy</h2>
+      <h3 id="perk-cc.def.capstone">Turret Veterancy capstone perk</h3>
+      <p>After purchasing the Turret Veterancy capstone, defence buildings earn stars from combat. Their three levels add range, fire rate, then armour and automatic repair. Turret stars then also enter the Command Center ledger; no turret XP is earned retroactively.</p>
+    </section>
+
+    <a class="game-back-link" href="/">← Back to game</a>
   </div>
 </body>
 </html>

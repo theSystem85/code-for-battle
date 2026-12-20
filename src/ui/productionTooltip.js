@@ -21,11 +21,13 @@ const unitDisplayNames = {
   howitzer: 'Howitzer',
   harvester: 'Harvester',
   ambulance: 'Ambulance',
+  fireEngine: 'Fire Engine',
   tankerTruck: 'Tanker Truck',
   ammunitionTruck: 'Ammunition Truck',
   recoveryTank: 'Recovery Tank',
   apache: 'Apache',
   f22Raptor: 'F22 Raptor',
+  c5Galaxy: 'C-5 Galaxy',
   f35: 'F35',
   mineLayer: 'Mine Layer',
   mineSweeper: 'Mine Sweeper',
@@ -37,9 +39,17 @@ const buildingDescriptions = {
   powerPlant: 'Generates power to keep your base online and production running.',
   oreRefinery: 'Processes ore into money and supports harvester unload cycles.',
   vehicleFactory: 'Produces land vehicles and deploys them to rally points.',
+  fireDepartment: 'Hosts four fire engines and refills their water tanks.',
   vehicleWorkshop: 'Repairs damaged vehicles and restores wrecks.',
   constructionYard: 'Constructs new buildings and expands your base footprint.',
   radarStation: 'Extends battlefield intel and enables advanced tech.',
+  technologyResearchCenter: 'Spend veterancy stars to unlock advanced blueprints.',
+  droneFactory: 'Accelerates support vehicle production by 25%.',
+  aiCenter: 'Awards one extra star per combat veterancy level-up event.',
+  rocketLaunchBase: 'Provides reconnaissance within 14 tiles.',
+  spaceshipFactory: 'Accelerates building construction by 20%.',
+  planeFactory: 'Builds aircraft at triple speed. Hangar-built F-22s and C-5 Galaxies need a street to the Airstrip.',
+  commandCenter: 'Unlocks command perks and advanced battlefield automation.',
   hospital: 'Restores crew for damaged vehicles and supports medics.',
   helipad: 'Hosts and resupplies Apache helicopters with fuel and ammo.',
   airstrip: 'Hosts and resupplies military jets with fuel and ammo.',
@@ -125,7 +135,7 @@ function formatPower(value) {
   return `${sign}${power}`
 }
 
-function getUnitLabel(unitType) {
+export function getUnitLabel(unitType) {
   return unitDisplayNames[unitType] || unitType.replace(/[_-]/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase())
 }
 
@@ -141,7 +151,7 @@ function getUnitStatus(unit) {
   return 'idle'
 }
 
-function getFuelDisplay(unit) {
+export function getFuelDisplay(unit) {
   if (typeof unit.maxGas === 'number') {
     const percent = Math.max(0, Math.min(100, Math.round((unit.gas / unit.maxGas) * 100)))
     return `${percent}%`
@@ -149,7 +159,7 @@ function getFuelDisplay(unit) {
   return '--'
 }
 
-function getAmmoDisplay(unit) {
+export function getAmmoDisplay(unit) {
   if (typeof unit.maxAmmunition === 'number') {
     return `${Math.max(0, Math.round(unit.ammunition || 0))}/${unit.maxAmmunition}`
   }

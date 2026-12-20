@@ -1,7 +1,24 @@
+import { applyDiplomacyCommand } from '../game/diplomacy.js'
 import { applyProductionCompletionAck } from '../policies/completionReceipts.js'
 import { units as automationEntities } from '../main.js'
-import { applyAutomationMutation, subscribeAutomationMutations, setAutomationAuthoringGuard } from '../policies/policyStore.js'
+import { applyAutomationMutation, getPolicyDocument, subscribeAutomationMutations, setAutomationAuthoringGuard } from '../policies/policyStore.js'
 import { recordReplayCommand } from '../replayCommandPrimitives.js'
+import { applyPerkPurchase, canPurchasePerk, getPolicyLock, isCommandPerkActive, isPurchasedCommandPerkActive } from '../perks/perkState.js'
+import { AUTO_REPAIR_PERK_ID, START_PERK_BY_VARIANT } from '../perks/perkCatalog.js'
+import { applyC5Order } from '../game/c5GalaxySystem.js'
+
+export function isAutomationEditPerkAllowed(command) {
+  if (command?.operation === 'autoRepairOptIn' && command.payload?.enabled !== false) {
+    return isPurchasedCommandPerkActive(command.actorId, AUTO_REPAIR_PERK_ID)
+  }
+  if (['buildOptIn', 'unitBuildOptIn'].includes(command?.operation) && command.payload?.enabled !== false) {
+    const variant = command.operation === 'buildOptIn' ? 'build' : 'unitBuild'
+    return isCommandPerkActive(command.actorId, START_PERK_BY_VARIANT[variant])
+  }
+  if (!['enable', 'apply', 'applyBuilding'].includes(command?.operation) || command.payload?.enabled === false) return true
+  const policy = getPolicyDocument(command.payload?.policyId)
+  return Boolean(policy) && !getPolicyLock(command.actorId, policy)
+}
 /**
  * Game Command Synchronization Module - Coordinator
  *
@@ -169,7 +186,7 @@ subscribeAutomationMutations(edit => {
  * @param {Object} command - The received command
  * @param {string} _sourceId - Source peer ID (unused)
  */
-export function handleReceivedCommand(command, _sourceId) {
+export function handleReceivedCommand(command, sourceId) {
   if (!command || command.type !== GAME_COMMAND_MESSAGE_TYPE) {
     return
   }
@@ -208,11 +225,30 @@ export function handleReceivedCommand(command, _sourceId) {
       return
     }
 
+    if (command.commandType === COMMAND_TYPES.DIPLOMACY) {
+      if (!sourceId?.startsWith('remote-' + sourceParty + '-') || command.payload?.action === 'settings') return
+      if (applyDiplomacyCommand(gameState, sourceParty, command.payload)) {
+        recordReplayCommand({ type: COMMAND_TYPES.DIPLOMACY, actor: sourceParty, payload: command.payload })
+      }
+      return
+    }
+
     if (command.commandType === COMMAND_TYPES.AUTOMATION_EDIT) {
       if (command.payload?.actorId !== sourceParty || command.payload?.languageVersion !== 1) return
+      if (!isAutomationEditPerkAllowed(command.payload)) return
       const result = applyAutomationMutation(command.payload, [...automationEntities, ...(gameState.buildings || [])])
       if (!result.ok) return
       recordReplayCommand({ type: 'automation-edit', payload: command.payload })
+      broadcastToAllPeers({ ...command, isHost: true })
+      return
+    }
+
+    if (command.commandType === COMMAND_TYPES.PERK_PURCHASE) {
+      const payload = command.payload || {}
+      if (payload.actorId !== sourceParty || !canPurchasePerk(sourceParty, payload.perkId).ok) return
+      const result = applyPerkPurchase(sourceParty, payload.perkId, payload.expectedCost)
+      if (!result.ok) return
+      recordReplayCommand({ type: COMMAND_TYPES.PERK_PURCHASE, payload: { ...payload } })
       broadcastToAllPeers({ ...command, isHost: true })
       return
     }
@@ -253,6 +289,11 @@ export function handleReceivedCommand(command, _sourceId) {
 function applyCommand(command) {
   // Commands are applied based on type
   switch (command.commandType) {
+    case COMMAND_TYPES.PERK_PURCHASE:
+      if (command.isHost && command.payload?.actorId === command.sourcePartyId) {
+        applyPerkPurchase(command.payload.actorId, command.payload.perkId, command.payload.expectedCost)
+      }
+      break
     case COMMAND_TYPES.AUTOMATION_COMPLETION_ACK:
       if (command.isHost) applyProductionCompletionAck(command.payload || {})
       break
@@ -295,6 +336,24 @@ function applyCommand(command) {
     default:
       break
   }
+}
+
+const c5OrderActions = {
+  [COMMAND_TYPES.C5_LOAD]: 'load',
+  [COMMAND_TYPES.C5_UNLOAD]: 'unload',
+  [COMMAND_TYPES.C5_AIRDROP]: 'airdrop',
+  [COMMAND_TYPES.C5_MOVE]: 'move'
+}
+
+export function applyC5Command(commandType, payload, owner, units, state) {
+  return applyC5Order(c5OrderActions[commandType], payload, owner, units, state)
+}
+
+export function dispatchC5Command(commandType, payload, units, mapGrid = gameState.mapGrid) {
+  if (isHost() && !applyC5Command(commandType, payload, gameState.humanPlayer, units,
+    { ...gameState, mapGrid })) return false
+  if (!isHost()) broadcastGameCommand(commandType, payload)
+  return true
 }
 
 /**

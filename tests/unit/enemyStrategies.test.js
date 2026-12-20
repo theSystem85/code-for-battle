@@ -9,13 +9,18 @@ const assignAmbulanceToHealUnitMock = vi.fn(() => true)
 const calculateRepairCostMock = vi.fn(() => 100)
 const gameRandomMock = vi.fn(() => 0)
 
-vi.mock('../../src/config.js', () => ({
+vi.mock('../../src/config.js', async importOriginal => ({
+  ...await importOriginal(),
   TILE_SIZE: 32,
   TANK_FIRE_RANGE: 6,
   HOWITZER_FIRE_RANGE: 9,
   HOWITZER_FIREPOWER: 80,
   HOWITZER_FIRE_COOLDOWN: 4000
 }))
+
+// Range calculations load these combat dependencies, but group coordination does not call them.
+vi.mock('../../src/logic.js', () => ({}))
+vi.mock('../../src/game/unifiedMovement.js', () => ({}))
 
 vi.mock('../../src/gameState.js', () => ({
   gameState: {
@@ -175,7 +180,11 @@ describe('enemyStrategies shouldConductGroupAttack', () => {
     gameState.buildings = [
       createBuilding({ owner: 'enemy', type: 'hospital' }),
       createBuilding({ owner: 'enemy', type: 'vehicleFactory' }),
-      createBuilding({ owner: 'enemy', type: 'oreRefinery' })
+      createBuilding({ owner: 'enemy', type: 'oreRefinery' }),
+      createBuilding({ owner: 'enemy', type: 'turretGunV1' }),
+      createBuilding({ owner: 'enemy', type: 'rocketTurret' }),
+      createBuilding({ owner: 'enemy', type: 'artilleryTurret' }),
+      createBuilding({ owner: 'enemy', type: 'teslaCoil' })
     ]
     const unit = createUnit({ owner: 'enemy' })
     const target = { owner: 'player1', type: 'harvester', tileX: 10, tileY: 10, x: 10, y: 10 }
@@ -187,7 +196,11 @@ describe('enemyStrategies shouldConductGroupAttack', () => {
     gameState.buildings = [
       createBuilding({ owner: 'enemy', type: 'hospital' }),
       createBuilding({ owner: 'enemy', type: 'vehicleFactory' }),
-      createBuilding({ owner: 'enemy', type: 'oreRefinery' })
+      createBuilding({ owner: 'enemy', type: 'oreRefinery' }),
+      createBuilding({ owner: 'enemy', type: 'turretGunV1' }),
+      createBuilding({ owner: 'enemy', type: 'rocketTurret' }),
+      createBuilding({ owner: 'enemy', type: 'artilleryTurret' }),
+      createBuilding({ owner: 'enemy', type: 'teslaCoil' })
     ]
     gameState.dangerZoneMaps = {
       enemy: Array.from({ length: 20 }, () => Array.from({ length: 20 }, () => 999))
@@ -204,6 +217,10 @@ describe('enemyStrategies shouldConductGroupAttack', () => {
       createBuilding({ owner: 'enemy', type: 'hospital' }),
       createBuilding({ owner: 'enemy', type: 'vehicleFactory' }),
       createBuilding({ owner: 'enemy', type: 'oreRefinery' }),
+      createBuilding({ owner: 'enemy', type: 'turretGunV1' }),
+      createBuilding({ owner: 'enemy', type: 'rocketTurret' }),
+      createBuilding({ owner: 'enemy', type: 'artilleryTurret' }),
+      createBuilding({ owner: 'enemy', type: 'teslaCoil' }),
       createBuilding({ owner: 'player1', type: 'powerPlant', x: 4, y: 4 })
     ]
 
@@ -217,7 +234,11 @@ describe('enemyStrategies shouldConductGroupAttack', () => {
     gameState.buildings = [
       createBuilding({ owner: 'enemy', type: 'hospital' }),
       createBuilding({ owner: 'enemy', type: 'vehicleFactory' }),
-      createBuilding({ owner: 'enemy', type: 'oreRefinery' })
+      createBuilding({ owner: 'enemy', type: 'oreRefinery' }),
+      createBuilding({ owner: 'enemy', type: 'turretGunV1' }),
+      createBuilding({ owner: 'enemy', type: 'rocketTurret' }),
+      createBuilding({ owner: 'enemy', type: 'artilleryTurret' }),
+      createBuilding({ owner: 'enemy', type: 'teslaCoil' })
     ]
 
     const unit = createUnit({ owner: 'enemy', type: 'howitzer', x: 8 * 32, y: 8 * 32 })
@@ -572,10 +593,20 @@ describe('enemyStrategies targeting helpers', () => {
     gameState.buildings = [
       createBuilding({ owner: 'enemy', type: 'hospital' }),
       createBuilding({ owner: 'enemy', type: 'vehicleFactory' }),
-      createBuilding({ owner: 'enemy', type: 'oreRefinery' })
+      createBuilding({ owner: 'enemy', type: 'oreRefinery' }),
+      createBuilding({ owner: 'enemy', type: 'turretGunV1' }),
+      createBuilding({ owner: 'enemy', type: 'rocketTurret' }),
+      createBuilding({ owner: 'enemy', type: 'artilleryTurret' }),
+      createBuilding({ owner: 'enemy', type: 'teslaCoil' })
     ]
 
+    const teslaCoil = gameState.buildings.pop()
+    expect(shouldAIStartAttacking('enemy', gameState)).toBe(false)
+    gameState.buildings.push(teslaCoil)
     expect(shouldAIStartAttacking('enemy', gameState)).toBe(true)
+
+    teslaCoil.health = 0
+    expect(shouldAIStartAttacking('enemy', gameState)).toBe(false)
   })
 
   it('[U01426] selects least dangerous attack point near player base', () => {

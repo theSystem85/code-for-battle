@@ -76,14 +76,18 @@ vi.mock('../../src/gameState.js', () => ({
 }))
 
 // Mock config
-vi.mock('../../src/config.js', () => ({
-  TILE_SIZE: 32,
-  setMapDimensions: vi.fn(),
-  ORE_SPREAD_ENABLED: false,
-  ORE_SPREAD_INTERVAL: 1000,
-  setOreSpreadEnabled: vi.fn(),
-  setOreSpreadInterval: vi.fn()
-}))
+vi.mock('../../src/config.js', async(importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    TILE_SIZE: 32,
+    setMapDimensions: vi.fn(),
+    ORE_SPREAD_ENABLED: false,
+    ORE_SPREAD_INTERVAL: 1000,
+    setOreSpreadEnabled: vi.fn(),
+    setOreSpreadInterval: vi.fn()
+  }
+})
 
 // Mock other dependencies
 vi.mock('../../src/network/remoteConnection.js', () => ({
@@ -958,11 +962,34 @@ describe('multiplayer client snapshot sync', () => {
     gameState.multiplayerSession = { localRole: 'client', isRemote: true }
   }
 
+  it('[U07077] retains runtime pages after applying a host sheet catalog instead of replacing them with descriptor-only terrain', async() => {
+    const apply = vi.fn(async() => {})
+    // This protocol fixture mocks config/audio; keep browser-only sheet loading
+    // at its public async boundary rather than importing the editor UI graph.
+    vi.doMock('../../src/ui/mapEditorControls.js', () => ({ applyIntegratedSpriteSheetRuntime: apply }))
+    const pipeline = await import('../../src/rendering/prepared/renderingPipeline.js')
+    const prepare = vi.spyOn(pipeline, 'prepareRuntimeMap').mockResolvedValue(null)
+    try {
+      commandSync.resetClientState()
+      asClient()
+      gameState.mapGrid = [[{ type: 'land' }]]
+      commandSync.applyGameStateSnapshot({ mapSeed: 'prepared-sheets', mapRiver: true, mapTilesX: 1, mapTilesY: 1,
+        playerCount: 2, useIntegratedSpriteSheetMode: true, activeSpriteSheetSelections: [] })
+      await vi.waitFor(() => expect(apply).toHaveBeenCalledTimes(1))
+      expect(gameState.mapRiver).toBe(true)
+      await apply.mock.results[0].value
+      await Promise.resolve()
+      expect(prepare).not.toHaveBeenCalled()
+    } finally { vi.doUnmock('../../src/ui/mapEditorControls.js'); prepare.mockRestore() }
+  })
+
   it('[U00965] serializes host topology and selection with cluster settings', () => {
+    gameState.mapRiver = true
     gameState.mapTopologyFingerprint = '688abcde'
     gameState.activeSpriteSheetSelections = ['optional.webp']
     gameState.mapTopologySheets = [{ sheetPath: 'optional.webp', metadata: { tiles: {} } }]
     const snapshot = JSON.parse(JSON.stringify(commandSync.createGameStateSnapshot({ fullAutomation: true })))
+    expect(snapshot.mapRiver).toBe(true)
     expect(snapshot.mapTopologyFingerprint).toBe('688abcde')
     expect(snapshot.activeSpriteSheetSelections).toEqual(['optional.webp'])
     expect(snapshot.mapTopologySheets).toEqual(gameState.mapTopologySheets)
@@ -977,6 +1004,26 @@ describe('multiplayer client snapshot sync', () => {
     commandSync.applyGameStateSnapshot({ cityBuildings: [{ ...gameState.mapGrid[0][0].cityBuilding, health: 0 }] })
     expect(gameState.mapGrid[0][0].cityBuilding.health).toBe(0)
     expect(gameState.mapGrid[0][0].decal.tag).toBe('debris')
+  })
+
+  it('[U07234] replicates fire intensity and consumed fuel from the host to a client', () => {
+    const fire = { x: 0, y: 0, age: 9, spreadElapsed: 1, suppression: 0.25, spreadBoost: 2 }
+    gameState.mapGrid = [[{ type: 'woods', fire }, { type: 'land', burnedFuel: true }]]
+    gameState.fires = [fire]
+    const snapshot = JSON.parse(JSON.stringify(commandSync.createGameStateSnapshot()))
+    expect(snapshot.burnedFuel).toEqual([{ x: 1, y: 0 }])
+
+    asClient()
+    gameState.fires = []
+    gameState.mapGrid = [[{ type: 'woods' }, { type: 'woods' }]]
+    commandSync.applyGameStateSnapshot({
+      fires: snapshot.fires,
+      burnedFuel: snapshot.burnedFuel,
+      units: [{ id: 'engine-1', type: 'fireEngine', x: 0, y: 0, water: 75, maxWater: 1800 }]
+    })
+    expect(gameState.fires).toEqual([fire])
+    expect(gameState.mapGrid[0][0].fire).toBe(gameState.fires[0])
+    expect(gameState.mapGrid[0][1]).toMatchObject({ type: 'land', burnedFuel: true })
   })
 
   it('[U00967] serializes and restores selling with simulation time rather than wall time', () => {

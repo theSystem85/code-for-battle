@@ -1,3 +1,5 @@
+import { buildingPrerequisites } from '../production/buildingPrerequisites.js'
+
 /**
  * Building data definitions
  *
@@ -51,6 +53,18 @@ export const buildingData = {
     health: 300,
     smokeSpots: []
   },
+  fireDepartment: {
+    width: 3,
+    height: 3,
+    cost: 2500,
+    power: -20,
+    image: 'fire_department.webp',
+    displayName: 'Fire Department',
+    health: 300,
+    maxFireEngines: 4,
+    // Hose-tower mast on the 384px map art. Smoke scales with the 3×3 footprint.
+    smokeSpots: [{ x: 228, y: 52 }]
+  },
   vehicleWorkshop: {
     width: 3,
     height: 3,
@@ -70,6 +84,98 @@ export const buildingData = {
     image: 'construction_yard.webp',
     displayName: 'Construction Yard',
     health: 350,
+    smokeSpots: []
+  },
+  commandCenter: {
+    ...buildingPrerequisites.commandCenter,
+    width: 3,
+    height: 3,
+    cost: 3500,
+    power: -100,
+    image: 'command_center.webp',
+    displayName: 'Command Center',
+    health: 400,
+    armor: 2,
+    limit: 1,
+    smokeSpots: []
+  },
+  technologyResearchCenter: {
+    ...buildingPrerequisites.technologyResearchCenter,
+    width: 3,
+    height: 3,
+    cost: 5000,
+    power: -100,
+    image: 'technology_research_center_map.webp',
+    displayName: 'Technology Research Center',
+    health: 500,
+    armor: 2,
+    limit: 1,
+    smokeSpots: []
+  },
+  droneFactory: {
+    ...buildingPrerequisites.droneFactory,
+    width: 3,
+    height: 3,
+    cost: 4500,
+    power: -80,
+    image: 'drone_factory_map.webp',
+    displayName: 'Drone Factory',
+    health: 425,
+    armor: 2,
+    limit: 1,
+    smokeSpots: []
+  },
+  aiCenter: {
+    ...buildingPrerequisites.aiCenter,
+    width: 3,
+    height: 3,
+    cost: 5500,
+    power: -130,
+    image: 'ai_center_map.webp',
+    displayName: 'AI Center',
+    health: 450,
+    armor: 2,
+    limit: 1,
+    smokeSpots: []
+  },
+  rocketLaunchBase: {
+    ...buildingPrerequisites.rocketLaunchBase,
+    width: 3,
+    height: 3,
+    cost: 7500,
+    power: -180,
+    image: 'rocket_launch_base_map.webp',
+    displayName: 'Rocket Launch Base',
+    health: 650,
+    armor: 2,
+    passiveDiscoveryRadius: 14,
+    limit: 1,
+    smokeSpots: []
+  },
+  spaceshipFactory: {
+    ...buildingPrerequisites.spaceshipFactory,
+    width: 3,
+    height: 3,
+    cost: 6500,
+    power: -160,
+    image: 'spaceship_factory_map.webp',
+    displayName: 'Spaceship Factory',
+    health: 650,
+    armor: 2,
+    limit: 1,
+    smokeSpots: []
+  },
+  planeFactory: {
+    ...buildingPrerequisites.planeFactory,
+    width: 3,
+    height: 3,
+    cost: 5500,
+    power: -120,
+    image: 'plane_factory_open_hangar_map.webp',
+    displayName: 'Plane Factory',
+    health: 500,
+    armor: 2,
+    limit: 1,
     smokeSpots: []
   },
   radarStation: {
@@ -93,6 +199,7 @@ export const buildingData = {
     smokeSpots: []
   },
   helipad: {
+    ...buildingPrerequisites.helipad,
     width: 2,
     height: 2,
     cost: 1000,
@@ -100,7 +207,6 @@ export const buildingData = {
     image: 'helipad_sidebar.webp',
     displayName: 'Helipad',
     health: 300,
-    requiresRadar: true,
     maxFuel: HELIPAD_FUEL_CAPACITY,
     fuelReloadTime: HELIPAD_RELOAD_TIME,
     maxAmmo: HELIPAD_AMMO_RESERVE,
@@ -108,6 +214,7 @@ export const buildingData = {
     smokeSpots: []
   },
   airstrip: {
+    ...buildingPrerequisites.airstrip,
     width: 12,
     height: 6,
     cost: 10000,
@@ -115,7 +222,6 @@ export const buildingData = {
     image: 'air_strip.webp',
     displayName: 'Airstrip',
     health: 10000,
-    requiresRadar: true,
     maxFuel: HELIPAD_FUEL_CAPACITY,
     fuelReloadTime: HELIPAD_RELOAD_TIME,
     maxAmmo: HELIPAD_AMMO_RESERVE,
@@ -123,6 +229,7 @@ export const buildingData = {
     smokeSpots: []
   },
   shipyard: {
+    ...buildingPrerequisites.shipyard,
     width: 5,
     height: 5,
     cost: 5000,
@@ -131,8 +238,6 @@ export const buildingData = {
     displayName: 'Shipyard',
     health: 450,
     armor: 3,
-    requiresRadar: true,
-    requiresVehicleFactory: true,
     requiresShoreline: true,
     launchEdge: 'south',
     maxAmmo: UNIT_AMMO_CAPACITY.destroyer * 3,
@@ -149,6 +254,7 @@ export const buildingData = {
     smokeSpots: []
   },
   ammunitionFactory: {
+    ...buildingPrerequisites.ammunitionFactory,
     width: 3,
     height: 3,
     cost: 2000,
@@ -157,7 +263,6 @@ export const buildingData = {
     displayName: 'Ammunition Factory',
     health: 250,
     armor: 2,
-    requiresVehicleFactory: true,
     smokeSpots: []
   },
   turretGunV1: {
@@ -221,6 +326,7 @@ export const buildingData = {
     maxAmmo: UNIT_AMMO_CAPACITY.tank_v1 * 4
   },
   rocketTurret: {
+    ...buildingPrerequisites.rocketTurret,
     width: 2,
     height: 2,
     cost: 4000,
@@ -228,7 +334,6 @@ export const buildingData = {
     image: 'rocket_turret.webp',
     displayName: 'Rocket Turret',
     health: 200,
-    requiresRadar: true,
     smokeSpots: [],
     // Add combat properties
     fireRange: 16,
@@ -243,6 +348,7 @@ export const buildingData = {
     maxAmmo: UNIT_AMMO_CAPACITY.rocketTank * 4
   },
   teslaCoil: {
+    ...buildingPrerequisites.teslaCoil,
     width: 2,
     height: 2,
     cost: 5000,
@@ -250,7 +356,6 @@ export const buildingData = {
     image: 'tesla_coil.webp',
     displayName: 'Tesla Coil',
     health: 250,
-    requiresRadar: true,
     smokeSpots: [],
     fireRange: 20, // in tiles
     fireCooldown: 8000, // ms

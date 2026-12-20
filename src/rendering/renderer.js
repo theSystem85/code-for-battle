@@ -1,3 +1,5 @@
+import { prepareFireSprites } from './fireSprites.js'
+import { renderFires } from './fireRenderer.js'
 import { withTimeout } from '../utils/assetLoading.js'
 import { renderCityOverhangs } from './cityOverhangs.js'
 import { renderCityHealthBars } from '../game/cityBuildings.js'
@@ -23,6 +25,7 @@ import { WreckRenderer } from './wreckRenderer.js'
 import { renderMineIndicators, renderMineDeploymentPreview, renderSweepAreaPreview, renderFreeformSweepPreview } from './mineRenderer.js'
 import { GameWebGLRenderer } from './webglRenderer.js'
 import { GameWebGPURenderer } from './webgpuRenderer.js'
+import { StaticTerrainGpuPages } from './prepared/staticTerrainGpuPages.js'
 import { prewarmDestructionExplosionTexture } from '../game/spriteSheetEffects.js'
 import { updatePreparedSpriteDemand } from './prepared/preparedSpritePipeline.js'
 import { gameState } from '../gameState.js'
@@ -36,6 +39,7 @@ import {
   WATER_EFFECT_SATURATION,
   WATER_EFFECT_ZOOM,
   TILE_SIZE,
+  UNIT_SHADOWS_ENABLED,
   USE_PROCEDURAL_WATER_RENDERING,
   getRendererBackendChoice,
   publishRenderedTerrainFrame
@@ -99,8 +103,10 @@ export class Renderer {
     this.frameLayers = {
       groundedUnits: [],
       airborneUnits: [],
+      descendingUnits: [],
       visibleGroundedUnits: [],
       visibleAirborneUnits: [],
+      visibleDescendingUnits: [],
       visibleBuildings: [],
       visibleFactories: [],
       exitingUnits: [],
@@ -129,6 +135,57 @@ export class Renderer {
     if (!this.gpuRenderer) this.gpuRenderer = new GameWebGLRenderer(null, this.textureManager, this.mapRenderer)
     this.gpuRenderer.prepareRetainedWaterTopology(mapGrid)
     this.webgpuRenderer?.prepareRetainedWaterTopology(mapGrid)
+  }
+
+  async prepareTerrainGpuBackend() {
+    if (!USE_PROCEDURAL_WATER_RENDERING ||
+        (this.textureManager.integratedSpriteSheetMode && this.textureManager.integratedTagBuckets?.water?.length)) return false
+    const gl = document.getElementById('gameCanvasGL')?.getContext('webgl2')
+    if (!this.gpuRenderer) this.gpuRenderer = new GameWebGLRenderer(gl, this.textureManager, this.mapRenderer)
+    else this.gpuRenderer.setContext(gl)
+    const hardwareGl = this.gpuRenderer.ensureInitialized() && this.gpuRenderer.hardwareGpuAvailable
+    if (RENDERER_BACKEND === 'webgpu' && navigator.gpu) {
+      if (!this.webgpuRenderer) this.webgpuRenderer = new GameWebGPURenderer(this.textureManager, this.mapRenderer)
+      await this.webgpuRenderer.beginInitialize(document.getElementById('gameCanvasGPU'))
+    }
+    return Boolean(hardwareGl)
+  }
+
+  async validateTerrainGpuPages(pass) {
+    const device = this.webgpuRenderer.device
+    device.pushErrorScope('validation')
+    let failure = null
+    try { pass.prepareGpu(this.webgpuRenderer) } catch (error) { failure = error }
+    const validation = await device.popErrorScope()
+    if (failure || validation) throw failure || new Error(validation.message)
+    await withTimeout(device.queue.onSubmittedWorkDone(), 10000, 'Terrain GPU upload')
+  }
+
+  async prepareTerrainGpuPages(pages, budget) {
+    const old = this.mapRenderer.preparedPages?.gpuRasterPass
+    if (old && pages.bytes + pages.pages.size * 256 + 48 > budget.limits.gpuTerrain - budget.usage.gpuTerrain) {
+      if (this.webgpuRenderer?.status === 'ready' && RENDERER_BACKEND === 'webgpu') old.releaseGl()
+      else old.releaseGpu()
+    }
+    const pass = new StaticTerrainGpuPages(pages, budget)
+    pages.gpuRasterPass = pass
+    if (this.webgpuRenderer?.status === 'ready' && RENDERER_BACKEND === 'webgpu') await this.validateTerrainGpuPages(pass)
+    else {
+      pass.prepareGl(this.gpuRenderer.gl)
+      await pass.waitGlReady()
+    }
+  }
+
+  async prepareTerrainGpuStandby(pages) {
+    const pass = pages?.gpuRasterPass
+    if (!pass) return
+    pass.prepareGl(this.gpuRenderer.gl)
+    this.gpuRenderer.uploadRetainedWaterTopology(this.gpuRenderer.prepareRetainedWaterTopology(pages.grid))
+    await pass.waitGlReady()
+    if (this.webgpuRenderer?.status === 'ready') {
+      this.webgpuRenderer.uploadRetainedWaterTopology(this.webgpuRenderer.prepareRetainedWaterTopology(pages.grid))
+      await this.validateTerrainGpuPages(pass)
+    }
   }
 
   publishTerrainFrame(drawing, phase, reasonCode = null, failureSummary = null) {
@@ -163,14 +220,16 @@ export class Renderer {
   }
 
   partitionUnitsByRenderLayer(units) {
-    const { groundedUnits, airborneUnits, exitingUnits } = this.frameLayers
+    const { groundedUnits, airborneUnits, exitingUnits, descendingUnits } = this.frameLayers
     exitingUnits.length = 0
     groundedUnits.length = 0
     airborneUnits.length = 0
+    descendingUnits.length = 0
 
     ;(units || []).forEach(unit => {
       if (unit.factoryExit) { exitingUnits.push(unit); return }
-      if (isAirborneUnit(unit) || unit.carrierId || unit.carrierOperation?.carrierId) {
+      if (unit.c5Drop) { descendingUnits.push(unit); return }
+      if (unit.type === 'c5Galaxy' || isAirborneUnit(unit) || unit.carrierId || unit.carrierOperation?.carrierId) {
         airborneUnits.push(unit)
         return
       }
@@ -195,7 +254,12 @@ export class Renderer {
         entity.forcedAttackTarget?.id !== undefined ||
         entity.forcedAttackQueue?.length ||
         entity.utilityQueue?.currentTargetId ||
-        entity.utilityQueue?.targets?.length
+        entity.utilityQueue?.targets?.length ||
+        ((entity.type === 'ambulance' || entity.type === 'tankerTruck' || entity.type === 'recoveryTank') && (
+          entity.repairTarget?.id !== undefined || entity.repairTargetUnit?.id !== undefined ||
+          entity.towedUnit?.id !== undefined || entity.healingTarget?.id !== undefined ||
+          entity.refuelTarget?.id !== undefined || entity.emergencyTarget?.id !== undefined
+        ))
       )
     )) {
       return true
@@ -410,12 +474,12 @@ export class Renderer {
         prepareRuntimeSprites().then(prepared => {
           if (prepared?.registry) this.setPreparedSpriteRegistry(prepared.registry)
         }),
+        withTimeout(prepareFireSprites(), 10000, 'Fire preparation'),
         withTimeout(prewarmDestructionExplosionTexture(gameState), 10000, 'Explosion preparation')
       ]).then(results => {
         for (const result of results) {
           if (result.status === 'rejected') window.logger?.warn?.('Optional asset preparation failed', result.reason)
         }
-        this.wreckRenderer.prepareCaches?.(window.devicePixelRatio || 1)
       }).catch(error => {
         window.logger?.warn?.('Optional rendering caches unavailable; using fallback', error)
       })
@@ -445,7 +509,11 @@ export class Renderer {
       this.textureManager.preloadAllTextures()
     }
 
-    const { width: logicalCanvasWidth, height: logicalCanvasHeight } = getCanvasLogicalSize(gameCanvas)
+    const { width: logicalCanvasWidth, height: logicalCanvasHeight, pixelRatio } = getCanvasLogicalSize(gameCanvas)
+    if (mapGrid?.length && this.mapRenderer.preparedPages?.gpuRasterPass) this.mapRenderer.attachMutationStore(mapGrid)
+    // A backing-store reset can discard the transform before the canvas
+    // restoration event. Terrain, entities and the HUD all use logical pixels.
+    gameCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
     gameCtx.clearRect(0, 0, logicalCanvasWidth, logicalCanvasHeight)
 
     // Check for game over first
@@ -516,12 +584,31 @@ export class Renderer {
         gpuBackend = 'webgl'
         frameDrawCalls = (this.gpuRenderer.stats?.drawCalls || 0) - drawsBefore
       }
-    } else if (gpuContext && gpuCanvas) {
+    } else if (!gpuRendered && gpuContext && gpuCanvas) {
+      // Only clear the WebGL canvas when the CPU draws terrain over it.
+      // The standby WebGL surface is hidden while WebGPU owns the frame.
       gpuContext.viewport(0, 0, gpuCanvas.width, gpuCanvas.height)
       gpuContext.clearColor(0, 0, 0, 0)
       gpuContext.clear(gpuContext.COLOR_BUFFER_BIT)
     }
 
+    const groundPass = this.mapRenderer.preparedPages?.grid === mapGrid ? this.mapRenderer.preparedPages.gpuRasterPass : null
+    if (groundPass && gpuRendered) {
+      try {
+        if (gpuBackend === 'webgpu' && groundPass.gpuState?.device !== this.webgpuRenderer.device && groundPass.failedDevice !== this.webgpuRenderer.device) {
+          try { groundPass.prepareGpu(this.webgpuRenderer) } catch (error) { groundPass.failedDevice = this.webgpuRenderer.device; throw error }
+        }
+        if (gpuBackend === 'webgl' && !groundPass.glState && !groundPass.failedGl) {
+          try { groundPass.prepareGl(this.gpuRenderer.gl) } catch (error) { groundPass.failedGl = true; throw error }
+        }
+      } catch (error) { window.logger?.warn?.('Retained terrain recovery failed; using CPU pages', error) }
+    }
+    const gpuStaticGround = Boolean(groundPass && gpuRendered && groundPass.render(gpuBackend,
+      gpuBackend === 'webgpu' ? this.webgpuRenderer : this.gpuRenderer,
+      gpuBackend === 'webgpu' ? webgpuCanvas : gpuCanvas, scrollOffset,
+      logicalCanvasWidth, logicalCanvasHeight, this.mapRenderer, mapGrid))
+    if (gpuStaticGround) frameDrawCalls += groundPass.stats.drawCalls
+    if (groundPass) groundPass.stats.active = gpuStaticGround
     const showWebGPUCanvas = gpuBackend === 'webgpu' || (
       wantsWebGPU &&
       this.webgpuRenderer &&
@@ -562,6 +649,8 @@ export class Renderer {
       gameState,
       occupancyMap,
       {
+        units,
+        gpuStaticGround,
         skipBaseLayer: gpuRendered && !gpuWaterOnly,
         skipWaterSot: gpuRendered && (gpuBackend === 'webgpu' ? this.webgpuRenderer?.rendersWaterSot : this.gpuRenderer?.rendersWaterSot),
         skipWaterBase: gpuRendered && gpuWaterOnly,
@@ -579,6 +668,7 @@ export class Renderer {
       mapChunks: this.mapRenderer.getLastFrameChunkStats?.() || null,
       gpuTiming: activeGpuRenderer?.gpuTiming || null,
       gpuOverlay: this.gpuOverlay,
+      gpuStaticGround: groundPass?.stats || null,
       gpuTerrain: {
         rendered: gpuRendered,
         backend: gpuBackend,
@@ -592,8 +682,13 @@ export class Renderer {
     if (gameState.dzmOverlayIndex !== -1) {
       const ids = Object.keys(gameState.dangerZoneMaps || {})
       const pid = ids[gameState.dzmOverlayIndex]
-      const dzm = pid ? gameState.dangerZoneMaps[pid] : null
-      if (dzm) this.dangerZoneRenderer.render(gameCtx, dzm, scrollOffset, pid)
+      if (gameState.dzmOverlayLayer === 'dynamic') {
+        const dynamic = pid ? gameState.dynamicDangerMaps?.[pid] : null
+        if (dynamic) this.dangerZoneRenderer.renderDynamic(gameCtx, dynamic, scrollOffset, pid)
+      } else {
+        const dzm = pid ? gameState.dangerZoneMaps[pid] : null
+        if (dzm) this.dangerZoneRenderer.render(gameCtx, dzm, scrollOffset, pid)
+      }
     }
     const opacityLevel = Number.isFinite(gameState.entityImageOpacityLevel)
       ? gameState.entityImageOpacityLevel
@@ -603,8 +698,10 @@ export class Renderer {
     const {
       groundedUnits,
       airborneUnits,
+      descendingUnits,
       visibleGroundedUnits,
       visibleAirborneUnits,
+      visibleDescendingUnits,
       visibleBuildings,
       visibleFactories,
       exitingUnits,
@@ -620,6 +717,7 @@ export class Renderer {
     this.unitRenderer.collectVisibleUnits(gameCtx, exitingUnits, scrollOffset, visibleExitingUnits)
     this.unitRenderer.collectVisibleUnits(gameCtx, groundedUnits, scrollOffset, visibleGroundedUnits)
     this.unitRenderer.collectVisibleUnits(gameCtx, airborneUnits, scrollOffset, visibleAirborneUnits)
+    this.unitRenderer.collectVisibleUnits(gameCtx, descendingUnits, scrollOffset, visibleDescendingUnits)
     this.buildingRenderer.collectVisibleBuildings(gameCtx, buildings, scrollOffset, visibleBuildings)
     this.buildingRenderer.collectVisibleBuildings(gameCtx, factories, scrollOffset, visibleFactories)
 
@@ -628,6 +726,40 @@ export class Renderer {
     gameCtx.save()
     gameCtx.globalAlpha *= entityImageAlpha
     const exitRegistry = this.buildingRenderer.preparedSpriteRegistry
+    if (UNIT_SHADOWS_ENABLED && entityImageAlpha > 0 && (visibleGroundedUnits.length || visibleExitingUnits.length)) {
+      const compositeShadows = gameCtx.canvas && gameCtx.getTransform && gameCtx.canvas.width * gameCtx.canvas.height * 4 <= 64 * 1024 * 1024
+      let shadowCtx = gameCtx
+      if (compositeShadows) {
+        if (!this.unitShadowLayer) this.unitShadowLayer = document.createElement('canvas')
+        const layer = this.unitShadowLayer
+        if (layer.width !== gameCtx.canvas.width || layer.height !== gameCtx.canvas.height) {
+          layer.width = gameCtx.canvas.width
+          layer.height = gameCtx.canvas.height
+        }
+        shadowCtx = layer.getContext('2d')
+        shadowCtx.resetTransform()
+        shadowCtx.clearRect(0, 0, layer.width, layer.height)
+        shadowCtx.setTransform(gameCtx.getTransform())
+      }
+      const shadowAlpha = gameCtx.globalAlpha
+      for (const unit of visibleExitingUnits) {
+        if (unit.factoryExit.planeFactory) continue
+        const visibility = factoryExitVisibility(unit)
+        if (visibility <= 0) continue
+        shadowCtx.globalAlpha = shadowAlpha * visibility
+        this.unitRenderer.renderUnitShadow(shadowCtx, unit, scrollOffset)
+      }
+      for (const unit of visibleGroundedUnits) {
+        shadowCtx.globalAlpha = shadowAlpha
+        this.unitRenderer.renderUnitShadow(shadowCtx, unit, scrollOffset)
+      }
+      gameCtx.globalAlpha = shadowAlpha
+      if (compositeShadows) {
+        gameCtx.globalAlpha = 1
+        gameCtx.drawImage(this.unitShadowLayer, 0, 0, logicalCanvasWidth, logicalCanvasHeight)
+        gameCtx.globalAlpha = shadowAlpha
+      }
+    }
     for (const unit of visibleExitingUnits) {
       const visibility = factoryExitVisibility(unit)
       if (visibility <= 0) continue
@@ -653,7 +785,7 @@ export class Renderer {
       gameCtx.restore()
     }
     // Naval wakes belong to the water layer beneath ships and fade after movement stops.
-    this.effectsRenderer.renderShipWakes?.(gameCtx, gameState, scrollOffset)
+    this.effectsRenderer.renderShipWakes?.(gameCtx, gameState, scrollOffset, mapGrid)
     this.effectsRenderer.renderDepthCharges?.(gameCtx, gameState, scrollOffset)
     this.wreckRenderer.render(gameCtx, gameState.unitWrecks || [], scrollOffset, frameEntityIndex)
     this.unitRenderer.renderBases(gameCtx, visibleGroundedUnits, scrollOffset, true)
@@ -666,6 +798,7 @@ export class Renderer {
 
     framePhases.begin(FRAME_PHASE.effects)
     this.effectsRenderer.render(gameCtx, bullets, gameState, units, scrollOffset)
+    renderFires(gameCtx, gameState, mapGrid, units, scrollOffset)
 
     // Render mine indicators (skull overlays)
     renderMineIndicators(gameCtx, scrollOffset)
@@ -686,7 +819,7 @@ export class Renderer {
     const hudSpan = renderProfiler.startSpan(PROFILER_SPAN_IDS.HUD)
     // Render movement target indicators (green triangles)
     this.movementTargetRenderer.render(gameCtx, units, scrollOffset)
-    this.pathPlanningRenderer.render(gameCtx, units, scrollOffset, frameEntityIndex)
+    this.pathPlanningRenderer.render(gameCtx, units, scrollOffset, frameEntityIndex, logicalCanvasWidth, logicalCanvasHeight)
 
     // Render retreat target indicators (orange circles)
     this.retreatTargetRenderer.renderRetreatTargets(gameCtx, units, scrollOffset)
@@ -706,12 +839,17 @@ export class Renderer {
     renderCityHealthBars(gameCtx, mapGrid, scrollOffset)
     this.buildingRenderer.renderOverlays(gameCtx, visibleBuildings, scrollOffset, true, frameEntityIndex)
     this.buildingRenderer.renderOverlays(gameCtx, visibleFactories, scrollOffset, true, frameEntityIndex)
-    this.unitRenderer.renderOverlays(gameCtx, visibleGroundedUnits, scrollOffset, frameEntityIndex, units, true)
+    // A cleared index means there are no targets. Pass it to avoid scanning the selection for each unit.
+    this.unitRenderer.renderOverlays(gameCtx, visibleGroundedUnits, scrollOffset, this.frameEntityIndex, units, true)
     gameCtx.save()
     gameCtx.globalAlpha *= entityImageAlpha
+    // Cargo and canopies paint before the aircraft, so a release at the tail stays behind the fuselage.
+    this.unitRenderer.renderBases(gameCtx, visibleDescendingUnits, scrollOffset, true)
+    this.unitRenderer.renderC5Canopies(gameCtx, visibleDescendingUnits, scrollOffset)
     this.unitRenderer.renderBases(gameCtx, visibleAirborneUnits, scrollOffset, true)
     gameCtx.restore()
-    this.unitRenderer.renderOverlays(gameCtx, visibleAirborneUnits, scrollOffset, frameEntityIndex, units, true)
+    this.unitRenderer.renderOverlays(gameCtx, visibleDescendingUnits, scrollOffset, this.frameEntityIndex, units, true)
+    this.unitRenderer.renderOverlays(gameCtx, visibleAirborneUnits, scrollOffset, this.frameEntityIndex, units, true)
     renderProfiler.endSpan(entityOverlaysSpan)
     entitiesMs += framePhases.end(FRAME_PHASE.entities)
     framePhases.begin(FRAME_PHASE.ui)

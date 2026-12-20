@@ -1,25 +1,10 @@
+import { describeBuildingRequirements } from './buildingPrerequisites.js'
 import { buildingData } from '../data/buildingData.js'
 
 // Preserve the sidebar's conditional checks and their requirement-message order.
 // Prepared once; both button availability and hover unlock attribution use these.
 const requirementsByType = new Map(Object.keys(buildingData).map(type => {
-  const requirements = []
-  if (type !== 'street') {
-    if (type !== 'constructionYard') requirements.push({ type: 'constructionYard' })
-    if (buildingData[type].requiresRadar) requirements.push({ type: 'radarStation' })
-    if (buildingData[type].requiresVehicleFactory) requirements.push({ type: 'vehicleFactory' })
-    if (type !== 'powerPlant' && type !== 'constructionYard') {
-      requirements.push({ type: 'powerPlant' })
-      if (type !== 'oreRefinery') {
-        requirements.push({ type: 'oreRefinery', after: ['powerPlant'] })
-        if (type !== 'vehicleFactory') {
-          requirements.push({ type: 'vehicleFactory', after: ['powerPlant', 'oreRefinery'] })
-        }
-      }
-    }
-    if (type === 'constructionYard') requirements.push({ type: 'vehicleWorkshop' })
-  }
-  return [type, requirements]
+  return [type, describeBuildingRequirements(type)]
 }))
 
 export function getBuildingRequirements(type) {
@@ -30,9 +15,10 @@ export function getBuildingRequirements(type) {
 export function getMissingBuildingRequirements(type, ownedTypes) {
   const missing = []
   for (const requirement of getBuildingRequirements(type)) {
-    if (ownedTypes.has(requirement.type)) continue
+    const alternatives = [requirement.type].flat()
+    if (alternatives.some(type => ownedTypes.has(type))) continue
     if (requirement.after && !requirement.after.every(prerequisite => ownedTypes.has(prerequisite))) continue
-    const name = buildingData[requirement.type].displayName
+    const name = alternatives.map(type => buildingData[type].displayName).join(' or ')
     if (!missing.includes(name)) missing.push(name)
   }
   return missing

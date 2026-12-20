@@ -1,3 +1,4 @@
+import { areAllied } from './diplomacy.js'
 import { playSound } from '../sound.js'
 import { gameState } from '../gameState.js'
 
@@ -66,5 +67,5 @@ export function ownersAreEnemies(ownerA, ownerB) {
     return owner
   }
 
-  return normalize(ownerA) !== normalize(ownerB)
+  return normalize(ownerA) !== normalize(ownerB) && !areAllied(gameState, ownerA, ownerB)
 }

@@ -3,14 +3,21 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { updateAmmunitionSystem } from '../../src/game/ammunitionSystem.js'
 import { gameState } from '../../src/gameState.js'
 import { getServiceRadiusPixels } from '../../src/utils/serviceRadius.js'
+import { playVisiblePositionalSound } from '../../src/audio/worldSound.js'
+
+vi.mock('../../src/audio/worldSound.js', () => ({ playVisiblePositionalSound: vi.fn() }))
 
 // Mock dependencies
-vi.mock('../../src/config.js', () => ({
-  TILE_SIZE: 32,
-  AMMO_RESUPPLY_TIME: 1000,
-  AMMO_FACTORY_RANGE: 5,
-  AMMO_TRUCK_RANGE: 3
-}))
+vi.mock('../../src/config.js', async(importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    TILE_SIZE: 32,
+    AMMO_RESUPPLY_TIME: 1000,
+    AMMO_FACTORY_RANGE: 5,
+    AMMO_TRUCK_RANGE: 3
+  }
+})
 
 vi.mock('../../src/gameState.js', () => ({
   gameState: {
@@ -47,6 +54,49 @@ describe('Ammunition System', () => {
 
     // Default mock for getServiceRadiusPixels
     getServiceRadiusPixels.mockReturnValue(5 * TILE_SIZE)
+  })
+
+  it('[U07340] plays the reload clunk once at completion even when a distant truck resets the service flag', () => {
+    const tank = { id: 'tank', type: 'tank', owner: 'player', health: 100, x: 32, y: 32,
+      ammunition: 0, maxAmmunition: 100 }
+    const truck = { id: 'near', type: 'ammunitionTruck', owner: 'player', health: 100, x: 0, y: 32,
+      ammoCargo: 500, maxAmmoCargo: 500 }
+    const distantTruck = { ...truck, id: 'far', x: 640 }
+    const group = [tank, truck, distantTruck]
+
+    for (let i = 0; i < 3; i++) updateAmmunitionSystem(group, [], gameState, 250)
+    expect(tank.ammunition).toBe(75)
+    expect(playVisiblePositionalSound).not.toHaveBeenCalled()
+
+    updateAmmunitionSystem(group, [], gameState, 250)
+    updateAmmunitionSystem(group, [], gameState, 250)
+    expect(tank.ammunition).toBe(100)
+    expect(playVisiblePositionalSound).toHaveBeenCalledExactlyOnceWith('ammoReloadClunk', 48, 48, 0.65, 'player')
+  })
+
+  it.each(['factory', 'truck'])('[U07120] refills mine storage from a nearby %s and respects capacity and cargo', sourceType => {
+    const layer = { id: 'layer', type: 'mineLayer', owner: 'player', health: 100,
+      x: 11 * TILE_SIZE, y: 11 * TILE_SIZE, tileX: 11, tileY: 11,
+      mineCapacity: 20, remainingMines: 0, movement: { isMoving: false } }
+    const factory = { id: 'factory', type: 'ammunitionFactory', owner: 'player', health: 100,
+      x: 10, y: 10, width: 2, height: 2 }
+    const truck = { id: 'truck', type: 'ammunitionTruck', owner: 'player', health: 100,
+      x: 10 * TILE_SIZE, y: 11 * TILE_SIZE, ammoCargo: 5, maxAmmoCargo: 500 }
+    const sources = sourceType === 'factory' ? [factory] : []
+    const group = sourceType === 'factory' ? [layer] : [layer, truck]
+    updateAmmunitionSystem(group, sources, gameState, 1000)
+    expect(layer.remainingMines).toBe(sourceType === 'factory' ? 20 : 5)
+    expect(layer.ammunition).toBeUndefined()
+    if (sourceType === 'truck') expect(truck.ammoCargo).toBe(0)
+  })
+
+  it.each(['enemy', 'moving', 'out of range'])('[U07121] does not refill a mine layer that is %s', condition => {
+    const layer = { id: 'layer', type: 'mineLayer', owner: condition === 'enemy' ? 'enemy' : 'player',
+      health: 100, x: (condition === 'out of range' ? 90 : 11) * TILE_SIZE, y: 11 * TILE_SIZE,
+      mineCapacity: 20, remainingMines: 0, movement: { isMoving: condition === 'moving' } }
+    const factory = { type: 'ammunitionFactory', owner: 'player', health: 100, x: 10, y: 10, width: 2, height: 2 }
+    updateAmmunitionSystem([layer], [factory], gameState, 1000)
+    expect(layer.remainingMines).toBe(0)
   })
 
   describe('Resupply from factories', () => {

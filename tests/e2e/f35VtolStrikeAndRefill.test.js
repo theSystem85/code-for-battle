@@ -23,7 +23,9 @@ test.describe('F35 VTOL strike and refill', () => {
     })
   })
 
-  test('[E00046] cheat-spawned F35 destroys multiple queued buildings, returns to helipad, and refills', async({ page }) => {
+  // Quarantine: the queued F35 strike does not destroy both buildings within 45s.
+  // TODO: BUG-0f9a19ce288c40c09c75d5f3e31c6214
+  test('[E00046] cheat-spawned F35 destroys multiple queued buildings, returns to helipad, and refills', { tag: ['@quarantine', '@slow'] }, async({ page }) => {
     test.setTimeout(180000)
 
     await page.goto('/?seed=13')

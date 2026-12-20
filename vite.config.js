@@ -12,7 +12,10 @@ import {
 } from './src/pwa/precachePolicy.js'
 import { computeAppVersion, versionDefines } from './scripts/versioning.mjs'
 import { isLiveUpdateBuild, liveUpdateBuildInfoPlugin } from './scripts/liveUpdateBuildInfo.mjs'
+import { todoBuildRevisions, todoDevPlugin } from './scripts/todo-vite.mjs'
 import { GAME_STATE_SCHEMA_VERSION } from './src/gameStateSchema.js'
+
+import { manualTechTreePlugin } from './scripts/manual-tech-tree.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 // Live updates (src/pwa/liveUpdate.js) run only on the dev branch deploy or
@@ -107,9 +110,27 @@ export default defineConfig({
   // APP_VERSION is computed here from package.json plus the unreleased
   // release-note entries (see scripts/versioning.mjs). Nothing in src/ holds a
   // hand-edited version number.
-  define: { ...versionDefines(__dirname), __LIVE_UPDATE__: JSON.stringify(LIVE_UPDATE) },
+  define: {
+    ...versionDefines(__dirname),
+    __LIVE_UPDATE__: JSON.stringify(LIVE_UPDATE),
+    __TODO_REVISIONS__: JSON.stringify(todoBuildRevisions(__dirname, LIVE_UPDATE))
+  },
   plugins: [
+    {
+      name: 'preload-game-entry',
+      apply: 'build',
+      transformIndexHtml(html, { filename, bundle }) {
+        if (filename !== resolve(__dirname, 'index.html')) return
+        // Fetch and compile during preflight. Only startup.js may execute the game.
+        const entry = Object.values(bundle).find(chunk =>
+          chunk.type === 'chunk' && chunk.moduleIds.includes(resolve(__dirname, 'src/main.js')))
+        if (!entry) throw new Error('Missing production game bundle')
+        return [{ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: '/' + entry.fileName }, injectTo: 'head' }]
+      }
+    },
     legalRoutePlugin,
+    manualTechTreePlugin(),
+    todoDevPlugin(__dirname),
     liveUpdateBuildInfoPlugin({ root: __dirname, version: computeAppVersion(__dirname).version, enabled: LIVE_UPDATE, stateSchemaVersion: GAME_STATE_SCHEMA_VERSION }),
     offlineAssetManifestPlugin(),
     VitePWA({

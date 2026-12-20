@@ -1,3 +1,4 @@
+import { areAllied } from '../diplomacy.js'
 import { TILE_SIZE } from '../../config.js'
 import { findPath } from '../../units.js'
 import { gameState } from '../../gameState.js'
@@ -37,8 +38,8 @@ export function processAttackQueue(unit, units, mapGrid) {
     return
   }
 
-  // Remove any dead targets from the queue first
-  unit.attackQueue = unit.attackQueue.filter(target => target && target.health > 0)
+  // Drop destroyed targets and street targets carried over from older saves.
+  unit.attackQueue = unit.attackQueue.filter(target => target && target.health > 0 && target.type !== 'street' && !areAllied(gameState, unit.owner, target.owner))
 
   // If queue is now empty, clear everything
   if (unit.attackQueue.length === 0) {
@@ -121,7 +122,6 @@ export function updateGuardTargeting(unit, units) {
     unit.target = null
   }
 
-  const range = getEffectiveFireRange(unit)
   const unitCenterX = unit.x + TILE_SIZE / 2
   const unitCenterY = unit.y + TILE_SIZE / 2
   const mapGrid = gameState.mapGrid
@@ -138,7 +138,7 @@ export function updateGuardTargeting(unit, units) {
         ? guardTargetAttacker.y + TILE_SIZE / 2
         : guardTargetAttacker.y * TILE_SIZE + (guardTargetAttacker.height * TILE_SIZE) / 2
       const attackerDistance = Math.hypot(attackerCenterX - unitCenterX, attackerCenterY - unitCenterY)
-      if (attackerDistance <= range) {
+      if (attackerDistance <= getEffectiveFireRange(unit, guardTargetAttacker, mapGrid)) {
         unit.target = guardTargetAttacker
         return
       }
@@ -149,7 +149,7 @@ export function updateGuardTargeting(unit, units) {
     const targetCenterX = unit.target.tileX !== undefined ? unit.target.x + TILE_SIZE / 2 : unit.target.x * TILE_SIZE + (unit.target.width * TILE_SIZE) / 2
     const targetCenterY = unit.target.tileY !== undefined ? unit.target.y + TILE_SIZE / 2 : unit.target.y * TILE_SIZE + (unit.target.height * TILE_SIZE) / 2
     const dist = Math.hypot(targetCenterX - unitCenterX, targetCenterY - unitCenterY)
-    if (dist > range) {
+    if (dist > getEffectiveFireRange(unit, unit.target, mapGrid)) {
       unit.target = null
     } else {
       return
@@ -159,7 +159,7 @@ export function updateGuardTargeting(unit, units) {
   let closest = null
   let closestDist = Infinity
   units.forEach(p => {
-    if (p.owner !== unit.owner && p.health > 0) {
+    if (p.owner !== unit.owner && p.health > 0 && !areAllied(gameState, unit.owner, p.owner)) {
       if (!canUnitTargetEntity(unit, p)) {
         return
       }
@@ -167,7 +167,7 @@ export function updateGuardTargeting(unit, units) {
       const cx = p.x + TILE_SIZE / 2
       const cy = p.y + TILE_SIZE / 2
       const d = Math.hypot(cx - unitCenterX, cy - unitCenterY)
-      if (d <= range && d < closestDist) {
+      if (d <= getEffectiveFireRange(unit, p, mapGrid) && d < closestDist) {
         if (unit.type === 'howitzer' && !isPositionVisibleToPlayer(gameState, mapGrid, cx, cy)) {
           return
         }
@@ -179,11 +179,11 @@ export function updateGuardTargeting(unit, units) {
 
   if (gameState.buildings) {
     gameState.buildings.forEach(b => {
-      if (b.owner !== unit.owner && b.health > 0) {
+      if (b.type !== 'street' && b.owner !== unit.owner && b.health > 0 && !areAllied(gameState, unit.owner, b.owner)) {
         const bx = b.x * TILE_SIZE + (b.width * TILE_SIZE) / 2
         const by = b.y * TILE_SIZE + (b.height * TILE_SIZE) / 2
         const d = Math.hypot(bx - unitCenterX, by - unitCenterY)
-        if (d <= range && d < closestDist) {
+        if (d <= getEffectiveFireRange(unit, b, mapGrid) && d < closestDist) {
           if (unit.type === 'howitzer' && !isPositionVisibleToPlayer(gameState, mapGrid, bx, by)) {
             return
           }

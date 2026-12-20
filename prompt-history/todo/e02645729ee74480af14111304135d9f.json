@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "e02645729ee74480af14111304135d9f",
+  "at": "2026-11-29T08:50:21.303Z",
+  "text": "1. In the release notes TODO section, show the prompt copy button as an icon only. Show the prompt in a tooltip on hover or when the button is pressed and held on mobile. Put the button at the far left of each row, alongside the title expand toggle. Omit the separate ID because it is already in the prompt.\n2. At the top of the TODO section, show a short example prompt for extending the list with the TODO skill.\n3. Show “Implementation prompt copied” in a tooltip next to the button for two seconds after it is clicked.",
+  "harness": "Codex",
+  "todoIds": [
+    "IMP-b696d61e495944ba9a4b7586a47a1932"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": [
+    "52223c33de044b989ebb341a7b4a7907"
+  ]
+}

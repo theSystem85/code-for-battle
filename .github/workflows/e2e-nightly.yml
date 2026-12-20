@@ -1,0 +1,190 @@
+# Full Playwright suite for dev, excluding @quarantine and @perf.
+# Scheduled workflows run from the default branch, which is dev.
+# TEST-fe7e7646a7764942b85cf2bba9f0f8e6
+name: E2E nightly
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-nightly
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: shard ${{ matrix.shard }}/4
+    runs-on: ubuntu-24.04
+    container:
+      # Browser binaries and Linux dependencies come from this image.
+      # Keep the version here aligned with the Playwright npm lockfile.
+      image: mcr.microsoft.com/playwright:v1.58.1-noble@sha256:feae0b1581609d3dc2ba22567b4703dd6a3e7a219984bb86a19ed35007148a91
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify the browser image matches the lockfile
+        run: node -e "const version = require('@playwright/test/package.json').version; if (version !== '1.58.1') { console.error('Update the pinned Playwright image for ' + version); process.exitCode = 1 }"
+
+      - name: Run shard
+        env:
+          # Only the scheduled run opts this single validated case into 5×.
+          CFB_NIGHTLY_E00043_SPEED: ${{ github.event_name == 'schedule' && '5' || '' }}
+        run: npx playwright test --shard=${{ matrix.shard }}/4 --grep-invert "@quarantine|@perf"
+
+      - name: Upload blob report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: blob-report-${{ matrix.shard }}
+          path: blob-report/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Upload traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: traces-${{ matrix.shard }}
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  multiplayer:
+    name: Headless multiplayer sync
+    runs-on: ubuntu-24.04
+    container:
+      # Same pinned browser as the four general shards.
+      image: mcr.microsoft.com/playwright:v1.58.1-noble@sha256:feae0b1581609d3dc2ba22567b4703dd6a3e7a219984bb86a19ed35007148a91
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run isolated multiplayer sync
+        run: npm run test:e2e:multiplayer:headless
+      - name: Upload multiplayer report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: blob-report-multiplayer
+          path: blob-report/
+          retention-days: 7
+
+  report:
+    name: Merge HTML report
+    needs: [e2e, multiplayer]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download shard blobs
+        id: blobs
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: blob-report-*
+          path: all-blob-reports
+          merge-multiple: true
+
+      - name: Check report coverage
+        id: coverage
+        shell: bash
+        run: |
+          reports=()
+          if [[ -d all-blob-reports ]]; then
+            shopt -s nullglob
+            reports=(all-blob-reports/*.zip)
+          fi
+          expected=5 # Four browser shards and the isolated multiplayer job.
+          count=${#reports[@]}
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          if (( count == expected )); then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "complete=false" >> "$GITHUB_OUTPUT"
+            echo "### Incomplete E2E report ($count/$expected jobs)" >> "$GITHUB_STEP_SUMMARY"
+            echo "Check the shard and multiplayer jobs for installation failures, timeouts, or missing artifacts." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Merge shard reports
+        if: steps.coverage.outputs.count != '0'
+        run: |
+          npx playwright merge-reports --reporter html ./all-blob-reports
+          npx playwright merge-reports --reporter json ./all-blob-reports > playwright-results.json
+
+      - name: Report test counts
+        if: steps.coverage.outputs.count != '0'
+        env:
+          REPORT_COMPLETE: ${{ steps.coverage.outputs.complete }}
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFileSync, readFileSync } from 'node:fs'
+          const { stats } = JSON.parse(readFileSync('playwright-results.json', 'utf8'))
+          const counts = [stats.expected, stats.unexpected, stats.flaky, stats.skipped]
+          if (!counts.every(n => Number.isSafeInteger(n) && n >= 0)) throw new Error('Invalid Playwright result counts')
+          const heading = process.env.REPORT_COMPLETE === 'true' ? 'E2E nightly results' : 'Partial E2E results'
+          const lines = [
+            '### ' + heading,
+            '',
+            '| Passed | Failed | Flaky | Skipped |',
+            '| ---: | ---: | ---: | ---: |',
+            '| ' + counts.join(' | ') + ' |',
+            '',
+            'Counts are Playwright cases, not unique test IDs. Quarantined, performance, and headed multiplayer tests are excluded.'
+          ]
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n')
+          JS
+
+      - name: Upload HTML and JSON reports
+        if: ${{ !cancelled() && steps.coverage.outputs.count != '0' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-html-report
+          path: |
+            playwright-report/
+            playwright-results.json
+          retention-days: 7
+
+      - name: Reject a partial report
+        if: ${{ !cancelled() && steps.coverage.outputs.complete != 'true' }}
+        run: exit 1

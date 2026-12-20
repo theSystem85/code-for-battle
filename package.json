@@ -1,7 +1,7 @@
 {
   "name": "vite-starter",
   "private": true,
-  "version": "0.65.1",
+  "version": "0.120.166",
   "license": "MIT",
   "author": "patrick.beyer.software@gmail.com",
   "type": "module",
@@ -34,8 +34,13 @@
     "test:coverage": "vitest run --coverage",
     "test:ui": "vitest --ui",
     "test:e2e": "playwright test",
+    "test:e2e:smoke": "playwright test --grep @smoke --grep-invert @quarantine --pass-with-no-tests",
+    "test:e2e:changed": "node scripts/e2e-affected.mjs",
+    "test:e2e:nightly": "playwright test --grep-invert \"@quarantine|@perf\"",
     "test:e2e:narration": "playwright test --config=playwright.narration.config.js",
     "test:e2e:regressions": "playwright test tests/e2e/buildingLineOfSightRegression.test.js tests/e2e/rocketTankAirAndMoveRegression.test.js tests/e2e/apacheHelipadOccupancyRegression.test.js tests/e2e/enemyHospitalCrewRegression.test.js --project=chromium",
+    "test:e2e:multiplayer:headless": "PLAYWRIGHT_MULTIPLAYER_MODE=headless playwright test -c playwright.multiplayer.config.js",
+    "test:e2e:multiplayer:headed": "PLAYWRIGHT_MULTIPLAYER_MODE=headed PLAYWRIGHT_NETLIFY_DEV=1 playwright test -c playwright.multiplayer.config.js",
     "test:e2e:netlify": "PLAYWRIGHT_NETLIFY_DEV=1 playwright test",
     "test:e2e:multiplayer": "node scripts/runPlaywrightMultiplayer.js",
     "test:e2e:multiplayer:full": "PLAYWRIGHT_MULTIPLAYER_GREP='extended full assault.*blue structures' node scripts/runPlaywrightMultiplayer.js",
@@ -43,6 +48,7 @@
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:debug": "playwright test --debug",
     "test:e2e:file": "npx playwright test $1 --project=chromium",
+    "test:e2e:update-loading": "npm run build && node scripts/performance/update-loading.mjs",
     "test:e2e:ios-benchmark": "IOS_EMULATOR_BENCHMARK=1 PLAYWRIGHT_SKIP_WEB_SERVER=1 IOS_BENCHMARK_MAP_SIZE=100 playwright test tests/e2e/iosSimulatorBenchmark.test.js --project=chromium --reporter=line",
     "test:e2e:ios-simulator-benchmark": "IOS_EMULATOR_BENCHMARK=1 PLAYWRIGHT_SKIP_WEB_SERVER=1 IOS_SIMULATOR_DEVICE=\"iPhone 13 Pro Max\" IOS_BENCHMARK_MAP_SIZE=100 playwright test tests/e2e/iosSimulatorBenchmark.test.js --project=chromium --reporter=line",
     "test:e2e:ios-real-benchmark": "IOS_REAL_DEVICE_BENCHMARK=1 PLAYWRIGHT_SKIP_WEB_SERVER=1 IOS_BENCHMARK_MAP_SIZE=100 playwright test tests/e2e/iosRealDeviceBenchmark.test.js --project=chromium --reporter=line",
@@ -51,7 +57,8 @@
     "lighthouse:mobile": "lighthouse https://localhost:4173 --preset=mobile --output=html --output=json --output-path=./tests/lighthouse/mobile",
     "lighthouse:ci": "lighthouse https://localhost:4173 --chrome-flags='--headless --no-sandbox' --output=json --output-path=./tests/lighthouse/ci.json",
     "make:terrain": "node scripts/build-terrain.mjs",
-    "make:map-sprite-sheets": "node scripts/build-map-sprite-sheets.mjs"
+    "make:map-sprite-sheets": "node scripts/build-map-sprite-sheets.mjs",
+    "test:e2e:speed-audit": "node scripts/e2e-speed-audit.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.1",

@@ -1,6 +1,9 @@
+import { damageBridges } from './game/bridgeDamage.js'
+import { isAntiAirWeapon } from './game/aircraftTargeting.js'
+import { igniteFromProjectile } from './game/fireSystem.js'
 import { getCityBuildings, applyCityDamage } from './game/cityBuildings.js'
 // logic.js
-import { createImpactVisual } from './rendering/vfx/impactVfx.js'
+import { createImpactVisual, resolveExplosionVisualRadius } from './rendering/vfx/impactVfx.js'
 import {
   TILE_SIZE,
   HOWITZER_BUILDING_DAMAGE_MULTIPLIER
@@ -28,7 +31,6 @@ const clearShotProbe = {
   owner: null
 }
 const lineOfSightProbe = { x: 0, y: 0 }
-
 const CLEAR_SHOT_OFFSETS = [
   { x: 0, y: -1 },
   { x: 1, y: 0 },
@@ -107,20 +109,25 @@ export function triggerExplosion(
 
   if (spawnVisual) {
     // Add explosion visual effect
-    explosions.push(createImpactVisual(x, y, now, explosionRadius, shooter, visualProjectile, visualSurface))
+    const visualRadius = resolveExplosionVisualRadius(explosionRadius, shooter, visualProjectile, options)
+    explosions.push(createImpactVisual(x, y, now, visualRadius, shooter, visualProjectile, visualSurface))
   }
   // Visual-only impacts (direct-fire rounds without splash) never damage the area around them.
   if (visualOnly) return
 
-  playPositionalSound('explosion', x, y, 0.5)
+  if (options?.soundEvent !== false) {
+    playPositionalSound(options?.soundEvent || 'explosion', x, y, 0.5)
+  }
 
   // Apply damage to nearby units
   units.forEach(unit => {
-    if (unit.factoryExit) return
+    if (unit.factoryExit || unit.embarkedOnId) return
     if (unit.type === 'submarine' && unit.depthState !== 'surfaced' && !allowSubmergedDamage) return
     const isAirUnit = unit.isAirUnit || unit.type === 'apache' || unit.type === 'f35'
     const airborneStates = ['takeoff', 'airborne', 'landing']
-    const isAirborne = isAirUnit && airborneStates.includes(unit.flightState)
+    const isC5Airborne = unit.c5Drop || (unit.type === 'c5Galaxy' && unit.altitude > 0)
+    if (isC5Airborne && (!allowAirborneDamage || !isAntiAirWeapon(shooter))) return
+    const isAirborne = isC5Airborne || (isAirUnit && airborneStates.includes(unit.flightState))
     const unitCenterX = unit.x + TILE_SIZE / 2
     const unitCenterY = unit.y + TILE_SIZE / 2
     const airborneVisualOffsetY = isAirborne ? (unit.altitude || 0) * 0.4 : 0
@@ -317,13 +324,14 @@ export function triggerExplosion(
     }
   })
 
+  damageBridges(_mapGrid, gameState, units, x, y, baseDamage, explosionRadius, constantDamage)
   const cityBuildings = getCityBuildings(_mapGrid)
   // Apply damage to nearby buildings
   if (gameState.buildings?.length || cityBuildings.length) {
     const ordinaryCount = gameState.buildings?.length || 0
     for (let index = 0; index < ordinaryCount + cityBuildings.length; index++) {
       const building = index < ordinaryCount ? gameState.buildings[index] : cityBuildings[index - ordinaryCount]
-      if (building.health <= 0) continue
+      if (building.type === 'street' || building.health <= 0) continue
 
       const buildingMinX = building.x * TILE_SIZE
       const buildingMinY = building.y * TILE_SIZE
@@ -363,6 +371,7 @@ export function triggerExplosion(
 
         if (building.type === 'city') {
           applyCityDamage(building, damage, _mapGrid, gameState, playPositionalSound)
+          igniteFromProjectile(gameState, _mapGrid, building, visualProjectile || { originType: shooter?.type, x, y })
           continue
         }
 
@@ -378,6 +387,7 @@ export function triggerExplosion(
 
           // Ensure health doesn't go below 0
           building.health = Math.max(0, building.health)
+          igniteFromProjectile(gameState, _mapGrid, building, visualProjectile || { originType: shooter?.type, x, y })
           recordDamageValue(shooter, building, previousHealth - building.health)
           const damageAmount = Math.max(0, previousHealth - building.health)
           if (damageAmount > 0 && gameState.gameStarted && !gameState.mapEditMode) {

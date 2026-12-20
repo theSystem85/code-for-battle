@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "0ee70e158fd14933aed3bb785ec305a6",
+  "at": "2026-12-04T11:26:26.139Z",
+  "text": "Push to dev. Reconcile the completed gyro control and air/smoke parallax implementation with the current dev backlog. Original request: add configurable aircraft/smoke tilt effects, calibrated gyro driving with freely mapped axes, a right-stick double-tap toggle, status icon and tutorial guidance.",
+  "harness": "Codex, GPT-6 (exact variant unavailable)",
+  "todoIds": [
+    "FEAT-39692b58d2f24ed5ada00a055a4de608"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

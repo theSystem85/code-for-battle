@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "8df43569386048f1ae7a9be362bbbc45",
+  "at": "2026-12-17T22:09:00.831Z",
+  "text": "the mentioned issues are resolved but now it does not render crystals (not even after reload) anymore and bridges (only on reload). Make sure to find a more memory efficient way to bundle the sprite sheets the game uses at the moment during build time so that more optimized sprite sheets are available. Let me know which improvements there you can propose and implement them and push it to a feature branch and open an MR so the build for the feature branch gets triggered so I can test it on the feature branch deploy for the MR. Make sure the optimized bundling of the sprite sheets will work well with the dynamic custom sprite sheets that should only be lazy loaded on demand or based on what is checked during initial load of the game.",
+  "harness": "Codex GPT-6",
+  "todoIds": [
+    "BUG-f8ff056b24c1711351a5fbc815299934",
+    "BUG-da071d657337a561dbd42af597f03459",
+    "FEAT-a9fb1efbbe2b453daed726b690d3ec0c"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

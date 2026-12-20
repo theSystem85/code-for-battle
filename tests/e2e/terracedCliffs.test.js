@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 
 test.use({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 })
 
-test('[E00120] dense cliff scrolling performance at DPR 2', async({ page }, testInfo) => {
+test('[E00120] dense cliff scrolling performance at DPR 2', { tag: ['@perf'] }, async({ page }, testInfo) => {
   test.skip(process.env.CLIFF_BENCHMARK !== '1', 'Opt in with CLIFF_BENCHMARK=1')
   await page.route('**/__cliff-benchmark', route => route.fulfill({ contentType: 'text/html', body: '<html><body style="margin:0"></body></html>' }))
   await page.goto('/__cliff-benchmark')
@@ -12,8 +12,9 @@ test('[E00120] dense cliff scrolling performance at DPR 2', async({ page }, test
     const manager = new TextureManager()
     await new Promise(resolve => manager.preloadAllTextures(resolve))
     const renderer = new MapRenderer(manager)
-    await Promise.all([renderer.organicTerrain.image.decode(), renderer.organicTerrain.details.decode()])
-    if (renderer.organicTerrain.cliffs) await renderer.organicTerrain.cliffs.decode()
+    await renderer.organicTerrain.readiness
+    renderer.useOrganicTerrain = () => true
+    await Promise.all([renderer.organicTerrain.image.decode(), renderer.organicTerrain.details.decode(), renderer.organicTerrain.cliffs.decode()])
     const grid = Array.from({ length: 100 }, (_, y) => Array.from({ length: 100 }, (_, x) => ({
       type: Math.abs((x + Math.round(Math.sin(y / 9) * 6)) % 28 - 14) < 9 ? 'rock' : 'land'
     })))
@@ -36,7 +37,14 @@ test('[E00120] dense cliff scrolling performance at DPR 2', async({ page }, test
       if (performance.memory && frame % 30 === 0) heaps.push(performance.memory.usedJSHeapSize / 1048576)
     }
     const mean = a => a.reduce((sum, v) => sum + v, 0) / a.length
-    return { fps: 1000 / mean(frames), renderMs: mean(costs), maxRenderMs: Math.max(...costs), slowFrames: frames.filter(ms => ms > 34).length, heapsMiB: heaps, rockTiles: grid.flat().filter(t => t.type === 'rock').length }
+    const sorted = frames.slice().sort((a, b) => a - b)
+    return {
+      samples: frames.length,
+      over60HzBudget: frames.filter(ms => ms > 1000 / 60).length,
+      p99Ms: sorted[Math.ceil(sorted.length * .99) - 1],
+      maxMs: sorted.at(-1),
+      fps: 1000 / mean(frames), renderMs: mean(costs), maxRenderMs: Math.max(...costs), slowFrames: frames.filter(ms => ms > 34).length, heapsMiB: heaps, rockTiles: grid.flat().filter(t => t.type === 'rock').length
+    }
   })
   console.log('CLIFF_BENCHMARK', JSON.stringify(report))
   await testInfo.attach('cliff-performance', { body: JSON.stringify(report), contentType: 'application/json' })
@@ -55,6 +63,7 @@ test('[E00121] terraced cliff preview and alpha atlas', async({ page }, testInfo
     const manager = new TextureManager()
     await new Promise(resolve => manager.preloadAllTextures(resolve))
     const renderer = new MapRenderer(manager)
+    await renderer.organicTerrain.readiness
     await Promise.all([renderer.organicTerrain.image.decode(), renderer.organicTerrain.details.decode(), renderer.organicTerrain.cliffs.decode()])
     const grid = Array.from({ length: 32 }, (_, y) => Array.from({ length: 44 }, (_, x) => ({
       type: (Math.abs(x - 19 - Math.sin(y / 6) * 4) < (y > 10 && y < 24 ? 7 : 2.6) || (y > 5 && y < 11 && x > 2 && x < 37) || (Math.abs(x + y - 41) < 2.2 && y < 18) || (y >= 25 && y <= 27 && x >= 36 && x <= 39)) ? 'rock' : 'land'
@@ -153,6 +162,7 @@ test('[E00122] plateau ground stays on rock while its irregular face fringe blen
   const result = await page.evaluate(async() => {
     const { OrganicTerrain } = await import('/src/rendering/organicTerrain.js')
     const terrain = new OrganicTerrain(() => {})
+    await terrain.readiness
     await Promise.all([terrain.image.decode(), terrain.details.decode(), terrain.cliffs.decode()])
     const grid = Array.from({ length: 7 }, (_, y) => Array.from({ length: 7 }, (_, x) => ({
       type: x >= 2 && x <= 4 && y >= 2 && y <= 4 ? 'rock' : 'land'
@@ -161,20 +171,22 @@ test('[E00122] plateau ground stays on rock while its irregular face fringe blen
     const ctx = canvas.getContext('2d')
     terrain.drawCliffs(ctx, grid, 0, 0, 7, 7, 0, 0, 32)
     const pixels = ctx.getImageData(0, 0, 224, 224).data
-    let adjacentLandAlpha = 0, farLandAlpha = 0, centerAlpha = 0
+    let adjacentLandAlpha = 0, farLandAlpha = 0, centerAlpha = 0, perimeterAlpha = 0
     for (let y = 0; y < 224; y++) for (let x = 0; x < 224; x++) {
       const alpha = pixels[(y * 224 + x) * 4 + 3]
       const tileX = Math.floor(x / 32), tileY = Math.floor(y / 32)
       if (grid[tileY][tileX].type !== 'rock') {
         if (tileX >= 1 && tileX <= 5 && tileY >= 1 && tileY <= 5) adjacentLandAlpha += alpha
         else farLandAlpha += alpha
-      }
-      if (tileX === 3 && tileY === 3) centerAlpha += alpha
+      } else if (tileX === 3 && tileY === 3) centerAlpha += alpha
+      else perimeterAlpha += alpha
     }
-    return { adjacentLandAlpha, farLandAlpha, centerAlpha }
+    return { adjacentLandAlpha, farLandAlpha, centerAlpha, perimeterAlpha }
   })
   expect(result.adjacentLandAlpha).toBeGreaterThan(0)
   expect(result.farLandAlpha).toBe(0)
+  expect(result.perimeterAlpha).toBeGreaterThan(0)
+  // The tall walls project into the middle of this narrow three-tile ridge.
   expect(result.centerAlpha).toBeGreaterThan(0)
 })
 
@@ -184,6 +196,7 @@ test('[E00123] narrow chains render only the ordinary boulder pool', async({ pag
   const result = await page.evaluate(async() => {
     const { OrganicTerrain } = await import('/src/rendering/organicTerrain.js')
     const terrain = new OrganicTerrain(() => {})
+    await terrain.readiness
     await Promise.all([terrain.image.decode(), terrain.details.decode(), terrain.cliffs.decode()])
     const grid = Array.from({ length: 7 }, (_, y) => Array.from({ length: 9 }, (_, x) => ({
       type: y === 3 && x >= 2 && x <= 6 ? 'rock' : 'land'

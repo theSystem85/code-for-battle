@@ -1,5 +1,9 @@
+import { AIRCRAFT_TYPES, aircraftProductionRequirement, findAircraftProducer } from '../production/aircraftProduction.js'
+import { getAdvancedBuildingRequirement, hasBuildingBlueprint } from '../production/advancedBuildingAccess.js'
+import { hasResearchCenterPrerequisites } from '../production/researchCenterRequirements.js'
 import { gameState } from '../gameState.js'
 import { getMissingBuildingRequirements } from '../production/buildingRequirements.js'
+import { buildingData } from '../data/buildingData.js'
 
 export function updateVehicleButtonStates(controller) {
   // In edit mode, enable all units regardless of tech tree
@@ -32,9 +36,6 @@ export function updateVehicleButtonStates(controller) {
     b => b.type === 'radarStation' && b.owner === gameState.humanPlayer && b.health > 0
   )
   const unitButtons = document.querySelectorAll('.production-button[data-unit-type]')
-  const hasHelipad = gameState.buildings.some(
-    b => b.type === 'helipad' && b.owner === gameState.humanPlayer && b.health > 0
-  )
   const hasShipyard = gameState.buildings.some(
     b => b.type === 'shipyard' && b.owner === gameState.humanPlayer && b.health > 0
   )
@@ -45,7 +46,11 @@ export function updateVehicleButtonStates(controller) {
   unitButtons.forEach(button => {
     const unitType = button.getAttribute('data-unit-type')
 
-    if (unitType === 'tankerTruck') {
+    if (unitType === 'fireEngine') {
+      const ready = hasVehicleFactory && gameState.buildings.some(b => b.type === 'fireDepartment' && b.owner === gameState.humanPlayer && b.health > 0)
+      button.classList.toggle('disabled', !ready)
+      button.dataset.requirement = ready ? '' : 'Requires Vehicle Factory & Fire Department'
+    } else if (unitType === 'tankerTruck') {
       if (hasVehicleFactory && hasGasStation) {
         button.classList.remove('disabled')
         button.dataset.requirement = ''
@@ -85,32 +90,10 @@ export function updateVehicleButtonStates(controller) {
         button.classList.add('disabled')
         button.dataset.requirement = 'Requires Vehicle Factory & Hospital'
       }
-    } else if (unitType === 'apache') {
-      if (hasHelipad) {
-        button.classList.remove('disabled')
-        button.dataset.requirement = ''
-      } else {
-        button.classList.add('disabled')
-        button.dataset.requirement = 'Requires Helipad'
-      }
-    } else if (unitType === 'f22Raptor') {
-      const hasAirstrip = gameState.buildings.some(b => b.type === 'airstrip' && b.owner === gameState.humanPlayer && b.health > 0)
-      if (hasAirstrip) {
-        button.classList.remove('disabled')
-        button.dataset.requirement = ''
-      } else {
-        button.classList.add('disabled')
-        button.dataset.requirement = 'Requires Airstrip'
-      }
-    } else if (unitType === 'f35') {
-      const hasAirstrip = gameState.buildings.some(b => b.type === 'airstrip' && b.owner === gameState.humanPlayer && b.health > 0)
-      if ((hasHelipad || hasAirstrip) && hasAmmunitionFactory) {
-        button.classList.remove('disabled')
-        button.dataset.requirement = ''
-      } else {
-        button.classList.add('disabled')
-        button.dataset.requirement = 'Requires Helipad or Airstrip and Ammunition Factory'
-      }
+    } else if (AIRCRAFT_TYPES.includes(unitType)) {
+      const hasAircraftProduction = Boolean(findAircraftProducer(gameState.buildings, unitType, gameState.humanPlayer))
+      button.classList.toggle('disabled', !hasAircraftProduction)
+      button.dataset.requirement = hasAircraftProduction ? '' : aircraftProductionRequirement(unitType)
     } else if (controller.navalUnitTypes.includes(unitType) && unitType !== 'supplyShip') {
       if (hasShipyard) {
         button.classList.remove('disabled')
@@ -190,19 +173,32 @@ export function updateBuildingButtonStates(controller) {
       button.classList.contains('ready-for-placement') ||
       controller.getBuildingProductionCount(button) > 0
 
-    if (!gameState.availableBuildingTypes.has(type)) {
+    if (!hasBuildingBlueprint(type, gameState.humanPlayer) || !gameState.availableBuildingTypes.has(type)) {
       button.classList.add('disabled')
       button.style.display = 'none'
       return
     }
 
+    const advancedRequirement = getAdvancedBuildingRequirement(type, playerBuildings, gameState.humanPlayer)
     const req = getMissingBuildingRequirements(type, ownedTypes)
-
-    if (req.length > 0) {
+    if (type === 'technologyResearchCenter' && !hasResearchCenterPrerequisites(playerBuildings, gameState.humanPlayer) && req.length === 0) {
+      req.push('operational Radar Station and Command Center')
+    }
+    const limit = buildingData[type]?.limit
+    const count = playerBuildings.filter(building => building.type === type).length + controller.getBuildingProductionCount(button)
+    if (Number.isFinite(limit) && count >= limit) {
       button.classList.add('disabled')
-      const requirementText = req.length ? 'Requires ' + req.join(' & ') : ''
+      button.dataset.requirement = `Limit ${limit} per player`
+      button.title = button.dataset.requirement
+      button.style.display = ''
+      return
+    }
+
+    if (req.length > 0 || advancedRequirement) {
+      button.classList.add('disabled')
+      const requirementText = advancedRequirement || 'Requires ' + req.join(' & ')
       button.dataset.requirement = requirementText
-      if (!shouldForceVisible) {
+      if (!shouldForceVisible && !buildingData[type]?.researchPerk) {
         button.style.display = 'none'
       } else {
         button.style.display = ''

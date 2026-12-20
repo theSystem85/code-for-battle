@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "8b18fc67fc73419195dba1a480e1f6c4",
+  "at": "2026-12-17T16:09:49.527Z",
+  "text": "make a test to see all the waves rendered around ships when they move and make sure to improve their visuals. also fix the bug that the waves are visible when ship passes below a bridge. Also add a similar wave animation at the visible pillars of bridges (can be turned off/on in graphic settings, default: on). you have 11% quota left. Ensure to finish all up and commit and push. you can skip expensive tests and only do what you consider relevant.",
+  "harness": "Codex",
+  "todoIds": [
+    "FEAT-366f99f2b5ce4ea1835dddf38daba3cf"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

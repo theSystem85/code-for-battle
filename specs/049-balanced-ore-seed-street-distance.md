@@ -7,7 +7,7 @@ Map generation must keep early-economy access fair while adding richer ore distr
 - Provide a sidebar map-settings input for ore field count (`mapOreFieldCount`) that supports values from 0 to 24 and is persisted in local settings.
 - Provide a sidebar map-settings input for total seeded ore value (`mapOreTotalValue`) that supports value steps of `1000` (one density-1 crystal / one base harvester load), is persisted in local settings, and defaults to `64000`.
 - Provide a sidebar map-settings input for ore spread interval in seconds (`mapOreSpreadIntervalSeconds`) positioned to the right of `Total Ore Value`, persisted in host settings, and synchronized to remote clients as the authoritative host-controlled ore spread cadence.
-- Remove reliance on a shuffle button by regenerating the map immediately whenever any map feature input changes (`seed`, `players`, `width`, `height`, `ore field count`).
+- Edit sidebar map inputs in batches and regenerate through [Apply map settings](136-map-settings-apply-button.md). Startup URL overrides accept the full ore-field range, including zero.
 - Ensure map generation is deterministic for the same seed and map settings.
 - Ensure each generated ore field has one seed crystal in its center with regular ore around it.
 - Distribute the configured total ore value evenly across generated seed crystals by allocating non-seed crystal density in 1000-value units; with total ore value `0`, only seed crystals are generated.
@@ -17,6 +17,7 @@ Map generation must keep early-economy access fair while adding richer ore distr
   - If `OFC == number of parties`, each party gets one near-base ore field.
   - If `OFC == number of parties + n`, the next `n` fields are added around the center, capped at 4 center fields in total.
   - Any additional fields beyond that cap are placed as spread/random fields across the map.
+  - Relocate a blocked spread center to deterministic passable ground, clear of the other planned centers, when a valid replacement exists.
 - Keep near-base fairness behavior when near fields exist: each party near-base seed crystal should remain around 24-36 street tiles from its base and be street-reachable.
 - Keep default ore spread interval 3x slower than previous baseline.
 
@@ -31,8 +32,8 @@ Map generation must keep early-economy access fair while adding richer ore distr
 8. Given `mapOreTotalValue=N`, total non-seed ore value equals `N` in 1000-value increments and is distributed evenly per seed cluster (difference at most one 1000-value step between clusters when `N` is not divisible by seed count).
 9. Given a generated ore field with seed density above `1`, outer non-seed ore tiles are never denser than inner non-seed ore tiles from the same field.
 10. Given the host changes ore spread interval in Map Settings, remote clients inherit the same ore spread cadence and cannot override it locally.
-11. Given changes to any map feature input, map regeneration occurs immediately without pressing a shuffle button.
+11. Given changes to the sidebar map settings, applying the changes regenerates the map.
 12. Given a low non-seed ore budget for a field, the generator spreads density-1 ore across multiple connected non-seed tiles before increasing any inner tile above density 1.
 
 ## Validation
-- Add and run a Playwright E2E test that verifies OFC=0 support, OFC distribution tiers (center/near/spread), deterministic regeneration, and immediate map regeneration from map-settings input changes.
+- E00065 (`TEST-8c8ccd970e6349d5a15baa4288fece14`) verifies OFC=0, center/near/spread distribution, and deterministic regeneration through the Apply action.

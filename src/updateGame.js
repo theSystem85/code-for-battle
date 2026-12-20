@@ -1,3 +1,15 @@
+import { repairableBridgeAt } from './game/bridgeRoads.js'
+import { orderBridgeRepair } from './game/bridgeRepair.js'
+import { resolveAiAllianceOffers } from './game/diplomacy.js'
+import { updateCombatStances } from './game/combatStances.js'
+import { isSellableBuilding, sellOwnedBuilding } from './buildingSellHandler.js'
+import { canCommandPolicy } from './policies/policyStore.js'
+import { beginCommandCenterTick, endCommandCenterTick, isCommandPerkActive } from './perks/perkState.js'
+import { updatePatrols } from './game/patrolRoutes.js'
+import { COMMAND_TYPES as C5_COMMAND_TYPES } from './network/commandTypes.js'
+import { AIRCRAFT_TYPES, getAircraftSpawnBlock, isAircraftProducer } from './production/aircraftProduction.js'
+import { updateAircraftDeliveries } from './game/aircraftDelivery.js'
+import { updateFireSystem } from './game/fireSystem.js'
 import { findCityBuildingById } from './game/cityBuildings.js'
 import { applyMapAction } from './ui/mapActions/mapActionCommands.js'
 import { updateFactoryExits } from './game/factoryExit.js'
@@ -21,7 +33,10 @@ import { FRAME_PHASE, framePhases } from './performance/framePhases.js'
 import { updateEnemyAI } from './enemy.js'
 import { cleanupDestroyedSelectedUnits, getUnitCommandsHandler } from './inputHandler.js'
 import './game/stuckClusterNotification.js'
-import { updateBuildingsUnderRepair, updateBuildingsAwaitingRepair, buildingData, cacheBuildingSmokeScales } from './buildings.js'
+import { noteVisibleEnemies } from './audio/announcerCues.js'
+import { closeRefuelPumpFrame, openRefuelPumpFrame } from './audio/serviceLoops.js'
+import { syncFireAudio } from './audio/fireAudio.js'
+import { startAutomationBuildingRepair, updateBuildingsUnderRepair, updateBuildingsAwaitingRepair, buildingData, cacheBuildingSmokeScales, canPlaceBuilding } from './buildings.js'
 import { handleSelfRepair } from './utils.js'
 import { updateGuardBehavior } from './behaviours/guard.js'
 import { updateAirGuard } from './game/airWingOrders.js'
@@ -37,7 +52,9 @@ import { updateHarvesterLogic } from './game/harvesterLogic.js'
 import { updateWorkshopLogic } from './game/workshopLogic.js'
 import { updateBullets } from './game/bulletSystem.js'
 import { updateWreckPhysics } from './game/unitWreckManager.js'
+import { updateSupplyReturns } from './game/supplyReturn.js'
 import { updateHospitalLogic } from './game/hospitalLogic.js'
+import { ServiceUnitIndex } from './game/serviceUnitIndex.js'
 import { updateAmbulanceLogic } from './game/ambulanceSystem.js'
 import { updateGasStationLogic } from './game/gasStationLogic.js'
 import { updateAmmunitionSystem } from './game/ammunitionSystem.js'
@@ -47,9 +64,10 @@ import { updateTankerTruckLogic } from './game/tankerTruckLogic.js'
 import { updateAmmunitionTruckLogic } from './game/ammunitionTruckLogic.js'
 import { updateRecoveryTankLogic } from './game/recoveryTankSystem.js'
 import { updateMines } from './game/mineSystem.js'
+import { updateC5GalaxySystem } from './game/c5GalaxySystem.js'
 import { updateMineLayerBehavior } from './game/mineLayerBehavior.js'
 import { updateMineSweeperBehavior } from './game/mineSweeperBehavior.js'
-import { setBattleshipTarget, updateNavalFleet } from './game/navalFleetSystem.js'
+import { commandCarrierStrike, setBattleshipTarget, updateNavalFleet } from './game/navalFleetSystem.js'
 import { cancelTransportOperations } from './game/transportOperationCancellation.js'
 import { clearBattleshipFireControl } from './game/battleshipTurrets.js'
 import { updateBuildings, updateTeslaCoilEffects } from './game/buildingSystem.js'
@@ -75,11 +93,12 @@ import {
   cleanupDestroyedFactories,
   checkGameEndConditions
 } from './game/gameStateManager.js'
+import { sellUnitAtWorkshop } from './game/sellUnitAtWorkshop.js'
 import { updateGlobalPathfinding } from './game/pathfinding.js'
 import { logUnitStatus } from './utils/logger.js'
 import { updateRemoteControlledUnits } from './game/remoteControl.js'
 import { updateShadowOfWar } from './game/shadowOfWar.js'
-import { processPendingRemoteCommands, isHost, COMMAND_TYPES, updateUnitInterpolation } from './network/gameCommandSync.js'
+import { processPendingRemoteCommands, applyC5Command, isHost, COMMAND_TYPES, updateUnitInterpolation } from './network/gameCommandSync.js'
 import { createBuilding, placeBuilding, updatePowerSupply } from './buildings.js'
 import { buildingCosts } from './main.js'
 import { unitCosts } from './units.js'
@@ -98,10 +117,24 @@ import {
   finalizeReplayPlaybackIfPending
 } from './replaySystem.js'
 
+const c5CommandTypes = new Set([
+  C5_COMMAND_TYPES.C5_LOAD, C5_COMMAND_TYPES.C5_UNLOAD, C5_COMMAND_TYPES.C5_AIRDROP, C5_COMMAND_TYPES.C5_MOVE
+])
+
 const factoryExitFindPath = (...args) => findFactoryExitPath(...args)
 const factoryExitCompleted = (unit, state) => { if (state.delivery) applyUnitBuildDelivery(unit, state.delivery) }
 const EMPTY_BUILDINGS = []
 const policyContext = installPolicyGameBindings({ units: null, mapGrid: null, buildings: EMPTY_BUILDINGS, factories: EMPTY_BUILDINGS, commands: null, bullets: null, now: 0 })
+policyContext.onPatrolTarget = (unit, target, wing) => {
+  if (unit.type === 'battleship') setBattleshipTarget(unit, target)
+  if (unit.type === 'aircraftCarrier' && wing.length) {
+    // The wing index is prepared once per patrol pass. Include the target so the
+    // existing strike helper resolves it locally without a world-wide lookup.
+    wing.push(target)
+    try { commandCarrierStrike(unit, target, wing, false, policyContext.now) } finally { wing.pop() }
+  }
+}
+
 const basePolicyContext = installBasePolicyGameBindings({ owner: null, units: null, mapGrid: null, buildings: EMPTY_BUILDINGS, factories: EMPTY_BUILDINGS })
 const unitBuildDeliveryContext = { game: null }
 
@@ -160,6 +193,7 @@ registerUnitBuildDeliveryHandler((unit, delivery) => {
   }
   return executeUnitCommand(command, unit, { target }, context)
 })
+const serviceUnitIndex = new ServiceUnitIndex()
 const DESTRUCTION_FREEZE_SMOKE_INTERVAL_MS = 180
 const DESTRUCTION_FREEZE_SMOKE_COUNT = 3
 const DESTRUCTION_FREEZE_SMOKE_SHADE = 0.9
@@ -214,11 +248,17 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
       }
 
       remoteCommands.forEach(cmd => {
-        if (cmd.commandType === COMMAND_TYPES.MAP_ACTION && cmd.payload) {
-          applyMapAction(cmd.payload, cmd.sourcePartyId, { units: mainUnits, buildings: gameState.buildings, mapGrid, commands: getUnitCommandsHandler() })
+        if (c5CommandTypes.has(cmd.commandType) && cmd.payload) {
+          applyC5Command(cmd.commandType, cmd.payload, cmd.sourcePartyId, units, { ...gameState, mapGrid, occupancyMap })
+        } else if (cmd.commandType === COMMAND_TYPES.MAP_ACTION && cmd.payload) {
+          applyMapAction(cmd.payload, cmd.sourcePartyId, { units: mainUnits, buildings: gameState.buildings, mapGrid, occupancyMap, commands: getUnitCommandsHandler() })
         } else if (cmd.commandType === COMMAND_TYPES.BUILDING_PLACE && cmd.payload) {
           const { buildingType, x, y, automationCompletion } = cmd.payload
           const owner = cmd.sourcePartyId
+          if ((buildingType === 'technologyResearchCenter' || buildingType === 'planeFactory' || buildingData[buildingType]?.researchPerk) && !canPlaceBuilding(buildingType, x, y, mapGrid, mainUnits, gameState.buildings, factories, owner)) {
+            if (automationCompletion) broadcastGameCommand(COMMAND_TYPES.AUTOMATION_COMPLETION_ACK, { ...automationCompletion, ownerId: owner, status: 'failed', reason: 'the authoritative placement was rejected' })
+            return
+          }
           const buildCost = Number(buildingCosts?.[buildingType]) || 0
 
           if (!chargePartyProductionCost(owner, buildCost)) {
@@ -250,13 +290,33 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
               y
             }
           }, { source: 'remote-human', playerId: owner })
+        } else if (cmd.commandType === COMMAND_TYPES.BUILDING_REPAIR && cmd.payload) {
+          const owner = cmd.sourcePartyId
+          const building = gameState.buildings.find(item => item.id === cmd.payload.buildingId && canCommandPolicy(owner, item.owner))
+          if (isCommandPerkActive(owner, 'cc.base.do.economy') && startAutomationBuildingRepair(gameState, building, now)) {
+            recordReplayCommand({ type: COMMAND_TYPES.BUILDING_REPAIR, owner, targetRef: createReplayEntityReference(building) }, { source: 'automation' })
+          }
         } else if (cmd.commandType === COMMAND_TYPES.BUILDING_SELL && cmd.payload) {
-          // Apply building sell from client
-          const { buildingId, sellStartTime } = cmd.payload
-          const building = gameState.buildings.find(b => b.id === buildingId)
-          if (building && !building.isBeingSold) {
-            building.isBeingSold = true
-            building.sellStartTime = sellStartTime
+          const owner = cmd.sourcePartyId
+          const building = gameState.buildings.find(item => item.id === cmd.payload.buildingId)
+          if (isSellableBuilding(building, owner, gameState) &&
+              (cmd.payload.source !== 'automation' || isCommandPerkActive(owner, 'cc.base.do.economy'))) {
+            sellOwnedBuilding(building, owner, gameState, { source: cmd.payload.source || 'remote-human' })
+          }
+        } else if (cmd.commandType === COMMAND_TYPES.UNIT_SELL && cmd.payload) {
+          const owner = cmd.sourcePartyId
+          const unit = mainUnits.find(unit => unit.id === cmd.payload.unitId)
+          const unitRef = createReplayEntityReference(unit)
+          if (unit && sellUnitAtWorkshop(unit.id, owner, mainUnits, gameState, factories)) {
+            recordReplayCommand({ type: COMMAND_TYPES.UNIT_SELL, owner, unitRef }, { source: 'remote-human', playerId: owner })
+          }
+        } else if (cmd.commandType === COMMAND_TYPES.BRIDGE_REPAIR && cmd.payload) {
+          const { unitId, x, y } = cmd.payload
+          const tank = mainUnits.find(u => u.id === unitId && u.owner === cmd.sourcePartyId)
+          if (tank && orderBridgeRepair([tank], gameState, repairableBridgeAt(mapGrid, x, y))) {
+            recordReplayCommand({ type: 'unit_command', owner: tank.owner, command: 'bridge_repair',
+              unitIds: [unitId], unitRefs: createReplayUnitReferences([unitId]), x, y },
+            { source: 'remote-human', playerId: tank.owner })
           }
         } else if (cmd.commandType === COMMAND_TYPES.UNIT_MOVE && cmd.payload) {
           // Apply unit move command from client
@@ -274,6 +334,7 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
               // Verify ownership before applying command
               if (unit.owner === partyId && !unit.transportOperation && !unit.transportTransfer) {
                 // Set movement target in TILE coordinates - the movement system will handle pathfinding
+                if (unit.recoveryTask?.mode === 'bridge') unit.recoveryTask = null
                 unit.moveTarget = { x: tileX, y: tileY }
                 unit.movePatienceResetRequested = true
                 unit.attackTarget = null
@@ -423,6 +484,13 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
           const partyId = cmd.sourcePartyId
           const unitCost = Number(unitCosts?.[unitType]) || 0
 
+          const aircraft = AIRCRAFT_TYPES.includes(unitType)
+          const aircraftProducer = aircraft && gameState.buildings.find(building =>
+            building.id === factoryId && isAircraftProducer(building, unitType, partyId))
+          if (aircraft && (!aircraftProducer || getAircraftSpawnBlock(aircraftProducer, unitType, mapGrid, occupancyMap))) {
+            completionAck('failed', 'an operational aircraft production building with room to spawn is required')
+            return
+          }
           if (!chargePartyProductionCost(partyId, unitCost)) {
             window.logger.warn('[Host] Rejecting UNIT_SPAWN due to insufficient funds:', partyId, unitType, unitCost)
             completionAck('failed', 'insufficient funds at the authoritative spawn')
@@ -430,18 +498,16 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
           }
 
           // Find the factory for spawning
-          let spawnFactory = null
-          if (factoryId) {
+          let spawnFactory = aircraftProducer || null
+          if (!spawnFactory && factoryId) {
             spawnFactory = gameState.buildings.find(b => b.id === factoryId && b.owner === partyId)
           }
 
           // Fallback to finding appropriate factory by type
           if (!spawnFactory) {
-            const vehicleUnitTypes = ['tank', 'tank-v2', 'rocketTank', 'tank_v1', 'tank-v3', 'lightTank', 'harvester', 'ambulance', 'tankerTruck', 'ammunitionTruck', 'recoveryTank', 'howitzer', 'mineLayer', 'mineSweeper']
+            const vehicleUnitTypes = ['tank', 'tank-v2', 'rocketTank', 'tank_v1', 'tank-v3', 'lightTank', 'harvester', 'ambulance', 'fireEngine', 'tankerTruck', 'ammunitionTruck', 'recoveryTank', 'howitzer', 'mineLayer', 'mineSweeper']
             if (vehicleUnitTypes.includes(unitType)) {
               spawnFactory = gameState.buildings.find(b => b.type === 'vehicleFactory' && b.owner === partyId)
-            } else if (unitType === 'apache') {
-              spawnFactory = gameState.buildings.find(b => b.type === 'helipad' && b.owner === partyId)
             }
           }
 
@@ -527,6 +593,7 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
     // === HOST-ONLY GAME LOGIC ===
     // Remote clients skip all game simulation - they receive state from host
     if (!isRemoteClient) {
+      beginCommandCenterTick()
       // Rebuild spatial quadtree for efficient neighbor queries this frame
       rebuildSpatialQuadtree(units)
 
@@ -542,6 +609,7 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
       policyContext.commands = unitCommands
       policyContext.bullets = bullets
       updateUnitPolicies(units, policyContext, now)
+      updatePatrols(units, policyContext, now)
 
       // Apply remote control inputs for selected tanks
       updateRemoteControlledUnits(units, bullets, mapGrid, occupancyMap)
@@ -551,26 +619,35 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
         updateGuardBehavior(unit, mapGrid, occupancyMap, now)
         updateAirGuard(unit, units, now)
       })
+      updateCombatStances(units, gameState, mapGrid, unitCommands, now)
       updateNavalFleet(units, bullets, mapGrid, gameState, now, delta)
+      updateAircraftDeliveries(units, gameState, mapGrid, occupancyMap, getSimulationTime(gameState), delta)
+      updateC5GalaxySystem(units, mapGrid, gameState, gameState.frameCount || 0)
       framePhases.begin(FRAME_PHASE.movement)
-      updateUnitMovement(units, mapGrid, occupancyMap, gameState, now, factories)
+      updateUnitMovement(units, mapGrid, occupancyMap, gameState, now, factories, bullets)
       updateSpawnExit(units, factories, mapGrid, occupancyMap)
       framePhases.end(FRAME_PHASE.movement)
       framePhases.begin(FRAME_PHASE.combat)
+      resolveAiAllianceOffers(gameState, gameState.buildings)
       updateUnitCombat(units, bullets, mapGrid, gameState, now)
       framePhases.end(FRAME_PHASE.combat)
       updateHarvesterLogic(units, mapGrid, occupancyMap, gameState, factories, now)
       updateWorkshopLogic(units, gameState.buildings, mapGrid, delta)
 
-      updateRecoveryTankLogic(units, gameState, delta)
+      serviceUnitIndex.rebuild(units)
+      updateRecoveryTankLogic(units, gameState, delta, serviceUnitIndex)
 
+      updateSupplyReturns(units, gameState, mapGrid, occupancyMap)
+      openRefuelPumpFrame()
       updateHospitalLogic(units, gameState.buildings, gameState, delta)
-      updateAmbulanceLogic(units, gameState, delta)
+      updateAmbulanceLogic(units, gameState, delta, serviceUnitIndex)
       updateGasStationLogic(units, gameState.buildings, gameState, delta)
       updateAmmunitionSystem(units, gameState.buildings, gameState, delta)
       updateShipyardServiceLogic(units, gameState.buildings, mapGrid, delta)
       updateHelipadLogic(units, gameState.buildings, gameState, delta)
-      updateTankerTruckLogic(units, gameState, delta)
+      updateFireSystem(units, gameState, mapGrid, delta, factoryExitFindPath)
+      updateTankerTruckLogic(units, gameState, delta, serviceUnitIndex)
+      closeRefuelPumpFrame()
       updateAmmunitionTruckLogic(units, gameState, delta)
       // Update mine system (arming, etc.)
       updateMines(now)
@@ -760,6 +837,7 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
 
     framePhases.begin(FRAME_PHASE.fog)
     updateShadowOfWar(gameState, units, mapGrid, factories)
+    noteVisibleEnemies(units, gameState.buildings)
     framePhases.end(FRAME_PHASE.fog)
 
     // Log status changes for units with logging enabled
@@ -769,6 +847,7 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
       }
     })
 
+    syncFireAudio(units, gameState, mapGrid)
     flushDeferredReplayPlayback()
     finalizeReplayPlaybackIfPending()
 
@@ -777,6 +856,7 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
     console.trace() // Add stack trace to see exactly where the error occurs
     // Don't allow the game to completely crash
   } finally {
+    endCommandCenterTick()
     framePhases.end(FRAME_PHASE.sim)
   }
 }, false)

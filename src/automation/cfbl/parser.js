@@ -48,6 +48,11 @@ export class CFBLParser {
         const key = this.expect(remaining().map(param => param.key), 'parameter').value
         const param = meta.params.find(param => param.key === key)
         this.expect('=')
+        if (param.type === 'route') {
+          if (this.token.type !== 'string') this.expect(['"10,10;20,10"'], 'route')
+          params[key] = JSON.parse(this.tokens[this.position++].value)
+          continue
+        }
         params[key] = param.options ? this.expect(param.options.map(option => option.value), 'enum').value : this.number(param)
       } while (this.take(','))
       this.expect(')')
@@ -125,6 +130,7 @@ export class CFBLParser {
     do {
       const start = this.expect('state').start
       const index = this.number({ min: 1, max: 7, integer: true }, 'state-index')
+      const name = this.token.type === 'string' ? JSON.parse(this.tokens[this.position++].value) : null
       this.expect('{'); this.expect('do')
       let effect = null
       if (this.token.type === 'eof') this.expect(['wait', ...Object.keys(getCatalog(this.variant).effects)], 'effects')
@@ -144,7 +150,7 @@ export class CFBLParser {
         transitions.push(this.rule())
       }
       this.expect('}')
-      states.push({ id: index, index, effect, transitions, range: { start, end: this.tokens[this.position - 1].end } })
+      states.push({ id: index, index, ...(name == null ? {} : { name }), effect, transitions, range: { start, end: this.tokens[this.position - 1].end } })
     } while (this.token.value === 'state')
     if (this.token.type === 'eof') this.expect(['state', '}'], 'state')
     this.expect('}'); this.expect('')

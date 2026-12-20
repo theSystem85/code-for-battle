@@ -1,0 +1,1 @@
+- [x] Drive ownership flags, attack targets, utility-service and workshop-repair indicator bounce from simulation time. Their drawn phase advances with game speed and stays still while the simulation is paused. This changes rendering only, not cooldowns, orders or networking.

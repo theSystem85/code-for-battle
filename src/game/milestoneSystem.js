@@ -2,6 +2,7 @@
 import { playSyncedVideoAudio } from '../ui/videoOverlay.js'
 import { firstProductionNarrationMilestoneId, setFirstProductionNarrationClaim, setMilestoneAchievedCheck } from '../ui/milestoneMediaCache.js'
 import { showNotification } from '../ui/notifications.js'
+import { playSound } from '../sound.js'
 
 export const FIRST_UNIT_VIDEO_MILESTONES = Object.freeze([
   Object.freeze(['firstF35', 'f35']),
@@ -37,12 +38,14 @@ export class MilestoneSystem {
         id: 'firstFactory',
         displayName: 'First Factory Built',
         description: 'Your industrial capabilities are expanding',
+        videoFilename: 'first_factory',
         priority: 'medium'
       },
       tenBuildings: {
         id: 'tenBuildings',
         displayName: 'Industrial Complex',
         description: 'Ten buildings have been constructed',
+        videoFilename: 'ten_buildings',
         priority: 'low'
       },
       firstUnit: {
@@ -97,12 +100,14 @@ export class MilestoneSystem {
         id: 'radarBuilt',
         displayName: 'Radar Station Operational',
         description: 'Advanced technologies are now available',
+        videoFilename: 'radar_station',
         priority: 'high'
       },
       harvesterUnlocked: {
         id: 'harvesterUnlocked',
         displayName: 'Harvester Available',
         description: 'Resource harvesting capabilities unlocked',
+        videoFilename: 'harvester_unlocked',
         priority: 'medium'
       },
       rocketTankUnlocked: {
@@ -115,12 +120,14 @@ export class MilestoneSystem {
         id: 'recoveryTankUnlocked',
         displayName: 'Recovery Tank Available',
         description: 'Field repair capabilities unlocked',
+        videoFilename: 'recovery_tank_unlocked',
         priority: 'medium'
       },
       tankV3Unlocked: {
         id: 'tankV3Unlocked',
         displayName: 'Heavy Tank Available',
         description: 'Advanced tank production capabilities unlocked',
+        videoFilename: 'heavy_tank_unlocked',
         priority: 'medium'
       },
       tankerTruckUnlocked: {
@@ -521,6 +528,7 @@ export class MilestoneSystem {
     // Show notification
     showNotification(milestone.displayName, 'achievement')
 
+    if (!milestone.videoFilename) playSound('achievementStinger', 0.8)
     // Play video if available
     if (milestone.videoFilename) {
       playSyncedVideoAudio(milestone.videoFilename, {

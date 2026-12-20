@@ -1,3 +1,5 @@
+import { FIRE_DETAIL, setFireDetail } from './config.js'
+import { FIRE_SPREAD_PROBABILITY, FIRE_DAMAGE_PER_SECOND, setFireSpreadProbability, setFireDamagePerSecond } from './config.js'
 // configRegistry.js
 // Safe runtime configuration system that works with minified builds
 // Instead of using eval(), we store direct references to getters/setters
@@ -5,6 +7,8 @@
 import {
   XP_MULTIPLIER,
   setXpMultiplier,
+  BUILDING_KILL_XP_FACTOR,
+  setBuildingKillXpFactor,
   ORE_SPREAD_ENABLED,
   setOreSpreadEnabled,
   ENABLE_ENEMY_CONTROL,
@@ -90,6 +94,12 @@ import {
   LONG_PRESS_MS,
   MAP_ACTION_LONG_PRESS_MS,
   setMapActionLongPressMs,
+  UNIT_PICKER_VISIBLE_ROWS,
+  UNIT_PICKER_SCROLL_SPEED,
+  SWIPE_MINI_LIST_SCALE,
+  setSwipeMiniListScale,
+  setUnitPickerVisibleRows,
+  setUnitPickerScrollSpeed,
   setLongPressMs,
   CHEAT_CONSOLE_HISTORY_LIMIT,
   setCheatConsoleHistoryLimit,
@@ -110,6 +120,7 @@ import {
   getMobileApacheJoystickMapping,
   setMobileApacheJoystickMapping,
   SAFE_RANGE_ENABLED,
+  BRIDGE_PILLAR_WAVES, setBridgePillarWaves,
   USE_OCEAN_WATER_RENDERING,
   setUseOceanWaterRendering,
   COASTAL_SHALLOWS_ENABLED,
@@ -118,6 +129,35 @@ import {
   setCoastalShallowsLength,
   WATER_WAVE_DIRECTION,
   setWaterWaveDirection,
+  UNIT_SHADOWS_ENABLED,
+  setUnitShadowsEnabled,
+  CRYSTAL_GLOW_ENABLED,
+  setCrystalGlowEnabled,
+  LARGE_EXPLOSION_VISUAL_RADIUS,
+  setLargeExplosionVisualRadius,
+  UNIT_SHADOW_OFFSET,
+  setUnitShadowOffset,
+  UNIT_SHADOW_START_STRETCH,
+  setUnitShadowStartStretch,
+  UNIT_SHADOW_END_STRETCH,
+  setUnitShadowEndStretch,
+  UNIT_SHADOW_SIZE,
+  setUnitShadowSize,
+  UNIT_SHADOW_OPACITY,
+  setUnitShadowOpacity,
+  UNIT_SHADOW_BLUR,
+  setUnitShadowBlur,
+  UNIT_SHADOW_DIRECTION,
+  setUnitShadowDirection,
+  TILE_SIZE,
+  NAVAL_SHADOWS_ENABLED,
+  setNavalShadowsEnabled,
+  NAVAL_SHADOW_OFFSET_X,
+  setNavalShadowOffsetX,
+  NAVAL_SHADOW_OFFSET_Y,
+  setNavalShadowOffsetY,
+  NAVAL_SHADOW_OPACITY,
+  setNavalShadowOpacity,
   WATER_EFFECT_TONE,
   setWaterEffectTone,
   WATER_EFFECT_SATURATION,
@@ -206,6 +246,9 @@ import {
  * Keys are internal IDs, values are ConfigEntry objects
  */
 export const configRegistry = {
+  fireDetail: { name: 'Fire detail', description: 'High: seamless turbulent flames, smoke and sparks. Low: classic flames.', type: 'string', options: ['low', 'high'], get: () => FIRE_DETAIL, set: setFireDetail, category: 'Graphics' },
+  fireSpreadProbability: { name: 'Fire spread probability / 5s', description: 'Chance per neighbouring tile after five seconds without suppression', type: 'number', get: () => FIRE_SPREAD_PROBABILITY, set: setFireSpreadProbability, min: 0, max: 1, step: 0.01, category: 'Gameplay' },
+  fireDamagePerSecond: { name: 'Fire damage per second per tile', description: 'Building damage from each burning footprint tile', type: 'number', get: () => FIRE_DAMAGE_PER_SECOND, set: setFireDamagePerSecond, min: 0, max: 100, step: 0.5, category: 'Gameplay' },
   // Graphics
   buildingSmokeParticleCount: {
     name: 'Chimney Smoke Particles', description: 'Particles emitted by each chimney puff', type: 'number',
@@ -288,6 +331,11 @@ export const configRegistry = {
     min: 0, max: 0.01, step: 0.0001, category: 'Graphics'
   },
 
+  bridgePillarWaves: {
+    name: 'Bridge Pillar Waves', description: 'Animate ripples at exposed bridge supports',
+    type: 'boolean', category: 'Graphics',
+    get: () => BRIDGE_PILLAR_WAVES, set: setBridgePillarWaves
+  },
   useOceanWaterRendering: {
     name: 'Ocean Surface Water',
     description: 'Use ocean-inspired water on hardware GPUs; otherwise use classic water',
@@ -316,6 +364,67 @@ export const configRegistry = {
     name: 'Wave direction', description: 'Rotate waves clockwise in degrees', type: 'number',
     get: () => WATER_WAVE_DIRECTION, set: setWaterWaveDirection,
     min: 0, max: 360, step: 1, category: 'Graphics'
+  },
+  unitShadowsEnabled: {
+    name: 'Unit shadows', description: 'Draw subtle ground shadows below units', type: 'boolean',
+    get: () => UNIT_SHADOWS_ENABLED, set: setUnitShadowsEnabled, category: 'Graphics'
+  },
+  crystalGlowEnabled: {
+    name: 'Crystal glow', description: 'Draw animated color-matched light beneath crystals', type: 'boolean',
+    get: () => CRYSTAL_GLOW_ENABLED, set: setCrystalGlowEnabled, category: 'Graphics'
+  },
+  largeExplosionVisualRadius: {
+    name: 'Large explosion visual radius',
+    description: 'Visual radius in pixels for fuel and ammo building blasts; normal tank impacts use 50%',
+    type: 'number',
+    get: () => LARGE_EXPLOSION_VISUAL_RADIUS,
+    set: setLargeExplosionVisualRadius,
+    min: 16, max: 160, step: 4, category: 'Graphics'
+  },
+  unitShadowOffset: {
+    name: 'Shadow offset', description: 'Cast distance as a fraction of a unit footprint', type: 'number',
+    get: () => UNIT_SHADOW_OFFSET, set: setUnitShadowOffset, min: 0, max: 1.5, step: 0.05, category: 'Graphics'
+  },
+  unitShadowStartStretch: {
+    name: 'Shadow start stretch', description: 'Width multiplier at the unit', type: 'number',
+    get: () => UNIT_SHADOW_START_STRETCH, set: setUnitShadowStartStretch, min: 0.5, max: 2, step: 0.05, category: 'Graphics'
+  },
+  unitShadowEndStretch: {
+    name: 'Shadow end stretch', description: 'Width multiplier at the cast end', type: 'number',
+    get: () => UNIT_SHADOW_END_STRETCH, set: setUnitShadowEndStretch, min: 0.5, max: 3, step: 0.05, category: 'Graphics'
+  },
+  unitShadowSize: {
+    name: 'Shadow overall size', description: 'Overall unit-mask shadow scale', type: 'number',
+    get: () => UNIT_SHADOW_SIZE, set: setUnitShadowSize, min: 0.5, max: 2, step: 0.05, category: 'Graphics'
+  },
+  unitShadowOpacity: {
+    name: 'Shadow opacity', description: 'Darkness of unit shadows', type: 'number',
+    get: () => UNIT_SHADOW_OPACITY, set: setUnitShadowOpacity, min: 0, max: 1, step: 0.05, category: 'Graphics'
+  },
+  unitShadowBlur: {
+    name: 'Shadow blur', description: 'Softness in pixels', type: 'number',
+    get: () => UNIT_SHADOW_BLUR, set: setUnitShadowBlur, min: 0, max: 12, step: 0.5, category: 'Graphics'
+  },
+  unitShadowDirection: {
+    name: 'Shadow direction', description: 'Direction unit shadows are cast, clockwise from east', type: 'number',
+    get: () => UNIT_SHADOW_DIRECTION, set: setUnitShadowDirection,
+    min: 0, max: 360, step: 1, category: 'Graphics'
+  },
+  navalShadowsEnabled: {
+    name: 'Show ship shadows', description: 'Draw ship shadows when Unit shadows is on', type: 'boolean',
+    get: () => NAVAL_SHADOWS_ENABLED, set: setNavalShadowsEnabled, category: 'Graphics'
+  },
+  navalShadowOffsetX: {
+    name: 'Ship shadow horizontal offset', description: 'Horizontal offset from the ship in map pixels', type: 'number',
+    get: () => NAVAL_SHADOW_OFFSET_X, set: setNavalShadowOffsetX, min: -TILE_SIZE, max: TILE_SIZE, step: 1, category: 'Graphics'
+  },
+  navalShadowOffsetY: {
+    name: 'Ship shadow vertical offset', description: 'Vertical offset from the ship in map pixels', type: 'number',
+    get: () => NAVAL_SHADOW_OFFSET_Y, set: setNavalShadowOffsetY, min: -TILE_SIZE, max: TILE_SIZE, step: 1, category: 'Graphics'
+  },
+  navalShadowOpacity: {
+    name: 'Ship shadow opacity', description: 'Opacity of the ship silhouette', type: 'number',
+    get: () => NAVAL_SHADOW_OPACITY, set: setNavalShadowOpacity, min: 0, max: 1, step: 0.05, category: 'Graphics'
   },
   waterEffectTone: {
     name: 'Water Tone',
@@ -396,6 +505,17 @@ export const configRegistry = {
     min: 0,
     max: 10,
     step: 0.5,
+    category: 'Game Balance'
+  },
+  buildingKillXpFactor: {
+    name: 'Building Kill XP Factor',
+    description: 'Scales experience awarded for destroying buildings',
+    type: 'number',
+    get: () => BUILDING_KILL_XP_FACTOR,
+    set: setBuildingKillXpFactor,
+    min: 0,
+    max: 10,
+    step: 0.1,
     category: 'Game Balance'
   },
 
@@ -976,6 +1096,42 @@ export const configRegistry = {
     min: 300,
     max: 5000,
     step: 50,
+    category: 'Controls'
+  },
+
+  unitPickerVisibleRows: {
+    name: 'Unit Picker Visible Rows',
+    description: 'Maximum number of unit rows visible in the Units tab hold menu',
+    type: 'number',
+    get: () => UNIT_PICKER_VISIBLE_ROWS,
+    set: setUnitPickerVisibleRows,
+    min: 1,
+    max: 15,
+    step: 1,
+    category: 'Controls'
+  },
+
+  unitPickerScrollSpeed: {
+    name: 'Unit Picker Scroll Speed',
+    description: 'Maximum Units tab hold menu scroll speed in units per second',
+    type: 'number',
+    get: () => UNIT_PICKER_SCROLL_SPEED,
+    set: setUnitPickerScrollSpeed,
+    min: 1,
+    max: 40,
+    step: 1,
+    category: 'Controls'
+  },
+
+  swipeMiniListScale: {
+    name: 'Swipe to Code Mini List Scale',
+    description: 'Width and height of the thumb lists relative to the full-size lists',
+    type: 'number',
+    get: () => SWIPE_MINI_LIST_SCALE,
+    set: setSwipeMiniListScale,
+    min: 0.25,
+    max: 1,
+    step: 0.05,
     category: 'Controls'
   },
 

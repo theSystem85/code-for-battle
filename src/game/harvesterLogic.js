@@ -25,6 +25,8 @@ import {
   getTileDensity
 } from './harvesterEligibility.js'
 import { notifyResourceTileMutation } from '../rendering/prepared/mapMutationNotifier.js'
+import { getHarvesterCargoCapacity, grantHarvesterStars, recalculateHarvesterLevelBonuses } from './veterancy.js'
+import { HARVESTER_BASE_CARGO_VALUE } from './oreValue.js'
 
 // Track tiles currently being harvested
 const harvestedTiles = new Set()
@@ -49,30 +51,6 @@ const HARVESTER_MANUAL_REPATH_INTERVAL_MS = 1000
 const HARVESTER_LONG_TERM_STAGNATION_MS = 60000
 const HARVESTER_LONG_TERM_RECOVERY_COOLDOWN_MS = 5000
 const HARVESTER_GOAL_PROGRESS_EPSILON_TILES = 0.2
-const HARVESTER_BASE_CARGO_VALUE = 1000
-
-function getHarvesterCargoCapacity(unit) {
-  const level = Math.max(0, Math.min(3, Number.isFinite(unit?.level) ? unit.level : 0))
-  return HARVESTER_BASE_CARGO_VALUE * (1 + (level * 0.5))
-}
-
-function recalculateHarvesterLevelBonuses(unit) {
-  if (!unit || unit.type !== 'harvester') return
-  const level = Math.max(0, Math.min(3, Number.isFinite(unit.level) ? unit.level : 0))
-  const baseSpeed = Number.isFinite(unit.baseHarvesterSpeed) ? unit.baseHarvesterSpeed : unit.speed
-  const baseArmor = Number.isFinite(unit.baseHarvesterArmor) ? unit.baseHarvesterArmor : unit.armor
-
-  if (!Number.isFinite(unit.baseHarvesterSpeed)) {
-    unit.baseHarvesterSpeed = baseSpeed
-  }
-  if (!Number.isFinite(unit.baseHarvesterArmor)) {
-    unit.baseHarvesterArmor = baseArmor
-  }
-
-  unit.cargoCapacity = getHarvesterCargoCapacity(unit)
-  unit.speed = level >= 3 ? unit.baseHarvesterSpeed * 1.25 : unit.baseHarvesterSpeed
-  unit.armor = level >= 2 ? unit.baseHarvesterArmor * 1.25 : unit.baseHarvesterArmor
-}
 
 function getHarvesterExperienceGain(unit, moneyEarned) {
   const deliveredMoney = Math.max(0, Number.isFinite(moneyEarned) ? moneyEarned : 0)
@@ -212,12 +190,15 @@ function updateHarvesterExperience(unit, moneyEarned, gameState = null) {
 
   unit.experience += getHarvesterExperienceGain(unit, deliveredMoney)
 
+  let starsGained = 0
   while (unit.level < 3 && unit.experience >= HARVESTER_XP_FULL_UNLOADS_PER_STAR) {
     unit.experience -= HARVESTER_XP_FULL_UNLOADS_PER_STAR
     unit.level += 1
+    starsGained += 1
     recalculateHarvesterLevelBonuses(unit)
     showHarvesterPromotionNotification(unit, unit.level, gameState)
   }
+  grantHarvesterStars(unit, starsGained)
 
   if (unit.level >= 3) {
     unit.experience = 0
@@ -549,11 +530,11 @@ export const updateHarvesterLogic = logPerformance(function updateHarvesterLogic
       }
     }
 
-    runScheduledHarvesterAction(unit, mapGrid, occupancyMap, gameState, now)
+    if (!unit.patrol) runScheduledHarvesterAction(unit, mapGrid, occupancyMap, gameState, now)
 
     const unitTileX = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
     const unitTileY = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
-    const isRetreatingFromThreat = Boolean(unit.isRetreating)
+    const isRetreatingFromThreat = Boolean(unit.isRetreating || unit.patrol)
 
     // Retreat behavior is controlled by AI strategy logic (retreatLogic.js).
     // While retreating, suspend economy loops so harvester ore/unload policies
@@ -574,6 +555,8 @@ export const updateHarvesterLogic = logPerformance(function updateHarvesterLogic
       checkHarvesterProductivity(unit, mapGrid, occupancyMap, gameState, factories, now)
     }
 
+    const shouldUnload = wantsToUnload(unit, effectiveCapacity)
+
     // Mining ore logic with more tolerant detection
     // Skip auto-harvesting if harvester is heading to or being repaired at workshop, or is in repair queue
     const isInRepairQueue = unit.targetWorkshop && unit.targetWorkshop.repairQueue &&
@@ -587,7 +570,7 @@ export const updateHarvesterLogic = logPerformance(function updateHarvesterLogic
     }
 
     if (unit.manualOreTarget &&
-        unit.oreCarried < effectiveCapacity &&
+        !shouldUnload &&
         !unit.harvesting && !unit.unloadingAtRefinery &&
         (
           !unit.path || unit.path.length === 0 ||
@@ -599,7 +582,7 @@ export const updateHarvesterLogic = logPerformance(function updateHarvesterLogic
     }
 
     if (!hasPlayerHarvesterPriority(unit, now) &&
-        unit.oreCarried < effectiveCapacity && !unit.harvesting && !unit.unloadingAtRefinery &&
+        !shouldUnload && !unit.harvesting && !unit.unloadingAtRefinery &&
         !unit.targetWorkshop && !unit.repairingAtWorkshop && !isInRepairQueue) {
       // Check if harvester is near an ore tile (more tolerant detection)
       const nearbyOreTile = findNearbyOreTile(unit, mapGrid, unitTileX, unitTileY)
@@ -689,10 +672,10 @@ export const updateHarvesterLogic = logPerformance(function updateHarvesterLogic
       }
     }
 
-    // Handle unloading when at capacity
+    // Unload at capacity or when the player orders a partial delivery.
     // Skip auto-unloading if harvester is heading to or being repaired at workshop, or is in repair queue
     if (!isRemoteControlOverrideActive(unit, now) &&
-        unit.oreCarried >= effectiveCapacity && !unit.unloadingAtRefinery && !unit.harvesting &&
+        shouldUnload && !unit.unloadingAtRefinery && !unit.harvesting &&
         !unit.targetWorkshop && !unit.repairingAtWorkshop && !isInRepairQueue) {
       handleHarvesterUnloading(unit, factories, mapGrid, gameState, now, occupancyMap, units)
     }
@@ -786,6 +769,10 @@ export const updateHarvesterLogic = logPerformance(function updateHarvesterLogic
   gameState.targetedOreTiles = targetedOreTiles
 })
 
+function wantsToUnload(unit, capacity = getHarvesterCargoCapacity(unit)) {
+  return unit.oreCarried >= capacity || (unit.oreCarried > 0 && unit.forcedUnload)
+}
+
 /**
  * Handles harvester unloading logic at refineries
  */
@@ -812,10 +799,7 @@ function handleHarvesterUnloading(unit, factories, mapGrid, gameState, now, occu
 
   // Priority 1: Check if harvester has a manual assignment from force unload command
   if (unit.assignedRefinery) {
-    const assignedRefinery = refineries.find(r =>
-      r === unit.assignedRefinery ||
-      (r.id || `refinery_${r.x}_${r.y}`) === (unit.assignedRefinery.id || `refinery_${unit.assignedRefinery.x}_${unit.assignedRefinery.y}`)
-    )
+    const assignedRefinery = resolveAssignedRefinery(unit, refineries)
     if (assignedRefinery) {
       targetRefinery = assignedRefinery
       targetUnloadTile = findAdjacentTile(targetRefinery, mapGrid)
@@ -919,9 +903,11 @@ function handleHarvesterUnloading(unit, factories, mapGrid, gameState, now, occu
       const waitingHarvesters = units.filter(u =>
         u.type === 'harvester' &&
         u.targetRefinery === refineryId &&
-        u.health > 0 &&
+        u.health > 0 && wantsToUnload(u) && !u.unloadingAtRefinery &&
         (isAdjacentToBuilding(u, targetRefinery) || isAtRefineryUnloadingPosition(u, targetRefinery))
       ).sort((a, b) => {
+        if (Boolean(a.forcedUnload) !== Boolean(b.forcedUnload)) return a.forcedUnload ? -1 : 1
+
         // Calculate distance to refinery center with preference for proper unloading positions
         const refineryCenter = {
           x: (targetRefinery.x + targetRefinery.width / 2) * TILE_SIZE,
@@ -987,7 +973,7 @@ function handleHarvesterUnloading(unit, factories, mapGrid, gameState, now, occu
 
       // **PREVENT MOVING AWAY WHEN WANTING TO UNLOAD**
       // If harvester is full of ore and close to refinery, don't accept new movement commands
-      if (unit.oreCarried >= getHarvesterCargoCapacity(unit)) {
+      if (wantsToUnload(unit)) {
         const distanceToRefinery = Math.hypot(
           unit.tileX - (targetRefinery.x + targetRefinery.width / 2),
           unit.tileY - (targetRefinery.y + targetRefinery.height / 2)
@@ -1749,7 +1735,7 @@ export function handleStuckHarvester(unit, mapGrid, occupancyMap, gameState, fac
   const unitTileY = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
   const currentTile = mapGrid[unitTileY] && mapGrid[unitTileY][unitTileX]
 
-  if (currentTile && canHarvesterHarvestTile(unit, currentTile) && unit.oreCarried < getHarvesterCargoCapacity(unit)) {
+  if (currentTile && canHarvesterHarvestTile(unit, currentTile) && !wantsToUnload(unit)) {
     const tileKey = `${unitTileX},${unitTileY}`
     if (!harvestedTiles.has(tileKey)) {
       // Harvester should start harvesting this tile
@@ -1773,7 +1759,7 @@ export function handleStuckHarvester(unit, mapGrid, occupancyMap, gameState, fac
   stopMovement(unit)
 
   // Determine what the harvester should do based on its state
-  if (unit.oreCarried >= getHarvesterCargoCapacity(unit)) {
+  if (wantsToUnload(unit)) {
     // Harvester is full, need to find alternative unload location
     handleStuckHarvesterUnloading(unit, mapGrid, gameState, factories, occupancyMap)
   } else {
@@ -2032,11 +2018,11 @@ function getHarvesterProgressSnapshot(unit, mapGrid, gameState) {
     return { type: 'workshop', productive: true, goalKey: null }
   }
 
-  if (unit.isRetreating) {
+  if (unit.isRetreating || unit.patrol) {
     return { type: 'retreat', productive: true, goalKey: null }
   }
 
-  if (unit.oreCarried >= getHarvesterCargoCapacity(unit)) {
+  if (wantsToUnload(unit)) {
     const refinery = getHarvesterPreferredRefinery(unit, gameState)
     const refineryId = getRefineryId(refinery)
     if (refinery && refineryId) {
@@ -2161,10 +2147,9 @@ function checkHarvesterProductivity(unit, mapGrid, occupancyMap, gameState, fact
     Boolean(snapshot.hasMovementIntent)
 
   if (!isProductive) {
-    if (unit.oreCarried >= getHarvesterCargoCapacity(unit)) {
-      // Full harvester should be unloading
+    if (wantsToUnload(unit)) {
+      // Let the unload update choose a reachable refinery without losing the order.
       stopMovement(unit)
-      clearHarvesterUnloadingState(unit, gameState)
     } else {
       stopMovement(unit)
 

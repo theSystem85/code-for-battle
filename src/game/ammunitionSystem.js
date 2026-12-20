@@ -1,8 +1,11 @@
+import { isReturningForSupplies } from './serviceUnitIndex.js'
+import { getAmmoCapacityKey, getAmmoCurrentKey } from '../utils/ammunition.js'
 // Ammunition System Module - Handles ammunition resupply at factories and by supply trucks
 import { TILE_SIZE, AMMO_RESUPPLY_TIME, AMMO_TRUCK_RANGE } from '../config.js'
 import { logPerformance } from '../performanceUtils.js'
 import { getServiceRadiusPixels } from '../utils/serviceRadius.js'
 import { gameState } from '../gameState.js'
+import { playVisiblePositionalSound } from '../audio/worldSound.js'
 function normalizeServiceOwner(owner) {
   return owner === 'player' ? 'player1' : owner
 }
@@ -79,7 +82,7 @@ function processAmmunitionResupply(source, units, delta) {
 
   units.forEach(unit => {
     // Only resupply units with ammunition system
-    if ((typeof unit.maxAmmunition !== 'number' && typeof unit.maxRocketAmmo !== 'number') || unit.health <= 0) return
+    if (typeof unit[getAmmoCapacityKey(unit)] !== 'number' || unit.health <= 0) return
     if (!isEligibleFriendlyGroundServiceTarget(source, unit)) return
 
     const unitCenterX = (unit.x ?? unit.tileX * TILE_SIZE) + TILE_SIZE / 2
@@ -89,24 +92,14 @@ function processAmmunitionResupply(source, units, delta) {
 
     const stationary = !(unit.movement && unit.movement.isMoving)
 
-    const isHelicopter = unit.type === 'apache' || unit.type === 'f35'
-    const maxAmmo = isHelicopter ? unit.maxRocketAmmo : unit.maxAmmunition
-    const currentAmmo = isHelicopter ? unit.rocketAmmo : unit.ammunition
+    const maxAmmo = unit[getAmmoCapacityKey(unit)]
+    const currentAmmo = unit[getAmmoCurrentKey(unit)]
 
     if (inArea && stationary) {
       if (currentAmmo < maxAmmo) {
-        if (!unit.resupplyingAmmo) {
-          unit.resupplyingAmmo = true
-        }
-
         const baseRefillRate = maxAmmo / AMMO_RESUPPLY_TIME
         const refillRate = baseRefillRate / powerMultiplier
-        unit.ammoRefillTimer = (unit.ammoRefillTimer || 0) + delta
-        if (isHelicopter) {
-          unit.rocketAmmo = Math.min(maxAmmo, currentAmmo + refillRate * delta)
-        } else {
-          unit.ammunition = Math.min(maxAmmo, currentAmmo + refillRate * delta)
-        }
+        applyAmmoResupply(unit, currentAmmo, maxAmmo, refillRate * delta, delta, unitCenterX, unitCenterY)
       } else {
         unit.ammoRefillTimer = 0
         unit.resupplyingAmmo = false
@@ -118,6 +111,18 @@ function processAmmunitionResupply(source, units, delta) {
   })
 }
 
+function applyAmmoResupply(unit, currentAmmo, maxAmmo, transfer, delta, centerX, centerY) {
+  const updatedAmmo = Math.min(maxAmmo, currentAmmo + transfer)
+  unit.resupplyingAmmo = true
+  unit.ammoRefillTimer = (unit.ammoRefillTimer || 0) + delta
+  unit[getAmmoCurrentKey(unit)] = updatedAmmo
+  // Other sources can clear resupplyingAmmo during the same tick. Play the
+  // clunk only when the magazine actually transitions to full.
+  if (updatedAmmo === maxAmmo) {
+    playVisiblePositionalSound('ammoReloadClunk', centerX, centerY, 0.65, unit.owner)
+  }
+}
+
 /**
  * Process ammunition resupply from an ammunition supply truck
  * @param {Object} truck - The ammunition supply truck unit
@@ -125,7 +130,7 @@ function processAmmunitionResupply(source, units, delta) {
  * @param {number} delta - Time delta in milliseconds
  */
 function processAmmunitionTruckResupply(truck, units, delta) {
-  if (truck.ammoCargo <= 0) return
+  if (truck.ammoCargo <= 0 || isReturningForSupplies(truck)) return
 
   const truckCenterX = truck.x + TILE_SIZE / 2
   const truckCenterY = truck.y + TILE_SIZE / 2
@@ -133,7 +138,7 @@ function processAmmunitionTruckResupply(truck, units, delta) {
 
   units.forEach(unit => {
     // Only resupply units with ammunition system (not the truck itself or other supply units)
-    if ((typeof unit.maxAmmunition !== 'number' && typeof unit.maxRocketAmmo !== 'number') || unit.health <= 0 || unit.id === truck.id) return
+    if (typeof unit[getAmmoCapacityKey(unit)] !== 'number' || unit.health <= 0 || unit.id === truck.id) return
     if (unit.type === 'ammunitionTruck') return // Don't resupply other ammo trucks
     if (!isEligibleFriendlyGroundServiceTarget(truck, unit)) return
 
@@ -144,25 +149,15 @@ function processAmmunitionTruckResupply(truck, units, delta) {
 
     const stationary = !(unit.movement && unit.movement.isMoving)
 
-    const isHelicopter = unit.type === 'apache' || unit.type === 'f35'
-    const maxAmmo = isHelicopter ? unit.maxRocketAmmo : unit.maxAmmunition
-    const currentAmmo = isHelicopter ? unit.rocketAmmo : unit.ammunition
+    const maxAmmo = unit[getAmmoCapacityKey(unit)]
+    const currentAmmo = unit[getAmmoCurrentKey(unit)]
 
-    if (inRange && stationary && currentAmmo < maxAmmo) {
-      if (!unit.resupplyingAmmo) {
-        unit.resupplyingAmmo = true
-      }
-
+    if (inRange && stationary && currentAmmo < maxAmmo && truck.ammoCargo > 0) {
       const refillRate = maxAmmo / AMMO_RESUPPLY_TIME
       const ammoNeeded = (refillRate * delta)
       const ammoToTransfer = Math.min(ammoNeeded, truck.ammoCargo, maxAmmo - currentAmmo)
 
-      unit.ammoRefillTimer = (unit.ammoRefillTimer || 0) + delta
-      if (isHelicopter) {
-        unit.rocketAmmo = Math.min(maxAmmo, currentAmmo + ammoToTransfer)
-      } else {
-        unit.ammunition = Math.min(maxAmmo, currentAmmo + ammoToTransfer)
-      }
+      applyAmmoResupply(unit, currentAmmo, maxAmmo, ammoToTransfer, delta, unitCenterX, unitCenterY)
       truck.ammoCargo = Math.max(0, truck.ammoCargo - ammoToTransfer)
     } else if (!inRange || !stationary) {
       if (unit.resupplyingAmmo) {

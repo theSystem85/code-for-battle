@@ -481,6 +481,12 @@ describe('Bullet System', () => {
   })
 
   describe('Building Collision Detection', () => {
+    it('[U07248] lets projectiles pass through built streets', () => {
+      const street = createMockBuilding({ type: 'street', x: 10, y: 10, width: 1, height: 1, owner: 'enemy' })
+      const bullet = createMockBullet({ x: 10 * TILE_SIZE + 16, y: 10 * TILE_SIZE + 16 })
+      expect(checkBuildingCollision(bullet, street)).toBe(false)
+    })
+
     it('[U00718] should detect collision when bullet hits building', () => {
       const building = createMockBuilding({ x: 10, y: 10, width: 2, height: 2, owner: 'enemy' })
       const buildingCenterX = building.x * TILE_SIZE + (building.width * TILE_SIZE) / 2
@@ -1522,6 +1528,21 @@ describe('Bullet System', () => {
         bullet
       )
       expect(bullets).toHaveLength(0)
+    })
+
+    it('[U07186] ignites vegetation when an Apache rocket reaches a ground impact', () => {
+      mapGrid[3][3] = { type: 'woods' }
+      const x = 3.5 * TILE_SIZE, y = 3.5 * TILE_SIZE
+      const bullet = createMockBullet({
+        originType: 'apacheRocket', projectileType: 'rocket', x, y,
+        targetPosition: { x, y }, creationTime: 1, startTime: 1,
+        shooter: { id: 'apache', owner: 'player', type: 'apache' }
+      })
+      const state = createGameState({ simulationTime: 2400 })
+      gameRandom.mockReturnValue(0)
+      updateBullets([bullet], [], [], state, mapGrid)
+      expect(mapGrid[3][3].fire).toBeDefined()
+      expect(state.fires).toHaveLength(1)
     })
 
     it('[U00777] applies direct damage when apache rockets hit airborne apaches', () => {

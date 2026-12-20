@@ -1,18 +1,23 @@
+import { repairableBridgeAt } from '../game/bridgeRoads.js'
+import { orderBridgeRepair } from '../game/bridgeRepair.js'
+import { broadcastBridgeRepair } from '../network/commandBroadcast.js'
+import { areAllied } from '../game/diplomacy.js'
+import { needsAmmo as targetNeedsAmmo } from '../utils/ammunition.js'
 import {
   APACHE_RANGE_REDUCTION,
   BATTLESHIP_FIRE_RANGE,
   HOWITZER_FIRE_RANGE,
-  SHADOW_OF_WAR_CONFIG,
+  ROCKET_TANK_RANGE_MULTIPLIER,
   TANK_FIRE_RANGE,
   TILE_SIZE
 } from '../config.js'
 import { gameState } from '../gameState.js'
-import { playSound, playPositionalSound } from '../sound.js'
+import { playMoveOrderSound } from '../audio/unitAcknowledgements.js'
+import { playPositionalSound } from '../sound.js'
 import { showNotification } from '../ui/notifications.js'
 import { isForceAttackModifierActive, isGuardModifierActive } from '../utils/inputUtils.js'
 import { findWreckAtTile } from '../game/unitWreckManager.js'
 import { canRecoveryTankTowTarget } from '../game/jetFuel.js'
-import { initiateRetreat } from '../behaviours/retreat.js'
 import * as mineInput from './mineInputHandler.js'
 import { isWithinBaseRange } from '../utils/baseUtils.js'
 import { getAttackableCityAtWorld } from '../game/cityBuildings.js'
@@ -29,7 +34,9 @@ import {
   handleGuardTargetCommand,
   handleSupplyShipServiceCommand,
   handleServiceProviderClick,
-  handleFallbackCommand
+  handleMineLayerFactoryServiceCommand,
+  handleFallbackCommand,
+  handleRetreatClick
 } from './mouseCommands.js'
 import { getUnitSelectionCenter } from './selectionManager.js'
 import { createReplayEntityReference, createReplayUnitReferences, recordReplayCommand } from '../replaySystem.js'
@@ -66,6 +73,10 @@ export function tryHandleFriendlyUnitInteraction(
 
   if (tryHandleDirectFleetInteraction(selectedUnits, worldX, worldY, units, mapGrid, selectionManager)) {
     return true
+  }
+  for (const factory of selectedUnits) {
+    if (factory.owner === gameState.humanPlayer &&
+        handleMineLayerFactoryServiceCommand(factory, [clickedUnit], unitCommands, mapGrid)) return true
   }
   if (handleSupplyShipServiceCommand(selectedUnits, clickedUnit, selectionManager, unitCommands, mapGrid)) return true
   if (handleServiceProviderClick(handler, clickedUnit, selectedUnits, unitCommands, mapGrid)) {
@@ -140,9 +151,7 @@ export function processUtilityQueueSelection(handler, units, mapGrid, selectedUn
     if (unit.health < unit.maxHealth) {
       repairTargets.push(unit)
     }
-    const needsAmmo = ((unit.type === 'apache' || unit.type === 'f35')
-      ? typeof unit.maxRocketAmmo === 'number' && unit.rocketAmmo < unit.maxRocketAmmo
-      : typeof unit.maxAmmunition === 'number' && unit.ammunition < unit.maxAmmunition)
+    const needsAmmo = targetNeedsAmmo(unit)
     if (needsAmmo) {
       ammoTargets.push(unit)
     }
@@ -288,7 +297,7 @@ export function updateEnemyHover(handler, worldX, worldY, units, factories, sele
     if (!isOverEnemy && gameState.buildings && gameState.buildings.length > 0) {
       const humanPlayer = gameState.humanPlayer || 'player1'
       for (const building of gameState.buildings) {
-        if (building.owner !== humanPlayer && !(humanPlayer === 'player1' && building.owner === 'player')) {
+        if (building.type !== 'street' && building.owner !== humanPlayer && !(humanPlayer === 'player1' && building.owner === 'player')) {
           const buildingX = building.x * TILE_SIZE
           const buildingY = building.y * TILE_SIZE
           const buildingWidth = building.width * TILE_SIZE
@@ -327,7 +336,7 @@ export function updateEnemyHover(handler, worldX, worldY, units, factories, sele
         const isFriendlyBuilding =
           building.owner === humanPlayer ||
           (humanPlayer === 'player1' && building.owner === 'player')
-        if (!isFriendlyBuilding || building.health <= 0) {
+        if (!isFriendlyBuilding || building.type === 'street' || building.health <= 0) {
           continue
         }
 
@@ -349,7 +358,7 @@ export function updateEnemyHover(handler, worldX, worldY, units, factories, sele
     if (!isOverEnemy && !isOverFriendlyUnit) {
       const humanPlayer = gameState.humanPlayer || 'player1'
       for (const unit of units) {
-        if (unit.factoryExit || unit.embarkedOnId || (unit.type === 'submarine' && unit.depthState !== 'surfaced')) continue
+        if (unit.factoryExit || unit.embarkedOnId || unit.c5Drop || (unit.type === 'submarine' && unit.depthState !== 'surfaced')) continue
         if (unit.owner !== humanPlayer && !(humanPlayer === 'player1' && unit.owner === 'player')) {
           if (unitContainsPoint(unit, worldX, worldY)) {
             isOverEnemy = true
@@ -424,7 +433,7 @@ export function updateEnemyHover(handler, worldX, worldY, units, factories, sele
       }
 
       if (unit.type === 'rocketTank') {
-        range *= SHADOW_OF_WAR_CONFIG.rocketRangeMultiplier || 1.5
+        range *= ROCKET_TANK_RANGE_MULTIPLIER
       }
 
       const attackCapableTypes = new Set([
@@ -744,7 +753,7 @@ export function handleLeftMouseUp(handler, e, units, factories, mapGrid, selecte
     window.logger('Deploying mine at tile:', tileX, tileY)
     mineInput.handleMineLayerClick(selectedUnits, tileX, tileY, e.shiftKey)
     mineDeploymentHandled = true
-    playSound('movement', 0.5)
+    playMoveOrderSound(selectedUnits)
   }
 
   let mineAreaHandled = false
@@ -759,15 +768,15 @@ export function handleLeftMouseUp(handler, e, units, factories, mapGrid, selecte
     if (!e.ctrlKey && mineInput.hasMineLayerSelected(selectedUnits)) {
       mineInput.handleMineLayerAreaDeploy(selectedUnits, area, e.shiftKey)
       mineAreaHandled = true
-      playSound('movement', 0.5)
+      playMoveOrderSound(selectedUnits)
     } else if (!e.ctrlKey && mineInput.hasMineSweeperSelected(selectedUnits)) {
       mineInput.handleMineSweeperRectangleSweep(selectedUnits, area, e.shiftKey)
       mineAreaHandled = true
-      playSound('movement', 0.5)
+      playMoveOrderSound(selectedUnits)
     } else if (e.ctrlKey && mineInput.hasMineSweeperSelected(selectedUnits) && gameState.mineFreeformPaint) {
       mineInput.handleMineSweeperFreeformSweep(selectedUnits, gameState.mineFreeformPaint, e.shiftKey)
       mineAreaHandled = true
-      playSound('movement', 0.5)
+      playMoveOrderSound(selectedUnits)
       gameState.mineFreeformPaint = null
     }
   }
@@ -933,6 +942,12 @@ function handleUnitSelection(handler, worldX, worldY, e, units, factories, selec
     const tileX = Math.floor(worldX / TILE_SIZE)
     const tileY = Math.floor(worldY / TILE_SIZE)
 
+    for (const factory of gameState.buildings || []) {
+      if (factory.owner === gameState.humanPlayer && tileX >= factory.x && tileX < factory.x + factory.width &&
+          tileY >= factory.y && tileY < factory.y + factory.height &&
+          handleMineLayerFactoryServiceCommand(factory, commandableUnits, unitCommands, mapGrid)) return
+    }
+
     if (gameState.buildings && Array.isArray(gameState.buildings)) {
       for (const building of gameState.buildings) {
         if (building.type === 'vehicleWorkshop' &&
@@ -972,10 +987,10 @@ function handleUnitSelection(handler, worldX, worldY, e, units, factories, selec
     const hasSelectedAmmoTrucks = commandableUnits.some(unit => unit.type === 'ammunitionTruck')
     if (hasSelectedAmmoTrucks) {
       for (const unit of units) {
-        if (unit.owner === gameState.humanPlayer && typeof unit.maxAmmunition === 'number') {
+        if (unit.owner === gameState.humanPlayer && targetNeedsAmmo(unit)) {
           const uX = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
           const uY = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
-          if (uX === tileX && uY === tileY && unit.ammunition < unit.maxAmmunition) {
+          if (uX === tileX && uY === tileY) {
             unitCommands.handleAmmunitionTruckResupplyCommand(commandableUnits, unit, mapGrid, { append: appendToUtilityQueue })
             recordHumanUnitCommand(commandableUnits.map(selected => selected.id), {
               command: 'ammo_resupply',
@@ -1049,6 +1064,17 @@ function handleUnitSelection(handler, worldX, worldY, e, units, factories, selec
     const hasSelectedRecoveryTanks = commandableUnits.some(unit => unit.type === 'recoveryTank')
 
     if (hasSelectedRecoveryTanks) {
+      const bridge = repairableBridgeAt(mapGrid, tileX, tileY)
+      if (bridge) {
+        const tank = orderBridgeRepair(commandableUnits, gameState, bridge)
+        if (!tank) showNotification('No available recovery tank can reach this section.', 2000)
+        else {
+          playMoveOrderSound([tank])
+          recordHumanUnitCommand([tank.id], { command: 'bridge_repair', x: bridge.x, y: bridge.y })
+          broadcastBridgeRepair(tank, bridge)
+        }
+        return
+      }
       const wreck = findWreckAtTile(gameState, tileX, tileY)
       if (wreck) {
         if (gameState.shiftKeyDown || e.shiftKey) {
@@ -1194,7 +1220,7 @@ function handleUnitSelection(handler, worldX, worldY, e, units, factories, selec
   let clickedBuilding = null
   if (gameState.buildings && gameState.buildings.length > 0) {
     for (const building of gameState.buildings) {
-      if (!building || building.health <= 0 || building.selectable === false) continue
+      if (!building || building.type === 'street' || building.health <= 0 || building.selectable === false) continue
 
       const buildingX = building.x * TILE_SIZE
       const buildingY = building.y * TILE_SIZE
@@ -1219,6 +1245,8 @@ function handleUnitSelection(handler, worldX, worldY, e, units, factories, selec
       : findSelectableUnitAt(units, worldX, worldY, selectionManager, isStrikeJet)
 
     if (overlappingAirUnit) {
+      if (overlappingAirUnit.type === 'c5Galaxy' &&
+        tryHandleDirectFleetInteraction(selectedUnits, worldX, worldY, units, mapGrid, selectionManager)) return
       selectPickedUnit(handler, overlappingAirUnit, e, units, factories, selectedUnits, selectionManager)
       return
     }
@@ -1235,7 +1263,7 @@ function handleUnitSelection(handler, worldX, worldY, e, units, factories, selec
 
         if (commandableUnits.length > 0) {
           if (e.shiftKey) {
-            initiateRetreat(commandableUnits, worldX, worldY, mapGrid)
+            handleRetreatClick(handler, commandableUnits, worldX, worldY, unitCommands, mapGrid)
           } else if (e.altKey) {
             handler.handleStandardCommands(worldX, worldY, commandableUnits, unitCommands, mapGrid, true)
           } else if (!isForceAttackModifierActive(e)) {
@@ -1271,7 +1299,7 @@ function handleUnitSelection(handler, worldX, worldY, e, units, factories, selec
   }
 
   const friendlySelected = selectedUnits.some(u => selectionManager.isHumanPlayerUnit(u) || selectionManager.isHumanPlayerBuilding(u))
-  const clickedIsEnemy = clickedUnit && !selectionManager.isHumanPlayerUnit(clickedUnit)
+  const clickedIsEnemy = clickedUnit && !selectionManager.isHumanPlayerUnit(clickedUnit) && !areAllied(gameState, gameState.humanPlayer, clickedUnit.owner)
 
   if (clickedUnit && friendlySelected && clickedIsEnemy) {
     const commandableUnits = selectedUnits.filter(unit =>
@@ -1280,11 +1308,7 @@ function handleUnitSelection(handler, worldX, worldY, e, units, factories, selec
     if (commandableUnits.length > 0) {
       selectionManager.resetDoubleClickTracking()
       if (e.shiftKey) {
-        initiateRetreat(commandableUnits, worldX, worldY, mapGrid)
-        recordHumanUnitCommand(commandableUnits.map(unit => unit.id), {
-          command: 'retreat',
-          targetPos: { space: 'world', x: worldX, y: worldY }
-        })
+        handleRetreatClick(handler, commandableUnits, worldX, worldY, unitCommands, mapGrid)
       } else if (e.altKey || gameState.altKeyDown) {
         commandableUnits.forEach(unit => {
           if (!unit.commandQueue) unit.commandQueue = []
@@ -1295,6 +1319,7 @@ function handleUnitSelection(handler, worldX, worldY, e, units, factories, selec
           targetRef: createReplayEntityReference(clickedUnit),
           queueAppend: true
         })
+        handler.requestRenderFrame?.()
       } else {
         unitCommands.handleAttackCommand(commandableUnits, clickedUnit, mapGrid, false)
         recordHumanUnitCommand(commandableUnits.map(unit => unit.id), {

@@ -1,3 +1,4 @@
+import { areAllied } from './diplomacy.js'
 import { unitContainsPoint } from '../input/unitHitTest.js'
 import { recordMusicAttack } from '../audio/musicDirector.js'
 import {
@@ -10,6 +11,8 @@ import {
 import { gameState } from '../gameState.js'
 import { findPathForOwner, removeUnitOccupancy } from '../units.js'
 import { addMovableOccupancy } from './occupancyTags.js'
+import { COMMAND_TYPES } from '../network/commandTypes.js'
+import { dispatchC5Command } from '../network/gameCommandSync.js'
 export { cancelTransportOperations } from './transportOperationCancellation.js'
 import { getBuildingIdentifier } from '../utils.js'
 import { shouldAircraftReturnForFuel } from './jetFuel.js'
@@ -29,6 +32,7 @@ import {
   canSubmarineTargetEntity
 } from './navalTargeting.js'
 import { spawnDestructionExplosion } from './spriteSheetEffects.js'
+import { playVisiblePositionalSound } from '../audio/worldSound.js'
 import { playPositionalSound } from '../sound.js'
 import { notifyEntityUnderAttack } from './attackAlertBridge.js'
 import {
@@ -38,7 +42,7 @@ import {
   updateWaterMines
 } from './waterMineSystem.js'
 
-const TRANSPORT_TYPES = new Set(['hovercraft', 'vehicleFerry'])
+const TRANSPORT_TYPES = new Set(['hovercraft', 'vehicleFerry', 'c5Galaxy'])
 export const AIRCRAFT_SLOT_WEIGHT = CARRIER_AIRCRAFT_SLOT_WEIGHT
 const CARRIER_APPROACH_MS = 1800
 const CARRIER_ROLL_MS = 1800
@@ -60,6 +64,7 @@ const DEPTH_CHARGE_COOLDOWN = 3000
 const DEPTH_CHARGE_FUSE_MS = 800
 const DEPTH_CHARGE_RADIUS = TILE_SIZE * 1.8
 const fleetTargetsById = new Map()
+const transportUnitsById = new Map()
 
 function centerOf(entity) {
   if (entity?.tileX === undefined && Number.isFinite(entity?.width) && Number.isFinite(entity?.height)) {
@@ -76,11 +81,17 @@ function isSubmarineYardTarget(target) {
 }
 
 function setStopped(unit) {
-  unit.path = []
+  if (unit.path?.length) unit.path.length = 0
   unit.moveTarget = null
   if (unit.movement) {
-    unit.movement.velocity = { x: 0, y: 0 }
-    unit.movement.targetVelocity = { x: 0, y: 0 }
+    if (unit.movement.velocity) {
+      unit.movement.velocity.x = 0
+      unit.movement.velocity.y = 0
+    }
+    if (unit.movement.targetVelocity) {
+      unit.movement.targetVelocity.x = 0
+      unit.movement.targetVelocity.y = 0
+    }
     unit.movement.currentSpeed = 0
     unit.movement.isMoving = false
   }
@@ -207,6 +218,7 @@ function findTransportRendezvous(transport, worldX, worldY, count, mapGrid, occu
     for (let shoreX = 0; shoreX < (mapGrid[shoreY]?.length || 0); shoreX++) {
       const shoreTile = mapGrid[shoreY][shoreX]
       if (!shoreTile || (shoreTile.type !== 'land' && shoreTile.type !== 'street') || shoreTile.building || shoreTile.seedCrystal) continue
+      if (ignoredOccupiedTiles && occupancyMap?.[shoreY]?.[shoreX] > 0 && !ignoredOccupiedTiles.has(`${shoreX},${shoreY}`)) continue
       for (const outward of COAST_DIRECTIONS) {
         const waterX = shoreX + outward.x
         const waterY = shoreY + outward.y
@@ -287,39 +299,62 @@ function getCenteredTileKey(unit) {
   return `${tileX},${tileY}`
 }
 
-function assignCargoSlots(cargo, availableSlots) {
-  const unusedSlots = availableSlots.slice()
-  const assignments = {}
+// Build the boarding line once per command. Prefer a straight inland queue;
+// cramped shores retain the nearby staging tiles selected by the coast search.
+function assignCargoSlots(cargo, rendezvous, mapGrid, occupancyMap, ignoredOccupiedTiles) {
+  const inwardX = Math.sign(rendezvous.shoreTile.x * TILE_SIZE + TILE_SIZE / 2 - rendezvous.desiredCenterX)
+  const inwardY = Math.sign(rendezvous.shoreTile.y * TILE_SIZE + TILE_SIZE / 2 - rendezvous.desiredCenterY)
+  const slots = []
+  const visited = new Set()
+  const directions = COAST_DIRECTIONS.slice().sort((a, b) =>
+    (b.x * inwardX + b.y * inwardY) - (a.x * inwardX + a.y * inwardY))
+  let next = rendezvous.shoreTile
+  while (next && slots.length < cargo.length) {
+    slots.push(next)
+    visited.add(`${next.x},${next.y}`)
+    const previous = next
+    next = null
+    for (const direction of directions) {
+      const x = previous.x + direction.x
+      const y = previous.y + direction.y
+      const tile = mapGrid?.[y]?.[x]
+      if (visited.has(`${x},${y}`) || !tile || !['land', 'street'].includes(tile.type) || tile.building || tile.seedCrystal ||
+          (occupancyMap?.[y]?.[x] > 0 && !ignoredOccupiedTiles.has(`${x},${y}`))) continue
+      next = { x, y }
+      break
+    }
+  }
+  const availableSlots = slots.length === cargo.length ? slots : rendezvous.cargoSlots
+  return Object.fromEntries(cargo.map((unit, index) => [unit.id, availableSlots[index]]))
+}
 
-  cargo.forEach(unit => {
-    const ownTileKey = getCenteredTileKey(unit)
-    const ownSlotIndex = unusedSlots.findIndex(slot => `${slot.x},${slot.y}` === ownTileKey)
-    if (ownSlotIndex === -1) return
-    assignments[unit.id] = unusedSlots.splice(ownSlotIndex, 1)[0]
-  })
+function advanceTransportQueue(transport, operation, unitsById, mapGrid, occupancyMap) {
+  const slots = transport.pendingLoadRendezvous.cargoSlots
+  const routeOccupancy = boardingRouteOccupancy(transport.pendingLoadUnitIds.map(id => unitsById.get(id)), occupancyMap)
+  let index = 0
+  for (const id of transport.pendingLoadUnitIds) {
+    const cargo = unitsById.get(id)
+    if (!cargo || cargo.health <= 0 || cargo.embarkedOnId) continue
+    const slot = slots[operation.cargoIds[index++]]
+    assignTransportRoute(cargo, slot, mapGrid, routeOccupancy)
+  }
+}
 
-  cargo.forEach(unit => {
-    if (assignments[unit.id] || unusedSlots.length === 0) return
-    const centerX = unit.x + TILE_SIZE / 2
-    const centerY = unit.y + TILE_SIZE / 2
-    unusedSlots.sort((left, right) =>
-      Math.hypot((left.x + 0.5) * TILE_SIZE - centerX, (left.y + 0.5) * TILE_SIZE - centerY) -
-      Math.hypot((right.x + 0.5) * TILE_SIZE - centerX, (right.y + 0.5) * TILE_SIZE - centerY)
-    )
-    assignments[unit.id] = unusedSlots.shift()
-  })
-
-  return assignments
+// Event-only snapshot: queued cargo may traverse one another's current tiles,
+// but unselected/overflow vehicles remain obstacles instead of being displaced.
+function boardingRouteOccupancy(cargo, occupancyMap) {
+  if (!occupancyMap) return null
+  const result = occupancyMap.map(row => row.slice())
+  for (const unit of cargo) {
+    if (unit && !unit.embarkedOnId && !unit.transportTransfer) removeUnitOccupancy(unit, result, { ignoreFlightState: true })
+  }
+  return result
 }
 
 function assignTransportRoute(unit, destination, mapGrid, occupancyMap, movementType) {
   const start = {
-    x: Number.isFinite(unit.tileX)
-      ? unit.tileX
-      : Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE),
-    y: Number.isFinite(unit.tileY)
-      ? unit.tileY
-      : Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
+    x: Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE),
+    y: Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
   }
   unit.tileX = start.x
   unit.tileY = start.y
@@ -333,7 +368,7 @@ function assignTransportRoute(unit, destination, mapGrid, occupancyMap, movement
     mapGrid,
     occupancyMap,
     unit.owner,
-    { strictDestination: true, movementType }
+    { strictDestination: true, movementType, includeMovableOccupancy: !unit.isNaval }
   )
   if (path?.length > 1) unit.path = path.slice(1)
 }
@@ -349,7 +384,7 @@ export function isTransportableGroundUnit(target, owner, pendingTransportId = nu
     target.type !== 'f35' &&
     !target.embarkedOnId &&
     (!target.pendingTransportId || target.pendingTransportId === pendingTransportId) &&
-    !target.transportTransfer &&
+    !target.transportTransfer && !target.c5Drop &&
     target.owner === owner &&
     target.health > 0
   )
@@ -357,6 +392,10 @@ export function isTransportableGroundUnit(target, owner, pendingTransportId = nu
 
 export function requestTransportLoadGroup(transport, targets, mapGrid, occupancyMap = gameState.occupancyMap, allUnits = targets) {
   if (!TRANSPORT_TYPES.has(transport?.type) || transport.transportOperation || !Array.isArray(targets)) return false
+  if (transport.type === 'c5Galaxy') {
+    if (transport.flightState !== 'grounded' || !targets.length) return false
+    return dispatchC5Command(COMMAND_TYPES.C5_LOAD, { galaxyId: transport.id, unitIds: targets.map(unit => unit.id) }, allUnits, mapGrid)
+  }
   transport.embarkedUnitIds = Array.isArray(transport.embarkedUnitIds) ? transport.embarkedUnitIds : []
   const requestedExistingIds = Array.isArray(transport.pendingLoadUnitIds)
     ? transport.pendingLoadUnitIds
@@ -397,10 +436,11 @@ export function requestTransportLoadGroup(transport, targets, mapGrid, occupancy
     ignoredOccupiedTiles
   )
   if (!rendezvous) return false
-  const cargoSlots = assignCargoSlots(pendingCargo, rendezvous.cargoSlots)
+  const cargoSlots = assignCargoSlots(pendingCargo, rendezvous, mapGrid, occupancyMap, ignoredOccupiedTiles)
+  const routeOccupancy = boardingRouteOccupancy(pendingCargo, occupancyMap)
   pendingCargo.forEach(target => {
     const cargoSlot = cargoSlots[target.id]
-    assignTransportRoute(target, cargoSlot, mapGrid, null)
+    assignTransportRoute(target, cargoSlot, mapGrid, routeOccupancy)
     target.target = null
     target.pendingTransportId = transport.id
     clearGuardState(target)
@@ -463,7 +503,7 @@ function startTransportAlignment(transport, operation) {
   }
 }
 
-function updateTransportOperation(transport, units, mapGrid, occupancyMap, now) {
+function updateTransportOperation(transport, units, mapGrid, occupancyMap, now, unitsById) {
   const operation = transport.transportOperation
   if (!operation) return
   setStopped(transport)
@@ -488,23 +528,29 @@ function updateTransportOperation(transport, units, mapGrid, occupancyMap, now) 
   }
 
   if (operation.kind === 'load') {
-    const cargoIds = operation.cargoIds.filter(id => transport.pendingLoadUnitIds?.includes(id))
-    const cargo = units.find(unit =>
-      unit.id === cargoIds[0] &&
-      (unit.transportTransfer?.transportId === transport.id ||
-        isTransportableGroundUnit(unit, transport.owner, transport.id))
-    )
-    if (!cargo) {
-      units.forEach(unit => {
-        if (operation.cargoIds.includes(unit.id)) {
-          unit.transportBoardingLocked = false
-          unit.pendingTransportId = null
-        }
-      })
-      transport.pendingLoadUnitIds = (transport.pendingLoadUnitIds || []).filter(id => !operation.cargoIds.includes(id))
+    // Keep the same coast position and operation until the entire reserved
+    // queue finishes, including vehicles that have not reached the shore yet.
+    let cargo = null
+    while (transport.pendingLoadUnitIds.length) {
+      cargo = unitsById.get(transport.pendingLoadUnitIds[0])
+      if (cargo && cargo.health > 0 && (cargo.transportTransfer?.transportId === transport.id ||
+          isTransportableGroundUnit(cargo, transport.owner, transport.id))) break
+      if (cargo) {
+        cargo.pendingTransportId = null
+        cargo.transportBoardingLocked = false
+      }
+      transport.pendingLoadUnitIds.shift()
       transport.pendingLoadUnitId = transport.pendingLoadUnitIds[0] || null
+      cargo = null
+      advanceTransportQueue(transport, operation, unitsById, mapGrid, occupancyMap)
+    }
+    if (!cargo) {
       completeTransportOperation(transport)
       return
+    }
+    if (!cargo.transportTransfer) {
+      const slot = transport.pendingLoadRendezvous.shoreTile
+      if (Math.hypot(cargo.x - slot.x * TILE_SIZE, cargo.y - slot.y * TILE_SIZE) > TILE_SIZE * 0.7) return
     }
     if (!cargo.transportTransfer) {
       removeUnitOccupancy(cargo, occupancyMap, { ignoreFlightState: true })
@@ -558,6 +604,8 @@ function updateTransportOperation(transport, units, mapGrid, occupancyMap, now) 
       .filter(Boolean)
     if (!transport.pendingLoadUnitIds.length || transport.embarkedUnitIds.length >= transport.transportCapacity) {
       completeTransportOperation(transport)
+    } else {
+      advanceTransportQueue(transport, operation, unitsById, mapGrid, occupancyMap)
     }
     return
   }
@@ -638,7 +686,7 @@ function updateTransportOperation(transport, units, mapGrid, occupancyMap, now) 
   }
 }
 
-function updateTransport(transport, units, mapGrid, occupancyMap, now) {
+function updateTransport(transport, units, mapGrid, occupancyMap, now, unitsById) {
   transport.embarkedUnitIds = (transport.embarkedUnitIds || []).filter(id => units.some(unit => unit.id === id && unit.health > 0))
   transport.embarkedUnitIds.forEach(id => {
     const cargo = units.find(unit => unit.id === id)
@@ -664,7 +712,7 @@ function updateTransport(transport, units, mapGrid, occupancyMap, now) {
   }
 
   if (transport.transportOperation) {
-    updateTransportOperation(transport, units, mapGrid, occupancyMap, now)
+    updateTransportOperation(transport, units, mapGrid, occupancyMap, now, unitsById)
     return
   }
 
@@ -693,34 +741,20 @@ function updateTransport(transport, units, mapGrid, occupancyMap, now) {
     .filter(Boolean)
 
   if (transport.pendingLoadUnitIds.length > 0) {
-    const readyCargo = transport.pendingLoadUnitIds
-      .map(id => units.find(unit => unit.id === id && isTransportableGroundUnit(unit, transport.owner, transport.id)))
-      .filter(Boolean)
     const rendezvous = transport.pendingLoadRendezvous
-    const readyAtSlots = readyCargo.filter(cargo => {
-      const slot = rendezvous?.cargoSlots?.[cargo.id]
-      if (!slot) return false
-      return Math.hypot(
-        cargo.x + TILE_SIZE / 2 - (slot.x + 0.5) * TILE_SIZE,
-        cargo.y + TILE_SIZE / 2 - (slot.y + 0.5) * TILE_SIZE
-      ) <= TILE_SIZE * 0.7
-    })
     const atRendezvous = rendezvous && Math.hypot(
       transport.x + TILE_SIZE / 2 - rendezvous.desiredCenterX,
       transport.y + TILE_SIZE / 2 - rendezvous.desiredCenterY
     ) <= TILE_SIZE * 0.8
-    if (readyAtSlots.length > 0 && atRendezvous) {
-      readyAtSlots.forEach(cargo => {
-        cargo.transportBoardingLocked = true
-        setStopped(cargo)
-      })
+    if (atRendezvous) {
       startTransportAlignment(transport, {
         kind: 'load',
-        cargoIds: readyAtSlots.map(cargo => cargo.id),
+        cargoIds: Object.keys(rendezvous.cargoSlots),
         desiredCenterX: rendezvous.desiredCenterX,
         desiredCenterY: rendezvous.desiredCenterY,
         desiredDirection: rendezvous.desiredDirection
       })
+      advanceTransportQueue(transport, transport.transportOperation, unitsById, mapGrid, occupancyMap)
       return
     }
   }
@@ -808,7 +842,7 @@ function moveAircraftWithHeading(aircraft, target, delta, speedScale = 1) {
 
 function carrierUsedSlots(carrier, units, ignoredAircraftId = null) {
   return (units || []).reduce((total, aircraft) => {
-    if (aircraft.id === ignoredAircraftId) return total
+    if (!aircraft || aircraft.health <= 0 || aircraft.id === ignoredAircraftId) return total
     const assignedCarrierId = aircraft.carrierOperation?.carrierId || aircraft.carrierId
     if (assignedCarrierId !== carrier.id) return total
     return total + (AIRCRAFT_SLOT_WEIGHT[aircraft.type] || 0)
@@ -831,7 +865,7 @@ export function requestCarrierLanding(aircraft, carrier, units, now = gameState.
   if (!weight || carrier?.type !== 'aircraftCarrier' || aircraft.owner !== carrier.owner) return false
   if (aircraft.carrierId || aircraft.carrierOperation) return false
   if (carrierUsedSlots(carrier, units, aircraft.id) + weight > carrier.deckSlotCapacity) return false
-  assignCarrierSlot(aircraft, carrier, units, options.slotIndex)
+  if (assignCarrierSlot(aircraft, carrier, units, options.slotIndex) === null) return false
   if (!options.preserveMission) clearGuardState(aircraft)
   aircraft.target = null
   aircraft.flightPlan = null
@@ -857,6 +891,10 @@ export function requestCarrierLanding(aircraft, carrier, units, now = gameState.
 
 export function requestCarrierLaunch(aircraft, destination = null, now = gameState.simulationTime || 0) {
   if (!aircraft?.carrierId || !AIRCRAFT_SLOT_WEIGHT[aircraft.type]) return false
+  if (aircraft.carrierOperation?.state === 'launch' || aircraft.carrierOperation?.state === 'launch_taxi') {
+    if (destination) aircraft.carrierOperation.destination = destination
+    return true
+  }
   if (!aircraft.carrierStrikeActive) {
     aircraft.carrierStrikeActive = false
     aircraft.pendingCarrierStrikeTargetId = null
@@ -875,10 +913,10 @@ export function requestCarrierLaunch(aircraft, destination = null, now = gameSta
 }
 
 function assignCarrierSlot(aircraft, carrier, units, preferredIndex = null) {
-  if (Number.isInteger(aircraft.carrierDeckSlotIndex)) return aircraft.carrierDeckSlotIndex
+  if (aircraft.carrierId === carrier.id && Number.isInteger(aircraft.carrierDeckSlotIndex)) return aircraft.carrierDeckSlotIndex
   const occupiedSlots = getOccupiedCarrierDeckSlots(carrier, units, aircraft.id)
   const aircraftWeight = AIRCRAFT_SLOT_WEIGHT[aircraft.type] || 1
-  const fits = index => Array.from({ length: aircraftWeight }, (_, offset) => index + offset)
+  const fits = index => index >= 0 && Array.from({ length: aircraftWeight }, (_, offset) => index + offset)
     .every(slot => slot < carrier.deckSlotCapacity && !occupiedSlots.has(slot))
   let slotIndex = Number.isInteger(preferredIndex) && fits(preferredIndex) ? preferredIndex : 0
   while (
@@ -886,6 +924,7 @@ function assignCarrierSlot(aircraft, carrier, units, preferredIndex = null) {
     Array.from({ length: aircraftWeight }, (_, offset) => slotIndex + offset)
       .some(slot => slot >= carrier.deckSlotCapacity || occupiedSlots.has(slot))
   ) slotIndex++
+  if (slotIndex >= carrier.deckSlotCapacity) return null
   aircraft.carrierId = carrier.id
   aircraft.carrierDeckSlotIndex = slotIndex
   return slotIndex
@@ -1074,10 +1113,10 @@ function carrierTargetKey(target) {
 
 function resolveCarrierStrikeTarget(targetId, units, carrier = null) {
   if (!targetId) return null
-  return (units || []).find(unit => unit.id === targetId && unit.health > 0) ||
+  const target = (units || []).find(unit => unit.id === targetId && unit.health > 0) ||
     (gameState.buildings || []).find(building => getBuildingIdentifier(building) === targetId && building.health > 0) ||
-    (carrier?.carrierStrikeTargetRefs || []).find(target => carrierTargetKey(target) === targetId && target.health > 0) ||
-    null
+    (carrier?.carrierStrikeTargetRefs || []).find(target => carrierTargetKey(target) === targetId && target.health > 0)
+  return target && !areAllied(gameState, carrier?.owner, target.owner) ? target : null
 }
 
 function aircraftNeedsCarrierRefill(aircraft, carrier) {
@@ -1254,7 +1293,7 @@ function updateCarrierStrikeMission(carrier, units, now) {
 
 export function commandCarrierStrike(carrier, target, units, append = false, now = gameState.simulationTime || 0) {
   const targetId = carrierTargetKey(target)
-  if (carrier?.type !== 'aircraftCarrier' || !targetId || target.health <= 0) return false
+  if (carrier?.type !== 'aircraftCarrier' || !targetId || target.health <= 0 || areAllied(gameState, carrier.owner, target.owner)) return false
   const targetIds = append ? [...(carrier.carrierStrikeTargetIds || [])] : []
   if (!targetIds.includes(targetId)) targetIds.push(targetId)
   carrier.carrierStrikeTargetIds = targetIds
@@ -1364,7 +1403,7 @@ function updateCarrier(carrier, units, now, delta) {
 
 export function setBattleshipTarget(ship, target) {
   if (ship?.type !== 'battleship' || !target || target.health <= 0) return false
-  if (!canBattleshipTargetEntity(target)) return false
+  if (!canBattleshipTargetEntity(target) || areAllied(gameState, ship.owner, target.owner)) return false
   ensureBattleshipTurrets(ship)
   if (BATTLESHIP_TURRET_NAMES.includes(ship.selectedTurret) && ship.batteries[ship.selectedTurret].enabled !== false) {
     ship.batteries[ship.selectedTurret].targetId = target.id
@@ -1583,7 +1622,7 @@ function updateBattleshipTurretDamage(ship, state, now) {
 function updateBattleship(ship, units, bullets, state, now, targetLookup) {
   ensureBattleshipTurrets(ship)
   updateBattleshipTurretDamage(ship, state, now)
-  if (ship.target?.health > 0 && ship.lastHullTargetId !== ship.target.id) {
+  if (ship.target?.health > 0 && !areAllied(state, ship.owner, ship.target.owner) && ship.lastHullTargetId !== ship.target.id) {
     BATTLESHIP_TURRET_NAMES.forEach(name => {
       ship.batteries[name].targetId = ship.target.id
     })
@@ -1591,7 +1630,7 @@ function updateBattleship(ship, units, bullets, state, now, targetLookup) {
   }
   const hullTarget = resolveTarget(ship.lastHullTargetId, units, targetLookup)
   const hullControlOverride = hasBattleshipHullControlOverride(ship)
-  const broadsideAligned = !hullControlOverride && hullTarget?.health > 0 && canBattleshipTargetEntity(hullTarget)
+  const broadsideAligned = !hullControlOverride && hullTarget?.health > 0 && !areAllied(state, ship.owner, hullTarget.owner) && canBattleshipTargetEntity(hullTarget)
     ? turnBattleshipForBroadside(ship, hullTarget)
     : true
 
@@ -1599,7 +1638,7 @@ function updateBattleship(ship, units, bullets, state, now, targetLookup) {
   for (const turretName of BATTLESHIP_TURRET_NAMES) {
     const turret = ship.batteries[turretName]
     const target = resolveTarget(ship.batteries[turretName].targetId, units, targetLookup)
-    if (!target || target.health <= 0 || !canBattleshipTargetEntity(target)) {
+    if (!target || target.health <= 0 || areAllied(state, ship.owner, target.owner) || !canBattleshipTargetEntity(target)) {
       turret.targetId = null
       clearBattleshipTurretSalvo(turret)
       continue
@@ -1629,7 +1668,7 @@ function startDepthTransition(submarine, state, now) {
   setStopped(submarine)
 }
 
-function updateSubmarine(submarine, units, bullets, now) {
+function updateSubmarine(submarine, units, bullets, state, now) {
   submarine.detectedByOwners = submarine.detectedByOwners || {}
   Object.keys(submarine.detectedByOwners).forEach(owner => {
     if (submarine.detectedByOwners[owner] <= now) delete submarine.detectedByOwners[owner]
@@ -1657,7 +1696,7 @@ function updateSubmarine(submarine, units, bullets, now) {
   }
 
   const target = submarine.target
-  const validTarget = canSubmarineTargetEntity(submarine, target)
+  const validTarget = canSubmarineTargetEntity(submarine, target) && !areAllied(state, submarine.owner, target?.owner)
   if (!validTarget) {
     submarine.target = null
     if (submarine.depthState === 'surfaced' && now - (submarine.lastTorpedoTime || 0) > 4500) startDepthTransition(submarine, 'submerging', now)
@@ -1725,6 +1764,7 @@ function updateDepthCharges(units, now) {
       notifyEntityUnderAttack(target, { id: charge.id, owner: charge.owner }, now)
     }
     gameState.explosions.push({ x: charge.x, y: charge.y, maxRadius: DEPTH_CHARGE_RADIUS, startTime: now, duration: 520, underwater: true })
+    playVisiblePositionalSound('depthChargeDetonation', charge.x, charge.y, 0.7, charge.owner, 0.35)
     return false
   })
 }
@@ -1759,9 +1799,17 @@ export function requestWaterMineAction(unit, tileX, tileY, mapGrid) {
 export function updateNavalFleet(units, bullets, mapGrid, state, now, delta) {
   updateWaterMines(now, units)
   let fleetTargetLookup = null
+  // One reusable index per simulation tick; queue processing never scans the
+  // full unit list for each waiting vehicle.
+  let transportIndexReady = false
   ;(units || []).forEach(unit => {
-    if (TRANSPORT_TYPES.has(unit.type)) {
-      updateTransport(unit, units, mapGrid, state.occupancyMap, now)
+    if (TRANSPORT_TYPES.has(unit.type) && unit.type !== 'c5Galaxy') {
+      if (!transportIndexReady) {
+        transportUnitsById.clear()
+        for (const candidate of units) transportUnitsById.set(candidate.id, candidate)
+        transportIndexReady = true
+      }
+      updateTransport(unit, units, mapGrid, state.occupancyMap, now, transportUnitsById)
       if (['turning_offshore', 'reversing_to_shore'].includes(unit.transportOperation?.phase)) addShipWake(unit, state, now)
     }
     else if (unit.type === 'aircraftCarrier') updateCarrier(unit, units, now, delta)
@@ -1769,7 +1817,7 @@ export function updateNavalFleet(units, bullets, mapGrid, state, now, delta) {
       if (hasBattleshipAssignedTarget(unit)) fleetTargetLookup ||= createFleetTargetLookup(units)
       updateBattleship(unit, units, bullets, state, now, fleetTargetLookup)
     }
-    else if (unit.type === 'submarine') updateSubmarine(unit, units, bullets, now)
+    else if (unit.type === 'submarine') updateSubmarine(unit, units, bullets, state, now)
     else if (unit.type === 'navalMineLayer') updateNavalMineLayer(unit, mapGrid, now)
   })
   updateDepthCharges(units, now)
@@ -1778,7 +1826,7 @@ export function updateNavalFleet(units, bullets, mapGrid, state, now, delta) {
 export function tryHandleFleetCommand(commandableUnits, worldX, worldY, units, mapGrid, options = {}) {
   const hitCandidates = (units || [])
     .map(unit => {
-      const interactionRadius = unit.isNaval
+      const interactionRadius = unit.type === 'c5Galaxy' ? TILE_SIZE * 1.5 : unit.isNaval
         ? TILE_SIZE * Math.max(0.8, getNavalRenderLengthTiles(unit.type) / 2)
         : TILE_SIZE * 0.8
       return {
@@ -1786,10 +1834,10 @@ export function tryHandleFleetCommand(commandableUnits, worldX, worldY, units, m
         score: Math.hypot(worldX - centerOf(unit).x, worldY - centerOf(unit).y) / interactionRadius
       }
     })
-    .filter(({ unit, score }) => unit.health > 0 && !unit.embarkedOnId && score <= 1 && unitContainsPoint(unit, worldX, worldY, TILE_SIZE * 0.8))
+    .filter(({ unit, score }) => unit.health > 0 && !unit.embarkedOnId && !unit.c5Drop && score <= 1 && unitContainsPoint(unit, worldX, worldY, TILE_SIZE * 0.8))
     .sort((a, b) => a.score - b.score)
     .map(({ unit }) => unit)
-  const clickedTransport = hitCandidates.find(unit => TRANSPORT_TYPES.has(unit.type))
+  const clickedTransport = hitCandidates.find(unit => TRANSPORT_TYPES.has(unit.type) && (unit.type !== 'c5Galaxy' || unit.flightState === 'grounded'))
   const selectedGroundCandidates = commandableUnits.filter(unit =>
     unit &&
     !unit.isBuilding &&
@@ -1797,14 +1845,14 @@ export function tryHandleFleetCommand(commandableUnits, worldX, worldY, units, m
     !unit.isAirUnit &&
     !AIRCRAFT_SLOT_WEIGHT[unit.type]
   )
-  if (clickedTransport && selectedGroundCandidates.length) {
+  if (clickedTransport && selectedGroundCandidates.length && (clickedTransport.type !== 'c5Galaxy' || options.boardingOnly)) {
     const selectedGroundUnits = selectedGroundCandidates.filter(unit =>
       isTransportableGroundUnit(unit, clickedTransport.owner, clickedTransport.id)
     )
     requestTransportLoadGroup(clickedTransport, selectedGroundUnits, mapGrid, gameState.occupancyMap, units)
     return true
   }
-  const transports = commandableUnits.filter(unit => TRANSPORT_TYPES.has(unit.type))
+  const transports = commandableUnits.filter(unit => TRANSPORT_TYPES.has(unit.type) && (unit.type !== 'c5Galaxy' || unit.flightState === 'grounded'))
   const clickedGroundCargo = transports.length
     ? hitCandidates.find(unit =>
       !transports.includes(unit) &&
@@ -1816,7 +1864,9 @@ export function tryHandleFleetCommand(commandableUnits, worldX, worldY, units, m
     )
     : null
   if (clickedGroundCargo) {
-    transports.some(transport => requestTransportLoad(transport, clickedGroundCargo, mapGrid, gameState.occupancyMap, units))
+    if (!options.boardingOnly && transports.every(transport => transport.type === 'c5Galaxy')) return false
+    transports.some(transport => (transport.type !== 'c5Galaxy' || options.boardingOnly) &&
+      requestTransportLoad(transport, clickedGroundCargo, mapGrid, gameState.occupancyMap, units))
     return true
   }
   const clickedUnit = hitCandidates[0]
@@ -1824,7 +1874,7 @@ export function tryHandleFleetCommand(commandableUnits, worldX, worldY, units, m
   const clickedTileY = Math.floor(worldY / TILE_SIZE)
   const clickedSelectedTransportHull = clickedUnit && transports.includes(clickedUnit)
   if (transports.length && (!clickedUnit || clickedSelectedTransportHull) &&
-    transports.some(transport => requestTransportUnload(transport, clickedTileX, clickedTileY, mapGrid))) return true
+    transports.some(transport => transport.type !== 'c5Galaxy' && requestTransportUnload(transport, clickedTileX, clickedTileY, mapGrid))) return true
 
   const carrier = clickedUnit?.type === 'aircraftCarrier' ? clickedUnit : null
   const aircraft = commandableUnits.filter(unit => AIRCRAFT_SLOT_WEIGHT[unit.type])
@@ -1842,7 +1892,7 @@ export function tryHandleFleetCommand(commandableUnits, worldX, worldY, units, m
   if (parkedAircraft.length) {
     const destination = { x: Math.floor(worldX / TILE_SIZE), y: Math.floor(worldY / TILE_SIZE) }
     parkedAircraft.forEach(unit => {
-      if (clickedUnit && clickedUnit.owner !== unit.owner) unit.target = clickedUnit
+      if (clickedUnit && clickedUnit.owner !== unit.owner && !areAllied(gameState, unit.owner, clickedUnit.owner)) unit.target = clickedUnit
       requestCarrierLaunch(unit, destination)
     })
     return true

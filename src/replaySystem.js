@@ -1,3 +1,15 @@
+import { repairableBridgeAt } from './game/bridgeRoads.js'
+import { orderBridgeRepair } from './game/bridgeRepair.js'
+import { applyDiplomacyCommand } from './game/diplomacy.js'
+import { setCombatStance } from './game/combatStances.js'
+import { getSimulationTime } from './game/time.js'
+import { startAutomationBuildingRepair } from './buildings.js'
+import { sellOwnedBuilding } from './buildingSellHandler.js'
+import { appendMoveWaypoint } from './game/moveWaypoints.js'
+import { beginPatrol } from './game/patrolRoutes.js'
+import { sellUnitAtWorkshop } from './game/sellUnitAtWorkshop.js'
+import { applyPerkPurchase } from './perks/perkState.js'
+import { COMMAND_TYPES } from './network/commandTypes.js'
 import { findCityBuildingById } from './game/cityBuildings.js'
 import { restoreBaseAutomationRuntime } from './policies/basePolicyEngine.js'
 import { restoreCompletionReceipt } from './policies/completionReceipts.js'
@@ -599,13 +611,6 @@ function restoreReplaySelectedUnits(unitIds = [], command = null) {
   return true
 }
 
-function queueReplayMove(selectedUnits, targetPos) {
-  selectedUnits.forEach(unit => {
-    if (!unit.commandQueue) unit.commandQueue = []
-    unit.commandQueue.push({ type: 'move', x: targetPos.x, y: targetPos.y })
-  })
-}
-
 function queueReplayAttack(selectedUnits, target) {
   selectedUnits.forEach(unit => {
     if (!unit.commandQueue) unit.commandQueue = []
@@ -625,18 +630,28 @@ function executeReplayUnitCommand(command) {
   }
 
   switch (command.command) {
+    case 'stance': {
+      let applied = false
+      for (const unit of selectedUnits) if (setCombatStance(unit, command.stance, gameState.units, getNowMs())) applied = true
+      return applied
+    }
+    case 'patrol':
+      return beginPatrol(selectedUnits, command.points, { commands: handler, mapGrid, now: getNowMs() })
     case 'move':
       if (command.queueAppend) {
         if (!command.targetPos) return false
         const queuedTarget = normalizeReplayWorldPosition(command.targetPos)
         if (!queuedTarget) return false
-        queueReplayMove(selectedUnits, queuedTarget)
+        appendMoveWaypoint(selectedUnits, queuedTarget.x, queuedTarget.y)
         return true
       }
       if (command.targetPos) {
         const worldTarget = normalizeReplayWorldPosition(command.targetPos)
         if (!worldTarget) return false
         handler.handleMovementCommand(selectedUnits, worldTarget.x, worldTarget.y, mapGrid)
+        if (command.plannedRouteStart) for (const unit of selectedUnits) {
+          unit.currentCommand = { type: 'move', x: worldTarget.x, y: worldTarget.y }
+        }
         return true
       }
       return false
@@ -692,7 +707,12 @@ function executeReplayUnitCommand(command) {
       if (command.targetPos) {
         const retreatTarget = normalizeReplayWorldPosition(command.targetPos)
         if (!retreatTarget) return false
-        initiateRetreat(selectedUnits, retreatTarget.x, retreatTarget.y, mapGrid)
+        initiateRetreat(selectedUnits, retreatTarget.x, retreatTarget.y, mapGrid, command.retreatOptions)
+        if (command.retreatPath) for (const unit of selectedUnits) {
+          unit.path = command.retreatPath.map(point => ({ ...point }))
+          unit.retreatUsesPath = true
+          unit.retreatFireRange = command.retreatFireRange
+        }
         return true
       }
       return false
@@ -748,6 +768,8 @@ function executeReplayUnitCommand(command) {
     case 'gas_refill':
       handler.handleGasStationRefillCommand(selectedUnits, resolveReplayEntityReference(command.targetRef), mapGrid)
       return true
+    case 'bridge_repair':
+      return Boolean(orderBridgeRepair(selectedUnits, gameState, repairableBridgeAt(mapGrid, command.x, command.y)))
     case 'recovery_tow':
       handler.handleRecoveryTowCommand(selectedUnits, resolveReplayEntityReference(command.targetRef))
       return true
@@ -912,8 +934,28 @@ function executeReplayCommand(entry) {
       applyRecordedAutomationUnitCommand(command, resolveReplayEntityReference, replayUnitCommandsHandler)
       return
     }
+    if (command.type === COMMAND_TYPES.PERK_PURCHASE && command.payload) {
+      const { actorId, perkId, expectedCost } = command.payload
+      applyPerkPurchase(actorId, perkId, expectedCost)
+      return
+    }
+    if (command.type === COMMAND_TYPES.DIPLOMACY) {
+      applyDiplomacyCommand(gameState, command.actor, command.payload)
+      return
+    }
     if (command.type === 'automation-edit') {
       applyAutomationMutation(command.payload, [...(gameState.units || []), ...(gameState.buildings || [])])
+      return
+    }
+    if (command.type === COMMAND_TYPES.BUILDING_REPAIR || command.type === COMMAND_TYPES.BUILDING_SELL) {
+      const building = resolveReplayEntityReference(command.targetRef)
+      if (command.type === COMMAND_TYPES.BUILDING_REPAIR) startAutomationBuildingRepair(gameState, building, getSimulationTime(gameState))
+      else sellOwnedBuilding(building, command.owner, gameState, { replay: true })
+      return
+    }
+    if (command.type === COMMAND_TYPES.UNIT_SELL) {
+      const unit = resolveReplayEntityReference(command.unitRef)
+      if (unit) sellUnitAtWorkshop(unit.id, command.owner, gameState.units || [], gameState)
       return
     }
     if (command.type === 'unit_command') {
@@ -1083,6 +1125,13 @@ function executeReplayCommand(entry) {
     }
 
     if (command.type === 'cheat_code') {
+      const code = command.code || ''
+      let targetUnits
+      if (/^stars(?:\s|$)/i.test(code.trim())) {
+        if (!Array.isArray(command.starTargetRefs)) return
+        targetUnits = command.starTargetRefs.map(resolveReplayEntityReference).filter(Boolean)
+        if (command.starTargetRefs.length && !targetUnits.length) return
+      }
       if (!executeReplayCommand.cheatSystemInstance) {
         executeReplayCommand.cheatSystemInstance = new CheatSystem()
       }
@@ -1094,7 +1143,7 @@ function executeReplayCommand(entry) {
         gameState.cursorX = replayCursor.x
         gameState.cursorY = replayCursor.y
       }
-      executeReplayCommand.cheatSystemInstance.processCheatCode(command.code || '')
+      executeReplayCommand.cheatSystemInstance.processCheatCode(code, { targetUnits })
       if (hasReplayCursor) {
         gameState.cursorX = previousCursorX
         gameState.cursorY = previousCursorY
@@ -1189,7 +1238,7 @@ export function loadReplay(key) {
   }
 
   terminateAllSounds()
-  loadGameFromState(parsed.baselineState, `${TEMP_BASELINE_LABEL_PREFIX}load_${Date.now()}`)
+  const preparation = loadGameFromState(parsed.baselineState, `${TEMP_BASELINE_LABEL_PREFIX}load_${Date.now()}`)
 
   const replay = ensureReplayState()
   replay.playbackActive = true
@@ -1205,6 +1254,7 @@ export function loadReplay(key) {
   gameState.replayMode = true
   syncPauseButtonIcon()
   showNotification(`Loaded replay: ${parsed.label || 'Unnamed replay'}`)
+  return preparation
 }
 
 function isReplayImportPayload(replayObj) {

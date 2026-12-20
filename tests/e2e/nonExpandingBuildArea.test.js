@@ -50,11 +50,18 @@ test.describe('Non-expanding build area anchors', () => {
     expect(result.wallFromWall).toBe(true)
   })
 
+  // TEST-985a51d26bb74b35a9ff141cc7fbeef2
   test('[E00079] planned street and wall chains remain eligible for production outside the base radius', async({ page }) => {
+    await expect(page.locator('#loadingScreen')).toBeHidden({ timeout: 30000 })
     const result = await page.evaluate(async() => {
       const { gameState } = await import('/src/gameState.js')
       const { productionQueue } = await import('/src/productionQueue.js')
 
+      gameState.gamePaused = false
+      if (!productionQueue.getConstructionYardMultiplier()) throw new Error('Production fixture requires an owned construction yard')
+      const streetButton = document.querySelector('[data-building-type="street"]')
+      const wallButton = document.querySelector('[data-building-type="concreteWall"]')
+      if (!streetButton || !wallButton) throw new Error('Production fixture requires street and wall controls')
       const streetBlueprint = { type: 'street', x: 27, y: 20 }
       gameState.blueprints = [
         { type: 'street', x: 23, y: 20 },
@@ -65,7 +72,7 @@ test.describe('Non-expanding build area anchors', () => {
       ]
       productionQueue.currentBuilding = null
       productionQueue.pausedBuilding = false
-      productionQueue.buildingItems = [{ type: 'street', button: null, isBuilding: true, blueprint: streetBlueprint }]
+      productionQueue.buildingItems = [{ type: 'street', button: streetButton, isBuilding: true, blueprint: streetBlueprint }]
       productionQueue.startNextBuildingProduction()
       const streetStarted = productionQueue.currentBuilding?.type === 'street'
 
@@ -79,7 +86,7 @@ test.describe('Non-expanding build area anchors', () => {
       ]
       productionQueue.currentBuilding = null
       productionQueue.pausedBuilding = false
-      productionQueue.buildingItems = [{ type: 'concreteWall', button: null, isBuilding: true, blueprint: wallBlueprint }]
+      productionQueue.buildingItems = [{ type: 'concreteWall', button: wallButton, isBuilding: true, blueprint: wallBlueprint }]
       productionQueue.startNextBuildingProduction()
       const wallStarted = productionQueue.currentBuilding?.type === 'concreteWall'
 

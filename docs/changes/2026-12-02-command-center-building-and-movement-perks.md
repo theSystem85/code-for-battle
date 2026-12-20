@@ -1,0 +1,2 @@
+- [x] **Command Center maintenance and ground maneuvers** — Add CFBL building repair and sales, the three-star automatic repair switch, and two passive ground combat maneuvers, all suspended when the Command Center is offline. FEAT-0f2b9118d06849818c7b817a77f6c720.
+  Spec: [Command Center building maintenance and ground maneuvers](../../specs/2026-12-02-command-center-building-and-movement-perks.md)

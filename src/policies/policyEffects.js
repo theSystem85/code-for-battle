@@ -1,3 +1,4 @@
+import { parsePatrolRoute } from '../utils/patrolRoute.js'
 // Effect vocabulary for unit policies: pure data, no game imports.
 //
 // A state's `effect` is { type, ...params }. The engine turns every effect into
@@ -20,6 +21,7 @@ export const EFFECT_GROUPS = Object.freeze({
 export const UNIT_BUILDABLE_TYPES = Object.freeze([
   { value: 'tank', label: 'Tank V1' }, { value: 'tank-v2', label: 'Tank V2' }, { value: 'tank-v3', label: 'Tank V3' }, { value: 'lightTank', label: 'Light Tank' },
   { value: 'rocketTank', label: 'Rocket tank' }, { value: 'howitzer', label: 'Howitzer' }, { value: 'harvester', label: 'Harvester' },
+  { value: 'fireEngine', label: 'Fire engine' },
   { value: 'ambulance', label: 'Ambulance' }, { value: 'tankerTruck', label: 'Tanker truck' },
   { value: 'ammunitionTruck', label: 'Ammunition truck' }, { value: 'recoveryTank', label: 'Recovery tank' },
   { value: 'mineLayer', label: 'Mine layer' }, { value: 'mineSweeper', label: 'Mine sweeper' },
@@ -44,9 +46,11 @@ export const BUILDABLE_TYPES = Object.freeze([
   { value: 'powerPlant', label: 'Power plant' },
   { value: 'oreRefinery', label: 'Ore refinery' },
   { value: 'vehicleFactory', label: 'Vehicle factory' },
+  { value: 'fireDepartment', label: 'Fire department' },
   { value: 'vehicleWorkshop', label: 'Vehicle workshop' },
   { value: 'constructionYard', label: 'Construction yard' },
   { value: 'radarStation', label: 'Radar station' },
+  { value: 'commandCenter', label: 'Command Center' },
   { value: 'hospital', label: 'Hospital' },
   { value: 'gasStation', label: 'Fuel station' },
   { value: 'ammunitionFactory', label: 'Ammo factory' },
@@ -59,6 +63,18 @@ export const BUILDABLE_TYPES = Object.freeze([
   { value: 'teslaCoil', label: 'Tesla coil' },
   { value: 'artilleryTurret', label: 'Artillery turret' },
   { value: 'concreteWall', label: 'Concrete wall' }
+])
+
+const MAINTAINABLE_TYPES = Object.freeze([
+  { value: 'any', label: 'Any owned building' },
+  ...BUILDABLE_TYPES,
+  { value: 'shipyard', label: 'Shipyard' },
+  { value: 'aiCenter', label: 'AI Center' },
+  { value: 'technologyResearchCenter', label: 'Technology Research Center' },
+  { value: 'droneFactory', label: 'Drone Factory' },
+  { value: 'rocketLaunchBase', label: 'Rocket Launch Base' },
+  { value: 'spaceshipFactory', label: 'Spaceship Factory' },
+  { value: 'planeFactory', label: 'Plane Factory' }
 ])
 
 const TILES_PARAM = Object.freeze({ key: 'tiles', label: 'tiles', min: 1, max: 20, default: 2 })
@@ -81,6 +97,9 @@ export const EFFECTS = Object.freeze({
   turretRight: { variants: ['unit', 'defence'], group: 'combat', label: 'Turn turret right', command: 'turretRight', repeat: 'tick' },
   protectNearestFriendly: { group: 'combat', label: 'Protect nearest friendly unit', command: 'protect', repeat: 'idle' },
   hold: { group: 'movement', label: 'Hold position', command: 'stop', repeat: 'idle' },
+  patrol: { group: 'movement', label: 'Patrol route', command: 'patrol', repeat: 'idle', params: [
+    { key: 'route', label: 'route (tile x,y; x,y)', type: 'route', default: '10,10;20,10', validate: value => Boolean(parsePatrolRoute(value)) }
+  ] },
   retreat: { group: 'movement', label: 'Retreat to base', command: 'retreatTo', repeat: 'idle' },
   moveForward: { group: 'movement', label: 'Move forwards', command: 'moveForward', repeat: 'idle', params: [TILES_PARAM] },
   moveBackward: { group: 'movement', label: 'Move backwards', command: 'moveBackward', repeat: 'idle', params: [TILES_PARAM] },
@@ -108,6 +127,14 @@ export const EFFECTS = Object.freeze({
     command: 'buildBuilding',
     repeat: 'idle',
     params: [{ key: 'buildingType', label: 'building', options: BUILDABLE_TYPES, default: 'powerPlant' }]
+  },
+  repairBuilding: {
+    variant: 'build', group: 'construction', label: 'Repair a building', command: 'repairBuilding', repeat: 'idle',
+    params: [{ key: 'buildingType', label: 'building', options: MAINTAINABLE_TYPES, default: 'any' }]
+  },
+  sellBuilding: {
+    variant: 'build', group: 'construction', label: 'Sell a building', command: 'sellBuilding', repeat: 'idle',
+    params: [{ key: 'buildingType', label: 'building', options: MAINTAINABLE_TYPES.filter(({ value }) => value !== 'any'), default: 'powerPlant' }]
   },
   buildUnits: {
     variant: 'unitBuild',
@@ -193,7 +220,9 @@ export function validateEffectParams(effect, variant = EFFECTS[effect.type]?.var
   ;(meta.params || []).forEach(param => {
     const value = effect[param.key]
     if (value === undefined) return
-    if (param.options) {
+    if (param.type === 'route') {
+      if (!param.validate(value)) problems.push('Patrol route needs one to 256 tile coordinate pairs, separated by semicolons.')
+    } else if (param.options) {
       if (!param.options.some(option => option.value === value)) {
         problems.push(`"${value}" is not valid for "${meta.label}".`)
       }

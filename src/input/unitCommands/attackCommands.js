@@ -1,5 +1,6 @@
+import { areAllied } from '../../game/diplomacy.js'
 import { TILE_SIZE, TANK_FIRE_RANGE } from '../../config.js'
-import { playSound } from '../../sound.js'
+import { playAttackOrderSound } from '../../audio/unitAcknowledgements.js'
 import { findPathForOwner } from '../../units.js'
 import { gameState } from '../../gameState.js'
 import { cancelRetreatForUnits } from '../../behaviours/retreat.js'
@@ -16,6 +17,12 @@ function canCommandUnitAttackTarget(unit, target) {
 }
 
 export function handleAttackCommand(handler, selectedUnits, target, mapGrid, isForceAttack = false, skipQueueClear = false) {
+  if (target?.type === 'street') return
+  if (gameState.diplomacy?.allianceCount) {
+    selectedUnits = selectedUnits.filter(unit => !areAllied(gameState, unit.owner, target?.owner))
+    if (selectedUnits.length === 0) return
+  }
+
   const now = performance.now()
   if (!handler.isAttackGroupOperation) {
     clearAttackGroupState(selectedUnits)
@@ -95,6 +102,19 @@ export function handleAttackCommand(handler, selectedUnits, target, mapGrid, isF
       return
     }
 
+    if (unit.type === 'rocketTank') {
+      // Chase from the current position. The movement system stops at weapon range.
+      unit.path = []
+      unit.moveTarget = null
+      unit.target = target
+      unit.lastAttackPathCalcTime = null
+      unit.lastKnownTargetPos = null
+      unit.mapHoldPosition = false
+      unit.mapArrivalAction = null
+      unit.forcedAttack = isForceAttack
+      return
+    }
+
     const position = formationPositions[index]
 
     const unitCenter = { x: unit.x + TILE_SIZE / 2, y: unit.y + TILE_SIZE / 2 }
@@ -145,7 +165,7 @@ export function handleAttackCommand(handler, selectedUnits, target, mapGrid, isF
     }
   })
 
-  playSound('attacking', 1.0)
+  playAttackOrderSound(selectedUnits, 1.0)
   broadcastUnitAttack(selectedUnits, target)
 }
 
@@ -206,5 +226,5 @@ export function isEnemyTargetForUnit(target, unit) {
     return owner
   }
 
-  return normalizeOwner(targetOwner) !== normalizeOwner(unit.owner)
+  return normalizeOwner(targetOwner) !== normalizeOwner(unit.owner) && !areAllied(gameState, unit.owner, targetOwner)
 }

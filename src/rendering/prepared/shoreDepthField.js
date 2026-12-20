@@ -1,3 +1,4 @@
+import { bakeRiverSections } from '../../game/riverFlow.js'
 // Distances are in tiles (10 m). Shared lattice vertices keep adjoining water
 // instances continuous. No terrain scans or allocations on animation frames.
 export const SHORE_DEPTH_TILES = 5
@@ -19,6 +20,7 @@ export class ShoreDepthField {
     if (this.map === map && this.revision === revision && this.values.length === length) return false
     if (this.values.length !== length) this.values = new Float32Array(length)
     this.values.fill(-1)
+    this.river = bakeRiverSections(map)
     this.map = map
     this.revision = revision
     this.width = width

@@ -7,6 +7,7 @@
 
 // Note: vi is available globally in vitest tests - import kept for explicit usage
 import { beforeEach, vi as _vi } from 'vitest'
+import { resetAcknowledgementThrottle } from '../src/audio/acknowledgementClock.js'
 import { resetGameStorageForTests } from '../src/storage/indexedDbStorage.js'
 
 // Mock the global logger that the game expects
@@ -117,6 +118,9 @@ class MockCanvasRenderingContext2D {
     this.textAlign = 'start'
     this.textBaseline = 'alphabetic'
     this.globalAlpha = 1
+    this.globalCompositeOperation = 'source-over'
+    this.filter = 'none'
+    this.imageSmoothingEnabled = true
   }
 
   // Drawing methods
@@ -133,6 +137,7 @@ class MockCanvasRenderingContext2D {
   moveTo() {}
   lineTo() {}
   arc() {}
+  ellipse() {}
   arcTo() {}
   rect() {}
   fill() {}
@@ -322,6 +327,7 @@ globalThis.localStorage = {
 
 beforeEach(() => {
   resetGameStorageForTests()
+  resetAcknowledgementThrottle()
 })
 
 // Mock matchMedia
@@ -346,3 +352,6 @@ globalThis.visualViewport = {
 }
 
 console.log('[TEST SETUP] Headless test environment initialized')
+// Existing automation suites predate command perks and intentionally exercise
+// the sandbox fixture where every catalog item is available.
+globalThis.__AUTOMATION_PERK_MODE__ = 'allUnlocked'

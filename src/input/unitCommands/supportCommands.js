@@ -1,5 +1,7 @@
+import { needsAmmo as targetNeedsAmmo } from '../../utils/ammunition.js'
 import { TILE_SIZE } from '../../config.js'
-import { playSound, playPositionalSound } from '../../sound.js'
+import { playMoveOrderSound } from '../../audio/unitAcknowledgements.js'
+import { playSound } from '../../sound.js'
 import { showNotification } from '../../ui/notifications.js'
 import { findPathForOwner } from '../../units.js'
 import { gameState } from '../../gameState.js'
@@ -93,7 +95,7 @@ function getCandidateOrderForHarvester(unit, oreCandidates, assignedTargets) {
   return [...availableTargets, ...fallbackTargets]
 }
 
-export function handleRefineryUnloadCommand(handler, selectedUnits, refinery, mapGrid) {
+export function handleRefineryUnloadCommand(handler, selectedUnits, refinery) {
   selectedUnits.forEach(u => { u.commandQueue = []; u.currentCommand = null })
   handler.clearAttackGroupState(selectedUnits)
 
@@ -111,25 +113,10 @@ export function handleRefineryUnloadCommand(handler, selectedUnits, refinery, ma
 
       if (unit.oreCarried > 0) {
         forceHarvesterUnloadPriority(unit, refinery, handler.units || [])
-
-        const path = findPathForOwner(
-          { x: unit.tileX, y: unit.tileY },
-          {
-            x: refinery.x + Math.floor(refinery.width / 2),
-            y: refinery.y + Math.floor(refinery.height / 2)
-          },
-          mapGrid,
-          gameState.occupancyMap,
-          unit.owner
-        )
-
-        if (path && path.length > 0) {
-          unit.path = path.length > 1 ? path.slice(1) : path
-          unit.target = null
-          unit.moveTarget = { x: refinery.x + Math.floor(refinery.width / 2),
-            y: refinery.y + Math.floor(refinery.height / 2) }
-          unit.forcedAttack = false
-        }
+        unit.path = []
+        unit.moveTarget = null
+        unit.target = null
+        unit.forcedAttack = false
       }
 
       harvestersCommanded++
@@ -214,7 +201,7 @@ export function handleHarvesterCommand(handler, selectedUnits, oreTarget, mapGri
   if (anyAssigned) {
     const avgX = selectedUnits.reduce((sum, u) => sum + u.x, 0) / selectedUnits.length
     const avgY = selectedUnits.reduce((sum, u) => sum + u.y, 0) / selectedUnits.length
-    playPositionalSound('movement', avgX, avgY, 0.5)
+    playMoveOrderSound(selectedUnits, avgX, avgY, 0.5)
   }
 }
 
@@ -248,7 +235,7 @@ export function handleRepairWorkshopCommand(handler, selectedUnits, workshop, ma
       unit.moveTarget = null
     }
   })
-  playSound('movement', 0.5)
+  playMoveOrderSound(selectedUnits)
 }
 
 export function handleWorkshopRepairHotkey(handler, selectedUnits, mapGrid, queue = false, fromQueue = false) {
@@ -299,7 +286,7 @@ export function handleWorkshopRepairHotkey(handler, selectedUnits, mapGrid, queu
         unit.tileY = targetTile.y
         unit.moveTarget = null
       }
-      if (!fromQueue) playSound('movement', 0.5)
+      if (!fromQueue) playMoveOrderSound(selectedUnits)
     }
   })
 }
@@ -335,7 +322,7 @@ export function handleAmbulanceHealCommand(handler, selectedUnits, targetUnit, m
   })
 
   if (anyStarted) {
-    playSound('movement', 0.5)
+    playMoveOrderSound(selectedUnits)
   }
 }
 
@@ -362,7 +349,7 @@ export function handleTankerRefuelCommand(handler, selectedUnits, targetUnit, ma
   })
 
   if (anyStarted) {
-    playSound('movement', 0.5)
+    playMoveOrderSound(selectedUnits)
   }
 }
 
@@ -393,11 +380,7 @@ export function handleAmmunitionTruckResupplyCommand(handler, selectedUnits, tar
     return
   }
 
-  const needsAmmo = isUnit ?
-    ((target.type === 'apache' || target.type === 'f35') ?
-      (typeof target.maxRocketAmmo === 'number' && target.rocketAmmo < target.maxRocketAmmo) :
-      (typeof target.maxAmmunition === 'number' && target.ammunition < target.maxAmmunition)) :
-    (typeof target.maxAmmo === 'number' && target.ammo < target.maxAmmo)
+  const needsAmmo = targetNeedsAmmo(target)
 
   if (!needsAmmo) {
     if (!suppressNotifications) {
@@ -414,7 +397,7 @@ export function handleAmmunitionTruckResupplyCommand(handler, selectedUnits, tar
   })
 
   if (anyStarted) {
-    playSound('movement', 0.5)
+    playMoveOrderSound(selectedUnits)
   }
 }
 
@@ -448,7 +431,7 @@ export function handleAmmunitionTruckReloadCommand(handler, selectedUnits, facto
   })
 
   if (anyStarted) {
-    playSound('movement', 0.5)
+    playMoveOrderSound(selectedUnits)
   }
 }
 
@@ -488,7 +471,7 @@ export function handleServiceProviderRequest(handler, provider, selectedUnits, m
   })
 
   if ((queueResult.addedTargets && queueResult.addedTargets.length > 0) || queueResult.started) {
-    playSound('movement', 0.5)
+    playMoveOrderSound([provider])
     return true
   }
 
@@ -549,7 +532,7 @@ export function handleAmbulanceRefillCommand(handler, selectedUnits, hospital, m
     }
   })
 
-  playSound('movement', 0.5)
+  playMoveOrderSound(selectedUnits)
 }
 
 export function handleGasStationRefillCommand(handler, selectedUnits, station, mapGrid) {
@@ -588,7 +571,7 @@ export function handleGasStationRefillCommand(handler, selectedUnits, station, m
       unit.moveTarget = { x: pos.x * TILE_SIZE, y: pos.y * TILE_SIZE }
     }
   })
-  playSound('movement', 0.5)
+  playMoveOrderSound(selectedUnits)
 }
 
 export function handleRecoveryTowCommand(handler, selectedUnits, targetUnit) {
@@ -637,7 +620,7 @@ export function handleRecoveryTankRepairCommand(handler, selectedUnits, targetUn
   })
 
   if (anyStarted) {
-    playSound('movement', 0.5)
+    playMoveOrderSound(selectedUnits)
   }
 }
 
@@ -663,7 +646,7 @@ export function handleRecoveryWreckTowCommand(handler, selectedUnits, wreck, map
     })
 
     if (anyQueued && !suppressNotifications) {
-      playSound('movement', 0.5)
+      playMoveOrderSound(selectedUnits)
     } else if (!anyQueued && !suppressNotifications) {
       showNotification('All selected recovery tanks are busy.', 2000)
     }
@@ -703,7 +686,7 @@ export function handleRecoveryWreckRecycleCommand(handler, selectedUnits, wreck,
     })
 
     if (anyQueued && !suppressNotifications) {
-      playSound('movement', 0.5)
+      playMoveOrderSound(selectedUnits)
     } else if (!anyQueued && !suppressNotifications) {
       showNotification('All selected recovery tanks are busy.', 2000)
     }
@@ -734,6 +717,6 @@ export function handleDamagedUnitToRecoveryTankCommand(handler, selectedUnits, r
   })
 
   if ((result.addedTargets && result.addedTargets.length > 0) || result.started) {
-    playSound('movement', 0.5)
+    playMoveOrderSound([recoveryTank])
   }
 }

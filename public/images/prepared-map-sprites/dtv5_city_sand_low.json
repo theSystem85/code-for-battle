@@ -3,7 +3,7 @@
   "name": "dtv5_city_sand_low",
   "identity": {
     "buildVersion": 1,
-    "atlasVersion": 1,
+    "atlasVersion": 2,
     "catalogVersion": 1,
     "pixelRulesVersion": 1,
     "webpQuality": 85,
@@ -16,7 +16,7 @@
       1
     ]
   },
-  "signature": "b63d141cfaffc2edf5dab3725259e898356ed8d09ba6264605a4b96cd6bb02ff",
+  "signature": "7506b9c639a56786c98b11dbf87035773fa8b906e2208a0681567746d9ce1f84",
   "source": {
     "image": "images/map/sprite_sheets/dtv5_city_sand_low.webp",
     "metadata": "images/map/sprite_sheets/dtv5_city_sand_low.json",
@@ -1448,21 +1448,21 @@
       "tier": 0,
       "tierName": "coarse",
       "backingDensity": 0.5,
-      "contentIdentity": "3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340",
-      "url": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340"
+      "contentIdentity": "eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b",
+      "url": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b"
     },
     {
       "name": "dtv5_city_sand_low.final.webp",
-      "sha256": "3f83cc77dac965dc4dd1a22c2f9925c8fa88c4ac20860e2c8109c3c3acd57543",
-      "width": 1980,
+      "sha256": "ea080eb46eee7489162a733de9b0e4a8d036d7b8a080ada0c7002f5bf789bfbe",
+      "width": 1384,
       "height": 264,
-      "decodedBytes": 2090880,
-      "compressedBytes": 131168,
+      "decodedBytes": 1461504,
+      "compressedBytes": 132252,
       "tier": 2,
       "tierName": "final",
       "backingDensity": 1,
-      "contentIdentity": "46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068",
-      "url": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068"
+      "contentIdentity": "f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5",
+      "url": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5"
     }
   ],
   "sprites": [
@@ -1503,7 +1503,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340",
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b",
           "x": 2,
           "y": 2,
           "width": 64,
@@ -1515,8 +1515,8 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068",
-          "x": 2,
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5",
+          "x": 198,
           "y": 2,
           "width": 128,
           "height": 128,
@@ -1563,7 +1563,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340",
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b",
           "x": 70,
           "y": 2,
           "width": 64,
@@ -1575,8 +1575,8 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068",
-          "x": 134,
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5",
+          "x": 330,
           "y": 2,
           "width": 128,
           "height": 128,
@@ -1623,7 +1623,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340",
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b",
           "x": 138,
           "y": 2,
           "width": 64,
@@ -1635,8 +1635,8 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068",
-          "x": 266,
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5",
+          "x": 462,
           "y": 2,
           "width": 128,
           "height": 128,
@@ -1683,7 +1683,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340",
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b",
           "x": 206,
           "y": 2,
           "width": 64,
@@ -1695,8 +1695,8 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068",
-          "x": 398,
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5",
+          "x": 594,
           "y": 2,
           "width": 128,
           "height": 128,
@@ -1741,7 +1741,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340",
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b",
           "x": 274,
           "y": 2,
           "width": 64,
@@ -1753,8 +1753,8 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068",
-          "x": 530,
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5",
+          "x": 726,
           "y": 2,
           "width": 128,
           "height": 128,
@@ -1799,7 +1799,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340",
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b",
           "x": 342,
           "y": 2,
           "width": 64,
@@ -1811,8 +1811,8 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068",
-          "x": 662,
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5",
+          "x": 858,
           "y": 2,
           "width": 128,
           "height": 128,
@@ -1857,7 +1857,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340",
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b",
           "x": 410,
           "y": 2,
           "width": 64,
@@ -1869,8 +1869,8 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068",
-          "x": 794,
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5",
+          "x": 990,
           "y": 2,
           "width": 128,
           "height": 128,
@@ -1915,7 +1915,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340",
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b",
           "x": 478,
           "y": 2,
           "width": 64,
@@ -1927,8 +1927,8 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068",
-          "x": 926,
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5",
+          "x": 1122,
           "y": 2,
           "width": 128,
           "height": 128,
@@ -1973,7 +1973,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340",
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b",
           "x": 546,
           "y": 2,
           "width": 64,
@@ -1985,8 +1985,8 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068",
-          "x": 1058,
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5",
+          "x": 1254,
           "y": 2,
           "width": 128,
           "height": 128,
@@ -2031,7 +2031,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340",
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b",
           "x": 614,
           "y": 2,
           "width": 64,
@@ -2043,9 +2043,9 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068",
-          "x": 1190,
-          "y": 2,
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5",
+          "x": 2,
+          "y": 134,
           "width": 128,
           "height": 128,
           "padding": 2,
@@ -2089,7 +2089,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340",
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b",
           "x": 682,
           "y": 2,
           "width": 64,
@@ -2101,9 +2101,9 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068",
-          "x": 1322,
-          "y": 2,
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5",
+          "x": 134,
+          "y": 134,
           "width": 128,
           "height": 128,
           "padding": 2,
@@ -2147,7 +2147,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340",
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b",
           "x": 750,
           "y": 2,
           "width": 64,
@@ -2159,9 +2159,9 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068",
-          "x": 1454,
-          "y": 2,
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5",
+          "x": 266,
+          "y": 134,
           "width": 128,
           "height": 128,
           "padding": 2,
@@ -2205,7 +2205,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340",
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b",
           "x": 818,
           "y": 2,
           "width": 64,
@@ -2217,9 +2217,9 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068",
-          "x": 1586,
-          "y": 2,
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5",
+          "x": 398,
+          "y": 134,
           "width": 128,
           "height": 128,
           "padding": 2,
@@ -2263,7 +2263,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340",
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b",
           "x": 886,
           "y": 2,
           "width": 64,
@@ -2275,9 +2275,9 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068",
-          "x": 1718,
-          "y": 2,
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5",
+          "x": 530,
+          "y": 134,
           "width": 128,
           "height": 128,
           "padding": 2,
@@ -2321,7 +2321,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340",
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b",
           "x": 954,
           "y": 2,
           "width": 64,
@@ -2333,9 +2333,9 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068",
-          "x": 1850,
-          "y": 2,
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5",
+          "x": 662,
+          "y": 134,
           "width": 128,
           "height": 128,
           "padding": 2,
@@ -2379,7 +2379,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340",
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b",
           "x": 1022,
           "y": 2,
           "width": 64,
@@ -2391,8 +2391,8 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068",
-          "x": 2,
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5",
+          "x": 794,
           "y": 134,
           "width": 128,
           "height": 128,
@@ -2439,7 +2439,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340",
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b",
           "x": 1090,
           "y": 2,
           "width": 96,
@@ -2451,9 +2451,9 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068",
-          "x": 134,
-          "y": 134,
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5",
+          "x": 2,
+          "y": 2,
           "width": 192,
           "height": 128,
           "padding": 2,
@@ -2497,7 +2497,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340",
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b",
           "x": 1190,
           "y": 2,
           "width": 64,
@@ -2509,8 +2509,8 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068",
-          "x": 330,
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5",
+          "x": 926,
           "y": 134,
           "width": 128,
           "height": 128,
@@ -2555,7 +2555,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340",
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b",
           "x": 1258,
           "y": 2,
           "width": 64,
@@ -2567,8 +2567,8 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068",
-          "x": 462,
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5",
+          "x": 1058,
           "y": 134,
           "width": 128,
           "height": 128,
@@ -2613,7 +2613,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=3500f6ded46ab317b1e9edb52f7691beb786c822e73b01ec92502b32cf2fc340",
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.coarse.webp?cfb-content=eb319055ac7b9de145d409d9f0b1f95b6792b09ccfccbce6a43f45e729f31f5b",
           "x": 1326,
           "y": 2,
           "width": 64,
@@ -2625,8 +2625,8 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=46138f59a819256390b64a520ecc967445a366a49648d466e4004056e2020068",
-          "x": 594,
+          "page": "/images/prepared-map-sprites/dtv5_city_sand_low.final.webp?cfb-content=f5176b2807b7b6f3f3f0b060c47fecb1488bffae28d05bf2b8945d534ffc9fd5",
+          "x": 1190,
           "y": 134,
           "width": 128,
           "height": 128,

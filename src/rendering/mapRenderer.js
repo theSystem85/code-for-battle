@@ -1,3 +1,4 @@
+import { renderBridges } from './bridgeRenderer.js'
 // rendering/mapRenderer.js
 import {
   TILE_SIZE,
@@ -8,9 +9,12 @@ import {
   WATER_EFFECT_SATURATION,
   WATER_EFFECT_ZOOM,
   WATER_EFFECT_STRENGTH,
-  WATER_EFFECT_SPEED
+  WATER_EFFECT_SPEED,
+  CRYSTAL_GLOW_ENABLED,
+  MOBILE_CANVAS_PIXEL_RATIO_CAP
 } from '../config.js'
-import { getSotDrawOffset, OrganicTerrain, shorelineCornerMask } from './organicTerrain.js'
+import { IOS_MAX_CANVAS_PIXEL_RATIO, IOS_TERRAIN_RESIDENT_BUDGET_BYTES, isIosWebKit, terrainCacheLimits } from './iosCanvasBudget.js'
+import { getSotDrawOffset, OrganicTerrain, roadFringeMask, shoreMaterial, shorelineCornerMask } from './organicTerrain.js'
 import { getTileDecalSignature, isDecalBlockedTile } from '../game/tileDecals.js'
 import { hasFixedOccupancy, hasMovableOccupancy } from '../game/occupancyTags.js'
 import { getCanvasLogicalSize } from './renderingUtils.js'
@@ -37,6 +41,8 @@ import {
   StaticPageDependencyIndex
 } from './staticPagePreparation.js'
 import { SPRITE_TIER_IDS } from './spriteStreamingGeometry.js'
+import { CrystalGlowRenderer } from './crystalGlow.js'
+import { StaticTerrainPages, staticTerrainPageBytes, STATIC_TERRAIN_PAGE_LIMIT } from './prepared/staticTerrainPages.js'
 
 const UNDISCOVERED_COLOR = '#111111'
 const FOG_OVERLAY_STYLE = 'rgba(30, 30, 30, 0.6)'
@@ -236,8 +242,19 @@ function getInverseSotInfo(mapGrid, x, y, tileType, top, right, bottom, left, an
 
 export class MapRenderer {
   constructor(textureManager) {
+    this.navalOccupancyOverlay = new Set()
     this.textureManager = textureManager
+    this.decalSpriteCache = new WeakMap()
     this.trackMarksRenderer = new TrackMarksRenderer()
+    this.crystalGlowRenderer = new CrystalGlowRenderer()
+    this.resourceSpriteCache = new WeakMap()
+    this.crystalGlowTime = 0
+    this.createGlowCanvas = (width, height) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      return canvas
+    }
     this.mobileMemoryProfile = Boolean(
       (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) ||
       (typeof document !== 'undefined' && document.body?.classList.contains('is-touch'))
@@ -247,16 +264,32 @@ export class MapRenderer {
     this.maxCachedChunks = this.mobileMemoryProfile ? 56 : 48
     this.maxChunkWarmQueue = this.mobileMemoryProfile ? 40 : 96
     const maximumChunkPixels = this.chunkSize * TILE_SIZE + this.chunkPadding * 2 + 1
-    const maximumChunkBytes = getTerrainRasterBytes(maximumChunkPixels, maximumChunkPixels)
+    const iosCanvasBudget = isIosWebKit()
+    this.verifyTerrainSnapshots = iosCanvasBudget
+    this.staticTerrainPageLimit = iosCanvasBudget ? IOS_TERRAIN_RESIDENT_BUDGET_BYTES : STATIC_TERRAIN_PAGE_LIMIT
+    const terrainLimits = terrainCacheLimits({
+      logicalChunkPixels: maximumChunkPixels,
+      density: iosCanvasBudget
+        ? Math.min(MOBILE_CANVAS_PIXEL_RATIO_CAP, IOS_MAX_CANVAS_PIXEL_RATIO)
+        : 1,
+      maxCachedChunks: this.maxCachedChunks,
+      ios: iosCanvasBudget
+    })
+    this.maxCachedChunks = terrainLimits.maxCachedChunks
     this.chunkCache = new Map()
+    this.chunkCanvasStats = { created: 0, reused: 0 }
+    this.rasterBakeCount = 0
+    this.recycledRaster = { canvas: null, ctx: null, token: null, bytes: 0 }
+    this.preparedPages = null
+    this.preparationSequence = 0
     this.chunkWarmQueue = new TerrainWarmQueue({
       maxEntries: this.maxChunkWarmQueue,
       maxJobAgeMs: 500
     })
     this.terrainRevisions = new TerrainRevisionState({ chunkSize: this.chunkSize })
     this.terrainByteBudget = createTerrainByteBudget({
-      residentBytes: maximumChunkBytes * this.maxCachedChunks * 2,
-      stagingBytes: maximumChunkBytes
+      residentBytes: terrainLimits.residentBytes,
+      stagingBytes: terrainLimits.stagingBytes
     })
     this.chunkWarmScheduled = false
     this.chunkWarmGeneration = 0
@@ -337,6 +370,8 @@ export class MapRenderer {
     // sotMask[y][x] = { orientation: 'top-left'|'top-right'|'bottom-left'|'bottom-right', type: 'street'|'water' } or null
     this.sotMask = null
     this.sotMaskVersion = 0
+    this.waterTopologyRevision = 0
+    this.lastWaterChange = null
     this.organicTerrain = new OrganicTerrain(() => this.invalidateAllChunks(), textureManager)
     this.integratedBiomeBlendCanvas = null
     this.integratedBiomeBlendContext = null
@@ -364,6 +399,12 @@ export class MapRenderer {
       warmMaxJobAgeMs: 0,
       warmExpiredJobs: 0,
       warmCancelledJobs: 0,
+      preparedTerrainBytes: 0,
+      preparedTerrainPages: 0,
+      organicRasterBytes: 0,
+      liveCacheCanvasCount: 0,
+      liveCacheCanvasPixels: 0,
+      totalRasterBakes: 0,
       terrainResidentBytes: 0,
       terrainStagingBytes: 0
     }
@@ -478,6 +519,8 @@ export class MapRenderer {
     }
 
     this.sotMaskVersion++
+    this.waterTopologyRevision++
+    this.lastWaterChange = null
     this.frameChunkStats.topologyReconstructions++
     renderProfiler.endSpan(profilerToken)
   }
@@ -511,32 +554,14 @@ export class MapRenderer {
 
     const isLandLike = tile => tile && (tile.type === 'land' || tile.type === 'street' || tile.type === 'rock')
 
-    // Coastline smoothing for water tiles near land/street/rock: draw biome land triangles on water,
-    // i.e. the ground cuts into water instead of water cutting street overlays.
+    // Only draw asphalt over water when both legs connect through the diagonal.
     if (tileType === 'water') {
-      const streetSotInfo = this.computeFullStreetSOTForTile(mapGrid, x, y, top, right, bottom, left)
-      if (streetSotInfo) return streetSotInfo
+      const fringe = roadFringeMask(mapGrid, x, y)
+      if (fringe & 1) return { orientation: 'top-left', type: 'street' }
+      if (fringe & 2) return { orientation: 'top-right', type: 'street' }
+      if (fringe & 4) return { orientation: 'bottom-right', type: 'street' }
+      if (fringe & 8) return { orientation: 'bottom-left', type: 'street' }
 
-      if (isLandLike(top) && isLandLike(left) && (top.type === 'street' || left.type === 'street')) {
-        return canApplySotCorner(mapGrid, x, y, tileType, 'top-left', top, right, bottom, left, analysisCache)
-          ? { orientation: 'top-left', type: 'street' }
-          : null
-      }
-      if (isLandLike(top) && isLandLike(right) && (top.type === 'street' || right.type === 'street')) {
-        return canApplySotCorner(mapGrid, x, y, tileType, 'top-right', top, right, bottom, left, analysisCache)
-          ? { orientation: 'top-right', type: 'street' }
-          : null
-      }
-      if (isLandLike(bottom) && isLandLike(left) && (bottom.type === 'street' || left.type === 'street')) {
-        return canApplySotCorner(mapGrid, x, y, tileType, 'bottom-left', top, right, bottom, left, analysisCache)
-          ? { orientation: 'bottom-left', type: 'street' }
-          : null
-      }
-      if (isLandLike(bottom) && isLandLike(right) && (bottom.type === 'street' || right.type === 'street')) {
-        return canApplySotCorner(mapGrid, x, y, tileType, 'bottom-right', top, right, bottom, left, analysisCache)
-          ? { orientation: 'bottom-right', type: 'street' }
-          : null
-      }
       if ((top?.type === 'rock' || left?.type === 'rock') && isLandLike(top) && isLandLike(left)) {
         return canApplySotCorner(mapGrid, x, y, tileType, 'top-left', top, right, bottom, left, analysisCache)
           ? { orientation: 'top-left', type: 'land' }
@@ -630,6 +655,10 @@ export class MapRenderer {
         }
       }
     }
+    // Bounded edits update retained water independently of the global
+    // terrain version, which would otherwise evict every cached chunk.
+    this.waterTopologyRevision++
+    this.lastWaterChange = [bounds]
     this.pendingTopologyReconstructions++
     renderProfiler.endSpan(profilerToken)
   }
@@ -660,11 +689,18 @@ export class MapRenderer {
     const mapGrid = this.terrainRevisions.mapGrid
     if (!mapGrid) return 0
     let invalidated = 0
-    for (const pageKey of new Set([...basePageKeys, ...decorativePageKeys])) {
-      const chunk = this.chunkCache.get(pageKey)
+    for (const pageKey of basePageKeys) {
+      const chunk = this.chunkCache.get(pageKey) || this.preparedPages?.pages.get(pageKey)
       if (!chunk) continue
       const bounds = { left: chunk.startX, top: chunk.startY, right: chunk.endX, bottom: chunk.endY }
       this.terrainRevisions.invalidate(mapGrid, RENDER_REVISION_DOMAINS.ASSET, bounds, bounds, 0)
+      invalidated++
+    }
+    for (const pageKey of decorativePageKeys) {
+      const chunk = this.chunkCache.get(pageKey)
+      if (!chunk) continue
+      chunk.decorativeAssetRevision = (chunk.decorativeAssetRevision || 0) + 1
+      this.discardDecorativePreparation(this.decorativeWarmQueue.get(pageKey))
       invalidated++
     }
     return invalidated
@@ -693,6 +729,9 @@ export class MapRenderer {
   }
 
   invalidateAllChunks() {
+    this.preparationSequence++
+    this.preparedPages?.close()
+    this.preparedPages = null
     for (const chunk of this.chunkCache.values()) this.releaseChunkResources(chunk)
     this.chunkCache.clear()
     this.pageDependencies.clear()
@@ -800,104 +839,236 @@ export class MapRenderer {
     prewarmed.skipWaterSot = skipWaterSot
   }
 
+  recycleChunkRaster(width, height) {
+    const transfer = this.recycledRaster
+    transfer.canvas = transfer.ctx = transfer.token = null
+    transfer.bytes = 0
+    let candidate = null
+    for (const chunk of this.chunkCache.values()) {
+      if (this.activeChunkKeys.has(chunk.key) || chunk.preparedRaster || chunk.contextLost ||
+          !chunk.canvas || chunk.canvas.width !== width || chunk.canvas.height !== height) continue
+      if (!candidate || chunk.lastUsedAt < candidate.lastUsedAt) candidate = chunk
+    }
+    if (!candidate) return transfer
+    transfer.canvas = candidate.canvas
+    transfer.ctx = candidate.ctx
+    transfer.token = candidate.residentToken
+    transfer.bytes = candidate.residentBytes
+    candidate.canvas.removeEventListener?.('contextlost', candidate.onContextLost)
+    candidate.canvas.removeEventListener?.('contextrestored', candidate.onContextRestored)
+    candidate.canvas = candidate.ctx = candidate.residentToken = null
+    candidate.residentBytes = 0
+    this.releaseChunkResources(candidate)
+    this.chunkCache.delete(candidate.key)
+    this.frameChunkStats.chunksEvicted++
+    renderDiagnostics.addCounter(RENDER_COUNTER_IDS.EVICTIONS)
+    this.prewarmedState.mapGeneration = -1
+    this.chunkCanvasStats.reused++
+    return transfer
+  }
+
+  createChunk(chunkX, chunkY, startX, startY, endX, endY, allowRecycle = false) {
+    const key = this.getChunkKey(chunkX, chunkY)
+    const recycle = allowRecycle && this.chunkCache.size >= this.maxCachedChunks
+      ? this.recycleChunkRaster((endX - startX) * TILE_SIZE + this.chunkPadding * 2 + 1,
+        (endY - startY) * TILE_SIZE + this.chunkPadding * 2 + 1)
+      : null
+    const canvas = recycle?.canvas || (this.canUseOffscreen && typeof document !== 'undefined'
+      ? document.createElement('canvas')
+      : null)
+    const ctx = recycle?.ctx || (canvas ? canvas.getContext('2d') : null)
+    if (canvas && !recycle?.canvas) this.chunkCanvasStats.created++
+    const chunk = {
+      key,
+      chunkX,
+      chunkY,
+      canvas,
+      ctx,
+      decorativeCanvas: null,
+      decorativeCtx: null,
+      decorativeKey: null,
+      decorativeReadyAt: 0,
+      decorativeResidentBytes: 0,
+      decorativeResidentToken: null,
+      startX,
+      startY,
+      endX,
+      endY,
+      lastUseTexture: null,
+      lastIntegratedSignature: null,
+      lastWaterFrameIndex: null,
+      lastProceduralWaterEnabled: null,
+      lastWaterEffectTone: null,
+      lastWaterEffectSaturation: null,
+      lastWaterEffectZoom: null,
+      lastSotMaskVersion: null,
+      lastSkipWaterBase: null,
+      lastSkipWaterSot: null,
+      lastMapGeneration: -1,
+      lastTopologyRevision: -1,
+      lastSurfaceRevision: -1,
+      lastWaterRevision: -1,
+      lastResourceRevision: -1,
+      lastDecalRevision: -1,
+      lastAssetRevision: -1,
+      lastLayoutRevision: -1,
+      revisionSnapshot: {
+        topology: 0,
+        surface: 0,
+        water: 0,
+        resource: 0,
+        decal: 0,
+        asset: 0,
+        layout: 0
+      },
+      renderState: {
+        containsWater: false,
+        containsAnimatedWaterSot: false,
+        hasWaterAnimation: false,
+        waterFrameIndex: null,
+        needsRedraw: true,
+        revisionsChanged: true
+      },
+      invariantsValid: false,
+      containsWater: false,
+      containsAnimatedWaterSot: false,
+      containsWaterAnimation: false,
+      everRendered: false,
+      contextLost: false,
+      lastUsedAt: 0,
+      residentBytes: recycle?.bytes || 0,
+      residentToken: recycle?.token || null,
+      padding: this.chunkPadding,
+      offsetX: startX * TILE_SIZE - this.chunkPadding,
+      offsetY: startY * TILE_SIZE - this.chunkPadding
+    }
+    // Restored 2D contexts have empty backing stores, even when revisions
+    // and canvas dimensions still match the previously prepared terrain.
+    chunk.onContextLost = () => {
+      chunk.contextLost = true
+      chunk.everRendered = false
+    }
+    chunk.onContextRestored = () => {
+      chunk.contextLost = false
+      chunk.everRendered = false
+      chunk.ctx = chunk.canvas.getContext('2d')
+    }
+    canvas?.addEventListener?.('contextlost', chunk.onContextLost)
+    canvas?.addEventListener?.('contextrestored', chunk.onContextRestored)
+    if (recycle) {
+      recycle.canvas = recycle.ctx = recycle.token = null
+      recycle.bytes = 0
+    }
+    return chunk
+  }
+
   getOrCreateChunk(chunkX, chunkY, startX, startY, endX, endY) {
     const key = this.getChunkKey(chunkX, chunkY)
     let chunk = this.chunkCache.get(key)
     if (!chunk) {
-      const canvas = this.canUseOffscreen && typeof document !== 'undefined'
-        ? document.createElement('canvas')
-        : null
-      const ctx = canvas ? canvas.getContext('2d') : null
-      chunk = {
-        key,
-        chunkX,
-        chunkY,
-        canvas,
-        ctx,
-        decorativeCanvas: null,
-        decorativeCtx: null,
-        decorativeKey: null,
-        decorativeReadyAt: 0,
-        decorativeResidentBytes: 0,
-        decorativeResidentToken: null,
-        startX,
-        startY,
-        endX,
-        endY,
-        lastUseTexture: null,
-        lastIntegratedSignature: null,
-        lastWaterFrameIndex: null,
-        lastProceduralWaterEnabled: null,
-        lastWaterEffectTone: null,
-        lastWaterEffectSaturation: null,
-        lastWaterEffectZoom: null,
-        lastSotMaskVersion: null,
-        lastSkipWaterBase: null,
-        lastSkipWaterSot: null,
-        lastMapGeneration: -1,
-        lastTopologyRevision: -1,
-        lastSurfaceRevision: -1,
-        lastWaterRevision: -1,
-        lastResourceRevision: -1,
-        lastDecalRevision: -1,
-        lastAssetRevision: -1,
-        lastLayoutRevision: -1,
-        revisionSnapshot: {
-          topology: 0,
-          surface: 0,
-          water: 0,
-          resource: 0,
-          decal: 0,
-          asset: 0,
-          layout: 0
-        },
-        renderState: {
-          containsWater: false,
-          containsAnimatedWaterSot: false,
-          hasWaterAnimation: false,
-          waterFrameIndex: null,
-          needsRedraw: true,
-          revisionsChanged: true
-        },
-        invariantsValid: false,
-        containsWater: false,
-        containsAnimatedWaterSot: false,
-        containsWaterAnimation: false,
-        everRendered: false,
-        contextLost: false,
-        lastUsedAt: 0,
-        residentBytes: 0,
-        residentToken: null,
-        padding: this.chunkPadding,
-        offsetX: startX * TILE_SIZE - this.chunkPadding,
-        offsetY: startY * TILE_SIZE - this.chunkPadding
-      }
-      // Restored 2D contexts have empty backing stores, even when revisions
-      // and canvas dimensions still match the previously prepared terrain.
-      canvas?.addEventListener?.('contextlost', () => {
-        chunk.contextLost = true
-        chunk.everRendered = false
-      })
-      canvas?.addEventListener?.('contextrestored', () => {
-        chunk.contextLost = false
-        chunk.everRendered = false
-        chunk.ctx = canvas.getContext('2d')
-      })
+      chunk = this.preparedPages?.pages.get(key) || this.createChunk(chunkX, chunkY, startX, startY, endX, endY, true)
       this.chunkCache.set(key, chunk)
-    } else {
-      chunk.startX = startX
-      chunk.startY = startY
-      chunk.endX = endX
-      chunk.endY = endY
-      chunk.padding = this.chunkPadding
-      chunk.chunkX = chunkX
-      chunk.chunkY = chunkY
     }
-
-    chunk.offsetX = startX * TILE_SIZE - chunk.padding
-    chunk.offsetY = startY * TILE_SIZE - chunk.padding
     chunk.lastUsedAt = ++this.chunkUseCounter
     return chunk
+  }
+
+  async prepareStaticTerrain(mapGrid, { budget, density = 1, signal, bitmapOptions, yieldTask = () => new Promise(resolve => setTimeout(resolve, 0)) } = {}) {
+    const useTexture = USE_TEXTURES && this.textureManager.allTexturesLoaded
+    if (!budget || !this.canUseOffscreen || !this.useOrganicTerrain(useTexture)) return null
+    this.ensureCacheValidity(mapGrid, useTexture)
+    const bytes = staticTerrainPageBytes(mapGrid[0].length, mapGrid.length, { tileSize: TILE_SIZE, chunkSize: this.chunkSize, padding: this.chunkPadding, density })
+    if (bytes > this.staticTerrainPageLimit || bytes > budget.limits.terrainResident - budget.usage.terrainResident) return null
+    if (!this.sotMask) this.computeSOTMask(mapGrid)
+    for (const type of ['ore', 'seedCrystal']) {
+      for (let level = 1; level <= 5; level++) this.crystalGlowRenderer.getSprite(type, level, this.createGlowCanvas)
+      this.crystalGlowRenderer.getSparkle(type, this.createGlowCanvas)
+    }
+    const sequence = ++this.preparationSequence
+    const stagingBytes = Math.ceil((Math.min(this.chunkSize, mapGrid[0].length) * TILE_SIZE + this.chunkPadding * 2 + 1) * density) * Math.ceil((Math.min(this.chunkSize, mapGrid.length) * TILE_SIZE + this.chunkPadding * 2 + 1) * density) * 4
+    const probe = this.verifyTerrainSnapshots ? document.createElement('canvas') : null
+    if (probe) probe.width = probe.height = 1
+    const pages = new StaticTerrainPages({ grid: mapGrid, density, bytes, budget, stagingBytes, limit: this.staticTerrainPageLimit })
+    try {
+      for (let y = 0; y < mapGrid.length; y += this.chunkSize) for (let x = 0; x < mapGrid[0].length; x += this.chunkSize) {
+        signal?.throwIfAborted()
+        if (sequence !== this.preparationSequence) throw new DOMException('Terrain preparation superseded', 'AbortError')
+        const chunk = this.createChunk(x / this.chunkSize, y / this.chunkSize, x, y, Math.min(x + this.chunkSize, mapGrid[0].length), Math.min(y + this.chunkSize, mapGrid.length))
+        chunk.preparedRaster = { owner: pages, image: null, density }
+        pages.pages.set(chunk.key, chunk)
+        const rendered = this.updateChunkCache(chunk, mapGrid, useTexture, null, { skipWaterBase: true, skipWaterSot: true, countHit: false, countMiss: false })
+        if (!rendered) {
+          // The browser may refuse a backing store under memory pressure.
+          // Publish only complete generations and let the live cache draw land.
+          pages.close()
+          return null
+        }
+        for (let ry = chunk.startY; ry < chunk.endY; ry++) for (let rx = chunk.startX; rx < chunk.endX; rx++) {
+          const tile = mapGrid[ry][rx]
+          if (tile.seedCrystal || tile.ore) this.getResourceSprite(tile.seedCrystal ? 'seedCrystal' : 'ore', rx, ry, tile.seedCrystal ? tile.seedCrystalDensity || tile.oreDensity || 1 : tile.oreDensity || 1)
+        }
+        // Convert while loading, not on first camera entry. ImageBitmap owns the
+        // completed raster without keeping hundreds of live 2D contexts around.
+        const image = typeof globalThis.createImageBitmap === 'function' ? await globalThis.createImageBitmap(chunk.canvas, bitmapOptions) : chunk.canvas
+        chunk.preparedRaster.image = image
+        if (probe && !this.hasLandPixels(probe, image, chunk, mapGrid, density)) {
+          pages.close()
+          return null
+        }
+        if (image !== chunk.canvas) {
+          chunk.canvas.removeEventListener('contextlost', chunk.onContextLost)
+          chunk.canvas.removeEventListener('contextrestored', chunk.onContextRestored)
+          chunk.canvas.width = chunk.canvas.height = 1
+          chunk.canvas = null
+          chunk.ctx = null
+        }
+        await yieldTask()
+      }
+      signal?.throwIfAborted()
+      if (sequence !== this.preparationSequence) throw new DOMException('Terrain preparation superseded', 'AbortError')
+      pages.finish()
+      return pages
+    } catch (error) {
+      pages.close()
+      throw error
+    } finally {
+      if (probe) probe.width = probe.height = 0
+    }
+  }
+
+  // BUG-fd1b1fff6e614f6686711ab875adace1: WebKit can return a blank
+  // snapshot without reporting context loss. Probe once per page during loading.
+  hasLandPixels(probe, image, chunk, grid, density) {
+    for (let y = chunk.startY; y < chunk.endY; y++) {
+      for (let x = chunk.startX; x < chunk.endX; x++) {
+        if (grid[y][x].type !== 'land') continue
+        const ctx = probe.getContext('2d', { willReadFrequently: true })
+        if (!ctx || ctx.isContextLost?.()) return false
+        const sx = Math.floor(((x + 0.5) * TILE_SIZE - chunk.offsetX) * density)
+        const sy = Math.floor(((y + 0.5) * TILE_SIZE - chunk.offsetY) * density)
+        ctx.clearRect(0, 0, 1, 1)
+        ctx.drawImage(image, sx, sy, 1, 1, 0, 0, 1, 1)
+        const pixel = ctx.getImageData(0, 0, 1, 1).data
+        return pixel[3] > 0 && (pixel[0] | pixel[1] | pixel[2]) !== 0
+      }
+    }
+    return true
+  }
+
+  publishStaticTerrain(pages) {
+    if (this.preparedPages !== pages) this.preparedPages?.close()
+    this.preparedPages = pages
+    for (const chunk of this.chunkCache.values()) this.releaseChunkResources(chunk)
+    this.chunkCache.clear()
+    this.cancelChunkWarmQueue()
+  }
+
+  drawChunkRaster(ctx, chunk, x, y) {
+    const raster = chunk.preparedRaster
+    const image = raster?.image || chunk.canvas
+    if (!image) return
+    if (!raster || raster.density === 1) ctx.drawImage(image, x, y)
+    else ctx.drawImage(image, x, y, (chunk.endX - chunk.startX) * TILE_SIZE + chunk.padding * 2 + 1, (chunk.endY - chunk.startY) * TILE_SIZE + chunk.padding * 2 + 1)
   }
 
   evictOldChunks(activeChunkKeys = this.activeChunkKeys) {
@@ -923,13 +1094,15 @@ export class MapRenderer {
   }
 
   releaseChunkResources(chunk) {
-    chunk.everRendered = false
-    this.pageDependencies.removePage(chunk.key)
+    if (!chunk.preparedRaster) chunk.everRendered = false
+    if (!chunk.preparedRaster) this.pageDependencies.removePage(chunk.key)
     this.decorativePageDependencies.removePage(chunk.key)
     chunk.residentToken?.release()
     chunk.residentToken = null
     chunk.residentBytes = 0
-    if (chunk.canvas) {
+    if (chunk.canvas && !chunk.preparedRaster) {
+      chunk.canvas.removeEventListener?.('contextlost', chunk.onContextLost)
+      chunk.canvas.removeEventListener?.('contextrestored', chunk.onContextRestored)
       chunk.canvas.width = 1
       chunk.canvas.height = 1
     }
@@ -937,6 +1110,13 @@ export class MapRenderer {
       chunk.decorativeCanvas.width = 1
       chunk.decorativeCanvas.height = 1
     }
+    // Prepared ground retains this chunk after overlay-cache eviction. Clear
+    // publication state with the raster so a return visit queues a fresh page
+    // instead of treating the released 1x1 canvas as a complete decoration.
+    chunk.decorativeCanvas = null
+    chunk.decorativeCtx = null
+    chunk.decorativeKey = null
+    chunk.decorativeReadyAt = 0
     chunk.decorativeResidentToken?.release()
     chunk.decorativeResidentToken = null
     chunk.decorativeResidentBytes = 0
@@ -956,6 +1136,7 @@ export class MapRenderer {
   reserveResidentRaster(chunk, bytes, decorative = false) {
     const budget = this.terrainByteBudget
     const previousBytes = decorative ? chunk.decorativeResidentBytes || 0 : chunk.residentBytes
+    if (previousBytes === bytes && (decorative ? chunk.decorativeResidentToken : chunk.residentToken)) return true
     if (bytes > budget.limits.terrainResident) return false
     while (budget.usage.terrainResident - previousBytes + bytes > budget.limits.terrainResident) {
       if (!this.evictOneOldestChunk(this.activeChunkKeys, chunk.key)) return false
@@ -974,7 +1155,11 @@ export class MapRenderer {
 
   reserveChunkRaster(chunk, bytes) {
     const budget = this.terrainByteBudget
-    if (bytes > budget.limits.terrainStaging) return null
+    if (bytes > budget.limits.terrainStaging && !chunk.preparedRaster) return null
+    if (chunk.preparedRaster) {
+      const owner = chunk.preparedRaster.owner
+      return owner.preparing ? { release() {} } : owner.budget.reserve('terrainStaging', bytes)
+    }
     // A cooperative decoration bake can retain staging across frames. Terrain
     // must reclaim that slot before the next visible page is rasterized.
     if (bytes + budget.usage.terrainStaging > budget.limits.terrainStaging) {
@@ -995,11 +1180,58 @@ export class MapRenderer {
     return budget.reserve('terrainStaging', bytes)
   }
 
+  countLiveTerrainCanvases() {
+    let count = 0
+    let pixels = 0
+    const noteCanvas = canvas => {
+      if (!canvas || canvas.width <= 1 || canvas.height <= 1) return
+      count++
+      pixels += canvas.width * canvas.height
+    }
+    for (const chunk of this.chunkCache.values()) {
+      noteCanvas(chunk.canvas)
+      noteCanvas(chunk.decorativeCanvas)
+    }
+    for (const entry of this.decorativeWarmQueue.values()) noteCanvas(entry.canvas)
+    for (const cache of [
+      this.organicTerrain.biomeBlendMasks,
+      this.organicTerrain.biomeTransitionTileCache,
+      this.organicTerrain.biomeSotTileCache
+    ]) {
+      for (const canvas of cache.values()) noteCanvas(canvas)
+      for (const canvas of cache.spares || []) noteCanvas(canvas)
+    }
+    noteCanvas(this.organicTerrain.scratchMaskCanvas)
+    noteCanvas(this.organicTerrain.scratchCompositeCanvas)
+    return { count, pixels }
+  }
+
+  chunkTerrainCanvasUsable(chunk) {
+    if (!chunk?.canvas || !chunk.ctx) return false
+    if (chunk.contextLost || chunk.ctx.isContextLost?.()) return false
+    const tileWidth = chunk.endX - chunk.startX
+    const tileHeight = chunk.endY - chunk.startY
+    const density = chunk.preparedRaster?.density || 1
+    const width = Math.ceil((tileWidth * TILE_SIZE + chunk.padding * 2 + 1) * density)
+    const height = Math.ceil((tileHeight * TILE_SIZE + chunk.padding * 2 + 1) * density)
+    return chunk.canvas.width === width && chunk.canvas.height === height
+  }
+
   updateTerrainByteTelemetry() {
     const usage = this.terrainByteBudget.usage
-    this.frameChunkStats.terrainResidentBytes = usage.terrainResident
+    const organicBytes = (this.organicTerrain.biomeBlendMasks.stats?.bytes || 0) +
+      (this.organicTerrain.biomeTransitionTileCache.stats?.bytes || 0) + (this.organicTerrain.biomeSotTileCache.stats?.bytes || 0) +
+      (this.organicTerrain.maskPixels?.data?.byteLength || 0)
+    const liveCanvases = this.countLiveTerrainCanvases()
+    this.frameChunkStats.liveCacheCanvasCount = liveCanvases.count
+    this.frameChunkStats.liveCacheCanvasPixels = liveCanvases.pixels
+    this.frameChunkStats.organicRasterBytes = organicBytes
+    this.frameChunkStats.totalRasterBakes = this.rasterBakeCount
+    this.frameChunkStats.terrainResidentBytes = usage.terrainResident + organicBytes + (this.preparedPages?.closed ? 0 : this.preparedPages?.bytes || 0)
+    this.frameChunkStats.preparedTerrainBytes = this.preparedPages?.closed ? 0 : this.preparedPages?.bytes || 0
+    this.frameChunkStats.preparedTerrainPages = this.preparedPages?.pages.size || 0
     this.frameChunkStats.terrainStagingBytes = usage.terrainStaging
-    renderDiagnostics.setByteUsage(RENDER_BYTE_BUDGET_OWNERS.TERRAIN, usage.terrainResident)
+    renderDiagnostics.setByteUsage(RENDER_BYTE_BUDGET_OWNERS.TERRAIN, this.frameChunkStats.terrainResidentBytes)
   }
 
   ensureChunkRevisionMetadata(chunk) {
@@ -1042,8 +1274,8 @@ export class MapRenderer {
       chunk.lastTopologyRevision !== revisions.topology ||
       chunk.lastSurfaceRevision !== revisions.surface ||
       chunk.lastWaterRevision !== revisions.water ||
-      chunk.lastResourceRevision !== revisions.resource ||
-      chunk.lastDecalRevision !== revisions.decal ||
+      (!chunk.preparedRaster && chunk.lastResourceRevision !== revisions.resource) ||
+      (!chunk.preparedRaster && chunk.lastDecalRevision !== revisions.decal) ||
       chunk.lastAssetRevision !== revisions.asset ||
       chunk.lastLayoutRevision !== revisions.layout
     const waterAnimationEnabled = USE_PROCEDURAL_WATER_RENDERING || this.textureManager.waterFrames.length > 0
@@ -1188,7 +1420,7 @@ export class MapRenderer {
   getDecorativeKey(chunk) {
     return `${this.terrainRevisions.mapGeneration}|${chunk.revisionSnapshot.layout}|` +
       `${chunk.revisionSnapshot.surface}|${chunk.revisionSnapshot.asset}|` +
-      `${this.textureManager.integratedRenderSignature}`
+      `${this.textureManager.integratedRenderSignature}|${chunk.decorativeAssetRevision || 0}`
   }
 
   queueDecorativeChunk(chunk, mapGrid, useTexture) {
@@ -1462,10 +1694,6 @@ export class MapRenderer {
   }
 
   updateChunkCache(chunk, mapGrid, useTexture, currentWaterFrame, options = {}) {
-    if (!chunk.canvas || !chunk.ctx || chunk.contextLost || chunk.ctx.isContextLost?.()) {
-      chunk.everRendered = false
-      return false
-    }
     const {
       skipWaterBase = false,
       skipWaterSot = false,
@@ -1488,6 +1716,17 @@ export class MapRenderer {
       return false
     }
 
+    if (!chunk.canvas && chunk.preparedRaster) {
+      chunk.canvas = document.createElement('canvas')
+      chunk.canvas.addEventListener('contextlost', chunk.onContextLost)
+      chunk.canvas.addEventListener('contextrestored', chunk.onContextRestored)
+    }
+    if (chunk.canvas && !chunk.ctx) chunk.ctx = chunk.canvas.getContext('2d')
+    if (!chunk.ctx || chunk.contextLost || chunk.ctx.isContextLost?.()) {
+      chunk.everRendered = false
+      return null
+    }
+
     if (countMiss) {
       if (!chunk.everRendered) {
         this.frameChunkStats.chunkMisses++
@@ -1498,8 +1737,9 @@ export class MapRenderer {
 
     const tileWidth = chunk.endX - chunk.startX
     const tileHeight = chunk.endY - chunk.startY
-    const width = tileWidth * TILE_SIZE + chunk.padding * 2 + 1
-    const height = tileHeight * TILE_SIZE + chunk.padding * 2 + 1
+    const density = chunk.preparedRaster?.density || 1
+    const width = Math.ceil((tileWidth * TILE_SIZE + chunk.padding * 2 + 1) * density)
+    const height = Math.ceil((tileHeight * TILE_SIZE + chunk.padding * 2 + 1) * density)
     const stagingToken = this.reserveChunkRaster(chunk, getTerrainRasterBytes(width, height))
     if (!stagingToken) return null
     const profilerToken = renderProfiler.startSpan(PROFILER_SPAN_IDS.CHUNK_REBUILD)
@@ -1517,11 +1757,17 @@ export class MapRenderer {
       } else {
         chunk.ctx.clearRect(0, 0, width, height)
       }
+      if (!chunk.ctx || chunk.contextLost || chunk.ctx.isContextLost?.()) {
+        chunk.everRendered = false
+        return null
+      }
 
+      chunk.ctx.setTransform?.(density, 0, 0, density, 0, 0)
       chunk.ctx.imageSmoothingEnabled = false
       const pageAssets = new Set()
       this.collectingPageAssets = pageAssets
-      this.drawBaseLayer(
+      this.rasterBakeCount++
+      const drewGround = this.drawBaseLayer(
         chunk.ctx,
         mapGrid,
         chunk.startX,
@@ -1532,8 +1778,18 @@ export class MapRenderer {
         chunk.offsetY,
         useTexture,
         currentWaterFrame,
-        { skipWaterBase, skipWaterSot }
+        { skipWaterBase, skipWaterSot, skipResourceOverlays: Boolean(chunk.preparedRaster) }
       )
+      if (drewGround === false || chunk.contextLost || chunk.ctx.isContextLost?.()) {
+        chunk.everRendered = false
+        return null
+      }
+      if (chunk.preparedRaster) {
+        const previous = chunk.preparedRaster.image
+        if (previous && previous !== chunk.canvas) previous.close?.()
+        chunk.preparedRaster.image = chunk.canvas
+        chunk.preparedRaster.revision = (chunk.preparedRaster.revision || 0) + 1
+      }
       this.pageDependencies.replacePage(chunk.key, pageAssets)
       chunk.lastPreparationJob = createStaticPagePreparationJob({
         pageKey: chunk.key,
@@ -1544,6 +1800,16 @@ export class MapRenderer {
         bounds: { startX: chunk.startX, startY: chunk.startY, endX: chunk.endX, endY: chunk.endY },
         assetRevisions: this.pageDependencies.snapshotForPage(chunk.key, this.terrainSpriteTier)
       })
+    } catch (error) {
+      // The failed redraw cleared or partly overwrote this page. Reset its
+      // backing store/state and never publish it as a complete cached image.
+      chunk.everRendered = false
+      chunk.canvas.width = 1
+      chunk.canvas.height = 1
+      chunk.residentToken?.release()
+      chunk.residentToken = null
+      chunk.residentBytes = 0
+      throw error
     } finally {
       this.collectingPageAssets = null
       stagingToken.release()
@@ -1619,6 +1885,10 @@ export class MapRenderer {
     ) {
       return
     }
+    // Jobs from an obsolete viewport must not consume a page reservation or
+    // displace terrain needed by the current camera. Discovery is boundary-
+    // gated, so this does not allocate or clear queues on ordinary hit frames.
+    this.chunkWarmQueue.clear()
     discovery.startChunkX = startChunkX
     discovery.startChunkY = startChunkY
     discovery.endChunkX = endChunkX
@@ -1767,7 +2037,7 @@ export class MapRenderer {
         const chunk = this.getOrCreateChunk(chunkX, chunkY, chunkStartX, chunkStartY, chunkEndX, chunkEndY)
         this.chunkWarmQueue.delete(chunk.key)
 
-        if (!chunk.canvas || !chunk.ctx || chunk.contextLost || chunk.ctx.isContextLost?.()) {
+        if ((!chunk.preparedRaster && (!chunk.canvas || !chunk.ctx)) || chunk.contextLost || chunk.ctx?.isContextLost?.()) {
           chunk.everRendered = false
           this.frameChunkStats.directTilePasses++
           this.drawBaseLayer(
@@ -1797,14 +2067,17 @@ export class MapRenderer {
           const drawX = chunkStartX * TILE_SIZE - scrollOffset.x - chunk.padding
           const drawY = chunkStartY * TILE_SIZE - scrollOffset.y - chunk.padding
           this.frameChunkStats.chunksDrawn++
-          ctx.drawImage(chunk.canvas, drawX, drawY)
-          this.drawPreparedDecorations(ctx, chunk, mapGrid, useTexture, drawX, drawY, now, fadeDecorations)
+          if (!options.gpuStaticGround) this.drawChunkRaster(ctx, chunk, drawX, drawY)
+          if (chunk.preparedRaster) this.drawResourceOverlays(ctx, mapGrid, chunkStartX, chunkStartY, chunkEndX, chunkEndY, scrollOffset.x, scrollOffset.y, useTexture, true)
           continue
         }
         const updateOptions = this.chunkUpdateOptions
         updateOptions.skipWaterBase = skipWaterBase
         updateOptions.skipWaterSot = skipWaterSot
         updateOptions.precomputedState = state
+        if (!chunk.preparedRaster && chunk.everRendered && !this.chunkTerrainCanvasUsable(chunk)) {
+          chunk.everRendered = false
+        }
         const rendered = this.updateChunkCache(chunk, mapGrid, useTexture, currentWaterFrame, updateOptions)
         if (rendered === null) {
           // Draw the complete current terrain at the selected quality instead
@@ -1822,9 +2095,20 @@ export class MapRenderer {
         const drawX = chunkStartX * TILE_SIZE - scrollOffset.x - chunk.padding
         const drawY = chunkStartY * TILE_SIZE - scrollOffset.y - chunk.padding
         this.frameChunkStats.chunksDrawn++
-        ctx.drawImage(chunk.canvas, drawX, drawY)
-        this.drawPreparedDecorations(ctx, chunk, mapGrid, useTexture, drawX, drawY, now, fadeDecorations)
+        if (!options.gpuStaticGround) this.drawChunkRaster(ctx, chunk, drawX, drawY)
+        if (chunk.preparedRaster) this.drawResourceOverlays(ctx, mapGrid, chunkStartX, chunkStartY, chunkEndX, chunkEndY, scrollOffset.x, scrollOffset.y, useTexture, true)
       }
+    }
+
+    // Ground pages include padding beyond their tile bounds. Composite every
+    // decoration after all ground pages, otherwise the next page's padding
+    // paints over decorations at seams and crops multi-page sprites.
+    for (const key of activeChunkKeys) {
+      const chunk = this.chunkCache.get(key)
+      if (!chunk?.everRendered || chunk.contextLost) continue
+      this.drawPreparedDecorations(ctx, chunk, mapGrid, useTexture,
+        chunk.startX * TILE_SIZE - scrollOffset.x - chunk.padding,
+        chunk.startY * TILE_SIZE - scrollOffset.y - chunk.padding, now, fadeDecorations)
     }
 
     this.evictOldChunks(activeChunkKeys)
@@ -1930,8 +2214,19 @@ export class MapRenderer {
     return this.drawIntegratedTileImage(ctx, overlay, screenX, screenY)
   }
 
+  renderSatelliteTerrain(ctx, mapGrid) {
+    const height = mapGrid.length
+    const width = mapGrid[0].length
+    const useTexture = USE_TEXTURES && this.textureManager.allTexturesLoaded
+    const waterFrame = this.textureManager.waterFrames.length ? this.textureManager.getCurrentWaterFrame() : null
+    this.attachMutationStore(mapGrid)
+    ctx.setTransform(ctx.canvas.width / (width * TILE_SIZE), 0, 0, ctx.canvas.height / (height * TILE_SIZE), 0, 0)
+    this.drawBaseLayer(ctx, mapGrid, 0, 0, width, height, 0, 0, useTexture, waterFrame)
+    this.drawDecorativeLayer(ctx, mapGrid, 0, 0, width, height, 0, 0, useTexture)
+  }
+
   drawBaseLayer(ctx, mapGrid, startTileX, startTileY, endTileX, endTileY, offsetX, offsetY, useTexture, currentWaterFrame, options = {}) {
-    const { skipWaterBase = false, skipWaterSot = false } = options
+    const { skipWaterBase = false, skipWaterSot = false, skipResourceOverlays = false } = options
     if (!mapGrid.length || !mapGrid[0]?.length) return
 
     // Ensure SOT mask is computed
@@ -1939,6 +2234,7 @@ export class MapRenderer {
       this.computeSOTMask(mapGrid)
     }
 
+    let completeGround = true
     const sotApplied = new Set()
     const scrollOffset = { x: offsetX, y: offsetY }
     const previousGroupingMap = this.groupingMapGrid
@@ -1946,126 +2242,164 @@ export class MapRenderer {
     this.drawingDecorations = false
     this.groupingMapGrid = mapGrid
 
-    for (let y = startTileY; y < endTileY; y++) {
-      for (let x = startTileX; x < endTileX; x++) {
-        const tile = mapGrid[y][x]
-        const visualTileType = tile?.airstripStreet ? 'land' : tile.type
-        const screenX = x * TILE_SIZE - offsetX
-        const screenY = y * TILE_SIZE - offsetY
+    try {
+      for (let y = startTileY; y < endTileY; y++) {
+        for (let x = startTileX; x < endTileX; x++) {
+          const tile = mapGrid[y][x]
+          const visualTileType = tile?.airstripStreet ? 'land' : tile.type
+          const screenX = x * TILE_SIZE - offsetX
+          const screenY = y * TILE_SIZE - offsetY
 
-        if (!(skipWaterBase && visualTileType === 'water')) {
-          this.drawTileBase(ctx, x, y, visualTileType, screenX, screenY, useTexture, currentWaterFrame)
-        }
-
-        // Use precomputed SOT mask instead of computing neighbors each frame.
-        // Water tiles can also host inverse SOT so enclosed islands smooth inward.
-        if (this.sotMask[y]?.[x] && !this.useOrganicTerrain(useTexture)) {
-          const sotInfo = this.sotMask[y][x]
-          if (visualTileType === 'street') {
-            continue
+          if (!(skipWaterBase && visualTileType === 'water')) {
+            if (this.drawTileBase(ctx, x, y, visualTileType, screenX, screenY, useTexture, currentWaterFrame) === false) completeGround = false
           }
-          if (skipWaterSot && sotInfo.type === 'water') {
-            if (skipWaterBase && visualTileType !== 'water') {
-              this.clearTriangleArea(ctx, screenX, screenY, TILE_SIZE, sotInfo.orientation)
+
+          // Use precomputed SOT mask instead of computing neighbors each frame.
+          // Water tiles can also host inverse SOT so enclosed islands smooth inward.
+          if (this.sotMask[y]?.[x] && !this.useOrganicTerrain(useTexture)) {
+            const sotInfo = this.sotMask[y][x]
+            if (visualTileType === 'street') {
+              continue
             }
-            continue
-          }
-          this.drawSOT(ctx, x, y, sotInfo.orientation, scrollOffset, useTexture, sotApplied, sotInfo.type, currentWaterFrame)
-        }
-
-      }
-    }
-    // Coastline transitions are a ground underlay: they must cover water but
-    // remain beneath organic rock/cliffs, tile decals and all entities.
-    if (useTexture && this.useOrganicTerrain(useTexture)) {
-      this.drawOrganicLandTransitions(ctx, mapGrid, startTileX, startTileY, endTileX, endTileY, offsetX, offsetY)
-    }
-    if (useTexture && this.organicTerrain?.ready) {
-      const organicGround = this.useOrganicTerrain(useTexture)
-      const terracedCliffs = this.organicTerrain.cliffs?.complete && this.organicTerrain.cliffs.naturalWidth
-      // Two-cell halo rebuilds the same overlapping sprites on either side of
-      // chunk boundaries. Surface revisions invalidate both chunks.
-      for (const type of ['street', 'rock']) {
-        if (type === 'street' && !organicGround) continue
-        if (type === 'rock' && terracedCliffs) {
-          this.organicTerrain.drawCliffs(ctx, mapGrid, startTileX, startTileY, endTileX, endTileY, offsetX, offsetY, TILE_SIZE)
-          continue
-        }
-        for (let y = Math.max(0, startTileY - 2); y < Math.min(mapGrid.length, endTileY + 2); y++) {
-          for (let x = Math.max(0, startTileX - 2); x < Math.min(mapGrid[0].length, endTileX + 2); x++) {
-            const tile = mapGrid[y][x]
-            if (type === 'street' && (tile.type === 'land' || tile.type === 'water') && !tile.airstripStreet) {
-              this.organicTerrain.drawRoadFringe(ctx, mapGrid, x, y, x * TILE_SIZE - offsetX, y * TILE_SIZE - offsetY, TILE_SIZE)
+            if (skipWaterSot && sotInfo.type === 'water') {
+              if (skipWaterBase && visualTileType !== 'water') {
+                this.clearTriangleArea(ctx, screenX, screenY, TILE_SIZE, sotInfo.orientation)
+              }
+              continue
             }
-            if (tile.type !== type || tile.airstripStreet) continue
-            const sx = x * TILE_SIZE - offsetX
-            const sy = y * TILE_SIZE - offsetY
-            if (type === 'street') this.organicTerrain.drawRoad(ctx, mapGrid, x, y, sx, sy, TILE_SIZE)
-            else this.organicTerrain.drawRock(ctx, mapGrid, x, y, sx, sy, TILE_SIZE)
+            this.drawSOT(ctx, x, y, sotInfo.orientation, scrollOffset, useTexture, sotApplied, sotInfo.type, currentWaterFrame)
           }
+
         }
       }
+      // Coastline transitions are a ground underlay: they must cover water but
+      // remain beneath organic rock/cliffs, tile decals and all entities.
+      const completeShoreline = !useTexture || !this.useOrganicTerrain(useTexture) ||
+        this.drawOrganicLandTransitions(ctx, mapGrid, startTileX, startTileY, endTileX, endTileY, offsetX, offsetY)
+      if (useTexture && this.organicTerrain?.ready) {
+        const organicGround = this.useOrganicTerrain(useTexture)
+        const terracedCliffs = this.organicTerrain.cliffs?.complete && this.organicTerrain.cliffs.naturalWidth
+        // IMP-18cc3a34151f4a6b8861ccb947089972 — sample downscaled road and cliff art
+        // consistently. Nearest-neighbor ties at half texels can round in
+        // opposite directions on a padded chunk and a full-map canvas.
+        // At native density sample a prepared fringe, not a rescaled atlas
+        // rectangle whose subpixel filtering can differ across chunk offsets.
+        const matrix = ctx.getTransform?.()
+        const nativeFringeRaster = matrix?.a === 1 && matrix.d === 1 && matrix.b === 0 && matrix.c === 0 &&
+          Number.isInteger(matrix.e - offsetX) && Number.isInteger(matrix.f - offsetY)
+        const smoothing = ctx.imageSmoothingEnabled
+        ctx.imageSmoothingEnabled = true
+        try {
+          // Two-cell halo rebuilds the same overlapping sprites on either side of
+          // chunk boundaries. Surface revisions invalidate both chunks.
+          for (const type of ['street', 'rock']) {
+            if (type === 'street' && !organicGround) continue
+            if (type === 'rock' && terracedCliffs) {
+              this.organicTerrain.drawCliffs(ctx, mapGrid, startTileX, startTileY, endTileX, endTileY, offsetX, offsetY, TILE_SIZE)
+              continue
+            }
+            for (let y = Math.max(0, startTileY - 2); y < Math.min(mapGrid.length, endTileY + 2); y++) {
+              for (let x = Math.max(0, startTileX - 2); x < Math.min(mapGrid[0].length, endTileX + 2); x++) {
+                const tile = mapGrid[y][x]
+                if (type === 'street' && (tile.type === 'land' || tile.type === 'water') && !tile.airstripStreet) {
+                  this.organicTerrain.drawRoadFringe(ctx, mapGrid, x, y, x * TILE_SIZE - offsetX, y * TILE_SIZE - offsetY, TILE_SIZE, nativeFringeRaster)
+                }
+                if (tile.type !== type || tile.airstripStreet) continue
+                const sx = x * TILE_SIZE - offsetX
+                const sy = y * TILE_SIZE - offsetY
+                if (type === 'street') this.organicTerrain.drawRoad(ctx, mapGrid, x, y, sx, sy, TILE_SIZE)
+                else this.organicTerrain.drawRock(ctx, mapGrid, x, y, sx, sy, TILE_SIZE)
+              }
+            }
+          }
+        } finally {
+          ctx.imageSmoothingEnabled = smoothing
+        }
+      }
+      if (!skipResourceOverlays) this.drawResourceOverlays(ctx, mapGrid, startTileX, startTileY, endTileX, endTileY, offsetX, offsetY, useTexture)
+      return completeGround && completeShoreline
+    } finally {
+      this.drawingDecorations = previousDrawingDecorations
+      this.groupingMapGrid = previousGroupingMap
     }
-    for (let y = startTileY; y < endTileY; y++) {
-      for (let x = startTileX; x < endTileX; x++) {
+  }
+
+  drawResourceOverlays(ctx, mapGrid, startTileX, startTileY, endTileX, endTileY, offsetX, offsetY, useTexture, clipToPage = false) {
+    let clipped = false
+    try {
+      for (let y = startTileY; y < endTileY; y++) for (let x = startTileX; x < endTileX; x++) {
         const tile = mapGrid[y][x]
-        const screenX = x * TILE_SIZE - offsetX
-        const screenY = y * TILE_SIZE - offsetY
+        if (!tile.ore && !tile.seedCrystal && !tile.decal) continue
+        if (clipToPage && !clipped) {
+          // Match the original page's fixed padded raster boundary. Empty
+          // resource pages do no clipping or drawing at all.
+          ctx.save()
+          ctx.beginPath()
+          ctx.rect(startTileX * TILE_SIZE - offsetX - this.chunkPadding, startTileY * TILE_SIZE - offsetY - this.chunkPadding,
+            (endTileX - startTileX) * TILE_SIZE + this.chunkPadding * 2 + 1, (endTileY - startTileY) * TILE_SIZE + this.chunkPadding * 2 + 1)
+          ctx.clip()
+          clipped = true
+        }
+        const screenX = x * TILE_SIZE - offsetX, screenY = y * TILE_SIZE - offsetY
         this.drawTileDecalOverlay(ctx, tile, x, y, screenX, screenY, mapGrid)
-
         if (tile.seedCrystal) {
+          this.drawCrystalGlow(ctx, 'seedCrystal', tile.seedCrystalDensity || tile.oreDensity || 1, x, y, screenX, screenY)
           this.drawSeedOverlay(ctx, x, y, screenX, screenY, useTexture, tile.seedCrystalDensity || tile.oreDensity || 1)
         } else if (tile.ore) {
+          this.drawCrystalGlow(ctx, 'ore', tile.oreDensity || 1, x, y, screenX, screenY)
           this.drawOreOverlay(ctx, x, y, screenX, screenY, useTexture, tile.oreDensity || 1)
         }
       }
+    } finally {
+      if (clipped) ctx.restore()
     }
-    this.drawingDecorations = previousDrawingDecorations
-    this.groupingMapGrid = previousGroupingMap
   }
 
   drawDecorativeLayer(ctx, mapGrid, startTileX, startTileY, endTileX, endTileY, offsetX, offsetY, useTexture) {
     if (!this.useOrganicTerrain(useTexture)) return
     const previousDrawingDecorations = this.drawingDecorations
     this.drawingDecorations = true
-    for (let y = startTileY; y < endTileY; y++) {
-      for (let x = startTileX; x < endTileX; x++) {
-        const tile = mapGrid[y][x]
-        const screenX = x * TILE_SIZE - offsetX
-        const screenY = y * TILE_SIZE - offsetY
-        if (!this.drawIntegratedLandOverlay(ctx, mapGrid, tile, x, y, screenX, screenY)) {
-          this.organicTerrain.drawDecoration(ctx, mapGrid, x, y, screenX, screenY, TILE_SIZE, this.sotMask[y]?.[x])
+    try {
+      for (let y = startTileY; y < endTileY; y++) {
+        for (let x = startTileX; x < endTileX; x++) {
+          const tile = mapGrid[y][x]
+          const screenX = x * TILE_SIZE - offsetX
+          const screenY = y * TILE_SIZE - offsetY
+          if (!this.drawIntegratedLandOverlay(ctx, mapGrid, tile, x, y, screenX, screenY)) {
+            this.organicTerrain.drawDecoration(ctx, mapGrid, x, y, screenX, screenY, TILE_SIZE, this.sotMask[y]?.[x])
+          }
         }
       }
+    } finally {
+      this.drawingDecorations = previousDrawingDecorations
     }
-    this.drawingDecorations = previousDrawingDecorations
   }
 
   drawOrganicLandTransition(ctx, mapGrid, tileX, tileY, screenX, screenY) {
     const tile = mapGrid?.[tileY]?.[tileX]
-    if (!tile || tile.type !== 'water' || tile.airstripStreet) return
-    const sot = this.sotMask?.[tileY]?.[tileX]
-    if (sot?.type === 'street') {
-      this.organicTerrain.drawTriangle(ctx, tileX, tileY, screenX, screenY, TILE_SIZE, sot.orientation, 'street')
-      return
-    }
+    if (!tile || tile.airstripStreet) return
+    // A coastal street is backed by water. Continue the neighbouring
+    // shoreline beneath its transparent corners, never beneath a deck.
+    if (tile.type !== 'water' && !(tile.type === 'street' && !tile.bridge &&
+      this.isStreetWaterTransitionTile(mapGrid, tileX, tileY))) return
     const mask = shorelineCornerMask(mapGrid, tileX, tileY)
     if (!mask) return
     for (const [dx, dy] of SHORE_SOURCE_OFFSETS) {
       const source = mapGrid[tileY + dy]?.[tileX + dx]
       if (!source?.airstripStreet && (source?.type === 'land' || source?.type === 'rock')) {
-        this.organicTerrain.drawBiomeShore(ctx, tileX, tileY, screenX, screenY, TILE_SIZE,
-          mask, source.shorelineBiome || source.biome || 'grass')
-        return
+        return this.organicTerrain.drawBiomeShore(ctx, tileX, tileY, screenX, screenY, TILE_SIZE,
+          mask, source.shorelineBiome || shoreMaterial(mapGrid, tileX, tileY, source.biome || 'grass'))
       }
     }
 
   }
 
   drawOrganicLandTransitions(ctx, mapGrid, startTileX, startTileY, endTileX, endTileY, offsetX, offsetY) {
+    let complete = true
     for (let y = startTileY; y < endTileY; y++) for (let x = startTileX; x < endTileX; x++) {
-      this.drawOrganicLandTransition(ctx, mapGrid, x, y, x * TILE_SIZE - offsetX, y * TILE_SIZE - offsetY)
+      if (this.drawOrganicLandTransition(ctx, mapGrid, x, y, x * TILE_SIZE - offsetX, y * TILE_SIZE - offsetY) === false) complete = false
     }
+    return complete
   }
 
   drawIntegratedTileImage(ctx, integratedTile, screenX, screenY) {
@@ -2102,15 +2436,17 @@ export class MapRenderer {
     if (!this.integratedBiomeBlendCanvas) {
       this.integratedBiomeBlendCanvas = document.createElement('canvas')
       this.integratedBiomeBlendCanvas.width = this.integratedBiomeBlendCanvas.height = TILE_SIZE
-      this.integratedBiomeBlendContext = this.integratedBiomeBlendCanvas.getContext('2d')
     }
-    const blendContext = this.integratedBiomeBlendContext
+    const blendContext = this.integratedBiomeBlendContext ||= this.integratedBiomeBlendCanvas.getContext('2d')
+    if (!blendContext) return false
+    const mask = Array.isArray(blend.cornerWeights) && blend.cornerWeights.length === 4
+      ? this.organicTerrain.getBiomeTransitionMask(TILE_SIZE, blend.cornerWeights, blend.underlayWeights)
+      : this.organicTerrain.getBiomeBlendMask(TILE_SIZE, tileX, tileY, blend)
+    if (!mask) return false
     blendContext.clearRect(0, 0, TILE_SIZE, TILE_SIZE)
     this.drawIntegratedTileImage(blendContext, integratedTile, 0, 0)
     blendContext.globalCompositeOperation = 'destination-in'
-    blendContext.drawImage(Array.isArray(blend.cornerWeights) && blend.cornerWeights.length === 4
-      ? this.organicTerrain.getBiomeTransitionMask(TILE_SIZE, blend.cornerWeights, blend.underlayWeights)
-      : this.organicTerrain.getBiomeBlendMask(TILE_SIZE, tileX, tileY, blend), 0, 0)
+    blendContext.drawImage(mask, 0, 0)
     blendContext.globalCompositeOperation = 'source-over'
     ctx.drawImage(this.integratedBiomeBlendCanvas, screenX, screenY)
     return true
@@ -2167,13 +2503,11 @@ export class MapRenderer {
   drawTileBase(ctx, tileX, tileY, type, screenX, screenY, useTexture, currentWaterFrame) {
     const mapGrid = Array.isArray(this.groupingMapGrid) ? this.groupingMapGrid : undefined
     if (type === 'rock' && useTexture && this.organicTerrain?.ready) {
-      this.drawTileBase(ctx, tileX, tileY, 'land', screenX, screenY, useTexture, currentWaterFrame)
-      return
+      return this.drawTileBase(ctx, tileX, tileY, 'land', screenX, screenY, useTexture, currentWaterFrame)
     }
     if (this.useOrganicTerrain(useTexture) && ['land', 'street', 'rock'].includes(type)) {
       if (type === 'street' && this.isStreetWaterTransitionTile(mapGrid, tileX, tileY)) return
-      this.organicTerrain.drawGrass(ctx, tileX, tileY, screenX, screenY, TILE_SIZE, mapGrid?.[tileY]?.[tileX])
-      return
+      return this.organicTerrain.drawGrass(ctx, tileX, tileY, screenX, screenY, TILE_SIZE, mapGrid?.[tileY]?.[tileX])
     }
     if (type === 'street') {
       if (this.textureManager.integratedSpriteSheetMode) {
@@ -2289,13 +2623,25 @@ export class MapRenderer {
     ctx.fillRect(screenX, screenY, size, size)
   }
 
+  getResourceSprite(type, tileX, tileY, density) {
+    const level = Math.max(1, Math.min(5, Number.isFinite(density) ? Math.floor(density) : 1))
+    const tile = (this.groupingMapGrid || this.terrainRevisions.mapGrid)?.[tileY]?.[tileX]
+    const version = this.textureManager.integratedConfigVersion
+    const defaults = this.textureManager.defaultCrystalTagBuckets
+    const cached = tile && this.resourceSpriteCache.get(tile)
+    if (cached && cached.type === type && cached.level === level && cached.version === version && cached.defaults === defaults) return cached.sprite
+    const tags = 'density_' + level
+    const sprite = type === 'seedCrystal'
+      ? this.textureManager.selectCrystalTileByTags(['red', tags], tileX, tileY) ||
+        this.textureManager.selectCrystalTileByTags(['ore', 'red', tags], tileX, tileY) ||
+        this.textureManager.selectCrystalTileByTags(['ore', tags], tileX, tileY)
+      : this.textureManager.selectCrystalTileByTags(['ore', tags], tileX, tileY)
+    if (tile && sprite?.image && sprite.rect) this.resourceSpriteCache.set(tile, { type, level, version, defaults, sprite })
+    return sprite
+  }
+
   drawOreOverlay(ctx, tileX, tileY, screenX, screenY, useTexture, density = 1) {
-    const normalizedDensity = Math.max(1, Math.min(5, Number.isFinite(density) ? Math.floor(density) : 1))
-    const integratedTile = this.textureManager.selectCrystalTileByTags(
-      ['ore', 'density_' + normalizedDensity],
-      tileX,
-      tileY
-    )
+    const integratedTile = this.getResourceSprite('ore', tileX, tileY, density)
     if (integratedTile?.rect && integratedTile?.image) {
       this.drawIntegratedTileImage(ctx, integratedTile, screenX, screenY)
       return
@@ -2306,20 +2652,7 @@ export class MapRenderer {
   }
 
   drawSeedOverlay(ctx, tileX, tileY, screenX, screenY, useTexture, density = 1) {
-    const normalizedDensity = Math.max(1, Math.min(5, Number.isFinite(density) ? Math.floor(density) : 1))
-    const integratedTile = this.textureManager.selectCrystalTileByTags(
-      ['red', 'density_' + normalizedDensity],
-      tileX,
-      tileY
-    ) || this.textureManager.selectCrystalTileByTags(
-      ['ore', 'red', 'density_' + normalizedDensity],
-      tileX,
-      tileY
-    ) || this.textureManager.selectCrystalTileByTags(
-      ['ore', 'density_' + normalizedDensity],
-      tileX,
-      tileY
-    )
+    const integratedTile = this.getResourceSprite('seedCrystal', tileX, tileY, density)
     if (integratedTile?.rect && integratedTile?.image) {
       this.drawIntegratedTileImage(ctx, integratedTile, screenX, screenY)
       return
@@ -2347,41 +2680,48 @@ export class MapRenderer {
     const groupOffsetX = tileX - groupOriginX
     const groupOffsetY = tileY - groupOriginY
 
-    if (groupWidth > 1 || groupHeight > 1) {
-      const grouped = this.textureManager.selectGroupedTileVariant(tag, {
-        width: groupWidth,
-        height: groupHeight,
-        offsetX: groupOffsetX,
-        offsetY: groupOffsetY,
-        seed: variantSeed,
-        includeDefaultDecals: true
-      })
-      if (grouped?.rect && grouped?.image) {
-        const { rect, image } = grouped
-        ctx.drawImage(image, rect.x, rect.y, rect.width, rect.height, screenX, screenY, TILE_SIZE + 1, TILE_SIZE + 1)
-        return
+    // One record per live tile; unchanged frames do no catalog filtering or
+    // selection allocations. Catalog identity changes also invalidate misses.
+    const manager = this.textureManager
+    let cached = this.decalSpriteCache.get(tile)
+    if (!cached || cached.decal !== tile.decal || cached.tag !== tag ||
+      cached.seed !== variantSeed || cached.width !== groupWidth || cached.height !== groupHeight ||
+      cached.offsetX !== groupOffsetX || cached.offsetY !== groupOffsetY ||
+      cached.signature !== manager.integratedRenderSignature ||
+      cached.buckets !== manager.integratedTagBuckets ||
+      cached.defaults !== manager.defaultCombatDecalTagBuckets ||
+      cached.groups !== manager.integratedGroupedTagCatalog ||
+      cached.defaultGroups !== manager.defaultCombatDecalGroupedTagCatalog) {
+      let selected = null
+      if (groupWidth > 1 || groupHeight > 1) {
+        selected = manager.selectGroupedTileVariant(tag, {
+          width: groupWidth,
+          height: groupHeight,
+          offsetX: groupOffsetX,
+          offsetY: groupOffsetY,
+          seed: variantSeed,
+          includeDefaultDecals: true
+        })
       }
+      if (!selected?.rect || !selected?.image) {
+        const candidates = manager.getDecalTileCandidatesByTags([tag])
+        selected = candidates?.length ? candidates[variantSeed % candidates.length] : null
+      }
+      cached = {
+        decal: tile.decal, tag, seed: variantSeed,
+        width: groupWidth, height: groupHeight, offsetX: groupOffsetX, offsetY: groupOffsetY,
+        signature: manager.integratedRenderSignature,
+        buckets: manager.integratedTagBuckets, defaults: manager.defaultCombatDecalTagBuckets,
+        groups: manager.integratedGroupedTagCatalog, defaultGroups: manager.defaultCombatDecalGroupedTagCatalog,
+        selected
+      }
+      this.decalSpriteCache.set(tile, cached)
     }
-
-    const candidates = this.textureManager.getDecalTileCandidatesByTags([tag])
-
-    if (Array.isArray(candidates) && candidates.length > 0) {
-      const selected = candidates[variantSeed % candidates.length]
-      if (selected?.rect && selected?.image) {
-        const { rect, image } = selected
-        ctx.drawImage(
-          image,
-          rect.x,
-          rect.y,
-          rect.width,
-          rect.height,
-          screenX,
-          screenY,
-          TILE_SIZE + 1,
-          TILE_SIZE + 1
-        )
-        return
-      }
+    const selected = cached.selected
+    if (selected?.rect && selected?.image) {
+      const { rect, image } = selected
+      ctx.drawImage(image, rect.x, rect.y, rect.width, rect.height, screenX, screenY, TILE_SIZE + 1, TILE_SIZE + 1)
+      return
     }
 
     ctx.save()
@@ -2608,11 +2948,22 @@ export class MapRenderer {
     }
   }
 
-  renderOccupancyMap(ctx, occupancyMap, startTileX, startTileY, endTileX, endTileY, scrollOffset, gameState) {
+  renderOccupancyMap(ctx, occupancyMap, startTileX, startTileY, endTileX, endTileY, scrollOffset, gameState, units = gameState.units) {
     if (!gameState.occupancyVisible || !occupancyMap) return
 
     const mode = gameState.occupancyMapViewMode || 'players'
     const mineOverlay = this.buildMineOverlay(mode, gameState.mines)
+    const navalOverlay = this.navalOccupancyOverlay
+    navalOverlay.clear()
+    const width = occupancyMap[0]?.length || 0
+    for (const unit of units || []) {
+      if (!unit?.isNaval || unit.health <= 0 || unit.embarkedOnId) continue
+      const x = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
+      const y = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
+      if (x >= startTileX && x < endTileX && y >= startTileY && y < endTileY) {
+        navalOverlay.add(y * width + x)
+      }
+    }
 
     for (let y = startTileY; y < endTileY; y++) {
       for (let x = startTileX; x < endTileX; x++) {
@@ -2620,17 +2971,18 @@ export class MapRenderer {
 
         const rawOccupancy = occupancyMap[y][x]
         const fixedOccupied = hasFixedOccupancy(rawOccupancy)
-        const movableOccupied = hasMovableOccupancy(rawOccupancy)
+        const movableOccupied = hasMovableOccupancy(rawOccupancy) || navalOverlay.has(y * width + x)
         const tileKey = `${x},${y}`
         const mineBlocked = mineOverlay && mineOverlay.has(tileKey)
         const tile = gameState?.mapGrid?.[y]?.[x]
         const buildOnlyStreet = Boolean(tile?.buildOnlyOccupied) && tile?.type === 'street'
-        if (fixedOccupied || movableOccupied || mineBlocked || buildOnlyStreet) {
+        const water = tile?.type === 'water' && !tile.building && !tile.seedCrystal
+        if (fixedOccupied || movableOccupied || mineBlocked || buildOnlyStreet || water) {
           const tileX = x * TILE_SIZE - scrollOffset.x
           const tileY = y * TILE_SIZE - scrollOffset.y
-          if (movableOccupied && !fixedOccupied && !mineBlocked) {
+          if (movableOccupied) {
             ctx.fillStyle = 'rgba(255, 140, 0, 0.55)'
-          } else if (buildOnlyStreet && !fixedOccupied && !mineBlocked) {
+          } else if ((water || (buildOnlyStreet && !fixedOccupied)) && !mineBlocked) {
             ctx.fillStyle = 'rgba(255, 255, 0, 0.35)'
           } else {
             ctx.fillStyle = 'rgba(255, 0, 0, 0.3)'
@@ -2730,11 +3082,13 @@ export class MapRenderer {
         this.drawTileDecalOverlay(ctx, tile, x, y, screenX, screenY, mapGrid)
 
         if (tile.seedCrystal) {
+          this.drawCrystalGlow(ctx, 'seedCrystal', tile.seedCrystalDensity || tile.oreDensity || 1, x, y, screenX, screenY)
           if (gpuRenderedResources && !this.shouldRenderCrystalOverlayOnCpu(tile, x, y)) {
             continue
           }
           this.drawSeedOverlay(ctx, x, y, screenX, screenY, useTexture, tile.seedCrystalDensity || tile.oreDensity || 1)
         } else if (tile.ore) {
+          this.drawCrystalGlow(ctx, 'ore', tile.oreDensity || 1, x, y, screenX, screenY)
           if (gpuRenderedResources && !this.shouldRenderCrystalOverlayOnCpu(tile, x, y)) {
             continue
           }
@@ -2747,6 +3101,7 @@ export class MapRenderer {
 
   shouldRenderCrystalOverlayOnCpu(tile, tileX, tileY) {
     if (!tile || (!tile.ore && !tile.seedCrystal)) return false
+    if (CRYSTAL_GLOW_ENABLED) return true
     const density = Math.max(
       1,
       Math.min(
@@ -2772,6 +3127,11 @@ export class MapRenderer {
     return integratedTile.image !== this.textureManager.primarySpriteSheetImage
   }
 
+  drawCrystalGlow(ctx, type, density, tileX, tileY, screenX, screenY) {
+    if (!CRYSTAL_GLOW_ENABLED || !this.canUseOffscreen) return
+    this.crystalGlowRenderer.draw(ctx, type, density, tileX, tileY, screenX, screenY, this.crystalGlowTime, this.createGlowCanvas)
+  }
+
   render(ctx, mapGrid, scrollOffset, gameCanvas, gameState, occupancyMap = null, options = {}) {
     const { skipBaseLayer = false, skipWaterSot = false, skipWaterBase = false, separateWaterLayer = false } = options || {}
     // Guard against empty or invalid mapGrid
@@ -2779,6 +3139,7 @@ export class MapRenderer {
       return
     }
     this.resetFrameChunkStats()
+    this.crystalGlowTime = typeof performance !== 'undefined' ? performance.now() : Date.now()
     this.dynamicWaterLandBlendEnabled = gameState?.dynamicWaterLandBlendEnabled !== false
     // Calculate visible tile range - improved for better performance
     const startTileX = Math.max(0, Math.floor(scrollOffset.x / TILE_SIZE))
@@ -2801,7 +3162,8 @@ export class MapRenderer {
       this.renderTiles(ctx, mapGrid, scrollOffset, startTileX, startTileY, endTileX, endTileY, gameState, {
         skipWaterBase: separateWaterLayer ? true : skipWaterBase,
         skipWaterSot: separateWaterLayer ? true : skipWaterSot,
-        prewarmStaticTerrain: separateWaterLayer || (skipWaterBase && skipWaterSot)
+        prewarmStaticTerrain: separateWaterLayer || (skipWaterBase && skipWaterSot),
+        gpuStaticGround: options.gpuStaticGround
       })
       if (separateWaterLayer && !waterBeforeTerrain && (!skipWaterBase || !skipWaterSot)) {
         this.renderDynamicWaterLayer(ctx, mapGrid, scrollOffset, startTileX, startTileY, endTileX, endTileY, {
@@ -2816,6 +3178,7 @@ export class MapRenderer {
         gpuRenderedResources: Boolean(options?.gpuRenderedResources)
       })
     }
+    renderBridges(ctx, mapGrid, scrollOffset, startTileX, startTileY, endTileX, endTileY)
     // Tracks belong to the terrain: fog must obscure them before entities render.
     ctx.save()
     const opacityLevel = gameState?.entityImageOpacityLevel
@@ -2824,7 +3187,7 @@ export class MapRenderer {
     ctx.restore()
     this.applyVisibilityOverlay(ctx, mapGrid, startTileX, startTileY, endTileX, endTileY, scrollOffset, gameState)
     this.renderGrid(ctx, startTileX, startTileY, endTileX, endTileY, scrollOffset, gameState)
-    this.renderOccupancyMap(ctx, occupancyMap, startTileX, startTileY, endTileX, endTileY, scrollOffset, gameState)
+    this.renderOccupancyMap(ctx, occupancyMap, startTileX, startTileY, endTileX, endTileY, scrollOffset, gameState, options.units)
     this.frameChunkStats.chunkCacheSize = this.chunkCache.size
     this.frameChunkStats.chunkWarmQueueSize = this.chunkWarmQueue.size
     this.frameChunkStats.warmBacklog = this.chunkWarmQueue.size

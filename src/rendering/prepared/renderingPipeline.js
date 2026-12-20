@@ -17,6 +17,7 @@ import { disposeSpriteResourceLifecycle } from './spriteResourceLifecycle.js'
 import { getMapMutationRevisionStore } from './mapMutationNotifier.js'
 import { startTankRotationCache } from '../tankImageRenderer.js'
 import { resetTankRotationCache } from '../tankRotationCache.js'
+import { isWreckSourceEntry, prepareWreckSprites } from '../wreckSpriteCache.js'
 
 const PIPELINE_BYTE_LIMIT = 512 * 1024 * 1024
 
@@ -125,8 +126,25 @@ async function prepareAndPublishSprites({ density, signal, onProgress }) {
     signal,
     onProgress,
     deferUnits: true,
-    initialUnitTypes: (gameState.units || []).map(unit => unit.type)
+    useAtlasWorker: true,
+    initialUnitTypes: (gameState.units || []).map(unit => unit.type),
+    // Prepare ship masks before the first ship enters view. The Apache fall uses the neutral pose and rotor.
+    prioritizeEntry: entry => isWreckSourceEntry(entry) ||
+      (entry.category === 'effect' && entry.id.endsWith(':shadow')) ||
+      entry.id === 'aircraft:apache:body:90:neutral' || entry.id === 'aircraft:apache:rotor'
   })
+  if (generation !== spriteAssetGeneration) {
+    prepared.registry.dispose()
+    restoreActiveRegistryGenerations()
+    return getPreparedSpriteState()
+  }
+  try {
+    await prepareWreckSprites(prepared, { signal })
+  } catch (error) {
+    prepared.registry.dispose()
+    restoreActiveRegistryGenerations()
+    throw error
+  }
   if (generation !== spriteAssetGeneration) {
     prepared.registry.dispose()
     restoreActiveRegistryGenerations()
@@ -151,6 +169,7 @@ async function prepareAndPublishSprites({ density, signal, onProgress }) {
 export async function prepareRuntimeMap({
   grid,
   sotMask = null,
+  runtimePageFactory = null,
   density = lastPreparedDensity || (typeof window !== 'undefined' && window.devicePixelRatio) || 1,
   signal
 } = {}) {
@@ -163,6 +182,7 @@ export async function prepareRuntimeMap({
   const prepared = await getTerrainPreparationPipeline().prepare({
     grid,
     sotMask,
+    runtimePageFactory,
     generation: ++mapGeneration,
     assetGeneration: spriteAssetGeneration,
     density,

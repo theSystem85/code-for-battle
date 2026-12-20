@@ -1,0 +1,4 @@
+- [x] **Prevent text selection on the Swipe to Code stick**
+  - Keep Safari text selection and touch callouts from interrupting the Swipe to Code stick.
+  - TODO ID: `BUG-b4affa28c0d74aa1b043103cf9f3e4eb`
+  - Spec: [automation-swipe-to-code](../../specs/automation-swipe-to-code.md)

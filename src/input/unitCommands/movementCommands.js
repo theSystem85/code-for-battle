@@ -1,17 +1,21 @@
+import { isWaterPassableTile } from '../../utils/navalUtils.js'
 import { TILE_SIZE } from '../../config.js'
+import { playMoveOrderSound } from '../../audio/unitAcknowledgements.js'
 import { playPositionalSound } from '../../sound.js'
 import { showNotification } from '../../ui/notifications.js'
 import { gameState } from '../../gameState.js'
 import { findPathForOwner } from '../../units.js'
 import { cancelRetreatForUnits } from '../../behaviours/retreat.js'
 import { clearTankerKamikazeState } from '../../game/tankerTruckUtils.js'
-import { broadcastUnitMove } from '../../network/gameCommandSync.js'
+import { broadcastUnitMove, dispatchC5Command } from '../../network/gameCommandSync.js'
+import { COMMAND_TYPES } from '../../network/commandTypes.js'
 import { resetUnitVelocityForNewPath } from '../../game/unifiedMovement.js'
 import { clearAttackGroupState, cancelRecoveryTask } from './utilityQueue.js'
 import { hasBlockingBuilding } from '../../utils/buildingPassability.js'
 import { getBuildingIdentifier } from '../../utils.js'
 import { interruptHarvesterAutomation } from '../../game/harvesterLogic.js'
 import { createCommandPathOptions } from './commandPathOptions.js'
+import { startC5Mission } from '../../game/c5GalaxySystem.js'
 
 export function handleMovementCommand(handler, selectedUnits, targetX, targetY, mapGrid, skipQueueClear = false) {
   const now = performance.now()
@@ -48,6 +52,11 @@ export function handleMovementCommand(handler, selectedUnits, targetX, targetY, 
 
   let anyMoved = false
   let outOfGasCount = 0
+  let humanOutOfGasCount = 0
+  const noteOutOfGas = unit => {
+    outOfGasCount++
+    if (unit.owner === gameState.humanPlayer) humanOutOfGasCount++
+  }
   let unreachableHumanCount = 0
   const mapHeight = mapGrid.length
   const mapWidth = mapGrid[0]?.length || 0
@@ -103,7 +112,7 @@ export function handleMovementCommand(handler, selectedUnits, targetX, targetY, 
 
         const candidateType = mapGrid[newTile.y]?.[newTile.x]?.type
         const terrainMatchesMovement = unit.isNaval
-          ? candidateType === 'water'
+          ? isWaterPassableTile(mapGrid, newTile.x, newTile.y)
           : candidateType !== 'water' && candidateType !== 'rock'
 
         if (newTile.x >= 0 && newTile.y >= 0 &&
@@ -119,11 +128,17 @@ export function handleMovementCommand(handler, selectedUnits, targetX, targetY, 
       }
     }
 
+    if (unit.type === 'c5Galaxy') {
+      if (unit.patrol) startC5Mission(unit, destTile, gameState.frameCount || 0, { mapGrid, buildings: gameState.buildings, drop: false })
+      else dispatchC5Command(COMMAND_TYPES.C5_MOVE, { galaxyId: unit.id, target: destTile }, gameState.units, mapGrid)
+      return
+    }
+
     const gasDepleted = typeof unit.maxGas === 'number' && unit.gas <= 0
 
     if (unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35') {
       if (gasDepleted) {
-        outOfGasCount++
+        noteOutOfGas(unit)
         return
       }
 
@@ -236,7 +251,7 @@ export function handleMovementCommand(handler, selectedUnits, targetX, targetY, 
       gasDepleted
         ? null
         : findPathForOwner(
-          { x: unit.tileX, y: unit.tileY },
+          { x: Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE), y: Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE), type: unit.type },
           destTile,
           mapGrid,
           gameState.occupancyMap,
@@ -244,6 +259,7 @@ export function handleMovementCommand(handler, selectedUnits, targetX, targetY, 
           {
             ...commandPathOptions,
             strictDestination: true,
+            allowNavalDestinationAdjustment: unit.isNaval,
             movementType: unit.type === 'hovercraft' ? 'amphibious' : unit.isNaval ? 'water' : undefined
           }
         )
@@ -270,7 +286,7 @@ export function handleMovementCommand(handler, selectedUnits, targetX, targetY, 
       unit.burstState = null
       unit.remoteRocketTarget = null
       unit.remoteReticleVisible = false
-      unit.moveTarget = destTile
+      unit.moveTarget = unit.isNaval ? { ...path[path.length - 1] } : destTile
       unit.movePatienceResetRequested = true
       unit.originalTarget = null
 
@@ -283,7 +299,7 @@ export function handleMovementCommand(handler, selectedUnits, targetX, targetY, 
       unit.forcedAttack = false
       anyMoved = true
     } else if (gasDepleted) {
-      outOfGasCount++
+      noteOutOfGas(unit)
     } else {
       if (unit.owner === gameState.humanPlayer) {
         unreachableHumanCount++
@@ -302,7 +318,16 @@ export function handleMovementCommand(handler, selectedUnits, targetX, targetY, 
   } else if (anyMoved) {
     const avgX = selectedUnits.reduce((sum, u) => sum + u.x, 0) / selectedUnits.length
     const avgY = selectedUnits.reduce((sum, u) => sum + u.y, 0) / selectedUnits.length
-    playPositionalSound('movement', avgX, avgY, 0.5)
+    playMoveOrderSound(selectedUnits, avgX, avgY, 0.5)
+  }
+
+  if (humanOutOfGasCount > 0) {
+    showNotification(
+      humanOutOfGasCount === 1
+        ? 'Out of fuel. Move command aborted.'
+        : `${humanOutOfGasCount} units are out of fuel. Move commands aborted.`,
+      2200
+    )
   }
 
   if (unreachableHumanCount > 0) {

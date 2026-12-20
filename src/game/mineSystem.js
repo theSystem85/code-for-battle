@@ -1,4 +1,6 @@
+import { recordDiplomacyDamage } from './diplomacy.js'
 // game/mineSystem.js - Land mine deployment, detonation, and chain reaction mechanics
+import { playVisiblePositionalSound } from '../audio/worldSound.js'
 import { gameState } from '../gameState.js'
 import { getUniqueId } from '../utils.js'
 import {
@@ -126,6 +128,7 @@ export function detonateMine(mine, units, buildings) {
     startTime: now,
     duration: 300
   })
+  playVisiblePositionalSound('mineDetonation', explosionX, explosionY, 0.7, mine.owner, 0.2)
 
   const radius = Math.max(0, MINE_EXPLOSION_RADIUS)
   const maxOffset = Math.ceil(radius)
@@ -148,7 +151,7 @@ export function detonateMine(mine, units, buildings) {
       const falloff = radius > 0 ? Math.max(0, 1 - distance / radius) : 1
       const damage = MINE_DAMAGE_CENTER * falloff
       if (damage <= 0) continue
-      applyMineDamageToTile(targetX, targetY, damage, units, buildings)
+      applyMineDamageToTile(targetX, targetY, damage, units, buildings, mine)
     }
   }
 
@@ -171,11 +174,11 @@ export function detonateMine(mine, units, buildings) {
  * @param {array} units - Array of all units
  * @param {array} buildings - Array of all buildings
  */
-function applyMineDamageToTile(tileX, tileY, damage, units, buildings) {
+function applyMineDamageToTile(tileX, tileY, damage, units, buildings, source) {
   if (damage <= 0) return
 
   units.forEach(unit => {
-    if (unit.factoryExit) return
+    if (unit.factoryExit || unit.embarkedOnId || unit.c5Drop) return
     const unitTileX = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
     const unitTileY = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
 
@@ -183,6 +186,7 @@ function applyMineDamageToTile(tileX, tileY, damage, units, buildings) {
       const previousHealth = unit.health
       unit.health = Math.max(0, unit.health - damage)
       const damageAmount = Math.max(0, previousHealth - unit.health)
+      recordDiplomacyDamage(gameState, source, unit, damageAmount)
       if (damageAmount > 0 && gameState.gameStarted && !gameState.mapEditMode) {
         recordDamage({
           attackerId: null,
@@ -200,12 +204,14 @@ function applyMineDamageToTile(tileX, tileY, damage, units, buildings) {
 
   // Damage buildings on this tile
   buildings.forEach(building => {
+    if (building.type === 'street') return
     for (let by = building.y; by < building.y + building.height; by++) {
       for (let bx = building.x; bx < building.x + building.width; bx++) {
         if (bx === tileX && by === tileY) {
           const previousHealth = building.health
           building.health = Math.max(0, building.health - damage)
           const damageAmount = Math.max(0, previousHealth - building.health)
+          recordDiplomacyDamage(gameState, source, building, damageAmount)
           if (damageAmount > 0 && gameState.gameStarted && !gameState.mapEditMode) {
             recordDamage({
               attackerId: null,
@@ -300,6 +306,7 @@ export function safeSweeperDetonation(mine, units, buildings) {
     startTime: now,
     duration: 300
   })
+  playVisiblePositionalSound('mineSweeperDefuse', explosionX, explosionY, 0.55, mine.owner, 0.15)
 
   const radius = 1 // Reduced radius for sweeper detonations to prevent chain reactions
   const maxOffset = Math.ceil(radius)
@@ -324,7 +331,7 @@ export function safeSweeperDetonation(mine, units, buildings) {
       if (damage <= 0) continue
 
       // Apply damage but skip sweeping units
-      applyMineDamageWithSweeperImmunity(targetX, targetY, damage, units, buildings)
+      applyMineDamageWithSweeperImmunity(targetX, targetY, damage, units, buildings, mine)
     }
   }
 
@@ -347,11 +354,11 @@ export function safeSweeperDetonation(mine, units, buildings) {
  * @param {array} units - Array of all units
  * @param {array} buildings - Array of all buildings
  */
-function applyMineDamageWithSweeperImmunity(tileX, tileY, damage, units, buildings) {
+function applyMineDamageWithSweeperImmunity(tileX, tileY, damage, units, buildings, source) {
   if (damage <= 0) return
 
   units.forEach(unit => {
-    if (unit.factoryExit) return
+    if (unit.factoryExit || unit.embarkedOnId || unit.c5Drop) return
     const unitTileX = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
     const unitTileY = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
 
@@ -363,6 +370,7 @@ function applyMineDamageWithSweeperImmunity(tileX, tileY, damage, units, buildin
       const previousHealth = unit.health
       unit.health = Math.max(0, unit.health - damage)
       const damageAmount = Math.max(0, previousHealth - unit.health)
+      recordDiplomacyDamage(gameState, source, unit, damageAmount)
       if (damageAmount > 0 && gameState.gameStarted && !gameState.mapEditMode) {
         recordDamage({
           attackerId: null,
@@ -380,12 +388,14 @@ function applyMineDamageWithSweeperImmunity(tileX, tileY, damage, units, buildin
 
   // Damage buildings on this tile
   buildings.forEach(building => {
+    if (building.type === 'street') return
     for (let by = building.y; by < building.y + building.height; by++) {
       for (let bx = building.x; bx < building.x + building.width; bx++) {
         if (bx === tileX && by === tileY) {
           const previousHealth = building.health
           building.health = Math.max(0, building.health - damage)
           const damageAmount = Math.max(0, previousHealth - building.health)
+          recordDiplomacyDamage(gameState, source, building, damageAmount)
           if (damageAmount > 0 && gameState.gameStarted && !gameState.mapEditMode) {
             recordDamage({
               attackerId: null,
@@ -450,7 +460,7 @@ export function distributeMineLayerPayload(unit, units, buildings) {
   surroundingOffsets.forEach(({ dx, dy }) => {
     const targetX = unitTileX + dx
     const targetY = unitTileY + dy
-    applyMineDamageToTile(targetX, targetY, damagePerTile, units, buildings)
+    applyMineDamageToTile(targetX, targetY, damagePerTile, units, buildings, unit)
   })
 
   // Create explosion effects

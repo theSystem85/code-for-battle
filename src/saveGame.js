@@ -1,7 +1,15 @@
+import { bridges, restoreBridges } from './game/bridgeRoads.js'
+import { saveRiverRoute, restoreRiverRoute } from './game/riverFlow.js'
+import { CheckpointMapMirror } from './storage/checkpointMapMirror.js'
+import { CheckpointEncoder } from './storage/checkpointEncoder.js'
+import { addMapReplacedListener, getMapMutationRevisionStore } from './rendering/prepared/mapMutationNotifier.js'
+import { FIRE_SPREAD_PROBABILITY, FIRE_DAMAGE_PER_SECOND, setFireSpreadProbability, setFireDamagePerSecond, WIND_DIRECTION, setWindDirectionX, setWindDirectionY } from './config.js'
+import { restoreFires } from './game/fireSystem.js'
 import { BIOMES, biomeLayersSignature, upgradeBiomeTransitions } from './game/mapBiomes.js'
 import { findCityBuildingById } from './game/cityBuildings.js'
 import { normalizeDecorationSettings } from './game/decorationSettings.js'
 import { exportAutomationSession, restoreAutomationSession, resetPolicyStore } from './policies/policyStore.js'
+import { exportPerkState, restorePerkState } from './perks/perkState.js'
 // saveGame.js
 import { clearChainBuildState, gameState } from './gameState.js'
 import { GAME_STATE_SCHEMA_VERSION } from './gameStateSchema.js'
@@ -34,7 +42,8 @@ import { showNotification } from './ui/notifications.js'
 import { runWithLoadingScreen } from './ui/loadingScreen.js'
 import { milestoneSystem } from './game/milestoneSystem.js'
 import { initializeOccupancyMap } from './units.js'
-import { getTextureManager, getMapRenderer, publishPreparedRuntimeMap } from './rendering.js'
+import { getTextureManager, getMapRenderer, publishPreparedRuntimeMap, prepareSatelliteMinimap } from './rendering.js'
+import { withPreparedRendering } from './rendering/prepared/runtimeGraphicsPreparation.js'
 import {
   assignHarvesterToOptimalRefinery,
   getHarvestedTiles,
@@ -55,7 +64,7 @@ import { updateDangerZoneMaps } from './game/dangerZoneMap.js'
 import { getKeyboardHandler } from './inputHandler.js'
 import { ensurePlayerBuildHistoryLoaded } from './savePlayerBuildPatterns.js'
 import { getUniqueId, getBuildingIdentifier } from './utils.js'
-import { ensureAirstripOperations, getAirstripParkingSpots, getAirstripRunwayPoints, setAirstripSlotOccupant } from './utils/airstripUtils.js'
+import { ensureAirstripOperations, getAirstripParkingSpots, getAirstripRunwayPoints, setAirstripSlotOccupant, setC5ParkingOccupant, reserveC5ParkingSlots } from './utils/airstripUtils.js'
 import { getHelipadLandingCenter } from './utils/helipadUtils.js'
 import { rebuildMineLookup } from './game/mineSystem.js'
 import { rebuildWaterMineLookup } from './game/waterMineSystem.js'
@@ -106,6 +115,7 @@ let lastPauseState = Boolean(gameState.gamePaused)
 let saveQuotaExceeded = false
 let storageEstimateCache = null
 let mapFileDropListenersAttached = false
+let saveGraphicsReady = Promise.resolve()
 
 function deriveDeterministicSessionSeed(state = {}) {
   return [
@@ -191,7 +201,7 @@ function startLastGameAutoSaveLoop() {
   if (lastGameAutoSaveInterval !== null) return
 
   lastGameAutoSaveInterval = setInterval(() => {
-    saveLastGameCheckpoint('interval')
+    void persistPeriodicCheckpoint()
   }, AUTO_SAVE_INTERVAL_MS)
 }
 
@@ -386,6 +396,9 @@ function createSerializableMapTile(tile = {}) {
   return {
     cityBuilding: tile.cityBuilding ? { ...tile.cityBuilding } : undefined,
     cityStreet: tile.cityStreet ? true : undefined,
+    cliffLevel: tile.cliffLevel || undefined,
+    cliffApproach: tile.cliffApproach || undefined,
+    burnedFuel: tile.burnedFuel ? true : undefined,
     type: typeof tile.type === 'string' ? tile.type : 'land',
     ore: Boolean(tile.ore),
     oreDensity: Number.isFinite(tile.oreDensity) ? Math.max(0, Math.min(5, Math.floor(tile.oreDensity))) : undefined,
@@ -442,6 +455,10 @@ function restoreStaticMapTiles(loaded, targetMapGrid) {
         const savedTile = loaded.mapTileState[y]?.[x]
         const targetTile = targetMapGrid[y][x]
         targetTile.type = typeof savedTile?.type === 'string' ? savedTile.type : 'land'
+        if ([0.5, 1, 1.5, 2, 2.5, 3].includes(savedTile?.cliffLevel)) targetTile.cliffLevel = savedTile.cliffLevel
+        else delete targetTile.cliffLevel
+        if (savedTile?.cliffApproach) targetTile.cliffApproach = true
+        else delete targetTile.cliffApproach
         targetTile.ore = Boolean(savedTile?.ore)
         targetTile.oreDensity = Number.isFinite(savedTile?.oreDensity) ? Math.max(0, Math.min(5, Math.floor(savedTile.oreDensity))) : (targetTile.ore ? 1 : 0)
         targetTile.seedCrystal = Boolean(savedTile?.seedCrystal)
@@ -449,6 +466,8 @@ function restoreStaticMapTiles(loaded, targetMapGrid) {
           ? Math.max(0, Math.min(5, Math.floor(savedTile.seedCrystalDensity)))
           : (targetTile.seedCrystal ? Math.max(1, targetTile.oreDensity || 1) : 0)
         targetTile.cityBuilding = savedTile?.cityBuilding ? { ...savedTile.cityBuilding } : undefined
+        if (savedTile?.burnedFuel) targetTile.burnedFuel = true
+        else delete targetTile.burnedFuel
         if (savedTile?.cityStreet) targetTile.cityStreet = true
         else delete targetTile.cityStreet
         targetTile.decal = savedTile?.decal && typeof savedTile.decal.tag === 'string'
@@ -496,6 +515,10 @@ function restoreStaticMapTiles(loaded, targetMapGrid) {
       delete tile.walkable
       delete tile.passable
 
+      if (loaded?.mapGridTypes) {
+        delete tile.cliffLevel
+        delete tile.cliffApproach
+      }
       if (loaded?.mapGridTypes?.[y]?.[x] && loaded.mapGridTypes[y][x] !== 'building') {
         tile.type = loaded.mapGridTypes[y][x]
       } else if (typeof tile.type !== 'string') {
@@ -608,7 +631,7 @@ async function refreshStorageEstimateCache() {
   return storageEstimateCache
 }
 
-function buildSaveObject(label) {
+function buildSaveObject(label, { includeMap = true, includeStaticConfiguration = true, serialize = true } = {}) {
   const normalizedLabel = label || 'Unnamed'
   const simulationNow = getSimulationTime(gameState)
   // Gather AI player money (budget) from all AI factories
@@ -622,10 +645,12 @@ function buildSaveObject(label) {
   // Gather all units (human player and AI players)
   const allUnits = units.map(u => {
     const serialized = {
+      aircraftDelivery: u.aircraftDelivery ? { ...u.aircraftDelivery } : null,
       factoryExit: u.factoryExit ? { ...u.factoryExit } : null,
       type: u.type,
       owner: u.owner,
       productionCompletedAt: u.productionCompletedAt ?? null,
+      unitCreatedAt: u.unitCreatedAt ?? null,
       x: u.x,
       y: u.y,
       tileX: u.tileX,
@@ -635,6 +660,7 @@ function buildSaveObject(label) {
       id: u.id,
       gas: u.gas,
       maxGas: u.maxGas,
+      water: u.water, maxWater: u.maxWater, fireHomeId: u.fireHomeId, fireRepathAt: u.fireRepathAt,
       supplyGas: u.supplyGas,
       maxSupplyGas: u.maxSupplyGas,
       supplyCrew: u.supplyCrew,
@@ -666,6 +692,11 @@ function buildSaveObject(label) {
       path: u.path || [],
       commandQueue: Array.isArray(u.commandQueue) ? u.commandQueue.map(serializeUnitCommand) : [],
       currentCommand: serializeUnitCommand(u.currentCommand),
+      combatStance: u.combatStance || null,
+      stanceTargetId: u.stanceTargetId || null,
+      patrol: u.patrol ? globalThis.structuredClone(u.patrol) : null,
+      formationActive: Boolean(u.formationActive),
+      formationOffset: u.formationOffset ? { ...u.formationOffset } : null,
       // Save target as ID only to avoid circular references
       targetId: u.target?.id || null,
       guardTargetIds: u.guardTargets?.map(target => target.id) || (u.guardTarget ? [u.guardTarget.id] : []),
@@ -680,6 +711,9 @@ function buildSaveObject(label) {
       rangeMultiplier: u.rangeMultiplier,
       fireRateMultiplier: u.fireRateMultiplier,
       armor: u.armor,
+      weight: u.weight,
+      ...(u.c5Drop ? { c5Drop: globalThis.structuredClone(u.c5Drop), altitude: u.altitude } : {}),
+      ...(u.c5Boarding ? { c5Boarding: globalThis.structuredClone(u.c5Boarding) } : {}),
       selfRepair: u.selfRepair,
       damageValue: u.damageValue,
       totalRepairPaid: u.totalRepairPaid,
@@ -703,7 +737,7 @@ function buildSaveObject(label) {
       serialized.sweeping = Boolean(u.sweeping)
     }
 
-    if (u.type === 'hovercraft' || u.type === 'vehicleFerry') {
+    if (u.type === 'hovercraft' || u.type === 'vehicleFerry' || u.type === 'c5Galaxy') {
       serialized.transportCapacity = u.transportCapacity
       serialized.embarkedUnitIds = [...(u.embarkedUnitIds || [])]
       serialized.pendingLoadUnitId = u.pendingLoadUnitId || null
@@ -711,6 +745,12 @@ function buildSaveObject(label) {
       serialized.embarkedUnitTypes = [...(u.embarkedUnitTypes || [])]
       serialized.pendingUnloadTile = u.pendingUnloadTile || null
       serialized.transportOperation = u.transportOperation ? { ...u.transportOperation } : null
+      if (u.type === 'c5Galaxy') {
+        serialized.dropQueueState = u.dropQueueState ? globalThis.structuredClone(u.dropQueueState) : null
+        serialized.c5Mission = u.c5Mission ? globalThis.structuredClone(u.c5Mission) : null
+        serialized.cargoWeight = u.cargoWeight
+        serialized.c5GroundOccupancy = u.c5GroundOccupancy
+      }
     }
 
     if (u.type === 'aircraftCarrier') {
@@ -723,7 +763,7 @@ function buildSaveObject(label) {
       serialized.carrierStrikeTargetIds = [...(u.carrierStrikeTargetIds || [])]
     }
 
-    if (u.type === 'f22Raptor' || u.type === 'f35' || u.type === 'apache') {
+    if (u.type === 'f22Raptor' || u.type === 'f35' || u.type === 'apache' || u.type === 'c5Galaxy') {
       serialized.carrierId = u.carrierId || null
       serialized.carrierDeckSlotIndex = Number.isInteger(u.carrierDeckSlotIndex) ? u.carrierDeckSlotIndex : null
       serialized.carrierOperation = u.carrierOperation ? { ...u.carrierOperation } : null
@@ -773,7 +813,7 @@ function buildSaveObject(label) {
     if (u.embarkedOnId) serialized.embarkedOnId = u.embarkedOnId
     if (u.transportTransfer) serialized.transportTransfer = { ...u.transportTransfer }
 
-    if (u.type === 'f22Raptor' || u.type === 'f35' || u.type === 'apache') {
+    if (u.type === 'f22Raptor' || u.type === 'f35' || u.type === 'apache' || u.type === 'c5Galaxy') {
       serialized.f22State = u.f22State
       serialized.airstripId = u.airstripId
       serialized.airstripParkingSlotIndex = u.airstripParkingSlotIndex
@@ -839,6 +879,8 @@ function buildSaveObject(label) {
     health: b.health,
     maxHealth: b.maxHealth,
     id: b.id,
+    constructionFinished: b.constructionFinished !== false,
+    simulationConstructionStartedAt: b.constructionFinished === false ? b.simulationConstructionStartedAt : undefined,
     rallyPoint: b.rallyPoint,
     fuel: typeof b.fuel === 'number' ? b.fuel : undefined,
     maxFuel: typeof b.maxFuel === 'number' ? b.maxFuel : undefined,
@@ -848,7 +890,22 @@ function buildSaveObject(label) {
     ammoReloadTime: typeof b.ammoReloadTime === 'number' ? b.ammoReloadTime : undefined,
     needsAmmo: typeof b.needsAmmo === 'boolean' ? b.needsAmmo : undefined,
     landedUnitId: b.landedUnitId,
-    damageValue: b.damageValue
+    ...(b.type === 'airstrip' ? {
+      f22OccupiedSlotUnitIds: b.f22OccupiedSlotUnitIds?.slice(),
+      f22ReservedSlotUnitIds: b.f22ReservedSlotUnitIds?.slice(),
+      f22RunwayOperation: b.f22RunwayOperation ? { ...b.f22RunwayOperation } : null,
+      f22RunwayTakeoffQueue: b.f22RunwayTakeoffQueue?.slice(),
+      f22RunwayLandingQueue: b.f22RunwayLandingQueue?.slice()
+    } : {}),
+    damageValue: b.damageValue,
+    level: b.level || 0,
+    experience: b.experience || 0,
+    baseCost: b.baseCost,
+    rangeMultiplier: b.rangeMultiplier,
+    fireRateMultiplier: b.fireRateMultiplier,
+    armor: b.armor,
+    selfRepair: b.selfRepair,
+    lastRepairTime: b.lastRepairTime
   }))
 
   const factoryRallyPoints = factories.map(f => ({
@@ -857,23 +914,20 @@ function buildSaveObject(label) {
   }))
 
   const orePositions = []
-  for (let y = 0; y < mapGrid.length; y++) {
-    for (let x = 0; x < mapGrid[y].length; x++) {
-      if (mapGrid[y][x].ore) {
-        orePositions.push({ x, y })
-      }
-    }
+  if (includeMap) for (let y = 0; y < mapGrid.length; y++) for (let x = 0; x < mapGrid[y].length; x++) {
+    if (mapGrid[y][x].ore) orePositions.push({ x, y })
   }
-
-  const mapGridTypes = mapGrid.map(row => row.map(tile => tile.type))
-  const mapTileState = createMapTileStateSnapshot(mapGrid)
+  const mapGridTypes = includeMap ? mapGrid.map(row => row.map(tile => tile.type)) : undefined
+  const mapTileState = includeMap ? createMapTileStateSnapshot(mapGrid) : undefined
 
   const saveData = {
     schemaVersion: GAME_STATE_SCHEMA_VERSION,
+    perks: exportPerkState(),
     automationSession: exportAutomationSession([...units, ...gameState.buildings, ...factories]),
     gameState: {
       money: gameState.money,
       gameTime: gameState.gameTime,
+      diplomacy: gameState.diplomacy ? globalThis.structuredClone(gameState.diplomacy) : null,
       frameCount: gameState.frameCount,
       simulationTime: gameState.simulationTime,
       simulationAccumulator: gameState.simulationAccumulator,
@@ -895,8 +949,9 @@ function buildSaveObject(label) {
       mapTilesX: gameState.mapTilesX,
       mapTilesY: gameState.mapTilesY,
       mapSeed: gameState.mapSeed,
+      mapRiver: !!gameState.mapRiver,
       mapTopologyFingerprint: gameState.mapTopologyFingerprint,
-      mapTopologySheets: (getTextureManager()?.integratedSpriteSheets || []).map(({ sheetPath, metadata }) => ({ sheetPath, metadata })),
+      ...(includeStaticConfiguration ? getCheckpointConfiguration() : {}),
       ...normalizeDecorationSettings(gameState),
       mapOreFieldCount: gameState.mapOreFieldCount,
       mapOreTotalValue: gameState.mapOreTotalValue,
@@ -905,7 +960,6 @@ function buildSaveObject(label) {
       useIntegratedSpriteSheetMode: Boolean(gameState.useIntegratedSpriteSheetMode),
       activeSpriteSheetSelections: gameState.activeSpriteSheetSelections,
       activeSpriteSheetPath: gameState.activeSpriteSheetPath || null,
-      activeSpriteSheetMetadata: gameState.activeSpriteSheetMetadata || null,
       activeSpriteSheetBiomeTag: gameState.activeSpriteSheetBiomeTag || 'grass',
       mapBiomeRegionCount: gameState.mapBiomeRegionCount,
       mapBiomeDistribution: gameState.mapBiomeDistribution,
@@ -1019,6 +1073,10 @@ function buildSaveObject(label) {
     buildings: allBuildings,
     factoryRallyPoints,
     orePositions,
+    fireSettings: { spread: FIRE_SPREAD_PROBABILITY, damage: FIRE_DAMAGE_PER_SECOND, windX: WIND_DIRECTION.x, windY: WIND_DIRECTION.y },
+    fires: gameState.fires || [],
+    riverBridges: bridges(mapGrid).map(span => ({ ...span })),
+    riverRoute: saveRiverRoute(mapGrid),
     mapGridTypes,
     mapTileState,
     harvestedTiles: Array.from(getHarvestedTiles()),
@@ -1033,11 +1091,107 @@ function buildSaveObject(label) {
   return {
     label: normalizedLabel,
     time: Date.now(),
-    state: JSON.stringify(saveData)
+    state: serialize ? JSON.stringify(saveData) : saveData
   }
 }
 
+let checkpointContext = null
+let periodicCheckpoint = null
+let checkpointWriteEpoch = 0
+let checkpointConfiguration = null
+let checkpointConfigurationVersion = -1
+let checkpointConfigurationMetadata = null
+
+function getCheckpointConfiguration() {
+  return {
+    mapTopologySheets: (getTextureManager()?.integratedSpriteSheets || []).map(({ sheetPath, metadata }) => ({ sheetPath, metadata })),
+    activeSpriteSheetMetadata: gameState.activeSpriteSheetMetadata || null
+  }
+}
+
+function getCheckpointContext() {
+  if (!checkpointContext) {
+    const encoder = new CheckpointEncoder()
+    const mirror = new CheckpointMapMirror({
+      serializeTile: createSerializableMapTile,
+      onReset: data => encoder.send({ type: 'reset', ...data }),
+      onChunk: data => encoder.send({ type: 'chunk', ...data })
+    })
+    checkpointContext = { encoder, mirror, preparing: null }
+  }
+  const version = getTextureManager()?.integratedConfigVersion || 0
+  if (!checkpointConfiguration || version !== checkpointConfigurationVersion || checkpointConfigurationMetadata !== gameState.activeSpriteSheetMetadata) {
+    checkpointConfiguration = globalThis.structuredClone(getCheckpointConfiguration())
+    checkpointConfigurationVersion = version
+    checkpointConfigurationMetadata = gameState.activeSpriteSheetMetadata
+    checkpointContext.encoder.send({ type: 'configuration', configuration: checkpointConfiguration })
+  }
+  return checkpointContext
+}
+
+function preparePeriodicCheckpointMap() {
+  if (!mapGrid.length) return Promise.resolve()
+  const context = getCheckpointContext()
+  if (!context.preparing) {
+    context.preparing = context.mirror.synchronize(mapGrid, getMapMutationRevisionStore)
+      .catch(error => { if (error.name !== 'AbortError') window.logger?.warn?.('Checkpoint map preparation failed:', error) })
+      .finally(() => { context.preparing = null })
+  }
+  return context.preparing
+}
+
+addMapReplacedListener(() => {
+  checkpointWriteEpoch++
+  checkpointContext?.mirror.reset()
+  checkpointContext?.encoder.dispose()
+  checkpointContext = null
+  periodicCheckpoint = null
+  checkpointConfiguration = null
+})
+
+export function persistPeriodicCheckpoint() {
+  if (!canPersistLastGame()) return Promise.resolve(false)
+  if (periodicCheckpoint) return periodicCheckpoint
+  const epoch = ++checkpointWriteEpoch
+  const context = getCheckpointContext()
+  const job = (async() => {
+    await context.preparing
+    if (epoch !== checkpointWriteEpoch) return false
+    const encoded = await context.mirror.synchronizeAndCapture(mapGrid, getMapMutationRevisionStore, generation => {
+      if (epoch !== checkpointWriteEpoch) throw new DOMException('Checkpoint superseded', 'AbortError')
+      getCheckpointContext()
+      const configuration = checkpointConfiguration
+      ensurePlayerBuildHistoryLoaded()
+      // Only dynamic state is cloned here. Map chunks and large sheet metadata
+      // have already been mirrored; postMessage therefore stays bounded by the
+      // entity count, not by all 40,000 map tiles.
+      const save = globalThis.structuredClone(buildSaveObject(LAST_GAME_LABEL, { includeMap: false, includeStaticConfiguration: false, serialize: false }))
+      const chunks = context.mirror.chunks.slice()
+      const width = context.mirror.width, height = context.mirror.height
+      const snapshot = { snapshotRows: () => {
+        const rows = Array.from({ length: height }, () => new Array(width))
+        for (const chunk of chunks) for (let y = 0; y < chunk.rows.length; y++) for (let x = 0; x < chunk.rows[y].length; x++) {
+          rows[chunk.y + y][chunk.x + x] = chunk.rows[y][x]
+        }
+        return rows
+      } }
+      return context.encoder.encode(save, generation, snapshot, configuration)
+    })
+    if (epoch !== checkpointWriteEpoch || !canPersistLastGame()) return false
+    setStoredItem(LAST_GAME_STORAGE_KEY, encoded)
+    saveQuotaExceeded = false
+    window.logger?.('Auto-saved lastGame checkpoint (interval)')
+    return true
+  })().catch(error => {
+    if (error.name !== 'AbortError') window.logger?.warn?.('Failed to auto-save last game checkpoint:', error)
+    return false
+  }).finally(() => { if (periodicCheckpoint === job) periodicCheckpoint = null })
+  periodicCheckpoint = job
+  return job
+}
+
 export function saveGame(label) {
+  checkpointWriteEpoch++
   ensurePlayerBuildHistoryLoaded()
   const saveObj = buildSaveObject(label)
   setStoredItem(SAVE_STORAGE_KEY_PREFIX + saveObj.label, encodeCompactSave(saveObj))
@@ -1069,13 +1223,14 @@ function getSelectedExportFormat() {
 }
 
 function downloadSaveObject(saveObj) {
+  const normalizedSave = decodeSaveObject(saveObj)
   const compact = getSelectedExportFormat() !== 'json'
-  const payload = compact ? encodeCompactSave(decodeSaveObject(saveObj)) : JSON.stringify(decodeSaveObject(saveObj), null, 2)
+  const payload = compact ? encodeCompactSave(normalizedSave) : JSON.stringify(normalizedSave, null, 2)
   const blob = new Blob([payload], { type: compact ? 'application/x-code-for-battle-save' : 'application/json' })
   const objectUrl = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = objectUrl
-  anchor.download = buildExportFilename(saveObj?.label, saveObj?.time, compact ? 'cfb' : 'json')
+  anchor.download = buildExportFilename(normalizedSave.label, normalizedSave.time, compact ? 'cfb' : 'json')
   document.body.appendChild(anchor)
   anchor.click()
   anchor.remove()
@@ -1114,6 +1269,7 @@ function loadGameFromSaveObject(saveObj, key) {
     if (!loaded.automationSession) resetPolicyStore() // Old saves/replays cannot execute unrelated local automations.
     const previousTopologyFingerprint = gameState.mapTopologyFingerprint
     Object.assign(gameState, loaded.gameState)
+    gameState.diplomacy = loaded.gameState?.diplomacy ?? null
 
     gameState.speedMultiplier = Number.isFinite(loaded.gameState?.speedMultiplier)
       ? Math.max(0.5, Math.min(5, loaded.gameState.speedMultiplier))
@@ -1157,6 +1313,9 @@ function loadGameFromSaveObject(saveObj, key) {
     gameState.mapTilesX = appliedWidth
     gameState.mapTilesY = appliedHeight
 
+    gameState.mapRiver = loaded?.gameState?.mapRiver === true
+    const riverCheckbox = document.getElementById('mapRiverCheckbox')
+    if (riverCheckbox) riverCheckbox.checked = gameState.mapRiver
     const savedSeed = typeof loaded?.gameState?.mapSeed === 'string'
       ? loaded.gameState.mapSeed
       : (loaded?.gameState?.mapSeed != null ? String(loaded.gameState.mapSeed) : null)
@@ -1413,6 +1572,7 @@ function loadGameFromSaveObject(saveObj, key) {
       const defaultReplaySpawnOrdinal = hydrated.replaySpawnOrdinal
       // Copy over all saved properties (health, id, etc.)
       Object.assign(hydrated, u)
+      hydrated.unitCreatedAt = u.unitCreatedAt ?? null
       // Ensure maxHealth is valid (fix for older save games that may not have saved maxHealth)
       if (!Number.isFinite(hydrated.maxHealth) || hydrated.maxHealth <= 0) {
         hydrated.maxHealth = defaultMaxHealth || hydrated.health || 100
@@ -1434,6 +1594,7 @@ function loadGameFromSaveObject(saveObj, key) {
       hydrated.y = u.y
       hydrated.gas = u.gas
       hydrated.maxGas = u.maxGas
+      if (hydrated.type === 'fireEngine') { hydrated.water = u.water ?? 1000; hydrated.maxWater = u.maxWater ?? 1000; hydrated.fireHomeId = u.fireHomeId; hydrated.fireRepathAt = u.fireRepathAt ?? 0 }
       if (typeof u.supplyGas === 'number') {
         hydrated.supplyGas = u.supplyGas
       } else if (hydrated.type === 'tankerTruck') {
@@ -1619,8 +1780,6 @@ function loadGameFromSaveObject(saveObj, key) {
       units.push(hydrated)
     })
 
-    if (loaded.automationSession) restoreAutomationSession(loaded.automationSession, [...units, ...gameState.buildings, ...factories])
-
     if (Array.isArray(gameState.unitWrecks) && gameState.unitWrecks.length > 0) {
       const validUnitIds = new Set(units.map(unit => unit.id))
       gameState.unitWrecks.forEach(wreck => {
@@ -1687,7 +1846,7 @@ function loadGameFromSaveObject(saveObj, key) {
     factories.length = 0
     loaded.buildings.forEach(b => {
       // Rehydrate defensive buildings (turrets) so they work after loading
-      const building = { ...b }
+      const building = { ...b, constructionFinished: b.constructionFinished !== false }
       // Ensure we restore building flag so selection works correctly
       building.isBuilding = true
 
@@ -1749,7 +1908,14 @@ function loadGameFromSaveObject(saveObj, key) {
         building.minFireRange = data.minFireRange || 0
         building.fireCooldown = data.fireCooldown
         building.damage = data.damage
-        building.armor = data.armor || 1
+        building.armor = Number.isFinite(b.armor) ? b.armor : (data.armor || 1)
+        building.level = Number.isFinite(b.level) ? Math.max(0, Math.min(3, b.level)) : 0
+        building.experience = building.level >= 3 ? 0 : (Number.isFinite(b.experience) ? Math.max(0, b.experience) : 0)
+        building.baseCost = Number.isFinite(b.baseCost) ? b.baseCost : data.cost
+        building.rangeMultiplier = Number.isFinite(b.rangeMultiplier) ? b.rangeMultiplier : 1
+        building.fireRateMultiplier = Number.isFinite(b.fireRateMultiplier) ? b.fireRateMultiplier : 1
+        building.selfRepair = Boolean(b.selfRepair)
+        if (Number.isFinite(b.lastRepairTime)) building.lastRepairTime = b.lastRepairTime
         building.projectileType = data.projectileType
         building.projectileSpeed = data.projectileSpeed
         if (typeof building.lastShotTime !== 'number') building.lastShotTime = 0
@@ -1801,6 +1967,11 @@ function loadGameFromSaveObject(saveObj, key) {
         }
       }
     })
+
+    // Perk listeners need the restored Command and Research Centers. Automation
+    // source validation and building bindings need the ledger and restored entities.
+    restorePerkState(loaded.perks || loaded.gameState?.perks)
+    if (loaded.automationSession) restoreAutomationSession(loaded.automationSession, [...units, ...gameState.buildings, ...factories])
 
     // Restore factory rally points
     if (loaded.factoryRallyPoints) {
@@ -1876,6 +2047,10 @@ function loadGameFromSaveObject(saveObj, key) {
       }
 
       restoreStaticMapTiles(loaded, mapGrid)
+      restoreRiverRoute(mapGrid, loaded.riverRoute)
+      restoreBridges(mapGrid, loaded.riverBridges)
+      if (loaded.fireSettings) { setFireSpreadProbability(loaded.fireSettings.spread); setFireDamagePerSecond(loaded.fireSettings.damage); if (Number.isFinite(loaded.fireSettings.windX)) setWindDirectionX(loaded.fireSettings.windX); if (Number.isFinite(loaded.fireSettings.windY)) setWindDirectionY(loaded.fireSettings.windY) }
+      restoreFires(gameState, mapGrid, loaded.fires || [])
 
       // Re-place all buildings through canonical placement logic so occupancy and passability
       // are restored exactly like a freshly built structure.
@@ -1895,31 +2070,7 @@ function loadGameFromSaveObject(saveObj, key) {
     if (mapRenderer) {
       mapRenderer.invalidateAllChunks()
     }
-    publishPreparedRuntimeMap(mapGrid)
-
     const textureManager = getTextureManager()
-    if (textureManager?.setIntegratedSpriteSheetConfig) {
-      const restoreSheets = Array.isArray(gameState.activeSpriteSheetSelections) && gameState.activeSpriteSheetSelections.length
-        ? import('./ui/mapEditorControls.js').then(module => module.applyIntegratedSpriteSheetRuntime(null, { preserveTopology: true, sheetsOverride: loaded.gameState.mapTopologySheets }))
-        : textureManager.setIntegratedSpriteSheetConfig({
-          enabled: Boolean(gameState.useIntegratedSpriteSheetMode),
-          ...(gameState.activeSpriteSheetSelections?.length === 0 ? { sheets: [] } : {}),
-          sheetPath: gameState.activeSpriteSheetPath,
-          metadata: gameState.activeSpriteSheetMetadata,
-          biomeTag: gameState.activeSpriteSheetBiomeTag
-        })
-      restoreSheets.then(() => {
-        // Restoring the sheet catalog retires the layout published above.
-        textureManager.ensureDecorationLayout?.(mapGrid)
-        if (mapRenderer) {
-          mapRenderer.invalidateAllChunks()
-        }
-        gameState.occupancyMap = initializeOccupancyMap(units, mapGrid, textureManager)
-      }).catch((err) => {
-        window.logger.warn('Failed to apply integrated sprite sheet config after load:', err)
-      })
-    }
-
     gameState.occupancyMap = initializeOccupancyMap(units, mapGrid, textureManager)
     updateDangerZoneMaps(gameState)
 
@@ -1935,9 +2086,20 @@ function loadGameFromSaveObject(saveObj, key) {
       milestoneSystem.setAchievedMilestones(loaded.achievedMilestones)
     }
 
+    // Restore Galaxy reservations before assigning fallback fighter parking.
+    units.forEach(unit => {
+      if (unit.type !== 'c5Galaxy' || unit.health <= 0) return
+      const airstrip = gameState.buildings.find(building => building.type === 'airstrip' &&
+        getBuildingIdentifier(building) === (unit.homeAirstripId ?? unit.airstripId))
+      if (!airstrip) return
+      if (unit.flightState === 'grounded' || unit.c5GroundOccupancy) setC5ParkingOccupant(airstrip, unit.id)
+      else reserveC5ParkingSlots(airstrip, unit.id)
+      unit.occupancyRemoved = true
+    })
+
     // Restore F22/F35 airstrip state after all buildings are loaded
     units.forEach(unit => {
-      if (unit.type !== 'f22Raptor' && unit.type !== 'f35') return
+      if ((unit.type !== 'f22Raptor' && unit.type !== 'f35') || unit.aircraftDelivery) return
 
       // For old saves without airstripId, find airstrip by position
       if (!unit.airstripId) {
@@ -2027,6 +2189,8 @@ function loadGameFromSaveObject(saveObj, key) {
 
     productionQueue.restoreFromSerializableState(loaded.productionQueueState || null)
 
+    prepareLoadedSaveGraphics(gameInstance?.gameLoop, mapRenderer, textureManager, loaded.gameState.mapTopologySheets)
+
     // Auto-start the game after loading
     gameState.gamePaused = Boolean(window.__cfbUpdateHandoff)
     gameState.gameStarted = true
@@ -2087,15 +2251,57 @@ function loadGameFromSaveObject(saveObj, key) {
       queueMissionIntro(getBuiltinMissionById(key.slice(BUILTIN_SAVE_PREFIX.length)))
     }
 
-    showNotification('Game loaded: ' + (saveObj.label || key) + (topologyMismatch
+    const notifyLoaded = () => showNotification('Game loaded: ' + (saveObj.label || key) + (topologyMismatch
       ? '. This save uses a different sheet/tag configuration; its saved topology is preserved.'
       : ''))
+    if (gameInstance?.gameLoop?.stop) void waitForSavedGamePreparation().then(notifyLoaded)
+    else notifyLoaded()
     return true
   }
 }
 
+function prepareLoadedSaveGraphics(loop, mapRenderer, textureManager, topologySheets) {
+  // Keep synchronous state restore for replay and live-update callers. The loop
+  // and the loading screen must stay suspended while graphics catches up.
+  const previous = saveGraphicsReady
+  const ready = withPreparedRendering(async() => {
+    await previous
+    if (saveGraphicsReady !== ready) return
+    if (textureManager?.setIntegratedSpriteSheetConfig && gameState.activeSpriteSheetSelections?.length) {
+      const { applyIntegratedSpriteSheetRuntime } = await import('./ui/mapEditorControls.js')
+      if (saveGraphicsReady !== ready) return
+      await applyIntegratedSpriteSheetRuntime(null, { preserveTopology: true, sheetsOverride: topologySheets })
+      if (saveGraphicsReady === ready) textureManager.ensureDecorationLayout?.(mapGrid)
+    } else {
+      await textureManager?.setIntegratedSpriteSheetConfig?.({
+        enabled: Boolean(gameState.useIntegratedSpriteSheetMode),
+        ...(gameState.activeSpriteSheetSelections?.length === 0 ? { sheets: [] } : {}),
+        sheetPath: gameState.activeSpriteSheetPath,
+        metadata: gameState.activeSpriteSheetMetadata,
+        biomeTag: gameState.activeSpriteSheetBiomeTag
+      })
+      if (saveGraphicsReady !== ready) return
+      mapRenderer?.invalidateAllChunks()
+      await publishPreparedRuntimeMap(mapGrid)
+    }
+    if (saveGraphicsReady === ready) {
+      gameState.occupancyMap = initializeOccupancyMap(units, mapGrid, textureManager)
+      // Startup restores its map before creating the game loop and prepares the
+      // satellite view as the final boot step.
+      if (loop) await prepareSatelliteMinimap(mapGrid)
+    }
+  }, loop?.stop ? loop : null).catch(error => {
+    window.logger.warn('Failed to prepare restored game graphics:', error)
+  })
+  saveGraphicsReady = ready
+}
+
+export function waitForSavedGamePreparation() {
+  return saveGraphicsReady
+}
+
 export function loadGameFromState(state, label = 'Direct load') {
-  loadGameFromSaveObject({ label, state }, label)
+  if (loadGameFromSaveObject({ label, state }, label)) return waitForSavedGamePreparation()
 }
 
 function presentGameLoad(task, { builtin = false, label = '', kicker = null } = {}) {
@@ -2104,7 +2310,11 @@ function presentGameLoad(task, { builtin = false, label = '', kicker = null } = 
   const fallback = builtin ? 'Starting mission' : 'Loading saved game'
   const detailSource = name ? `${prefix} ${name}` : fallback
   const detail = detailSource.length > 64 ? `${detailSource.slice(0, 61)}...` : detailSource
-  return runWithLoadingScreen(() => task(), {
+  return runWithLoadingScreen(async() => {
+    const result = await task()
+    await waitForSavedGamePreparation()
+    return result
+  }, {
     phase: builtin ? 'mission' : 'save',
     kicker: kicker || (builtin ? 'MISSION' : 'SAVE FILE'),
     detail,
@@ -2504,8 +2714,9 @@ export function initSaveGameSystem() {
       importSaveInput.click()
     })
     importSaveInput.addEventListener('change', async() => {
-      await importSaveGamesFromFiles(importSaveInput.files)
+      const files = Array.from(importSaveInput.files || [])
       importSaveInput.value = ''
+      await importSaveGamesFromFiles(files)
     })
   }
 
@@ -2576,6 +2787,7 @@ export function initSaveGameSystem() {
 }
 
 export function initLastGameRecovery() {
+  void preparePeriodicCheckpointMap()
   startLastGameAutoSaveLoop()
   startPauseWatcher()
   setupLifecycleSaves()

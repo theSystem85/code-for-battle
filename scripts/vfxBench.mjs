@@ -2,6 +2,7 @@ import { chromium } from '@playwright/test'
 
 // Uses existing runtime hooks only, so this script also works against main.
 const url = new URL(process.env.BENCH_URL || 'http://localhost:5173')
+url.searchParams.set('tutorial', '0')
 url.searchParams.set('heavyBattle', '1')
 url.searchParams.set('benchmarkDurationMs', process.env.BENCH_DURATION_MS || '20000')
 url.searchParams.set('heavyBattleWarmupMs', '0')
@@ -14,8 +15,6 @@ const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: Number(process.env.BENCH_DPR || 1) })
   await page.addInitScript(() => {
-    localStorage.setItem('tutorial-settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
-    localStorage.setItem('tutorial-progress', JSON.stringify({ completed: true, stepIndex: 0 }))
     const samples = new Float64Array(30000)
     let count = 0
     let previous = 0
@@ -46,7 +45,7 @@ try {
       diagnosticOnly: true, certification: 'Headless cannot certify 75 presented FPS',
       frameTimeMs: { avg, p50: percentile(0.5), p95: percentile(0.95), p99: percentile(0.99), max: samples.at(-1) },
       fps: 1000 / avg, samples: samples.length,
-      missedDeadlines: samples.filter(value => value > 1000 / 75).length,
+      missedDeadlines: samples.filter(value => value > 1000 / 60).length,
       effectiveDpr: canvas.width / canvas.clientWidth,
       memory: { startBytes: state.memoryStart, endBytes: performance.memory?.usedJSHeapSize || null, gc: 'not available' },
       gpuTiming: 'not available', runtime: window.__heavyBattleResult

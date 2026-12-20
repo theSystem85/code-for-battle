@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "b8e6c46c532b41f4983ba065b8536871",
+  "at": "2026-12-03T23:48:04.771Z",
+  "text": "Patrick supplied the browser error report from the iPhone dev PWA and requested more useful error logs. The report contained a frame-only unhandled rejection stack and earlier ResizeObserver warnings.",
+  "harness": "Codex desktop",
+  "todoIds": [
+    "BUG-d658867ba79a41839b3d80f052377e4f",
+    "IMP-d696109c78d142f1a15a7b5c23a8f295",
+    "BUG-61a3c475fd1547af8994e680fa15de08"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

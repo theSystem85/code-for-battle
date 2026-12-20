@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test'
+import { waitForLoadingScreenHidden } from './helpers/loadingScreen.js'
+import { attachSpeedParity, beginSpeedParity, requestedSpeedParity } from './helpers/speedParity.js'
 
 test.describe('F22 runway robustness and combat command reliability', () => {
   test.beforeEach(async({ page }) => {
@@ -8,7 +10,7 @@ test.describe('F22 runway robustness and combat command reliability', () => {
     })
   })
 
-  test('[E00041] stale runway operation does not permanently block landing F22', async({ page }) => {
+  test('[E00041] stale runway operation does not permanently block landing F22', { tag: ['@slow'] }, async({ page }) => {
     test.setTimeout(180000)
 
     await page.goto('/?seed=23')
@@ -94,16 +96,46 @@ test.describe('F22 runway robustness and combat command reliability', () => {
     expect(result.landingQueue.includes('ghost-unit')).toBeFalsy()
   })
 
-  test('[E00042] attack-assigned F22 does not reland immediately after takeoff while target is alive', async({ page }) => {
+  test('[E00042] attack-assigned F22 does not reland immediately after takeoff while target is alive', { tag: ['@slow'] }, async({ page }, testInfo) => {
     test.setTimeout(180000)
 
+    const mode = requestedSpeedParity(testInfo, 'E00042')
+    await page.addInitScript(() => {
+      localStorage.setItem('rts_tutorial_settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
+      localStorage.setItem('rts_tutorial_progress', JSON.stringify({ completed: true, stepIndex: 0 }))
+      let published
+      Object.defineProperty(window, 'gameState', {
+        configurable: true, get: () => published,
+        set(state) {
+          published = state
+          if (!state || !Object.hasOwn(state, 'simulationTime')) return
+          Object.defineProperty(state, 'gamePaused', {
+            configurable: true, enumerable: true, get: () => true, set: () => {}
+          })
+          window.__releaseRunwayFixture = () => {
+            Object.defineProperty(state, 'gamePaused', { configurable: true, enumerable: true, writable: true, value: true })
+          }
+        }
+      })
+    })
     await page.goto('/?seed=31')
     await page.waitForSelector('#gameCanvas', { state: 'visible', timeout: 30000 })
-    await page.waitForFunction(() => Boolean(window.gameState?.gameStarted && window.cheatSystem && window.gameInstance?.units), { timeout: 30000 })
+    await waitForLoadingScreenHidden(page)
+    await page.waitForFunction(() => Boolean(window.gameState?.gameStarted && window.cheatSystem && window.gameInstance?.units),
+      null, { timeout: 30000 })
+    await expect(page.getByRole('region', { name: 'Choose your input method' })).toBeHidden()
 
-    const setup = await page.evaluate(() => {
+    const setup = await page.evaluate(async() => {
+      const { ensureMultiplayerState } = await import('/src/network/multiplayerStore.js')
+      const { removeUnitOccupancy } = await import('/src/units.js')
+      const { initializeSessionRNG } = await import('/src/network/deterministicRandom.js')
       const gs = window.gameState
       const units = window.gameInstance.units
+      if (gs.simulationTime !== 0) throw Error('Runway fixture must start at tick zero')
+      for (const party of ensureMultiplayerState()) party.aiActive = false
+      for (const unit of units) removeUnitOccupancy(unit, gs.occupancyMap)
+      units.splice(0)
+      initializeSessionRNG(31)
       const buildings = gs.buildings
       const human = gs.humanPlayer || 'player1'
       const enemy = human === 'player2' ? 'player1' : 'player2'
@@ -164,61 +196,45 @@ test.describe('F22 runway robustness and combat command reliability', () => {
       }
       f22.target = target
 
-      return { f22Id: f22.id, targetId: target.id, airstripId: airstrip.id }
+      const landingStates = new Set(['wait_landing_clearance', 'approach_runway', 'landing_roll', 'taxi_to_parking', 'parked'])
+      let liftoff = null
+      let firstDamage = null
+      let eliminated = null
+      let landedEarly = false
+      let sawAirborne = false
+      const startAmmo = f22.rocketAmmo
+      window.__cfbSpeedCaseRead = () => {
+        const tick = Math.round(gs.simulationTime * 60 / 1000)
+        const targetAlive = units.includes(target) && target.health > 0
+        const aircraftAlive = units.includes(f22) && f22.health > 0
+        if (f22.flightState === 'airborne' && ['liftoff', 'airborne'].includes(f22.f22State)) liftoff ??= tick
+        if (liftoff !== null) {
+          sawAirborne ||= f22.f22State === 'airborne'
+          landedEarly ||= targetAlive && landingStates.has(f22.f22State)
+          if (target.health < target.maxHealth && f22.rocketAmmo < startAmmo) firstDamage ??= { tick, health: target.health }
+          if (!targetAlive) eliminated ??= tick
+        }
+
+        return {
+          // Keep the original 12-second observation window, but on the simulation clock.
+          terminal: !aircraftAlive || (liftoff !== null && tick - liftoff >= 720),
+          state: { tick, liftoff, firstDamage, eliminated, landedEarly, sawAirborne, aircraftAlive,
+            aircraft: { owner: f22.owner, x: f22.x, y: f22.y, altitude: f22.altitude, health: f22.health,
+              gas: f22.gas, ammo: f22.rocketAmmo, flight: f22.flightState, phase: f22.f22State },
+            target: { owner: target.owner, x: target.x, y: target.y, health: target.health, alive: targetAlive },
+            runway: { x: airstrip.x, y: airstrip.y, occupied: airstrip.f22OccupiedSlotUnitIds?.includes(f22.id) ?? false } }
+        }
+      }
+      window.__releaseRunwayFixture()
     })
 
-    expect(setup.error || '').toBe('')
-
-    await page.waitForFunction(({ f22Id }) => {
-      const f22 = window.gameInstance?.units?.find(u => u.id === f22Id)
-      return Boolean(f22 && f22.flightState === 'airborne' && (f22.f22State === 'airborne' || f22.f22State === 'liftoff'))
-    }, setup, { timeout: 60000 })
-
-    const tracking = await page.evaluate(({ f22Id, targetId }) => new Promise(resolve => {
-      const started = performance.now()
-      let enteredLandingWhileTargetAlive = false
-      let targetDamaged = false
-      const seenStates = new Set()
-
-      const interval = setInterval(() => {
-        const units = window.gameInstance?.units || []
-        const f22 = units.find(u => u.id === f22Id)
-        const target = units.find(u => u.id === targetId)
-        if (!f22) {
-          clearInterval(interval)
-          resolve({ error: 'f22 missing' })
-          return
-        }
-
-        seenStates.add(f22.f22State)
-
-        if (target && target.health > 0) {
-          if (['wait_landing_clearance', 'approach_runway', 'landing_roll', 'taxi_to_parking', 'parked'].includes(f22.f22State)) {
-            enteredLandingWhileTargetAlive = true
-          }
-          if (target.health < target.maxHealth) {
-            targetDamaged = true
-          }
-        }
-
-        if (performance.now() - started > 12000) {
-          clearInterval(interval)
-          resolve({
-            enteredLandingWhileTargetAlive,
-            targetDamaged,
-            states: Array.from(seenStates),
-            finalState: f22.f22State,
-            finalFlight: f22.flightState,
-            finalAmmo: f22.rocketAmmo,
-            targetAlive: Boolean(target && target.health > 0)
-          })
-        }
-      }, 100)
-    }), setup)
-
-    expect(tracking.error || '').toBe('')
-    expect(tracking.enteredLandingWhileTargetAlive).toBeFalsy()
-    expect(tracking.targetDamaged).toBeTruthy()
-    expect(tracking.states.includes('airborne') || tracking.finalState === 'airborne').toBeTruthy()
+    expect(setup?.error || '').toBe('')
+    await beginSpeedParity(page, mode || 'normal')
+    await page.evaluate(() => { window.gameState.gamePaused = false })
+    const completion = await page.waitForFunction(() => window.__cfbSpeedCaseEvidence ?? null, null, { timeout: 90000 })
+    const { terminal } = await completion.jsonValue()
+    expect(terminal).toMatchObject({ landedEarly: false, sawAirborne: true, aircraftAlive: true })
+    expect(terminal.firstDamage).not.toBeNull()
+    await attachSpeedParity(page, testInfo, 'E00042', mode)
   })
 })

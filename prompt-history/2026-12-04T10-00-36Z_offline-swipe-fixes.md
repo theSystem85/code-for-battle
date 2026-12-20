@@ -1,0 +1,6 @@
+UTC: 2026-12-04T10-00-36Z
+Model: GPT-6 (Codex harness; exact version, reasoning level and token usage unavailable).
+
+When loading game in offline mode it looks like this with some unit images missing (1st image) and I can see that only 701/703 files can be loaded for offline mode see 2nd image. Please investigate and ensure offline mode syncs all required files and loads properly afterward when offline. Besides that ensure in stc automation modal when user lifts/releases thumb over finish button that stc mode concludes. Also put the stc toggle button at the bottom action bar of the automation modal to the very right of the save button (center save and cancel buttons and rename "save automation" to just "save"). Label the stc toggle button to just an icon (one that indicates swiping) with a tooltip "swipe to code". When swipe to code concludes ensure to prefill the name of the automation (if user has not touched that input before) to a short telling version of the summarization sentence that is already generated on top of automation model like "buildPowerplantsOnDemand" for this sentence (see 3rd image).
+
+Attachments: missing unit artwork offline; incomplete offline cache warning 701/703; automation summary describing a power-surplus condition and building an ore refinery.

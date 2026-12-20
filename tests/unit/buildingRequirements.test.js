@@ -12,6 +12,8 @@ describe('shared sidebar building requirements', () => {
     expect(missing('vehicleFactory', ['constructionYard', 'powerPlant', 'oreRefinery'])).toEqual([])
     expect(missing('hospital', ['constructionYard', 'powerPlant', 'oreRefinery'])).toEqual(['Vehicle Factory'])
     expect(missing('hospital', ['constructionYard', 'powerPlant', 'oreRefinery', 'vehicleFactory'])).toEqual([])
+    expect(missing('fireDepartment', ['constructionYard', 'powerPlant', 'oreRefinery', 'vehicleWorkshop'])).toEqual(['Vehicle Factory'])
+    expect(missing('fireDepartment', ['constructionYard', 'powerPlant', 'oreRefinery', 'vehicleFactory'])).toEqual([])
   })
 
   it('[U00569] preserves radar/factory flags, special yard/street rules and message order', () => {

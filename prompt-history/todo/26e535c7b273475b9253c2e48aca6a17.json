@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "26e535c7b273475b9253c2e48aca6a17",
+  "at": "2026-12-04T23:38:12.083Z",
+  "text": "Make the aircraft and enemy-AI Playwright e2e specs green and tag them. Quarantine the four specs that still time out after the airstrip rework: E00027 enemy F22 harvester priority, E00034 F22 border orbit return, E00046 F35 queued building strike, and E00099 rocket turret versus Apache.",
+  "harness": "Grok 4.7 in Cursor Grok Build",
+  "todoIds": [
+    "BUG-d612228732034bbc8f828eca7487a29f",
+    "BUG-5dababaf1f304c59a18f288323384cb8",
+    "BUG-0f9a19ce288c40c09c75d5f3e31c6214",
+    "BUG-cba88805a0be49ee9192c9935215bac3"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

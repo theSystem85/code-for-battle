@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "f2f2bdfcbd734d629466985fb352ee19",
+  "at": "2026-12-10T20:49:28.783Z",
+  "text": "Start fixing the failing E2E tests. Verify each test against current requirements first, fix valid product failures in code, and update stale tests to match current requirements. Commit each verified fix separately and keep the commits on the local branch.",
+  "harness": "Codex desktop",
+  "todoIds": [
+    "TEST-3d5f99690abc473d94569a0a3b7c31ed"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

@@ -1,0 +1,1 @@
+- [x] **Destructible bridges** (FEAT-a9fb1efbbe2b453daed726b690d3ec0c) — Designated river crossings and one optional central lake bridge support independent sections, ship underpasses, sinking decks and recovery tank repairs. [Spec](../../specs/river-generation.md)

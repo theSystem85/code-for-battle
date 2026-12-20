@@ -1,13 +1,13 @@
-import { BATTLESHIP_TURRET_RENDER_SCALE, BATTLESHIP_BARREL_LATERAL_OFFSET, BATTLESHIP_BARREL_ROOT_Y } from '../utils/navalSpriteGeometry.js'
+import { BATTLESHIP_TURRET_RENDER_SCALE, BATTLESHIP_BARREL_LATERAL_OFFSET, BATTLESHIP_BARREL_ROOT_Y, getNavalHullRotation } from '../utils/navalSpriteGeometry.js'
 export { BATTLESHIP_TURRET_RENDER_SCALE } from '../utils/navalSpriteGeometry.js'
-import { TILE_SIZE } from '../config.js'
+import { TILE_SIZE, NAVAL_SHADOWS_ENABLED, NAVAL_SHADOW_OFFSET_X, NAVAL_SHADOW_OFFSET_Y, NAVAL_SHADOW_OPACITY } from '../config.js'
 import {
   BATTLESHIP_TURRET_NAMES,
   getBattleshipTurretLocalPoint
 } from '../game/battleshipTurrets.js'
 import { gameState } from '../gameState.js'
 import { getSimulationTime } from '../game/time.js'
-import { getNavalRenderLengthTiles, hasNativeNavalSprite, NAVAL_SPRITE_NATIVE_DENSITY } from '../utils/navalUtils.js'
+import { getNavalRenderLengthTiles, hasNativeNavalSprite, navalUnitTypes, NAVAL_SPRITE_NATIVE_DENSITY } from '../utils/navalUtils.js'
 import {
   drawPreparedSpriteCentered,
   drawPreparedSpriteTopLeft,
@@ -17,6 +17,7 @@ import {
 import { getRecoilOffset, renderTurretMuzzleFlash } from './turretFiringEffects.js'
 
 const SOUTH_FACING_SOURCE_ANGLE = Math.PI / 2
+const PREPARED_SHADOW_IDS = new Map(navalUnitTypes.map(type => [type, `effect:${type}:shadow`]))
 const IMAGE_PATHS = Object.freeze({
   hovercraft: 'images/map/units/hovercraft_map.webp',
   vehicleFerry: 'images/map/units/vehicle_ferry_map.webp',
@@ -177,6 +178,34 @@ function getSubmarineOpacity(unit, viewerOwner) {
   return 1
 }
 
+function clipSubmarineHull(ctx, unit, width, height) {
+  if (unit.type !== 'submarine' || (unit.depthState !== 'surfacing' && unit.depthState !== 'submerging')) return
+  const progress = unit.depthTransitionProgress || 0
+  const visibleFraction = Math.max(0.05, unit.depthState === 'surfacing' ? progress : 1 - progress)
+  ctx.beginPath()
+  ctx.rect(-width / 2, -height / 2, width, height * visibleFraction)
+  ctx.clip()
+}
+
+// FEAT-b11da14071e242fbadc7ae7be1ff8723 — one prepared hull mask shared by every ship of its type.
+export function renderNavalUnitShadow(ctx, unit, centerX, centerY) {
+  if (!NAVAL_SHADOWS_ENABLED || NAVAL_SHADOW_OPACITY <= 0) return
+  if (unit.type === 'submarine' && unit.depthState === 'submerged') return
+  const id = PREPARED_SHADOW_IDS.get(unit.type)
+  const mask = id && getPreparedSprite(id)
+  if (!mask) return
+
+  const { logicalWidth: width, logicalHeight: height } = mask
+  ctx.save()
+  ctx.globalAlpha *= NAVAL_SHADOW_OPACITY * getSubmarineOpacity(unit)
+  ctx.translate(centerX + NAVAL_SHADOW_OFFSET_X, centerY + NAVAL_SHADOW_OFFSET_Y)
+  ctx.rotate(getNavalHullRotation(unit))
+  clipSubmarineHull(ctx, unit, width, height)
+  ctx.scale(width / mask.backingWidth, height / mask.backingHeight)
+  ctx.drawImage(mask.image, -mask.backingWidth / 2, -mask.backingHeight / 2)
+  ctx.restore()
+}
+
 export function renderNavalFleetUnit(ctx, unit, centerX, centerY, viewerOwner) {
   if (!IMAGE_PATHS[unit?.type]) return false
   const prepared = getPreparedSprite(PREPARED_HULL_IDS[unit.type])
@@ -196,23 +225,14 @@ export function renderNavalFleetUnit(ctx, unit, centerX, centerY, viewerOwner) {
       : (TILE_SIZE * getNavalRenderLengthTiles(unit.type)) / Math.max(sourceWidth, sourceHeight)
   const width = prepared?.logicalWidth || sourceWidth * scale
   const height = prepared?.logicalHeight || sourceHeight * scale
-  const direction = unit.direction || unit.rotation || 0
   const opacity = getSubmarineOpacity(unit, viewerOwner)
   if (opacity <= 0) return true
 
   ctx.save()
   ctx.globalAlpha *= opacity
   ctx.translate(centerX, centerY)
-  ctx.rotate(direction - SOUTH_FACING_SOURCE_ANGLE)
-
-  if (unit.type === 'submarine' && (unit.depthState === 'surfacing' || unit.depthState === 'submerging')) {
-    const progress = unit.depthState === 'surfacing'
-      ? Math.max(0.05, unit.depthTransitionProgress || 0)
-      : Math.max(0.05, 1 - (unit.depthTransitionProgress || 0))
-    ctx.beginPath()
-    ctx.rect(-width / 2, -height / 2, width, height * progress)
-    ctx.clip()
-  }
+  ctx.rotate(getNavalHullRotation(unit))
+  clipSubmarineHull(ctx, unit, width, height)
 
   if (prepared) {
     drawPreparedSpriteCentered(ctx, prepared, 0, 0)

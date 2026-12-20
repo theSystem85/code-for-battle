@@ -1,6 +1,15 @@
+import { renderC5Airdrop } from '../../src/rendering/c5AirdropRenderer.js'
+import { renderC5GalaxyWithImage } from '../../src/rendering/c5GalaxyImageRenderer.js'
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  setNavalShadowOffsetX, setNavalShadowOffsetY, setNavalShadowOpacity, setNavalShadowsEnabled
+} from '../../src/config.js'
+import { navalUnitTypes } from '../../src/utils/navalUtils.js'
+import { renderDestroyerWithImage } from '../../src/rendering/destroyerImageRenderer.js'
+import { renderNavalFleetUnit, renderNavalUnitShadow } from '../../src/rendering/navalFleetImageRenderer.js'
+import { renderSupplyShipWithImage } from '../../src/rendering/supplyShipImageRenderer.js'
 import { PreparedSpriteRegistry } from '../../src/rendering/prepared/preparedSpriteRegistry.js'
 import {
   AIRCRAFT_RESIZE_AUDIT_TAGS,
@@ -64,6 +73,7 @@ function createCanvasContext() {
     lineTo: vi.fn(),
     closePath: vi.fn(),
     fill: vi.fn(),
+    stroke: vi.fn(),
     ellipse: vi.fn()
   }
 }
@@ -83,8 +93,8 @@ describe('prepared sprite generation and registry', () => {
 
     expect(manifest.webpQuality).toBe(85)
     expect(manifest.densities).toEqual([1, 2, 3])
-    expect(manifest.inventory.entryCount).toBe(306)
-    expect(manifest.entries).toHaveLength(306)
+    expect(manifest.inventory.entryCount).toBe(322 + navalUnitTypes.length)
+    expect(manifest.entries).toHaveLength(manifest.inventory.entryCount)
     expect(manifest.entries.every(entry =>
       entry.hasAlpha &&
       entry.alphaMode === 'straight' &&
@@ -110,6 +120,81 @@ describe('prepared sprite generation and registry', () => {
     await Promise.all([...uniquePaths].map(assetPath =>
       stat(path.join(root, 'public', assetPath.replace(/^\//, '')))
     ))
+  })
+
+  it('[U07410] prepares ship shadow masks from the same source and at the same geometry as each hull', async() => {
+    const manifest = JSON.parse(await readFile(
+      path.resolve(import.meta.dirname, '../../public/images/prepared/sprite-manifest.json'),
+      'utf8'
+    ))
+    for (const type of navalUnitTypes) {
+      const hull = manifest.entries.find(entry => entry.id === `naval:${type}:hull`)
+      const mask = manifest.entries.find(entry => entry.id === `effect:${type}:shadow`)
+      expect(mask).toMatchObject({
+        source: hull.source,
+        logicalWidth: hull.logicalWidth,
+        logicalHeight: hull.logicalHeight,
+        hasAlpha: true
+      })
+      expect(mask.variants.map(({ backingWidth, backingHeight }) => [backingWidth, backingHeight]))
+        .toEqual(hull.variants.map(({ backingWidth, backingHeight }) => [backingWidth, backingHeight]))
+    }
+  })
+
+  it.each(navalUnitTypes)('[U07411] draws the cached %s shadow at the hull rotation with a fixed offset', type => {
+    const geometry = { logicalWidth: 24, logicalHeight: 112, backingWidth: 48, backingHeight: 224 }
+    const maskId = `effect:${type}:shadow`
+    publishPreparedSpriteRegistry(createPreparedSet([
+      { id: `naval:${type}:hull`, ...geometry },
+      { id: maskId, ...geometry }
+    ]))
+    const mask = getPreparedSprite(maskId)
+    const shadowCtx = createCanvasContext()
+    const hullRenderer = type === 'destroyer' ? renderDestroyerWithImage
+      : type === 'supplyShip' ? renderSupplyShipWithImage : renderNavalFleetUnit
+    const unit = { type }
+    for (const direction of [0, Math.PI]) {
+      unit.direction = direction
+      const hullCtx = createCanvasContext()
+      hullRenderer(hullCtx, unit, 90, 110)
+      renderNavalUnitShadow(shadowCtx, unit, 90, 110)
+      expect(shadowCtx.rotate).toHaveBeenLastCalledWith(hullCtx.rotate.mock.lastCall[0])
+      expect(shadowCtx.translate).toHaveBeenLastCalledWith(96, 118)
+      expect(shadowCtx.scale).toHaveBeenLastCalledWith(...hullCtx.scale.mock.lastCall)
+      expect(shadowCtx.drawImage).toHaveBeenLastCalledWith(mask.image, -24, -112)
+    }
+    expect(shadowCtx.drawImage).toHaveBeenCalledTimes(2)
+  })
+
+  it('[U07412] applies live ship shadow settings and skips disabled, transparent, or submerged shadows', () => {
+    const geometry = { logicalWidth: 24, logicalHeight: 112, backingWidth: 48, backingHeight: 224 }
+    publishPreparedSpriteRegistry(createPreparedSet([{ id: 'effect:submarine:shadow', ...geometry }]))
+    const ctx = createCanvasContext()
+    const unit = { type: 'submarine', depthState: 'surfaced' }
+    try {
+      setNavalShadowOffsetX(-9)
+      setNavalShadowOffsetY(4)
+      setNavalShadowOpacity(0.4)
+      ctx.globalAlpha = 0.5
+      renderNavalUnitShadow(ctx, unit, 16, 16)
+      expect(ctx.translate).toHaveBeenLastCalledWith(7, 20)
+      expect(ctx.globalAlpha).toBe(0.2)
+
+      setNavalShadowsEnabled(false)
+      renderNavalUnitShadow(ctx, unit, 16, 16)
+      setNavalShadowsEnabled(true)
+      setNavalShadowOpacity(0)
+      renderNavalUnitShadow(ctx, unit, 16, 16)
+      setNavalShadowOpacity(0.4)
+      unit.depthState = 'submerged'
+      renderNavalUnitShadow(ctx, unit, 16, 16)
+      expect(ctx.drawImage).toHaveBeenCalledTimes(1)
+    } finally {
+      setNavalShadowsEnabled(true)
+      setNavalShadowOffsetX(6)
+      setNavalShadowOffsetY(8)
+      setNavalShadowOpacity(0.25)
+    }
   })
 
   it('[U03450] materializes a nonstandard density before publication and accounts disposal bytes', async() => {
@@ -274,4 +359,64 @@ describe('prepared aircraft rendering states', () => {
       tag: AIRCRAFT_RESIZE_AUDIT_TAGS.TAKEOFF
     }))
   })
+})
+
+it('[U07319] draws the prepared Galaxy at native size on the ground and audits resizing during climb', () => {
+  publishPreparedSpriteRegistry(createPreparedSet([
+    { id: 'aircraft:c5Galaxy:ground', logicalWidth: 84, logicalHeight: 84, backingWidth: 168, backingHeight: 168 },
+    { id: 'aircraft:c5Galaxy:flight', logicalWidth: 112, logicalHeight: 112, backingWidth: 224, backingHeight: 224 }
+  ]))
+  const ctx = createCanvasContext()
+  const audit = vi.fn()
+  setAircraftResizeAuditSink(audit)
+  expect(renderC5GalaxyWithImage(ctx, { flightState: 'grounded', altitude: 0 }, 60, 60)).toBe(true)
+  expect(ctx.scale).toHaveBeenLastCalledWith(0.5, 0.5)
+  expect(audit).not.toHaveBeenCalled()
+  expect(renderC5GalaxyWithImage(ctx, { flightState: 'climb', altitude: 72, maxAltitude: 144 }, 60, 60)).toBe(true)
+  expect(audit).toHaveBeenCalledWith({ id: 'aircraft:c5Galaxy:flight', scale: 0.875, tag: AIRCRAFT_RESIZE_AUDIT_TAGS.TAKEOFF })
+})
+
+it('[U07320] draws four prepared canopies with four suspension lines per canopy', () => {
+  publishPreparedSpriteRegistry(createPreparedSet([
+    { id: 'effect:c5:parachute', logicalWidth: 18, logicalHeight: 9, backingWidth: 36, backingHeight: 18 }
+  ]))
+  const ctx = createCanvasContext()
+  renderC5Airdrop(ctx, { altitude: 72, direction: 0, c5Drop: { altitude: 144, windX: 0, windY: 0 } }, 60, 60)
+  expect(ctx.drawImage).toHaveBeenCalledTimes(4)
+  expect(ctx.moveTo).toHaveBeenCalledTimes(16)
+  expect(ctx.lineTo).toHaveBeenCalledTimes(16)
+  const canopyScale = ctx.scale.mock.calls.at(-1)
+  expect(canopyScale[0]).toBeGreaterThan(1)
+  expect(canopyScale[1]).toBeGreaterThan(0.5)
+  const canopyYs = ctx.translate.mock.calls.map(call => call[1]).filter(y => y !== 60)
+  expect(canopyYs.length).toBe(4)
+  expect(Math.max(...canopyYs) - Math.min(...canopyYs)).toBeGreaterThan(8)
+  expect(Math.max(...canopyYs)).toBeLessThan(60)
+  expect(Math.min(...canopyYs)).toBeGreaterThan(60 - 40)
+})
+
+it('[U07453] paints every suspension line before the canopies so the fabric covers the strings', () => {
+  publishPreparedSpriteRegistry(createPreparedSet([
+    { id: 'effect:c5:parachute', logicalWidth: 18, logicalHeight: 9, backingWidth: 36, backingHeight: 18 }
+  ]))
+  const order = []
+  const ctx = createCanvasContext()
+  ctx.stroke.mockImplementation(() => order.push('line'))
+  ctx.drawImage.mockImplementation(() => order.push('canopy'))
+  renderC5Airdrop(ctx, { c5Drop: { windX: 0, windY: 0 } }, 60, 60)
+  expect(order).toEqual(['line', 'line', 'line', 'line', 'canopy', 'canopy', 'canopy', 'canopy'])
+})
+
+it('[U07325] draws the prepared airborne silhouette below the Galaxy at the same heading', () => {
+  publishPreparedSpriteRegistry(createPreparedSet([
+    { id: 'aircraft:c5Galaxy:flight', logicalWidth: 112, logicalHeight: 112, backingWidth: 224, backingHeight: 224 },
+    { id: 'effect:c5:shadow:4', logicalWidth: 90.72, logicalHeight: 90.72, backingWidth: 181, backingHeight: 181 }
+  ]))
+  const ctx = createCanvasContext()
+  const direction = 0.8
+  renderC5GalaxyWithImage(ctx, { flightState: 'airborne', direction, altitude: 144, maxAltitude: 144 }, 60, 60)
+  expect(ctx.drawImage).toHaveBeenCalledTimes(2)
+  expect(ctx.drawImage.mock.calls[0][0].width).toBe(181)
+  expect(ctx.drawImage.mock.calls[1][0].width).toBe(224)
+  expect(ctx.rotate.mock.calls).toEqual([[direction + Math.PI / 2], [direction + Math.PI / 2]])
 })

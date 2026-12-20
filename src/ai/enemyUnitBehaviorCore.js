@@ -29,7 +29,7 @@ const GROUND_COMBAT_TYPES = new Set([
 ])
 
 export function updateAIUnitInternal(unit, units, gameState, mapGrid, now, aiPlayerId, _targetedOreTiles, bullets) {
-  if (unit.factoryExit) return
+  if (unit.factoryExit || unit.aircraftDelivery) return
   // Reset being attacked flag if enough time has passed since last damage
   if (unit.isBeingAttacked && unit.lastDamageTime && (now - unit.lastDamageTime > 5000)) {
     unit.isBeingAttacked = false
@@ -132,7 +132,7 @@ export function updateAIUnitInternal(unit, units, gameState, mapGrid, now, aiPla
       const dx = attacker.x - unit.x
       const dy = attacker.y - unit.y
       const dist = Math.sqrt(dx * dx + dy * dy)
-      const fireRange = getEffectiveFireRange(unit) * TILE_SIZE
+      const fireRange = getEffectiveFireRange(unit, attacker, mapGrid)
       if (dist <= fireRange * 1.2 && canUnitHitTarget(unit, attacker)) {
         unit.target = attacker
         unit.targetId = attacker.id
@@ -141,7 +141,6 @@ export function updateAIUnitInternal(unit, units, gameState, mapGrid, now, aiPla
     }
     // Also auto-target any enemy in fire range if not already engaged
     if (!unit.target || (unit.target && unit.target.health <= 0)) {
-      const fireRange = getEffectiveFireRange(unit) * TILE_SIZE
       // Search enemy units
       const nearestEnemy = units.find(enemy => {
         if (enemy.owner === unit.owner || enemy.health <= 0) return false
@@ -149,6 +148,7 @@ export function updateAIUnitInternal(unit, units, gameState, mapGrid, now, aiPla
         if (!canUnitHitTarget(unit, enemy)) return false
         const edx = enemy.x - unit.x
         const edy = enemy.y - unit.y
+        const fireRange = getEffectiveFireRange(unit, enemy, mapGrid)
         return (edx * edx + edy * edy) <= fireRange * fireRange
       })
       if (nearestEnemy) {
@@ -169,7 +169,7 @@ export function updateAIUnitInternal(unit, units, gameState, mapGrid, now, aiPla
           const bdx = bldCX - (unit.x + TILE_SIZE / 2)
           const bdy = bldCY - (unit.y + TILE_SIZE / 2)
           const bldDist = Math.sqrt(bdx * bdx + bdy * bdy)
-          if (bldDist <= fireRange && bldDist < nearestBldgDist) {
+          if (bldDist <= getEffectiveFireRange(unit, bld, mapGrid) && bldDist < nearestBldgDist) {
             nearestBldgDist = bldDist
             nearestBuilding = bld
           }

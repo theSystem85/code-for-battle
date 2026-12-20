@@ -17,6 +17,14 @@ Temporary coarse/intermediate sampling is the one progressive-tier exception to 
 
 **Hardware evidence status:** cold and warm causal GPU captures remain pending. This agent environment has no verified hardware GPU, so no software-only before/after benchmark was run and no timings are claimed. Capture on qualifying hardware must still report the protocol below after S01–S09 integration makes the stages observable.
 
+## Deferred sprite cancellations (2026-12-04)
+
+BUG-d658867ba79a41839b3d80f052377e4f
+
+The dev iPhone report's minified stack resolves to the idle queue rejecting a request with `AbortError: Camera demand superseded`. The camera can cancel a queued request after a save loads or while demand changes. Background preloads treat that cancellation as an empty result, and renderer lookups observe each outstanding promise once. Unexpected failures still reach the browser's error report. A cancelled request stays eligible for a later camera snapshot. The renderer reuses its existing set to make at most one request per missing sprite ID per snapshot. This does not add canvas work or scale with DPR.
+
+The cancellation explains the JavaScript rejection recorded after the reload. The cause of the earlier WebKit process replacement and the qualifying-hardware acceptance remain open. The focused regression command is `npx vitest run tests/unit/lazyPreparedSprites.test.js`.
+
 ## Findings and confidence
 
 The reported regression is plausible, but lazy network loading alone is not established as its cause. Fetching and `image.decode()` are asynchronous browser operations; synchronous JS image processing, canvas raster work, first-use uploads, terrain cache misses and background work competing with gameplay are distinct costs. No hardware-GPU browser trace was captured here. Rankings below express expected impact from source inspection, not measured milliseconds or attribution of the reported regression.

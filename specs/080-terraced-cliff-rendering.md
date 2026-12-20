@@ -159,3 +159,55 @@ The atlas must be rebuilt after changing these baked values:
 ```sh
 node scripts/build-terraced-cliffs.mjs
 ```
+
+## 2026-12-16 · IMP-18cc3a34151f4a6b8861ccb947089972 · layered rock pilot
+
+The former compiler cross-faded every strip to stone variant zero at its ends. In light geology that introduced regular dark bars. Sample two overlapping windows of the same stone instead. Stabilize the last texels, bend the material on corners, and bake folded bedding and a narrow, highlighted joint into straight faces. Keep the existing silhouette, orientation and shadow conventions for each atlas piece. The runtime varies strip boundaries, so individual outlines along a long run can change.
+
+Partition straight runs in world space into eleven-cell bands containing two four-cell strips and one three-cell strip. The cross coordinate, level and face choose the short strip. Partial bands and corners still check the original masks, depth and underlying rock. Maximum length stays four. No tile, occupancy, path, save, water or elevation changes. Biome-specific foot and rim details are still open.
+
+Run `node scripts/build-terraced-cliffs.mjs` then `node scripts/measure-cliff-joins.mjs public/images/terrain/terraced-cliffs.webp`. Mean premultiplied channel jump was 1.679, maximum 45 across 10,752 samples. The WebP at quality 85 grew from 1,217,550 to 1,308,882 bytes. Dimensions remain 4096 × 5376. No new texture or per-frame pass. Run selection adds one hash per straight section during terrain baking. The fixture draw counts changed from 141 to 143 and 137 to 140 per complete bake, independent of DPR.
+
+### Visual and performance checks
+
+Compared Chrome canvas bakes at DPR 1 and 2 using 34 × 17 fixtures at world origins (11,7) and (37,21). Fill rock at y=2…14 and x=2+max(0,y−7)…31, remove x=19…23 above y=8, set water below y=14. Compare a whole bake to eight-tile chunks, then repeat after turning (16,9) into water. All eight final comparisons had zero differing channels. Unit U07514 covers deterministic horizontal placements across split boundaries.
+
+Short diagnostic on Apple M5 Ultra Metal, headed Chrome, WebGPU. Serve with `npm run dev`, open `/?tutorial=0&seed=11&size=100&players=4&heavyBattle=1&battleUnits=320&benchmarkDurationMs=30000` at 1440 × 1000. Wait for the loop and WebGPU, enable the frame limiter, clear heavyBattleCamera and sample 420 consecutive animation intervals while moving the scroll offset to (10 × abs(i modulo 400 − 200), 5 × i). Compare the previous atlas and macroRunLength from 517e63b7 with this revision. Sample heap every 30 frames.
+
+| DPR and version | p99 ms | max ms | intervals above 1000/60 | peak sampled JS heap MB |
+| --- | ---: | ---: | ---: | ---: |
+| 1 previous | 100.1 | 233.3 | 250 | 142.3 |
+| 1 new | 18.5 | 99.9 | 253 | 135.5 |
+| 2 previous | 17.6 | 116.6 | 255 | 131.2 |
+| 2 new | 18.5 | 99.9 | 252 | 134.7 |
+
+One run per configuration. Rounded 16.7 ms intervals exceed the strict threshold. Counts are not dropped-present counts. No causal speedup inferred. Stable 60 Hz presentation, repeat trials and mobile visual QA remain pending.
+
+### Full terrain sampling
+
+E00083 also compares the road and cliff composites in a mixed-biome map. Nearest-neighbor sampling at exact half texels gave 64,270 different channel values on the prior revision and 74,546 with the new artwork. Removing cliffs left 1,038 differences in both. Removing roads as well eliminated the mismatch. Enable linear sampling only while painting these organic layers and restore the incoming setting in a finally block. The test now compares equal before and after the edit. The table above includes this change. It does not change canvas density or the cached-page presentation filter.
+
+## Gameplay update, December 16
+
+The original visual-only scope above describes the first implementation. Newly generated maps now support [walkable plateau interiors and open ramps](plateau-access.md). Both rock and elevated land participate in the rendered footprint. Existing saves preserve their recorded terrain.
+
+## Superseded short-wall experiment for #1316 (IMP-18cc3a34151f4a6b8861ccb947089972)
+
+Preserve the playable rock footprint and all ramp openings. Fresh maps inherit their local biome on top unless plateau snow is enabled. Explicit stored choices and host settings take precedence. Outer projected depths at straight anchors are 45, 29 and 21 atlas pixels for south, side and north. Inner tiers use half depth. Both contour families use four fracture layouts per material, with texture variation fading at shared ends. Transparent chips and scree reveal the underlying biome. Choose layouts by world coordinates during chunk baking, including separate top detail choices. No extra frame pass.
+
+### Local comparison on December 16
+
+Chrome on Metal 3 at 1110 × 800. River enabled, four players, 120 tiles, eight ore fields and plateau snow off. Compared the previous atlas with the revised one on the same maps. After 60 warmup callbacks, pan ±220 CSS pixels horizontally for 359 intervals. These are browser callback intervals and single JS heap readings, not GPU timings or total memory.
+
+| Seed, tile, scale | Atlas | p99 / max ms | >16.67 ms | Heap MB |
+| --- | --- | --- | --- | --- |
+| 301, (84,69), 1× | Previous | 15.0 / 20.6 | 3 | 84.9 |
+| 301, (84,69), 1× | Revised | 14.3 / 15.2 | 0 | 88.3 |
+| 17, (43,16), 2×, 25% rock | Previous | 15.0 / 16.2 | 0 | 97.2 |
+| 17, (43,16), 2×, 25% rock | Revised | 15.2 / 16.4 | 0 | 97.7 |
+
+Full-map cliff layer hashes matched after reload for both seeds. The WebP shrank from 1,308,882 to 951,154 bytes at the same decoded dimensions. E00120 with CLIFF_BENCHMARK=1 in headed Chrome measured 209 intervals, p99 13.8 ms, max 14.3 ms and zero over budget. These short runs do not establish worst-case behavior under combat or on mobile. Diagonals still follow tile contours.
+
+## Restored cliff height for #1316
+
+Keep the original 108 south, 92 side and 64 north atlas pixel depths at straight anchors. Use the tall wall artwork and regional material selection from 38fee097. Retain the varied top details, optional snow and benchmark readiness fix. The atlas is again 1,308,882 bytes. The earlier measurements describe the experiment. Future texture work should preserve this height and show both reference maps before replacing the faces.

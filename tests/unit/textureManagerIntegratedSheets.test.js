@@ -448,6 +448,22 @@ describe('TextureManager integrated multi-sheet selection', () => {
     })).toBeTruthy()
   })
 
+  it('[U07553] recovers a transient crystal image failure before publishing startup textures', async() => {
+    const manager = new TextureManager()
+    const image = { width: 64, height: 64 }
+    const metadata = { tileSize: 64, tiles: { '0,0': { tags: ['ore', 'density_1'], rect: { x: 0, y: 0, width: 64, height: 64 } } } }
+    vi.stubGlobal('fetch', async() => ({ ok: true, json: async() => metadata }))
+    vi.spyOn(manager, 'preloadDefaultCombatDecalSheet').mockResolvedValue()
+    const load = vi.spyOn(manager, 'loadIntegratedSpriteSheetImage').mockResolvedValueOnce(null).mockResolvedValue(image)
+    try {
+      await manager.preloadAllTextures()
+      expect(load).toHaveBeenCalledTimes(2)
+      expect(manager.selectCrystalTileByTags(['ore', 'density_1'], 0, 0)?.image).toBe(image)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('[U04458] uses default crystal sheet tags when integrated custom sheets are disabled', () => {
     const manager = new TextureManager()
     manager.integratedSpriteSheetMode = false
@@ -772,4 +788,24 @@ it('[U04466] explicit empty selection clears previous custom sheets and matches 
   expect(manager.integratedDecorationPools).toEqual(pools)
   expect(manager.integratedSpriteSheetMode).toBe(false)
   expect(load).not.toHaveBeenCalled()
+})
+
+it('[U07555] loads only selected custom images and drops their cache references when disabled', async() => {
+  const manager = new TextureManager()
+  const image = { width: 64, height: 64 }
+  const load = vi.spyOn(manager, 'loadIntegratedSpriteSheetImage').mockImplementation(async path => {
+    manager.integratedSpriteSheetImagesByPath[path] = image
+    return image
+  })
+  const sheetPath = 'blob:custom'
+  const metadata = { blendMode: 'alpha', tiles: { '0,0': { tags: ['ore'], rect: { x: 0, y: 0, width: 64, height: 64 } } } }
+  const sheets = [{ sheetPath, metadata }]
+  await manager.setIntegratedSpriteSheetConfig({ enabled: false, sheets })
+  expect(load).not.toHaveBeenCalled()
+  await manager.setIntegratedSpriteSheetConfig({ enabled: true, sheets })
+  expect(load).toHaveBeenCalledExactlyOnceWith(sheetPath)
+  expect(manager.selectCrystalTileByTags(['ore'], 0, 0)?.image).toBe(image)
+  await manager.setIntegratedSpriteSheetConfig({ enabled: false })
+  expect(manager.integratedSpriteSheetImagesByPath[sheetPath]).toBeUndefined()
+  expect(manager.integratedSpriteSheetImage).toBeNull()
 })

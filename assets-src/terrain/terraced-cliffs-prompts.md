@@ -17,3 +17,9 @@ Use case: stylized-concept. Asset type: source material sheet for a top-down RTS
 ## Compiler interpretation
 
 Generated direction/padding consistency was insufficient for unmodified direct tiling. The compiler samples four neutral materials from the original source and four warm/canyon materials from the new source, then projects them onto shared contour geometry rather than trusting generated endpoints or orientation. Geometry and alpha shadows are deterministic. The generated plateau overlays are trimmed, resized, neutralized and made more translucent; no biome ground is added. The schema-version-3 compiler outputs 112 visible short boundary sprites, 112 visible tall boundary sprites, eight plateau-overlay cells, and 128 two-tile-deep macro cliff blocks in one 4096x5376 quality-85 WebP atlas. The macro pool covers one through four cells, so a straight contour never falls back to the more condensed per-cell artwork. North faces use a shallow bright self-occluded profile, south faces use the deepest dark profile, and east/west faces sit between them. Curved tall pieces sample the source texture in screen space to preserve vertical strata through bends. This distinction is intentional: image generation supplies the artwork; the offline compiler supplies seamless topology and perspective.
+
+## 2026-12-16 reference pass
+
+Rebuilt with node scripts/build-terraced-cliffs.mjs from the existing stone and canyon sources. The supplied cliff screenshot guided proportions and shading only. The compiler adds seeded strata, chipped rims, sparse foot stones and contact shadows. No screenshot pixels or new generated inputs ship. WebP quality 85 with lossless alpha.
+
+The shorter reference pass was retired after visual review. The shipped atlas and sampling use the original tall artwork from 38fee097.

@@ -273,6 +273,18 @@ body.config-modal-open {
   color: #ffcc66;
 }
 
+#configSettingsModal .config-modal__header {
+  position: relative;
+  padding-right: 56px;
+}
+
+#configModalCloseBtn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+}
+
 .config-modal__checkbox-row {
   display: inline-flex;
   align-items: center;
@@ -525,6 +537,27 @@ body.config-modal-open {
   gap: 6px;
   font-size: 14px;
   margin-bottom: 4px;
+}
+
+.config-modal__secret-input {
+  display: flex;
+  position: relative;
+}
+
+.config-modal__field .config-modal__secret-input input {
+  width: 100%;
+  padding-right: 4.5rem;
+}
+
+.config-modal__secret-toggle {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
 }
 
 .config-modal__field--toggle {
@@ -1126,8 +1159,8 @@ body.mobile-portrait.sidebar-condensed .hud-status-cluster {
 }
 
 .sidebar-status-row > .offline-mode-button {
-  margin-left: auto;
   max-width: 100%;
+  flex-shrink: 0;
 }
 
 .offline-mode-button {
@@ -1826,4 +1859,27 @@ body.mobile-portrait.sidebar-condensed .hud-status-cluster {
 .config-modal__field--mix:focus-within .config-modal__mix-tip {
   opacity: 1;
   visibility: visible;
+}
+
+.diplomacy-controls {
+  position: fixed;
+  inset: auto max(12px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) auto;
+  z-index: 20;
+  max-width: min(340px, calc(100vw - 24px));
+  padding: 8px 12px;
+  color: #fff;
+  background: #152431;
+  border: 1px solid #718a9f;
+  border-radius: 6px;
+}
+
+.diplomacy-controls button {
+  min-height: 36px;
+  margin-inline-start: 6px;
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  .diplomacy-controls {
+    inset-block: max(50px, calc(env(safe-area-inset-top) + 32px)) auto;
+  }
 }

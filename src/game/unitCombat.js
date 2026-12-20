@@ -1,3 +1,6 @@
+import { clearTankerKamikazeState } from './tankerTruckUtils.js'
+import { areAllied } from './diplomacy.js'
+import { activeCombatStance } from './combatStanceState.js'
 // unitCombat.js - Handles all unit combat and targeting logic
 import { logPerformance } from '../performanceUtils.js'
 import { gameState } from '../gameState.js'
@@ -36,7 +39,7 @@ export const updateUnitCombat = logPerformance(function updateUnitCombat(units, 
 
   units.forEach(unit => {
     if (!unit || unit.health <= 0) return
-    if (unit.factoryExit || unit.embarkedOnId || unit.carrierOperation || unit.transportTransfer) return
+    if (unit.factoryExit || unit.aircraftDelivery || unit.type === 'c5Galaxy' || unit.c5Drop || unit.c5Boarding || unit.embarkedOnId || unit.carrierOperation || unit.transportTransfer) return
 
     // Skip if unit has no combat capabilities
     if (unit.type === 'harvester') return
@@ -47,6 +50,17 @@ export const updateUnitCombat = logPerformance(function updateUnitCombat(units, 
     if (unit.guardTarget && unit.guardOrderMode === 'follow') {
       unit.target = null
       return
+    }
+
+    if (unit.target && areAllied(gameState, unit.owner, unit.target.owner)) {
+      unit.target = null
+      unit.forcedAttack = false
+      unit.burstState = null
+      if (unit.type === 'tankerTruck') clearTankerKamikazeState(unit)
+      if (!unit.isAirUnit && !unit.isNaval && !unit.moveOrderActive) {
+        unit.path = []
+        unit.moveTarget = null
+      }
     }
 
     // Process attack queue for units with queued targets
@@ -70,9 +84,13 @@ export const updateUnitCombat = logPerformance(function updateUnitCombat(units, 
     } else if (unit.type === 'f35') {
       updateF35Combat(unit, units, bullets, mapGrid, now, occupancyMap)
     } else if (unit.type === 'destroyer') {
-      updateDestroyerAirDefence(unit, airborneTargets, bullets, now)
+      const stance = activeCombatStance(unit)
+      const airTarget = isAirDefenceTarget(unit.target)
+      const targets = stance && !['engage', 'pursueEnemies'].includes(stance) ? null : airborneTargets
+      updateDestroyerAirDefence(unit, targets, bullets, now, airTarget ? unit.target : null)
       // Air targets belong to the independent missile battery, not the cannon.
-      if (isAirDefenceTarget(unit.target)) unit.target = null
+      if (airTarget && !stance) unit.target = null
+      if (airTarget && stance) return
       updateTankCombat(unit, units, bullets, mapGrid, now, occupancyMap)
     } else if (unit.type === 'howitzer') {
       updateHowitzerCombat(unit, units, bullets, mapGrid, now, occupancyMap)

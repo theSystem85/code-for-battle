@@ -1,6 +1,10 @@
+import { routeStreet, restoreBridges, addLakeBridge } from './game/bridgeRoads.js'
+import { setRiverRoute } from './game/riverFlow.js'
 import { preloadTileTextures } from './rendering.js'
 import { preloadBuildingImages } from './buildingImageMap.js'
 import { preloadTurretImages } from './rendering/turretImageRenderer.js'
+import { openPlateaus } from './game/plateauAccess.js'
+import { planRiver, paintRiver, addRiverFords } from './game/riverTerrain.js'
 import { PLAYER_POSITIONS } from './config.js'
 import { gameState } from './gameState.js'
 import { sanitizeSeed } from './utils/seedUtils.js'
@@ -99,33 +103,13 @@ function seededRandom(seed) {
   }
 }
 
-// Helper: Draw a street line with original thickness (2 tiles wide)
-function drawStreetLine(grid, start, end, type) {
-  const dx = end.x - start.x, dy = end.y - start.y
-  const steps = Math.max(Math.abs(dx), Math.abs(dy))
-  const thickness = 2 // Reduced street thickness
-
-  for (let j = 0; j <= steps; j++) {
-    const x = Math.floor(start.x + (dx * j) / steps)
-    const y = Math.floor(start.y + (dy * j) / steps)
-    for (let ty = -Math.floor(thickness / 2); ty <= Math.floor(thickness / 2); ty++) {
-      for (let tx = -Math.floor(thickness / 2); tx <= Math.floor(thickness / 2); tx++) {
-        const nx = x + tx, ny = y + ty
-        if (nx >= 0 && ny >= 0 && nx < grid[0].length && ny < grid.length) {
-          grid[ny][nx].type = type
-        }
-      }
-    }
-  }
-}
-
-// Helper: Create optimized street network using minimum spanning tree approach
-function createOptimizedStreetNetwork(mapGrid, points, type) {
+// Connect dry resource points to the nearest central hub.
+function createOptimizedStreetNetwork(mapGrid, points) {
   if (points.length < 2) return
 
   // For 2 points, simple direct connection
   if (points.length === 2) {
-    drawStreetLine(mapGrid, points[0], points[1], type)
+    routeStreet(mapGrid, points[0], points[1], 1)
     return
   }
 
@@ -148,7 +132,7 @@ function createOptimizedStreetNetwork(mapGrid, points, type) {
   // Connect all other points to the hub
   points.forEach(point => {
     if (point !== hubPoint) {
-      drawStreetLine(mapGrid, hubPoint, point, type)
+      routeStreet(mapGrid, hubPoint, point, 1)
     }
   })
 
@@ -164,7 +148,7 @@ function createOptimizedStreetNetwork(mapGrid, points, type) {
 
     if (nonHubPoints.length >= 2) {
       // Connect the two farthest points for redundancy
-      drawStreetLine(mapGrid, nonHubPoints[0], nonHubPoints[1], type)
+      routeStreet(mapGrid, nonHubPoints[0], nonHubPoints[1], 1)
     }
   }
 }
@@ -228,23 +212,6 @@ export function allocateOreFieldCandidateDensities(candidates, unitsToAllocate) 
   }
 
   return remainingCandidates.map(candidate => candidate.assignedDensity)
-}
-
-function drawOrthogonalStreetPath(grid, start, end, type) {
-  let x = start.x
-  let y = start.y
-
-  while (x !== end.x) {
-    grid[y][x].type = type
-    x += Math.sign(end.x - x)
-  }
-
-  while (y !== end.y) {
-    grid[y][x].type = type
-    y += Math.sign(end.y - y)
-  }
-
-  grid[y][x].type = type
 }
 
 function sanitizeOreFieldCount(value) {
@@ -380,7 +347,7 @@ function isOrganicShoreTile(x, y, width, height, profiles) {
   return false
 }
 
-function applyOrganicShoreWater(mapGrid, sides, baseDepth, seed) {
+function applyOrganicShoreWater(mapGrid, sides, baseDepth, seed, bases) {
   if (!sides || sides.length === 0) return
   const height = mapGrid.length
   const width = mapGrid[0]?.length || 0
@@ -409,6 +376,13 @@ function applyOrganicShoreWater(mapGrid, sides, baseDepth, seed) {
     for (let x = 0; x < width; x++) {
       if (!nearVerticalEdge && x >= reach && x < width - reach) continue
       if (isOrganicShoreTile(x, y, width, height, profiles)) {
+        // A deep coastline must leave each spawn on a headland connected
+        // to the interior. Widen it inland instead of paving over the sea.
+        if (bases.some(base => {
+          const u = (x - base.x) * (base.x < width / 2 ? 1 : -1)
+          const v = (y - base.y) * (base.y < height / 2 ? 1 : -1)
+          return Math.max(u, v) < Math.min(width, height) * .45 && Math.min(u, v) >= -2 && Math.abs(u - v) <= 4 + .45 * Math.min(u, v)
+        })) continue
         setTileToType(mapGrid, x, y, 'water')
       }
     }
@@ -435,6 +409,7 @@ function organicLakeRadius(angle, baseRadius, seed) {
 function stampOrganicLake(mapGrid, centerX, centerY, baseRadius, seed) {
   const height = mapGrid.length
   const width = mapGrid[0]?.length || 0
+  const lake = new Set()
   const radiusLimit = (Math.max(3, baseRadius) * 1.38) + 1
   const minY = Math.max(0, Math.floor(centerY - radiusLimit))
   const maxY = Math.min(height - 1, Math.ceil(centerY + radiusLimit))
@@ -447,10 +422,12 @@ function stampOrganicLake(mapGrid, centerX, centerY, baseRadius, seed) {
       const dy = y - centerY
       const distance = Math.hypot(dx, dy)
       if (distance === 0 || distance <= organicLakeRadius(Math.atan2(dy, dx), baseRadius, seed)) {
+        if (mapGrid[y][x].type !== 'water') lake.add(y * width + x)
         setTileToType(mapGrid, x, y, 'water')
       }
     }
   }
+  return lake
 }
 
 function buildProtectedTileSet(playerPositions, mapWidth, mapHeight) {
@@ -736,7 +713,7 @@ function buildOreClusterPlan(rand, playerPositions, mapWidth, mapHeight, oreFiel
 
 function isValidOreTile(mapGrid, x, y, factoryPositions) {
   const tileType = mapGrid[y]?.[x]?.type
-  if (tileType !== 'land' && tileType !== 'street') return false
+  if ((tileType !== 'land' && tileType !== 'street') || mapGrid[y][x].bridge) return false
 
   const isInFactory = factoryPositions.some(factory =>
     x >= factory.x && x < factory.x + factory.width &&
@@ -756,13 +733,26 @@ function isValidOreTile(mapGrid, x, y, factoryPositions) {
   return true
 }
 
-function applySeedCrystal(cluster, mapGrid, mapWidth, mapHeight, rand, factoryPositions) {
-  const centerX = clamp(cluster.x, 0, mapWidth - 1)
-  const centerY = clamp(cluster.y, 0, mapHeight - 1)
+function applySeedCrystal(cluster, mapGrid, mapWidth, mapHeight, rand, factoryPositions, plannedCenters) {
+  let centerX = clamp(cluster.x, 0, mapWidth - 1)
+  let centerY = clamp(cluster.y, 0, mapHeight - 1)
   const seedDensity = Math.max(1, Math.min(5, Math.floor(rand() * 5) + 1))
 
   if (!isValidOreTile(mapGrid, centerX, centerY, factoryPositions)) {
-    return null
+    // TEST-8c8ccd970e6349d5a15baa4288fece14: a blocked spread center must not silently drop a field.
+    // Roads now avoid water, so every blocked center needs a dry alternative.
+    let bestDistance = Infinity
+    for (let y = 0; y < mapHeight; y++) {
+      for (let x = 0; x < mapWidth; x++) {
+        const distance = (x - cluster.x) ** 2 + (y - cluster.y) ** 2
+        if (distance >= bestDistance || !isValidOreTile(mapGrid, x, y, factoryPositions)) continue
+        if (mapGrid[y][x].seedCrystal || plannedCenters.some(point => Math.hypot(point.x - x, point.y - y) < 8)) continue
+        centerX = x
+        centerY = y
+        bestDistance = distance
+      }
+    }
+    if (bestDistance === Infinity) return null
   }
 
   mapGrid[centerY][centerX].ore = true
@@ -909,6 +899,11 @@ function generateMapInTransaction(seed, mapGrid, MAP_TILES_X, MAP_TILES_Y) {
   })
 
   // -------- Step 3: Generate water terrain over rock (water-dominant) --------
+  const river = gameState.mapRiver
+    ? planRiver(MAP_TILES_X, MAP_TILES_Y, targetWaterTiles, protectedTiles, seededRandom((normalizedSeed ^ 0x52495652) >>> 0))
+    : null
+  setRiverRoute(mapGrid, river)
+  restoreBridges(mapGrid)
   const enabledShoreSides = [
     gameState.mapShoreNorth ? 'north' : null,
     gameState.mapShoreWest ? 'west' : null,
@@ -922,16 +917,29 @@ function generateMapInTransaction(seed, mapGrid, MAP_TILES_X, MAP_TILES_Y) {
     Math.floor(Math.min(MAP_TILES_X, MAP_TILES_Y) * (0.03 + (0.22 * shoreDepthScale)))
   )
   if (enabledShoreSides.length > 0) {
-    applyOrganicShoreWater(mapGrid, enabledShoreSides, shoreDepth, normalizedSeed)
+    applyOrganicShoreWater(mapGrid, enabledShoreSides, shoreDepth, normalizedSeed, playerPositions)
   }
 
+  let lake
   if (gameState.mapCenterLake) {
     const centerX = Math.floor(MAP_TILES_X / 2)
     const centerY = Math.floor(MAP_TILES_Y / 2)
     const radius = Math.max(5, Math.floor(Math.min(MAP_TILES_X, MAP_TILES_Y) * (0.1 + (0.22 * shoreDepthScale))))
-    stampOrganicLake(mapGrid, centerX, centerY, radius, normalizedSeed)
+    lake = stampOrganicLake(mapGrid, centerX, centerY, radius, normalizedSeed)
   }
 
+  // Reserve only dry-bank river crossings before filler water is grown.
+  if (river) {
+    const open = paintRiver(mapGrid, river)
+    addRiverFords(mapGrid, river, open, protectedTiles)
+  }
+  if (lake) addLakeBridge(mapGrid, lake, river?.across ?? false, protectedTiles)
+  enforceLandAroundBases(mapGrid, playerPositions)
+  // Reserve a connected dry spine so filler water cannot isolate a base.
+  for (const base of playerPositions.slice(1)) routeStreet(mapGrid, playerPositions[0], base)
+  for (let y = 0; y < MAP_TILES_Y; y++) for (let x = 0; x < MAP_TILES_X; x++) {
+    if (mapGrid[y][x].type === 'street') protectedTiles.add(`${x},${y}`)
+  }
   growLineTerrainToTarget(rand, mapGrid, 'water', targetWaterTiles, protectedTiles, {
     minThickness: Math.max(1, Math.floor(1 + (safeWaterPercent / 20))),
     maxThickness: Math.max(2, Math.floor(2 + (safeWaterPercent / 10))),
@@ -947,10 +955,10 @@ function generateMapInTransaction(seed, mapGrid, MAP_TILES_X, MAP_TILES_Y) {
 
   // Keep a connected global road graph and enforce direct base-to-near-ore street reachability.
   const allStreetPoints = [...playerPositions, ...orePlan.nearOreClusters, ...orePlan.middleOreClusters]
-  createOptimizedStreetNetwork(mapGrid, allStreetPoints, 'street')
+  createOptimizedStreetNetwork(mapGrid, allStreetPoints.filter(({ x, y }) => mapGrid[y][x].type !== 'water'))
   if (orePlan.nearOreClusters.length === playerPositions.length) {
     playerPositions.forEach((basePosition, index) => {
-      drawOrthogonalStreetPath(mapGrid, basePosition, orePlan.nearOreClusters[index], 'street')
+      routeStreet(mapGrid, basePosition, orePlan.nearOreClusters[index])
     })
   }
 
@@ -959,7 +967,7 @@ function generateMapInTransaction(seed, mapGrid, MAP_TILES_X, MAP_TILES_Y) {
   if (playerPositions.length > 1) {
     const hubPosition = playerPositions[0]
     for (let i = 1; i < playerPositions.length; i++) {
-      drawOrthogonalStreetPath(mapGrid, hubPosition, playerPositions[i], 'street')
+      routeStreet(mapGrid, hubPosition, playerPositions[i])
     }
   }
 
@@ -989,10 +997,11 @@ function generateMapInTransaction(seed, mapGrid, MAP_TILES_X, MAP_TILES_Y) {
   })
 
   const seededClusters = orePlan.allClusters
-    .map(cluster => applySeedCrystal(cluster, mapGrid, MAP_TILES_X, MAP_TILES_Y, rand, factoryPositions))
+    .map(cluster => applySeedCrystal(cluster, mapGrid, MAP_TILES_X, MAP_TILES_Y, rand, factoryPositions, orePlan.allClusters))
     .filter(Boolean)
 
   distributeOreAcrossSeeds(seededClusters, mapGrid, MAP_TILES_X, MAP_TILES_Y, factoryPositions, oreTotalValue)
+  openPlateaus(mapGrid)
 }
 
 /**

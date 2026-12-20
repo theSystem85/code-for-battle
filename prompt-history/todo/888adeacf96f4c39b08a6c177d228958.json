@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "888adeacf96f4c39b08a6c177d228958",
+  "at": "2026-11-29T00:38:12.946Z",
+  "text": "Also ensure the game does not crash or reload when todo list is opened (currently happens on iphone after about 1-3 minutes!)",
+  "harness": "Codex",
+  "todoIds": [
+    "BUG-ac28a12bf055480299e1106408a86e2a"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

@@ -1,7 +1,8 @@
 // selectionManager.js
 import { TILE_SIZE, ENABLE_ENEMY_SELECTION, ENABLE_ENEMY_CONTROL } from '../config.js'
+import { isC5CargoAnimating } from '../game/c5Cargo.js'
 import { gameState } from '../gameState.js'
-import { playSound } from '../sound.js'
+import { playSelectionSound } from '../audio/unitAcknowledgements.js'
 import { showNotification } from '../ui/notifications.js'
 import { hideLlmQueueTooltip, updateLlmQueueTooltipForSelection } from '../ui/llmQueueTooltip.js'
 import {
@@ -66,7 +67,7 @@ export class SelectionManager {
 
   // Determine if a unit can be selected based on configuration
   isSelectableUnit(unit) {
-    if (unit?.embarkedOnId || unit?.transportTransfer) return false
+    if (unit?.embarkedOnId || isC5CargoAnimating(unit) || unit?.transportTransfer) return false
     if (unit?.type === 'submarine' && unit.depthState === 'submerged' && !this.isHumanPlayerUnit(unit)) return false
     if (this.isHumanPlayerUnit(unit)) {
       return unit.health > 0
@@ -79,7 +80,7 @@ export class SelectionManager {
 
   // Determine if a unit can receive commands
   isCommandableUnit(unit) {
-    if (unit?.transportOperation || unit?.transportTransfer || unit?.transportBoardingLocked) return false
+    if (unit?.embarkedOnId || isC5CargoAnimating(unit) || unit?.transportOperation || unit?.transportTransfer || unit?.transportBoardingLocked) return false
     return this.isHumanPlayerUnit(unit) || ENABLE_ENEMY_CONTROL
   }
 
@@ -124,7 +125,7 @@ export class SelectionManager {
         selectedUnits.push(clickedUnit)
       }
       if (this.isCommandableUnit(clickedUnit)) {
-        playSound('unitSelection')
+        playSelectionSound(clickedUnit)
       }
     } else if (e.shiftKey && isDoubleClick) {
       // Shift+double click: Add all visible units of this type (same owner) to selection
@@ -143,7 +144,7 @@ export class SelectionManager {
       })
 
       if (visibleUnitsOfType.some(u => this.isCommandableUnit(u))) {
-        playSound('unitSelection')
+        playSelectionSound(visibleUnitsOfType)
       }
       showNotification(`Added ${visibleUnitsOfType.length} ${clickedUnit.type}(s) to selection`)
     } else if (isDoubleClick) {
@@ -153,7 +154,7 @@ export class SelectionManager {
       const canvasHeight = getPlayableViewportHeight(gameCanvas)
 
       // Clear current selection
-      units.forEach(u => { if (this.isSelectableUnit(u)) u.selected = false })
+      units.forEach(u => { u.selected = false })
       factories.forEach(f => f.selected = false)
       selectedUnits.length = 0
 
@@ -169,12 +170,12 @@ export class SelectionManager {
       })
 
       if (visibleUnitsOfType.some(u => this.isCommandableUnit(u))) {
-        playSound('unitSelection')
+        playSelectionSound(visibleUnitsOfType)
       }
       showNotification(`Selected ${visibleUnitsOfType.length} ${clickedUnit.type}(s)`)
     } else {
       // Normal single click: Select only this unit
-      units.forEach(u => { if (this.isSelectableUnit(u)) u.selected = false })
+      units.forEach(u => { u.selected = false })
       factories.forEach(f => f.selected = false) // Clear factory selections too
       selectedUnits.length = 0
 
@@ -184,7 +185,7 @@ export class SelectionManager {
       clickedUnit.selected = true
       selectedUnits.push(clickedUnit)
       if (this.isCommandableUnit(clickedUnit)) {
-        playSound('unitSelection')
+        playSelectionSound(clickedUnit)
       }
     }
 
@@ -219,7 +220,7 @@ export class SelectionManager {
       // No sound for building selection
     } else {
       // Normal click: Clear existing selection and select factory
-      units.forEach(u => { if (this.isSelectableUnit(u)) u.selected = false })
+      units.forEach(u => { u.selected = false })
       selectedUnits.length = 0
 
       // Clear factory selections
@@ -260,7 +261,7 @@ export class SelectionManager {
       // No sound for building selection
     } else {
       // Normal click: Clear existing selection and select building
-      units.forEach(u => { if (this.isSelectableUnit(u)) u.selected = false })
+      units.forEach(u => { u.selected = false })
       selectedUnits.length = 0
 
       // Clear factory selections
@@ -332,7 +333,7 @@ export class SelectionManager {
       }
 
       if (anySelected && selectedUnits.some(u => this.isCommandableUnit(u))) {
-        playSound('unitSelection')
+        playSelectionSound(selectedUnits)
       }
 
       // Clear building selections but don't select buildings during drag selection
@@ -373,7 +374,7 @@ export class SelectionManager {
 
   selectAllOfType(unitType, units, selectedUnits, ownerFilter = null) {
     // Clear current selection
-    units.forEach(u => { if (this.isSelectableUnit(u)) u.selected = false })
+    units.forEach(u => { u.selected = false })
     selectedUnits.length = 0
 
     // Select all units of this type AND same owner
@@ -395,8 +396,11 @@ export class SelectionManager {
   cleanupDestroyedSelectedUnits(selectedUnits) {
     try {
       // Filter out any invalid or destroyed units
-      const validSelectedUnits = selectedUnits.filter(unit =>
-        unit && typeof unit === 'object' && unit.health > 0)
+      const validSelectedUnits = selectedUnits.filter(unit => {
+        const keep = unit && typeof unit === 'object' && unit.health > 0 && !unit.embarkedOnId && !isC5CargoAnimating(unit)
+        if (unit && !keep) unit.selected = false
+        return keep
+      })
 
       // If we found units to remove, update the array
       if (validSelectedUnits.length !== selectedUnits.length) {

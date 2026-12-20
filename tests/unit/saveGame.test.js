@@ -140,6 +140,8 @@ vi.mock('../../src/config.js', async(importOriginal) => {
   const actual = await importOriginal()
   return {
     ...actual,
+    get FIRE_SPREAD_PROBABILITY() { return actual.FIRE_SPREAD_PROBABILITY },
+    get FIRE_DAMAGE_PER_SECOND() { return actual.FIRE_DAMAGE_PER_SECOND },
     TILE_SIZE: 32,
     TANKER_SUPPLY_CAPACITY: 200,
     setMapDimensions: vi.fn(() => ({ width: 100, height: 100 })),
@@ -212,7 +214,8 @@ vi.mock('../../src/rendering.js', () => ({
   getMapRenderer: vi.fn(() => ({
     invalidateAllChunks: vi.fn()
   })),
-  publishPreparedRuntimeMap: vi.fn(() => Promise.resolve(null))
+  publishPreparedRuntimeMap: vi.fn(() => Promise.resolve(null)),
+  prepareSatelliteMinimap: vi.fn()
 }))
 
 vi.mock('../../src/game/harvesterLogic.js', () => ({
@@ -285,12 +288,167 @@ describe('saveGame.js', () => {
     vi.clearAllMocks()
     localStorage.clear()
     vi.resetModules()
+    const { mapGrid, units, factories, bullets } = await import('../../src/main.js')
+    mapGrid.splice(0, mapGrid.length, ...Array.from({ length: 10 }, () => Array.from({ length: 10 }, () => ({ type: 'land', ore: false, seedCrystal: false, noBuild: 0 }))))
+    units.length = factories.length = bullets.length = 0
     saveGameModule = await import('../../src/saveGame.js')
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
     localStorage.clear()
+  })
+
+  it('[U07415] restores production automation and publishes loaded perks after restoring its Command Center', async() => {
+    const { gameState } = await import('../../src/gameState.js')
+    const { subscribePerks, applyPerkPurchase, adjustPerkStars, getPolicyLock, resetPerkState, isItemUnlocked } = await import('../../src/perks/perkState.js')
+    const { saveAutomationSource, getPolicyDocument, resetPolicyStore } = await import('../../src/policies/policyStore.js')
+    const originalBuildings = gameState.buildings
+    const center = { id: 'saved-command-center', type: 'commandCenter', owner: 'player1', isBuilding: true,
+      x: 0, y: 0, width: 3, height: 3, health: 350, maxHealth: 350 }
+    const source = 'build unit { scope global; run continuous; start 1; state 1 "Produce tanks" { do buildUnits(unitType=tank,quantity=2); } }'
+    const accessAtRestore = vi.fn()
+    vi.stubGlobal('__AUTOMATION_PERK_MODE__', undefined)
+    resetPerkState()
+    gameState.buildings = [center]
+    const unsubscribe = subscribePerks(() => {
+      accessAtRestore(gameState.buildings.some(building => building.id === center.id),
+        isItemUnlocked('player1', 'unitBuild', 'effect', 'buildUnits'))
+    })
+    try {
+      adjustPerkStars('player1', 3)
+      expect(applyPerkPurchase('player1', 'cc.prod.start')).toEqual({ ok: true })
+      expect(saveAutomationSource('player1', { id: 'produce-tanks', name: 'Tank production', source }).ok).toBe(true)
+      saveGameModule.saveGame('AutomationPerksRoundTrip')
+      gameState.buildings = []
+      resetPerkState()
+      resetPolicyStore()
+      accessAtRestore.mockClear()
+
+      expect(saveGameModule.loadGame('rts_save_AutomationPerksRoundTrip')).toBe(true)
+      expect(accessAtRestore).toHaveBeenLastCalledWith(true, true)
+      const policy = getPolicyDocument('produce-tanks')
+      expect(policy?.states[0]).toMatchObject({ name: 'Produce tanks', effect: { type: 'buildUnits', quantity: 2 } })
+      expect(getPolicyLock('player1', policy)).toBeNull()
+    } finally {
+      unsubscribe()
+      resetPolicyStore()
+      resetPerkState()
+      gameState.buildings = originalBuildings
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('[U07393] round trips patrol routes, departure timing and formation offsets', async() => {
+    const { units, factories } = await import('../../src/main.js')
+    const { gameState } = await import('../../src/gameState.js')
+    const originalBuildings = gameState.buildings
+    const yard = { id: 'player1', type: 'constructionYard', owner: 'player1', isBuilding: true, x: 0, y: 0, width: 3, height: 3, health: 350, maxHealth: 350 }
+    factories.push(yard)
+    gameState.buildings = [yard]
+    const patrol = { points: [{ x: 144, y: 144 }, { x: 240, y: 144 }], index: 1, startAt: 5000, groupId: 'formation-one', moving: true, nextScanAt: 1500, retryAt: 2000 }
+    const offset = { x: -16, y: 16 }
+    try {
+      units.push({ id: 'patrol-save', type: 'tank_v1', owner: 'player1', x: 128, y: 128, health: 100, maxHealth: 100, path: [], patrol, formationActive: true, groupNumber: 1, formationOffset: offset })
+      saveGameModule.saveGame('PatrolRoundTrip')
+      units.length = 0
+      saveGameModule.loadGame('rts_save_PatrolRoundTrip')
+      expect(units.find(unit => unit.id === 'patrol-save')).toMatchObject({ patrol, formationActive: true, groupNumber: 1, formationOffset: offset })
+    } finally { gameState.buildings = originalBuildings }
+  })
+
+  it('[U07520] restores a river setting and the exact water and ford tiles', async() => {
+    const { gameState } = await import('../../src/gameState.js')
+    const { mapGrid } = await import('../../src/main.js')
+    const { saveRiverRoute, restoreRiverRoute } = await import('../../src/game/riverFlow.js')
+    const { restoreBridges, eachDeck, bridges } = await import('../../src/game/bridgeRoads.js')
+    const span = { x: 4, y: 3, length: 3, vertical: true, health: 175 }
+    const original = gameState.mapRiver
+    // A saved centerline has one code per strip of the declared map size.
+    mapGrid.splice(0, mapGrid.length, ...Array.from({ length: gameState.mapTilesY }, () =>
+      Array.from({ length: gameState.mapTilesX }, () => ({ type: 'land' }))))
+    const route = Array(mapGrid[0].length).fill(3 * 8 + 3)
+    restoreRiverRoute(mapGrid, route)
+    try {
+      gameState.mapRiver = true
+      mapGrid[4][3].type = 'water'
+      mapGrid[4][4].type = 'street'
+      mapGrid[5][4].cliffLevel = 0.5
+      mapGrid[6][4].cliffLevel = 1
+      eachDeck(span, (x, y) => { mapGrid[y][x].type = 'street' })
+      restoreBridges(mapGrid, [span])
+      saveGameModule.saveGame('RiverRoundTrip')
+      restoreBridges(mapGrid)
+      restoreRiverRoute(mapGrid, null)
+      delete mapGrid[5][4].cliffLevel
+      delete mapGrid[6][4].cliffLevel
+      gameState.mapRiver = false
+      mapGrid[4][3].type = mapGrid[4][4].type = 'land'
+      saveGameModule.loadGame('rts_save_RiverRoundTrip')
+      expect(gameState.mapRiver).toBe(true)
+      expect(saveRiverRoute(mapGrid)).toEqual(route)
+      expect(bridges(mapGrid)).toEqual([span])
+      expect(mapGrid[3][4].bridge).toBe(mapGrid[5][5].bridge)
+      expect(mapGrid[5][4].cliffLevel).toBe(0.5)
+      expect(mapGrid[6][4].cliffLevel).toBe(1)
+      expect(mapGrid[4][3].type).toBe('water')
+      expect(mapGrid[4][4].type).toBe('street')
+    } finally {
+      gameState.mapRiver = original
+      restoreBridges(mapGrid)
+      restoreRiverRoute(mapGrid, null)
+    }
+  })
+
+  it('[U07174] round trips burning tile timers, water, station assignment, route timing and fire wind', async() => {
+    const { gameState } = await import('../../src/gameState.js')
+    const { mapGrid, units, factories } = await import('../../src/main.js')
+    const config = await import('../../src/config.js')
+    const originalMap = mapGrid.map(row => row.map(tile => ({ ...tile })))
+    const originalBuildings = gameState.buildings
+    const yard = { id: 'player1', type: 'constructionYard', owner: 'player1', isBuilding: true, x: 0, y: 0, width: 3, height: 3, health: 350, maxHealth: 350 }
+    factories.push(yard)
+    gameState.buildings = [yard]
+    const oldWind = { ...config.WIND_DIRECTION }
+    const oldSpread = config.FIRE_SPREAD_PROBABILITY
+    const oldDamage = config.FIRE_DAMAGE_PER_SECOND
+    try {
+      const fire = { x: 3, y: 3, age: 4, spreadElapsed: 2, suppression: 1, spreadBoost: 2 }
+      gameState.fires = [fire]
+      mapGrid[3][3].type = 'woods'
+      mapGrid[3][3].fire = fire
+      mapGrid[3][3].tags = ['fire']
+      mapGrid[3][4].burnedFuel = true
+      units.push({ id: 'saved-engine', type: 'fireEngine', owner: 'player1', x: 64, y: 64, health: 60, maxHealth: 60, path: [], water: 123, maxWater: 1000, fireHomeId: 'fire-station', fireRepathAt: 2500 })
+      config.setFireSpreadProbability(0.75)
+      config.setFireDamagePerSecond(4)
+      config.setWindDirectionX(-0.5)
+      saveGameModule.saveGame('FireRoundTrip')
+      gameState.fires = []
+      delete mapGrid[3][3].fire
+      delete mapGrid[3][4].burnedFuel
+      units.length = 0
+      config.setWindDirectionX(2)
+      saveGameModule.loadGame('rts_save_FireRoundTrip')
+      expect(gameState.fires[0]).toMatchObject(fire)
+      expect(mapGrid[3][3].fire).toBe(gameState.fires[0])
+      expect(mapGrid[3][3].tags).toContain('fire')
+      expect(mapGrid[3][4].burnedFuel).toBe(true)
+      expect(units.find(unit => unit.type === 'fireEngine')).toMatchObject({ water: 123, maxWater: 1000, fireHomeId: 'fire-station', fireRepathAt: 2500 })
+      expect(config.WIND_DIRECTION.x).toBe(-0.5)
+      expect(config.FIRE_SPREAD_PROBABILITY).toBe(0.75)
+      expect(config.FIRE_DAMAGE_PER_SECOND).toBe(4)
+    } finally {
+      gameState.fires = []
+      gameState.buildings = originalBuildings
+      factories.length = 0
+      mapGrid.splice(0, mapGrid.length, ...originalMap)
+      units.length = 0
+      config.setWindDirectionX(oldWind.x)
+      config.setWindDirectionY(oldWind.y)
+      config.setFireSpreadProbability(oldSpread)
+      config.setFireDamagePerSecond(oldDamage)
+    }
   })
 
   it('[U03842] round trips city HP, destroyed footprints and cluster settings through saveGame', async() => {
@@ -497,6 +655,36 @@ describe('saveGame.js', () => {
       expect(state.units[0].factoryExit).toEqual(units[0].factoryExit)
     })
 
+    it('[U07318] restores the Galaxy manifest, current mission and an independent cargo descent', async() => {
+      const { units, factories } = await import('../../src/main.js')
+      const { gameState } = await import('../../src/gameState.js')
+      const yard = { id: 'player1', type: 'constructionYard', owner: 'player1', isBuilding: true,
+        x: 0, y: 0, width: 2, height: 2, health: 350, maxHealth: 350 }
+      const airstrip = { id: 'airstrip', type: 'airstrip', owner: 'player1', isBuilding: true,
+        x: 2, y: 2, width: 4, height: 2, health: 500, maxHealth: 500 }
+      factories.push(yard)
+      gameState.buildings = [yard, airstrip]
+      const c5Mission = { phase: 'dropping', target: { x: 6, y: 6 }, startedTick: 2 }
+      const c5Drop = { tile: { x: 6, y: 6 }, target: { x: 6, y: 6 }, startTick: 44, landTick: 134, altitude: 144, windX: 1, windY: 0 }
+      const unit = { owner: 'player1', x: 192, y: 192, tileX: 6, tileY: 6, health: 100, maxHealth: 100, path: [] }
+      units.push(
+        { ...unit, id: 'galaxy', type: 'c5Galaxy', health: 300, maxHealth: 300, altitude: 144,
+          homeAirstripId: airstrip.id, flightState: 'airborne', c5Mission, cargoWeight: 42,
+          embarkedUnitIds: ['aboard'], embarkedUnitTypes: ['tank_v1'],
+          dropQueueState: { target: c5Mission.target, queuedUnitIds: ['aboard'], nextDropTick: 74 } },
+        { ...unit, id: 'aboard', type: 'tank_v1', weight: 42, embarkedOnId: 'galaxy' },
+        { ...unit, id: 'released', type: 'tank_v1', weight: 42, altitude: 120, c5Drop }
+      )
+      saveGameModule.saveGame('GalaxyRoundTrip')
+      expect(saveGameModule.loadGame('rts_save_GalaxyRoundTrip')).toBe(true)
+      expect(units.find(unit => unit.id === 'galaxy')).toMatchObject({
+        c5Mission, embarkedUnitIds: ['aboard'], cargoWeight: 42, dropQueueState: { nextDropTick: 74 }
+      })
+      expect(units.find(unit => unit.id === 'aboard')).toMatchObject({ weight: 42, embarkedOnId: 'galaxy' })
+      expect(units.find(unit => unit.id === 'released')).toMatchObject({ altitude: 120, c5Drop })
+      expect(gameState.buildings.find(building => building.id === airstrip.id).f22ReservedSlotUnitIds.slice(0, 3)).toEqual(['galaxy', 'galaxy', 'galaxy'])
+    })
+
     it('[U07033] round trips Follow target references without serializing circular unit objects', async() => {
       const { units, factories } = await import('../../src/main.js')
       const { gameState } = await import('../../src/gameState.js')
@@ -654,7 +842,7 @@ describe('saveGame.js', () => {
       })
     })
 
-    it('[U03855] should save buildings array', async() => {
+    it('[U03855] round trips pending building construction on the simulation clock', async() => {
       const { gameState } = await import('../../src/gameState.js')
       gameState.buildings = [{
         id: 'cy-1',
@@ -665,7 +853,9 @@ describe('saveGame.js', () => {
         width: 3,
         height: 3,
         health: 1000,
-        maxHealth: 1000
+        maxHealth: 1000,
+        constructionFinished: false,
+        simulationConstructionStartedAt: 2000
       }]
 
       saveGameModule.saveGame('BuildingsTest')
@@ -676,7 +866,16 @@ describe('saveGame.js', () => {
 
       expect(state.buildings).toBeInstanceOf(Array)
       expect(state.buildings.length).toBe(1)
-      expect(state.buildings[0].type).toBe('constructionYard')
+      expect(state.buildings[0]).toMatchObject({
+        type: 'constructionYard',
+        constructionFinished: false,
+        simulationConstructionStartedAt: 2000
+      })
+      saveGameModule.loadGame('rts_save_BuildingsTest')
+      expect(gameState.buildings[0]).toMatchObject({
+        constructionFinished: false,
+        simulationConstructionStartedAt: 2000
+      })
     })
 
     it('[U03856] should save ore positions from mapGrid', async() => {
@@ -709,6 +908,71 @@ describe('saveGame.js', () => {
   })
 
   describe('loadGame', () => {
+    it('[U07078] keeps the runtime pages published by a restored custom sheet catalog', async() => {
+      const rendering = await import('../../src/rendering.js')
+      const sheets = await import('../../src/ui/mapEditorControls.js')
+      const { DEFAULT_SSE_SHEETS } = await import('../../src/ui/spriteSheetRegistry.js')
+      const oldTexture = rendering.getTextureManager.getMockImplementation()
+      const oldMap = rendering.getMapRenderer.getMockImplementation()
+      const map = { invalidateAllChunks: vi.fn() }
+      const textures = { setIntegratedSpriteSheetConfig: vi.fn(), ensureDecorationLayout: vi.fn() }
+      rendering.getTextureManager.mockReturnValue(textures)
+      rendering.getMapRenderer.mockReturnValue(map)
+      let invalidationsAtPublication
+      const apply = vi.spyOn(sheets, 'applyIntegratedSpriteSheetRuntime').mockImplementation(async() => {
+        invalidationsAtPublication = map.invalidateAllChunks.mock.calls.length
+      })
+      localStorage.setItem('rts_save_PreparedSheets', JSON.stringify({ label: 'PreparedSheets', state: JSON.stringify({
+        gameState: { money: 5000, gameStarted: true, useIntegratedSpriteSheetMode: true,
+          activeSpriteSheetSelections: [DEFAULT_SSE_SHEETS[0]] }, units: [], buildings: [], orePositions: []
+      }) }))
+      try {
+        saveGameModule.loadGame('rts_save_PreparedSheets')
+        await vi.waitFor(() => expect(textures.ensureDecorationLayout).toHaveBeenCalled())
+        expect(apply).toHaveBeenCalledTimes(1)
+        expect(map.invalidateAllChunks).toHaveBeenCalledTimes(invalidationsAtPublication)
+        expect(rendering.publishPreparedRuntimeMap).not.toHaveBeenCalled()
+      } finally {
+        apply.mockRestore()
+        rendering.getTextureManager.mockImplementation(oldTexture)
+        rendering.getMapRenderer.mockImplementation(oldMap)
+      }
+    })
+
+    it('[U07201] resumes the game loop only after the restored map is ready', async() => {
+      const { getCurrentGame } = await import('../../src/main.js')
+      const { publishPreparedRuntimeMap } = await import('../../src/rendering.js')
+      const previousInstance = window.gameInstance
+      const game = getCurrentGame()
+      const loop = {
+        running: true,
+        stop: vi.fn(),
+        start: vi.fn(),
+        resumeFromPause: vi.fn()
+      }
+      game.gameLoop = loop
+      getCurrentGame.mockReturnValueOnce(game)
+      window.gameInstance = game
+      let finish
+      publishPreparedRuntimeMap.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+      localStorage.setItem('rts_save_PreparedMap', JSON.stringify({
+        label: 'PreparedMap',
+        state: JSON.stringify({ gameState: { activeSpriteSheetSelections: [] }, units: [], buildings: [] })
+      }))
+
+      try {
+        expect(saveGameModule.loadGame('rts_save_PreparedMap')).toBe(true)
+        expect(loop.stop).toHaveBeenCalledTimes(1)
+        await vi.waitFor(() => expect(publishPreparedRuntimeMap).toHaveBeenCalledTimes(1))
+        expect(loop.start).not.toHaveBeenCalled()
+        finish()
+        await saveGameModule.waitForSavedGamePreparation()
+        expect(loop.start).toHaveBeenCalledTimes(1)
+      } finally {
+        window.gameInstance = previousInstance
+      }
+    })
+
     it('[U03858] should load builtin mission by key', async() => {
       const { showNotification } = await import('../../src/ui/notifications.js')
 
@@ -762,6 +1026,7 @@ describe('saveGame.js', () => {
 
     it('[U03863] should restore Set properties from arrays', async() => {
       const { gameState } = await import('../../src/gameState.js')
+      const { subscribePerks } = await import('../../src/perks/perkState.js')
 
       const saveData = {
         gameState: {
@@ -782,7 +1047,14 @@ describe('saveGame.js', () => {
       }
       localStorage.setItem('rts_save_SetTest', JSON.stringify(userSave))
 
-      saveGameModule.loadGame('rts_save_SetTest')
+      const availableOnPerkRestore = vi.fn()
+      const unsubscribe = subscribePerks(() => availableOnPerkRestore(gameState.availableBuildingTypes.has('constructionYard')))
+      try {
+        expect(saveGameModule.loadGame('rts_save_SetTest')).toBe(true)
+        expect(availableOnPerkRestore).toHaveBeenCalledWith(true)
+      } finally {
+        unsubscribe()
+      }
 
       expect(gameState.defeatedPlayers instanceof Set).toBe(true)
     })
@@ -1178,7 +1450,7 @@ describe('saveGame.js', () => {
       saveGameModule.initLastGameRecovery()
 
       // Advance time to trigger auto-save interval
-      vi.advanceTimersByTime(60_000)
+      await vi.advanceTimersByTimeAsync(60_100)
 
       // Verify save was created in localStorage (can't spy on internal saveGame calls)
       const savedData = localStorage.getItem('rts_save_lastGame')

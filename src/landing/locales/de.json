@@ -67,7 +67,7 @@
         },
         "logistics": {
           "title": "Versorgung und Besatzung",
-          "body": "Treibstoff und Munition gehen zur Neige. Tanklaster, Munitionslaster, das Lazarett und Sanitäter halten die Einheiten im Kampf. Minen, Räumer und Bergepanzer arbeiten im Feld. Beförderungen verbessern Reichweite, Panzerung oder Feuerrate."
+          "body": "Treibstoff und Munition gehen zur Neige. Tanklaster, Munitionslaster, das Lazarett und Sanitäter halten die Einheiten im Kampf. Minen, Räumer und Bergepanzer arbeiten im Feld. Beförderungen verbessern Reichweite, Panzerung oder Feuerrate. Feuerwachen beherbergen bis zu vier Löschfahrzeuge, die mit ihrem Wasservorrat um sich greifende Gebäude- und Waldbrände löschen. Nahe Brände und Schläuche sind zu hören."
         },
         "command": {
           "title": "Führung",
@@ -95,7 +95,7 @@
         },
         "automation": {
           "title": "Automation",
-          "body": "Automation gibt Code for Battle seinen Namen: Erstelle einen Zustandsautomaten, der normale Spielbefehle für dich ausführt. Schicke beschädigte Einheiten zur Reparatur, ersetze einen verlorenen Panzer, sichere die Stromversorgung oder steuere Geschützfeuer."
+          "body": "Baue ein Kommandozentrum, verdiene Veteranensterne und schalte einen vierteiligen Perk-Baum frei. Automation gibt Code for Battle seinen Namen: Erstelle einen Zustandsautomaten, der normale Spielbefehle für dich ausführt. Schicke beschädigte Einheiten zur Reparatur, ersetze einen verlorenen Panzer, sichere die Stromversorgung oder steuere Geschützfeuer."
         }
       }
     },
@@ -248,7 +248,7 @@
     },
     "automation": {
       "title": "Programmiere deinen Kampf",
-      "lead": "Automation gibt Code for Battle seinen Namen: Erstelle einen Zustandsautomaten, der normale Spielbefehle für dich ausführt. Schicke beschädigte Einheiten zur Reparatur, ersetze einen verlorenen Panzer, sichere die Stromversorgung oder steuere Geschützfeuer.",
+      "lead": "Baue ein Kommandozentrum, verdiene Veteranensterne und schalte einen vierteiligen Perk-Baum frei. Automation gibt Code for Battle seinen Namen: Erstelle einen Zustandsautomaten, der normale Spielbefehle für dich ausführt. Schicke beschädigte Einheiten zur Reparatur, ersetze einen verlorenen Panzer, sichere die Stromversorgung oder steuere Geschützfeuer.",
       "categoriesTitle": "Vier Arten der Automation",
       "categoriesBody": "Steuere unterstützte Einheiten oder Verteidigungsgebäude; produziere Einheiten oder Gebäude. Produktion benötigt weiterhin Geld, Technologie, Fabriken, freie Warteschlangen und einen erlaubten Bauplatz. Waffenregeln und manuelle Befehle behalten ihre Priorität.",
       "editorTitle": "Buttons oder CFBL",

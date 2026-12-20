@@ -11,6 +11,13 @@ describe('live game-state migrations', () => {
     delete migrations[3]
   })
 
+  it('[U07349] keeps legacy aircraft at their saved parking position when migrating to schema 11', () => {
+    const unit = Object.freeze({ type: 'f22Raptor', x: 64, y: 96, airstripId: 'strip', f22State: 'parked' })
+    const save = Object.freeze({ schemaVersion: 10, gameState: {}, units: Object.freeze([unit]) })
+    expect(migrateLiveState(save, 10, 11)).toEqual({ schemaVersion: 11, gameState: {}, units: [unit] })
+    expect(save.units[0]).not.toHaveProperty('aircraftDelivery')
+  })
+
   it('[U05422] migrates ready-placement state and production history without changing the source', () => {
     const unit = Object.freeze({ id: 'legacy' })
     const original = { gameState: {}, units: [unit], productionQueueState: Object.freeze({ completedBuildings: [] }) }
@@ -103,5 +110,19 @@ describe('live game-state migrations', () => {
     const result = migrateLiveState(legacy, 1, 1)
     expect(result).toEqual({ ...legacy, schemaVersion: 1 })
     expect(result.gameState).toBe(legacy.gameState)
+  })
+
+  it('[U07287] migrates schema 8 saves with sandbox automation perks', () => {
+    const result = migrateLiveState({ schemaVersion: 8, gameState: { money: 25 } }, 8, 9)
+    expect(result.gameState.perks).toEqual({ automationPerkMode: 'allUnlocked', owners: {} })
+    expect(result.perks).toEqual(result.gameState.perks)
+  })
+
+  it('[U07441] initializes the automatic repair opt-in without touching existing policies', () => {
+    const automationSession = Object.freeze({ enabled: ['existing-policy'] })
+    const original = Object.freeze({ schemaVersion: 12, gameState: { money: 25 }, automationSession })
+    const migrated = migrateLiveState(original, 12, 13)
+    expect(migrated.automationSession).toEqual({ enabled: ['existing-policy'], autoRepairOptIn: [] })
+    expect(original.automationSession).toBe(automationSession)
   })
 })

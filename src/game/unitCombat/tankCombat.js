@@ -1,3 +1,5 @@
+import { areAllied } from '../diplomacy.js'
+import { combatManeuverActive } from '../combatManeuvers.js'
 import { TILE_SIZE, TANK_FIRE_RANGE } from '../../config.js'
 import { smoothRotateTowardsAngle } from '../../logic.js'
 import { gameState } from '../../gameState.js'
@@ -36,7 +38,7 @@ export function updateTankCombat(unit, units, bullets, mapGrid, now, occupancyMa
     // Fire if in range and allowed to attack
     // Human player units (including remote multiplayer players) can always attack, AI units need AI permission
     const canAttack = isHumanControlledParty(unit.owner) || unit.allowedToAttack === true
-    const effectiveRange = getEffectiveFireRange(unit)
+    const effectiveRange = getEffectiveFireRange(unit, unit.target, mapGrid)
     if (distance <= effectiveRange && canAttack && clearShot) {
       const effectiveFireRate = getEffectiveFireRate(unit, getBaseFireRateForTankType(unit.type))
       handleTankFiring(unit, unit.target, bullets, now, effectiveFireRate, targetCenterX, targetCenterY, 'bullet', units, mapGrid, false, null, clearShot)
@@ -56,7 +58,6 @@ export function updateTankV2Combat(unit, units, bullets, mapGrid, now, occupancy
   // Alert mode: automatically scan for targets when no target is assigned
   // Skip alert mode if unit is retreating
   if (unit.alertMode && isHumanControlledParty(unit.owner) && (!unit.target || unit.target.health <= 0) && !unit.isRetreating) {
-    const ALERT_SCAN_RANGE = getEffectiveFireRange(unit)
     const unitCenterX = unit.x + TILE_SIZE / 2
     const unitCenterY = unit.y + TILE_SIZE / 2
 
@@ -65,7 +66,7 @@ export function updateTankV2Combat(unit, units, bullets, mapGrid, now, occupancy
 
     // Scan for enemy units within range
     units.forEach(potentialTarget => {
-      if (potentialTarget.owner !== unit.owner && potentialTarget.health > 0) {
+      if (potentialTarget.owner !== unit.owner && potentialTarget.health > 0 && !areAllied(gameState, unit.owner, potentialTarget.owner)) {
         // Check if target is an airborne Apache - only certain units can target them
         const targetIsAirborneApache =
           (potentialTarget.type === 'apache' || potentialTarget.type === 'f22Raptor' || potentialTarget.type === 'f35') &&
@@ -81,7 +82,7 @@ export function updateTankV2Combat(unit, units, bullets, mapGrid, now, occupancy
         const targetCenterY = potentialTarget.y + TILE_SIZE / 2
         const distance = Math.hypot(targetCenterX - unitCenterX, targetCenterY - unitCenterY)
 
-        if (distance <= ALERT_SCAN_RANGE && distance < closestDistance) {
+        if (distance < closestDistance && distance <= getEffectiveFireRange(unit, potentialTarget, mapGrid)) {
           closestDistance = distance
           closestEnemy = potentialTarget
         }
@@ -91,12 +92,12 @@ export function updateTankV2Combat(unit, units, bullets, mapGrid, now, occupancy
     // Also scan for enemy buildings within range
     if (gameState.buildings) {
       gameState.buildings.forEach(building => {
-        if (building.owner !== unit.owner && building.health > 0) {
+        if (building.owner !== unit.owner && building.health > 0 && !areAllied(gameState, unit.owner, building.owner)) {
           const buildingCenterX = building.x * TILE_SIZE + (building.width * TILE_SIZE) / 2
           const buildingCenterY = building.y * TILE_SIZE + (building.height * TILE_SIZE) / 2
           const distance = Math.hypot(buildingCenterX - unitCenterX, buildingCenterY - unitCenterY)
 
-          if (distance <= ALERT_SCAN_RANGE && distance < closestDistance) {
+          if (distance < closestDistance && distance <= getEffectiveFireRange(unit, building, mapGrid)) {
             closestDistance = distance
             closestEnemy = building
           }
@@ -135,7 +136,7 @@ export function updateTankV2Combat(unit, units, bullets, mapGrid, now, occupancy
       distance = Math.hypot(targetCenterX - unitCenterX, targetCenterY - unitCenterY)
 
       // Clear target if it moves out of range in alert mode
-      if (distance > TANK_FIRE_RANGE * TILE_SIZE) {
+      if (distance > getEffectiveFireRange(unit, unit.target, mapGrid)) {
         unit.target = null
         return
       }
@@ -152,7 +153,7 @@ export function updateTankV2Combat(unit, units, bullets, mapGrid, now, occupancy
     // Fire if in range and allowed to attack
     // Human player units (including remote multiplayer players) can always attack, AI units need AI permission
     const canAttack = isHumanControlledParty(unit.owner) || unit.allowedToAttack === true
-    const effectiveRange = getEffectiveFireRange(unit)
+    const effectiveRange = getEffectiveFireRange(unit, unit.target, mapGrid)
     if (distance <= effectiveRange && canAttack && clearShot) {
       const effectiveFireRate = getEffectiveFireRate(unit, COMBAT_CONFIG.FIRE_RATES.STANDARD)
       handleTankFiring(unit, unit.target, bullets, now, effectiveFireRate, targetCenterX, targetCenterY, 'bullet', units, mapGrid, false, null, clearShot)
@@ -181,7 +182,7 @@ export function updateTankV3Combat(unit, units, bullets, mapGrid, now, occupancy
     // Fire if in range and allowed to attack
     // Human player units (including remote multiplayer players) can always attack, AI units need AI permission
     const canAttack = isHumanControlledParty(unit.owner) || unit.allowedToAttack === true
-    const effectiveRange = getEffectiveFireRange(unit)
+    const effectiveRange = getEffectiveFireRange(unit, unit.target, mapGrid)
     if (distance <= effectiveRange && canAttack && clearShot) {
       // Check if we need to start a new burst or continue existing one
       if (!unit.burstState) {
@@ -238,8 +239,7 @@ export function updateRocketTankCombat(unit, units, bullets, mapGrid, now, occup
   if (unit.target && unit.target.health > 0) {
     const CHASE_THRESHOLD = TANK_FIRE_RANGE * TILE_SIZE * COMBAT_CONFIG.CHASE_MULTIPLIER.ROCKET
 
-    const rangeMultiplier = unit.type === 'f22Raptor' ? 1 : COMBAT_CONFIG.RANGE_MULTIPLIER.ROCKET
-    const rocketRange = getEffectiveFireRange(unit) * rangeMultiplier
+    const rocketRange = getEffectiveFireRange(unit, unit.target, mapGrid)
 
     let distance
     let targetCenterX
@@ -267,11 +267,11 @@ export function updateRocketTankCombat(unit, units, bullets, mapGrid, now, occup
       targetCenterY = result.targetCenterY
     }
 
-    // Rocket tanks have no turret, so the hull has to face the target.
+    // While chasing, movement steers the hull. Once in range, aim the hull at the target.
     // F22 heading belongs to the attack-run flight plan. Yawing the nose at the
     // target pulls the jet into a tight circle inside the minimum firing distance
     // and prevents the outbound leg from lining up the next pass.
-    if (!isF22) {
+    if (!isF22 && !combatManeuverActive(unit) && distance <= rocketRange) {
       const unitCenterX = unit.x + TILE_SIZE / 2
       const unitCenterY = unit.y + TILE_SIZE / 2
       const angleToTarget = Math.atan2(targetCenterY - unitCenterY, targetCenterX - unitCenterX)

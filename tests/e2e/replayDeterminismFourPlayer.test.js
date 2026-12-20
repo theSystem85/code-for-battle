@@ -364,6 +364,7 @@ test.describe('Replay determinism in four-player AI match', () => {
     await page.waitForSelector('#gameCanvas', { state: 'visible', timeout: 60000 })
     await page.waitForFunction(() => Boolean(window.gameState?.gameStarted), { timeout: 60000 })
     await page.waitForSelector('#recordBtn', { state: 'visible', timeout: 30000 })
+    await page.waitForFunction(() => document.getElementById('recordBtn')?.dataset.boundReplay === 'true', null, { timeout: 30000 })
     await suppressTutorial(page)
 
     await page.evaluate(() => {
@@ -458,4 +459,122 @@ test.describe('Replay determinism in four-player AI match', () => {
     expect(saveSnapshotA?.state).toBeTruthy()
     expect(overlap.percentage, `State overlap ${overlap.percentage.toFixed(2)}% with mismatch branches: ${JSON.stringify(overlap.mismatchBranches)}`).toBeGreaterThanOrEqual(MIN_STATE_OVERLAP_PERCENT)
   })
+})
+
+// This experiment is intentionally excluded from Nightly until parity is proven.
+test('[E00321] seeded four-party AI match preserves state at maximum speed', { tag: ['@slow', '@quarantine'] }, async({ browser, baseURL }, testInfo) => {
+  test.skip(process.env.CFB_SPEED_PARITY_AUDIT !== '1', 'Run the speed audit explicitly')
+  test.setTimeout(480000)
+  const runs = []
+  for (const maximum of [false, false, true]) {
+    const context = await browser.newContext({ baseURL })
+    try {
+      const page = await context.newPage()
+      await page.addInitScript(() => {
+        localStorage.setItem('rts_tutorial_settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
+        localStorage.setItem('rts_tutorial_progress', JSON.stringify({ completed: true, stepIndex: 0 }))
+        // Startup ordinarily unpauses before its readiness UI disappears.
+        // Hold the real game state from publication, so all runs begin at tick 0.
+        let published
+        Object.defineProperty(window, 'gameState', {
+          configurable: true, get: () => published,
+          set(state) {
+            published = state
+            if (!state || !Object.hasOwn(state, 'simulationTime')) return
+            Object.defineProperty(state, 'gamePaused', {
+              configurable: true, enumerable: true, get: () => true, set: () => {}
+            })
+            window.__releaseSpeedPilot = () => {
+              Object.defineProperty(state, 'gamePaused', { configurable: true, enumerable: true, writable: true, value: true })
+              delete window.__releaseSpeedPilot
+            }
+          }
+        })
+      })
+      await page.goto(MATCH_URL)
+      await page.locator('#loadingScreen').waitFor({ state: 'hidden', timeout: 90000 })
+      await page.waitForFunction(() => window.gameState?.gameStarted && window.gameInstance?.gameLoop)
+      await page.evaluate(() => { window.gameState.gamePaused = true })
+      await suppressTutorial(page)
+      await enableObserverAutomation(page)
+      runs.push(await page.evaluate(async useMaximum => {
+        const gs = window.gameState
+        const game = window.gameInstance
+        const slider = document.getElementById('speedMultiplier')
+        const expected = useMaximum ? Number(slider.max) : 1
+        slider.value = String(expected)
+        slider.dispatchEvent(new Event('input', { bubbles: true }))
+        slider.dispatchEvent(new Event('change', { bubbles: true }))
+        if (gs.speedMultiplier !== expected) throw Error('Game did not apply speed control')
+        const order = rows => rows.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
+        // Array order and freshly generated IDs are not comparable across browser
+        // sessions. Retain ownership, location, health, budgets and outcomes.
+        const snapshot = () => ({
+          money: gs.money,
+          moneyEarned: gs.totalMoneyEarned,
+          losses: [gs.playerUnitsDestroyed, gs.enemyUnitsDestroyed, gs.playerBuildingsDestroyed, gs.enemyBuildingsDestroyed],
+          budgets: { ...gs.aiFactoryBudgets },
+          defeated: [...(gs.defeatedPlayers || [])].sort(),
+          result: gs.gameResult,
+          units: order(game.units.map(u => [u.owner, u.type, u.x, u.y, u.health, u.gas, u.ammo, u.target?.owner, u.target?.type])),
+          buildings: order(gs.buildings.map(b => [b.owner, b.type, b.x, b.y, b.health, b.constructionFinished, b.ammo, b.fuel])),
+          factories: order(game.gameLoop.factories.map(f => [f.owner, f.x, f.y, f.health, f.budget, f.productionCountdown])),
+          ore: game.gameLoop.mapGrid.flatMap((row, y) => row.flatMap((tile, x) => tile.ore ? [[x, y, tile.ore]] : []))
+        })
+        const start = performance.now()
+        const initialSimulationTime = gs.simulationTime
+        if (initialSimulationTime !== 0 || !window.__releaseSpeedPilot) {
+          throw Error('Pilot must acquire startup before the first simulation tick')
+        }
+        const points = [0, 1, 4, 10, 30, 60, 120, 240, 450, 900, 1800, 3600]
+        const result = []
+        let tick = 0
+        let previousTime = gs.simulationTime
+        let accumulator = gs.simulationAccumulator
+        result.push(snapshot())
+        // The loop subtracts from this accumulator after updateGame returns.
+        // Capture at exactly the same completed fixed tick, not an outer RAF
+        // callback which could observe different tick overshoot at 1x and 5x.
+        await new Promise(resolve => {
+          Object.defineProperty(gs, 'simulationAccumulator', {
+            configurable: true, enumerable: true, get: () => accumulator,
+            set(value) {
+              accumulator = value
+              if (gs.simulationTime === previousTime) return
+              previousTime = gs.simulationTime
+              if (++tick !== points[result.length]) return
+              result.push(snapshot())
+              if (result.length === points.length) {
+                gs.gamePaused = true
+                Object.defineProperty(gs, 'simulationAccumulator', { configurable: true, enumerable: true, writable: true, value: 0 })
+                resolve()
+              }
+            }
+          })
+          window.__releaseSpeedPilot()
+          gs.gamePaused = false
+        })
+        return { speed: expected, points, initialSimulationTime, result, elapsedMs: performance.now() - start }
+      }, maximum))
+    } finally {
+      await context.close()
+    }
+  }
+  await testInfo.attach('speed-parity-results', { body: JSON.stringify(runs), contentType: 'application/json' })
+  for (const run of runs) {
+    console.log(`Speed experiment ${run.speed}x: ${Math.round(run.elapsedMs)} ms; start simulation time ${run.initialSimulationTime} ms`)
+    expect(run.result.at(-1), 'scenario must exercise simulation').not.toEqual(run.result[0])
+  }
+  for (const [label, run] of [['1× control', runs[1]], ['maximum', runs[2]]]) {
+    const first = {}
+    for (let i = 0; i < runs[0].result.length; i++) {
+      for (const field of Object.keys(runs[0].result[i])) {
+        if (!(field in first) && JSON.stringify(run.result[i][field]) !== JSON.stringify(runs[0].result[i][field])) {
+          first[field] = run.points[i]
+        }
+      }
+    }
+    console.log(`${label}: first divergence by field ${JSON.stringify(first)}`)
+    expect.soft(first, `${label}: first divergence by simulation tick`).toEqual({})
+  }
 })

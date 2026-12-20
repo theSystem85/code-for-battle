@@ -10,7 +10,7 @@ test.beforeEach(async({ page }) => {
   await expect(page.locator('#loadingScreen')).toBeHidden({ timeout: 90000 })
 })
 
-test('[E00207] Graphics tab owns visual controls and persists Coastal Shallows and wave controls', async({ page }) => {
+test('[E00207] Graphics tab owns visual controls and persists Coastal Shallows and wave controls', { tag: ['@slow'] }, async({ page }) => {
   await page.click('#helpBtn')
   await page.click('[data-config-tab="graphics"]')
   const graphics = page.locator('[data-config-tab-panel="graphics"]')
@@ -19,9 +19,9 @@ test('[E00207] Graphics tab owns visual controls and persists Coastal Shallows a
     await expect(graphics.locator(selector)).toHaveCount(1)
     await expect(page.locator('[data-config-tab-panel="runtime"]').locator(selector)).toHaveCount(0)
   }
-  await expect(page.locator('#settingsCoastalShallowsToggle')).not.toBeChecked()
-  await expect(page.locator('#settingsCoastalShallowsLengthRange')).toHaveValue('20')
-  await expect(page.locator('#settingsCoastalShallowsLengthValue')).toHaveText('20 m')
+  await expect(page.locator('#settingsCoastalShallowsToggle')).toBeChecked()
+  await expect(page.locator('#settingsCoastalShallowsLengthRange')).toHaveValue('15')
+  await expect(page.locator('#settingsCoastalShallowsLengthValue')).toHaveText('15 m')
   await page.locator('#settingsCoastalShallowsLengthRange').evaluate((input, value) => {
     input.value = String(value)
     input.dispatchEvent(new window.Event('input', { bubbles: true }))
@@ -42,7 +42,7 @@ test('[E00207] Graphics tab owns visual controls and persists Coastal Shallows a
   await expect(page.locator('#loadingScreen')).toBeHidden({ timeout: 90000 })
   await page.click('#helpBtn')
   await page.click('[data-config-tab="graphics"]')
-  await expect(page.locator('#settingsCoastalShallowsToggle')).not.toBeChecked()
+  await expect(page.locator('#settingsCoastalShallowsToggle')).toBeChecked()
   await expect(page.locator('#settingsCoastalShallowsLengthRange')).toHaveValue('75')
   await expect(page.locator('#settingsCoastalShallowsLengthValue')).toHaveText('75 m')
   for (const [name, value] of [['Direction', '135'], ['Speed', '1.5'], ['Strength', '0.6'], ['Height', '2']]) {
@@ -50,7 +50,7 @@ test('[E00207] Graphics tab owns visual controls and persists Coastal Shallows a
   }
 })
 
-test('[E00130] water pixels reveal sand continuously across five tiles and retain topology when toggled', async({ page }) => {
+test('[E00130] water pixels reveal sand continuously across five tiles and retain topology when toggled', { tag: ['@slow','@perf'] }, async({ page }) => {
   const hardwareGpu = await page.evaluate(() => window.gameInstance?.renderer?.gpuRenderer?.hardwareGpuAvailable === true)
   test.skip(!hardwareGpu, 'Requires a verified hardware GPU per AGENTS.md')
   const result = await page.evaluate(async() => {

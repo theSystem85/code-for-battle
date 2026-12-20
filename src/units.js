@@ -1,3 +1,5 @@
+import { AIRCRAFT_TYPES, findGalaxySpawnTile, isGroundAircraftDelivery } from './production/aircraftProduction.js'
+import { changeC5GroundOccupancy } from './game/c5Cargo.js'
 import { beginFactoryExit } from './game/factoryExit.js'
 // units.js
 import {
@@ -11,16 +13,19 @@ import {
   UNIT_GAS_PROPERTIES,
   TANKER_SUPPLY_CAPACITY,
   UNIT_AMMO_CAPACITY,
-  AMMO_TRUCK_CARGO
+  AMMO_TRUCK_CARGO,
+  FIRE_WATER_CAPACITY
 } from './config.js'
 import { logPerformance } from './performanceUtils.js'
 import { getUniqueId, updateUnitSpeedModifier, getUnitCost, getBuildingIdentifier } from './utils.js'
 import { initializeUnitMovement } from './game/unifiedMovement.js'
 import { initializeHowitzerGun } from './game/howitzerGunController.js'
 import { gameState } from './gameState.js'
+import { getSimulationTime } from './game/time.js'
 import { getHelipadLandingCenter, getHelipadLandingTile, getHelipadLandingTopLeft } from './utils/helipadUtils.js'
 import { isFriendlyMineBlocking } from './game/mineSystem.js'
 import { pathOptionsIgnoringOwnMines } from './game/ownMineSafety.js'
+import { createNavalClearanceCheck } from './game/navalClearance.js'
 import { isFriendlyWaterMineBlocking } from './game/waterMineSystem.js'
 import { getSpatialQuadtree } from './game/spatialQuadtree.js'
 import { recordUnitCreated } from './ai-api/transitionCollector.js'
@@ -51,6 +56,9 @@ import {
   ensureAirstripOperations,
   claimAirstripParkingSlot,
   setAirstripSlotOccupant,
+  canReserveC5ParkingSlots,
+  getC5ParkingPosition,
+  setC5ParkingOccupant,
   getAirstripRunwayPoints
 } from './utils/airstripUtils.js'
 import { createBattleshipTurrets } from './game/battleshipTurrets.js'
@@ -139,7 +147,12 @@ export function buildOccupancyMap(units, mapGrid, textureManager = null) {
   }
 
   safeUnits.forEach(unit => {
-    if (unit.factoryExit || (unit.isAirUnit && unit.flightState !== 'grounded') || unit.isNaval) {
+    if (unit.type === 'c5Galaxy') {
+      if (unit.health > 0 && (unit.flightState === 'grounded' || unit.c5GroundOccupancy)) changeC5GroundOccupancy(unit, occupancy, 1)
+      return
+    }
+    if (unit.factoryExit || unit.embarkedOnId || unit.c5Drop || unit.c5Boarding?.loading ||
+      (unit.isAirUnit && unit.flightState !== 'grounded') || unit.isNaval) {
       return
     }
     const tileX = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
@@ -309,6 +322,8 @@ class MinHeap {
 // Locate the nearest passable and unoccupied tile to the given coordinates.
 // Searches in expanding squares up to a limited radius.
 function findNearestFreeTile(x, y, mapGrid, occupancyMap, maxDistance = 5, options = {}) {
+  let nearest = null
+  let nearestDistance = Infinity
   for (let distance = 0; distance <= maxDistance; distance++) {
     for (let dx = -distance; dx <= distance; dx++) {
       for (let dy = -distance; dy <= distance; dy++) {
@@ -327,13 +342,18 @@ function findNearestFreeTile(x, y, mapGrid, occupancyMap, maxDistance = 5, optio
           const passable = isTilePassableForMode(mapGrid, checkX, checkY, options)
           const occupied = isTileBlockedForUnit(occupancyMap, checkX, checkY, options)
           if (passable && !occupied) {
-            return { x: checkX, y: checkY }
+            if (!options.navalClearance) return { x: checkX, y: checkY }
+            const squaredDistance = dx * dx + dy * dy
+            if (squaredDistance < nearestDistance) {
+              nearest = { x: checkX, y: checkY }
+              nearestDistance = squaredDistance
+            }
           }
         }
       }
     }
   }
-  return null
+  return nearest
 }
 
 // A* pathfinding with diagonal movement and cost advantage for street tiles.
@@ -372,13 +392,19 @@ export const findPath = logPerformance(function findPath(start, end, mapGrid, oc
   const ignoreFriendlyMines = Boolean(contextOptions.ignoreFriendlyMines)
   const strictDestination = Boolean(contextOptions.strictDestination)
   const streetOnly = Boolean(contextOptions.streetOnly)
+  const navalType = contextOptions.navalUnitType || (isNavalUnitType(start.type) ? start.type : null)
   const pathContext = {
     unitOwner, ignoreFriendlyMines, streetOnly, movementType: contextOptions.movementType,
+    cardinalOnly: contextOptions.cardinalOnly, tileFilter: contextOptions.tileFilter,
     includeMovableOccupancy: Boolean(contextOptions.includeMovableOccupancy),
     navalOccupancy: contextOptions.navalOccupancy,
+    mapGrid,
     mapWidth: mapGrid[0].length,
     startX: start.x,
-    startY: start.y
+    startY: start.y,
+    navalClearance: contextOptions.movementType === 'water' && navalType
+      ? createNavalClearanceCheck(mapGrid, navalType, start)
+      : null
   }
 
   // Begin destination adjustment if blocked or occupied
@@ -390,20 +416,27 @@ export const findPath = logPerformance(function findPath(start, end, mapGrid, oc
   const destinationIsStart = adjustedEnd.x === start.x && adjustedEnd.y === start.y
   const destOccupied = !destinationIsStart &&
     isTileBlockedForUnit(occupancyMap, adjustedEnd.x, adjustedEnd.y, pathContext)
-  const destModeBlocked = !isTilePassableForMode(mapGrid, adjustedEnd.x, adjustedEnd.y, pathContext)
+  const destModeBlocked = !isTilePassableForMode(mapGrid, adjustedEnd.x, adjustedEnd.y, pathContext) ||
+    (pathContext.navalClearance && !pathContext.navalClearance.isSafeDestination(adjustedEnd.x, adjustedEnd.y))
   if (
-    (contextOptions.movementType === 'water' ? destType !== 'water' : contextOptions.movementType === 'amphibious' ? false : destType === 'water') ||
+    (contextOptions.movementType === 'water' ? !isWaterPassableTile(mapGrid, adjustedEnd.x, adjustedEnd.y) : contextOptions.movementType === 'amphibious' ? false : destType === 'water') ||
     destType === 'rock' ||
     destHasBuilding ||
     destSeedCrystal ||
     destOccupied ||
     destModeBlocked
   ) {
-    if (strictDestination) {
+    // A water order near shore settles at a safe offshore point. Preserve
+    // strict rejection for terrain, mines and other occupied destinations.
+    if (strictDestination && !(contextOptions.allowNavalDestinationAdjustment && pathContext.navalClearance &&
+        isWaterPassableTile(mapGrid, end.x, end.y) && !destOccupied)) {
       return []
     }
 
-    const alt = findNearestFreeTile(adjustedEnd.x, adjustedEnd.y, mapGrid, occupancyMap, 5, pathContext)
+    const destinationContext = pathContext.navalClearance
+      ? { ...pathContext, navalClearance: pathContext.navalClearance.isSafeDestination }
+      : pathContext
+    const alt = findNearestFreeTile(adjustedEnd.x, adjustedEnd.y, mapGrid, occupancyMap, 5, destinationContext)
     if (alt) {
       adjustedEnd = alt
     } else {
@@ -438,6 +471,15 @@ export const findPath = logPerformance(function findPath(start, end, mapGrid, oc
       }
       return []
     }
+  }
+
+  // Open water has uniform travel cost. A clear hull-safe line is already
+  // optimal; avoid searching the grid for an order that needs no detour.
+  if (pathContext.movementType === 'water' &&
+      isDirectPathClear(start, adjustedEnd, mapGrid, occupancyMap, pathContext)) {
+    return start.x === adjustedEnd.x && start.y === adjustedEnd.y
+      ? [{ x: start.x, y: start.y }]
+      : [{ x: start.x, y: start.y }, adjustedEnd]
   }
 
   // Initialize A* search.
@@ -560,7 +602,7 @@ export const findPath = logPerformance(function findPath(start, end, mapGrid, oc
   // If direct line is available, compare costs
   let directPath = null
   let directCost = Infinity
-  if (!streetOnly && isDirectPathClear(start, adjustedEnd, mapGrid, occupancyMap, pathContext)) {
+  if (!streetOnly && !pathContext.cardinalOnly && isDirectPathClear(start, adjustedEnd, mapGrid, occupancyMap, pathContext)) {
     directPath = getLineTiles(start, adjustedEnd)
     directCost = calculatePathCost(directPath, mapGrid)
   }
@@ -573,7 +615,7 @@ export const findPath = logPerformance(function findPath(start, end, mapGrid, oc
     chosenPath = directPath
   }
 
-  if (streetOnly) {
+  if (streetOnly || pathContext.cardinalOnly) {
     return chosenPath
   }
 
@@ -606,8 +648,11 @@ function isTilePassable(mapGrid, x, y) {
 }
 
 function isTilePassableForMode(mapGrid, x, y, options = {}) {
+  if (options.tileFilter && !options.tileFilter(x, y)) return false
   if (options.movementType === 'water') {
-    return isWaterPassableTile(mapGrid, x, y)
+    return options.navalClearance
+      ? options.navalClearance(x, y)
+      : isWaterPassableTile(mapGrid, x, y)
   }
   if (options.movementType === 'amphibious') {
     const tile = mapGrid?.[y]?.[x]
@@ -638,8 +683,10 @@ function isTileBlockedForUnit(occupancyMap, x, y, options = {}) {
 
   if (options.includeMovableOccupancy &&
       !(x === options.startX && y === options.startY) &&
-      (hasMovableOccupancy(occupancyMap?.[y]?.[x]) ||
-        options.navalOccupancy?.has(y * options.mapWidth + x))) {
+      ((hasMovableOccupancy(occupancyMap?.[y]?.[x]) &&
+        !(options.movementType === 'water' && options.mapGrid?.[y]?.[x]?.bridge)) ||
+        (options.navalOccupancy?.has(y * options.mapWidth + x) &&
+          !(options.movementType !== 'water' && options.mapGrid?.[y]?.[x]?.bridge)))) {
     return true
   }
 
@@ -691,6 +738,7 @@ function getNeighbors(node, mapGrid, options = {}) {
   const neighbors = []
 
   for (const dir of DIRECTIONS) {
+    if (options.cardinalOnly && dir.x && dir.y) continue
     const x = node.x + dir.x
     const y = node.y + dir.y
     if (isTilePassableForMode(mapGrid, x, y, options)) {
@@ -822,12 +870,16 @@ export function spawnUnit(factory, type, units, mapGrid, rallyPointTarget = null
 
   let spawnPosition = null
   let worldPositionOverride = null
+  const isPlaneFactory = factory.type === 'planeFactory' && AIRCRAFT_TYPES.includes(type)
+  const isGalaxyAtFactory = isPlaneFactory && type === 'c5Galaxy'
   const isHelipadApache = factory.type === 'helipad' && type === 'apache'
-  const isPadF35 = (factory.type === 'helipad' || factory.type === 'airstrip') && type === 'f35'
-  const isAirstripF22 = factory.type === 'airstrip' && type === 'f22Raptor'
+  const isHelipadF35 = factory.type === 'helipad' && type === 'f35'
+  const isAirstripAircraft = factory.type === 'airstrip' && AIRCRAFT_TYPES.includes(type)
   const isShipyardNavalUnit = factory.type === 'shipyard' && isNavalUnitType(type)
 
-  if (isHelipadApache || (isPadF35 && factory.type === 'helipad')) {
+  if (isGalaxyAtFactory) {
+    spawnPosition = findGalaxySpawnTile(factory, mapGrid, occupancyMap)
+  } else if (isHelipadApache || isHelipadF35) {
     const landingTopLeft = getHelipadLandingTopLeft(factory)
     const landingTile = getHelipadLandingTile(factory)
     if (landingTopLeft && landingTile) {
@@ -846,23 +898,27 @@ export function spawnUnit(factory, type, units, mapGrid, rallyPointTarget = null
         }
       }
     }
-  } else if (isAirstripF22 || (isPadF35 && factory.type === 'airstrip')) {
+  } else if (isAirstripAircraft) {
     ensureAirstripOperations(factory)
     gameState.nextAirstripSpawnPointIndex = gameState.nextAirstripSpawnPointIndex ?? 0
     const preferredSlot = gameState.nextAirstripSpawnPointIndex % factory.f22ParkingSpots.length
-    let slotIndex = claimAirstripParkingSlot(factory, preferredSlot)
+    let slotIndex = type === 'c5Galaxy'
+      ? (canReserveC5ParkingSlots(factory) ? 1 : null)
+      : claimAirstripParkingSlot(factory, preferredSlot)
+    if (type === 'c5Galaxy' && slotIndex === null) return null
     if (slotIndex < 0) {
+      if (factory.f22ReservedSlotUnitIds[0] && factory.f22ReservedSlotUnitIds[0] === factory.f22ReservedSlotUnitIds[1]) return null
       slotIndex = preferredSlot
     }
     gameState.nextAirstripSpawnPointIndex = (slotIndex + 1) % factory.f22ParkingSpots.length
     const slot = factory.f22ParkingSpots[slotIndex]
     spawnPosition = { x: slot.x, y: slot.y }
-    worldPositionOverride = { x: slot.worldX, y: slot.worldY }
+    worldPositionOverride = type === 'c5Galaxy' ? getC5ParkingPosition(factory) : { x: slot.worldX, y: slot.worldY }
     options.airstripParkingSlotIndex = slotIndex
     options.airstripId = getBuildingIdentifier(factory)
   } else if (isShipyardNavalUnit) {
     spawnPosition = getShipyardLaunchTile(factory, mapGrid)
-  } else if (factory.type === 'vehicleFactory') {
+  } else if (factory.type === 'vehicleFactory' || isPlaneFactory) {
     spawnPosition = { x: factory.x + 1, y: factory.y + 1 }
   } else {
     // Determine the center of the factory/building for spawn proximity check
@@ -882,9 +938,24 @@ export function spawnUnit(factory, type, units, mapGrid, rallyPointTarget = null
     ? { ...options, worldPosition: worldPositionOverride }
     : options
 
+  if (type === 'fireEngine') {
+    const owner = factory.owner || factory.id
+    const capacity = (gameState.buildings || []).filter(b => b.type === 'fireDepartment' && b.health > 0 && b.owner === owner).length * 4
+    if (units.filter(u => u.type === 'fireEngine' && u.health > 0 && u.owner === owner).length >= capacity) return null
+  }
   const newUnit = createUnit(factory, type, spawnPosition.x, spawnPosition.y, unitOptions)
+  if (isPlaneFactory) {
+    newUnit.aircraftDelivery = {}
+    if (isGalaxyAtFactory) {
+      newUnit.direction = newUnit.rotation = Math.PI * 3 / 4
+      changeC5GroundOccupancy(newUnit, occupancyMap, 1)
+    } else {
+      beginFactoryExit(newUnit, factory)
+    }
+    return newUnit
+  }
   if (factory.type === 'vehicleFactory') beginFactoryExit(newUnit, factory, type === 'harvester' ? null : rallyPointTarget)
-  if (occupancyMap && !newUnit.factoryExit && !isHelipadApache && !isAirstripF22 && !isPadF35 && !isShipyardNavalUnit) {
+  if (occupancyMap && !newUnit.factoryExit && !isHelipadApache && !isAirstripAircraft && !isHelipadF35 && !isShipyardNavalUnit) {
     // Use center coordinates for occupancy map consistency
     const centerTileX = Math.floor((newUnit.x + TILE_SIZE / 2) / TILE_SIZE)
     const centerTileY = Math.floor((newUnit.y + TILE_SIZE / 2) / TILE_SIZE)
@@ -897,7 +968,7 @@ export function spawnUnit(factory, type, units, mapGrid, rallyPointTarget = null
     }
   }
 
-  if (isHelipadApache || (isPadF35 && factory.type === 'helipad')) {
+  if (isHelipadApache || isHelipadF35) {
     const helipadId = getBuildingIdentifier(factory)
     newUnit.flightPlan = null
     newUnit.autoHoldAltitude = false
@@ -954,11 +1025,14 @@ export function spawnUnit(factory, type, units, mapGrid, rallyPointTarget = null
     }
   }
 
-  if (isAirstripF22 || (isPadF35 && factory.type === 'airstrip')) {
+  if (isAirstripAircraft) {
     const airstripId = getBuildingIdentifier(factory)
     ensureAirstripOperations(factory)
     const parkingSlotIndex = Number.isInteger(options.airstripParkingSlotIndex) ? options.airstripParkingSlotIndex : 0
-    setAirstripSlotOccupant(factory, parkingSlotIndex, newUnit.id)
+    if (newUnit.type === 'c5Galaxy') {
+      setC5ParkingOccupant(factory, newUnit.id)
+      changeC5GroundOccupancy(newUnit, occupancyMap, 1)
+    } else setAirstripSlotOccupant(factory, parkingSlotIndex, newUnit.id)
     const runwayPoints = getAirstripRunwayPoints(factory)
 
     newUnit.flightPlan = null
@@ -1020,7 +1094,7 @@ export function spawnUnit(factory, type, units, mapGrid, rallyPointTarget = null
   // This allows each factory to have its own individual assembly point.
   // Harvesters handle their own initial path logic in productionQueue.js
   // Apache helicopters spawned on helipads and F22 Raptors spawned on airstrips should not immediately move to rally points - they should stay landed
-  if (!newUnit.factoryExit && rallyPointTarget && type !== 'harvester' && !isHelipadApache && !isAirstripF22 && !isPadF35) {
+  if (!newUnit.factoryExit && rallyPointTarget && type !== 'harvester' && !isHelipadApache && !isAirstripAircraft && !isHelipadF35) {
     const path = findPath(
       { x: spawnPosition.x, y: spawnPosition.y, owner: newUnit.owner, type: newUnit.type },
       { x: rallyPointTarget.x, y: rallyPointTarget.y },
@@ -1097,6 +1171,7 @@ export function createUnit(factory, unitType, x, y, options = {}) {
     // Determine owner based on factory's 'owner' property (for buildings) or 'id' (for initial factories)
     owner,
     replaySpawnOrdinal,
+    unitCreatedAt: getSimulationTime(gameState),
     tileX,
     tileY,
     x: initialX,
@@ -1130,8 +1205,10 @@ export function createUnit(factory, unitType, x, y, options = {}) {
     currentCommand: null,
     buildDuration: determineBuildDuration(actualType, options.buildDuration || null)
   }
+  unit.weight = unitProps.weight
+  unit.airliftable = unitProps.airliftable === true
 
-  const utilityUnitTypes = ['ambulance', 'tankerTruck', 'ammunitionTruck', 'recoveryTank']
+  const utilityUnitTypes = ['ambulance', 'fireEngine', 'tankerTruck', 'ammunitionTruck', 'recoveryTank']
   unit.isUtilityUnit = utilityUnitTypes.includes(actualType)
 
   if (unit.isUtilityUnit) {
@@ -1165,10 +1242,10 @@ export function createUnit(factory, unitType, x, y, options = {}) {
 
   // Add unit-specific properties
   const fullCrewTanks = ['tank_v1', 'tank-v2', 'tank-v3', 'lightTank', 'howitzer', 'destroyer', 'battleship', 'submarine', 'aircraftCarrier']
-  const loaderUnits = ['tankerTruck', 'ammunitionTruck', 'ambulance', 'recoveryTank', 'harvester', 'rocketTank', 'hovercraft', 'vehicleFerry', 'navalMineLayer']
+  const loaderUnits = ['fireEngine', 'mineLayer', 'tankerTruck', 'ammunitionTruck', 'ambulance', 'recoveryTank', 'harvester', 'rocketTank', 'hovercraft', 'vehicleFerry', 'navalMineLayer']
 
   // Apache helicopters and F22 Raptors don't have the crew system
-  if (actualType !== 'apache' && actualType !== 'f22Raptor' && actualType !== 'f35') {
+  if (actualType !== 'apache' && actualType !== 'f22Raptor' && actualType !== 'f35' && actualType !== 'c5Galaxy') {
     unit.crew = { driver: true, commander: true }
 
     if (fullCrewTanks.includes(actualType)) {
@@ -1294,6 +1371,15 @@ export function createUnit(factory, unitType, x, y, options = {}) {
     unit.rocketAmmo = unit.maxRocketAmmo
   }
 
+  if (actualType === 'c5Galaxy') {
+    Object.assign(unit, {
+      isAirUnit: true, flightState: 'grounded', altitude: 0, targetAltitude: 0,
+      maxAltitude: TILE_SIZE * 4.5, airCruiseSpeed: unitProps.speed, shadow: { offset: 0, scale: 1 },
+      requiresAirstrip: true, embarkedUnitIds: [], embarkedUnitTypes: [], pendingLoadUnitIds: [],
+      dropQueueState: null, cargoWeightCapacity: 122, footprintTiles: 3, renderScale: 3.5
+    })
+  }
+
   if (actualType === 'f22Raptor') {
     unit.isAirUnit = true
     unit.flightState = 'grounded'
@@ -1376,6 +1462,7 @@ export function createUnit(factory, unitType, x, y, options = {}) {
       streetSpeedMultiplier: unitProps.streetSpeedMultiplier || 6.0
     }
   }
+  if (actualType === 'fireEngine') { unit.water = FIRE_WATER_CAPACITY; unit.maxWater = FIRE_WATER_CAPACITY; unit.canFire = false }
   if (actualType === 'tankerTruck') {
     unit.maxSupplyGas = TANKER_SUPPLY_CAPACITY
     unit.supplyGas = TANKER_SUPPLY_CAPACITY
@@ -1576,7 +1663,7 @@ export function resolveUnitCollisions(units, mapGrid) {
 
   for (let i = 0, len = units.length; i < len; i++) {
     const unit1 = units[i]
-    if (!unit1 || unit1.factoryExit || unit1.health <= 0) continue
+    if (!unit1 || unit1.type === 'c5Galaxy' || isGroundAircraftDelivery(unit1) || unit1.factoryExit || unit1.health <= 0 || unit1.embarkedOnId || unit1.c5Drop || unit1.c5Boarding?.loading) continue
     if (unit1.isAirUnit && unit1.flightState !== 'grounded') continue // Skip airborne units (e.g. F22 in flight)
     if (unit1.path && unit1.path.length > 0) continue // Skip moving units
 
@@ -1593,7 +1680,7 @@ export function resolveUnitCollisions(units, mapGrid) {
 
     for (let j = 0, jlen = nearbyUnits.length; j < jlen; j++) {
       const unit2 = nearbyUnits[j]
-      if (unit2.factoryExit) continue
+      if (unit2.factoryExit || unit2.type === 'c5Galaxy' || isGroundAircraftDelivery(unit2) || unit2.c5Drop || unit2.c5Boarding?.loading) continue
       if (unit2.path && unit2.path.length > 0) continue // Skip moving units
 
       // Create a consistent pair key to avoid processing the same pair twice

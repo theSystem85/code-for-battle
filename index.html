@@ -33,7 +33,8 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&display=swap" rel="preload" as="style" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
 
   <link rel="preload" href="/cursors/default.svg" as="image" type="image/svg+xml">
   <link rel="stylesheet" href="./styles/base.css">
@@ -87,8 +88,9 @@
        Consume it now so a manual reload always uses the normal loading screen. -->
   <script>
     try {
-      const raw = sessionStorage.getItem('cfb-update-frame')
-      sessionStorage.removeItem('cfb-update-frame')
+      const benchmarkFrame = parent !== window && new URL(location.href).searchParams.has('graphics-tuner')
+      const raw = benchmarkFrame ? null : sessionStorage.getItem('cfb-update-frame')
+      if (!benchmarkFrame) sessionStorage.removeItem('cfb-update-frame')
       const frame = JSON.parse(raw || 'null')
       const navigation = performance.getEntriesByType('navigation')[0]
       const handoff = frame && Date.now() - frame.createdAt < 120000
@@ -205,7 +207,13 @@
   </div>
 
   <div id="sidebar" class="expanded-left-sidebar">
-    <canvas id="minimap"></canvas>
+    <div class="sidebar-minimap">
+      <canvas id="minimap"></canvas>
+      <button id="minimapSatelliteToggle" class="action-button icon-button" type="button" aria-controls="minimap" aria-pressed="false" aria-label="Switch to satellite view" title="Switch to satellite view">
+        <svg class="minimap-satellite-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m13.5 5.5 5 5-3 3-5-5zm-5 4 6 6-2 2-6-6zm-3.5 3 6 6-2 2-6-6zm10-10 6 6-2 2-6-6zm-9 15a7 7 0 0 0 7 7M3 18a10 10 0 0 0 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg class="minimap-normal-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
 
     <!-- Money bar positioned right above the energy bar -->
     <div id="moneyBarContainer"></div>
@@ -260,6 +268,14 @@
       <div id="offlineUpdatePrompt" class="offline-update-prompt" hidden>
         <button id="offlineUpdateReload" class="offline-update-prompt__button" type="button" data-offline-update-label>Update available – reload</button>
       </div>
+      <div class="perk-star-control">
+        <button id="perkStarChip" class="perk-star-chip" type="button" title="Available veterancy stars" aria-label="Available veterancy stars" aria-expanded="false" aria-controls="perkStarMenu">★ 0</button>
+        <div id="perkStarMenu" class="perk-star-menu" hidden>
+          <button type="button" data-perk-tree="command">Automation perks</button>
+          <button type="button" data-perk-tree="research">Tech center perks</button>
+          <span class="perk-star-menu__empty" hidden>No perk centers available</span>
+        </div>
+      </div>
       <button id="offlineModeButton" class="offline-mode-button" type="button" aria-pressed="false" aria-describedby="offlineModeTip">
         <i class="offline-mode-button__light" aria-hidden="true"></i>
         <span data-offline-label>Online</span>
@@ -278,7 +294,7 @@
 
       <div id="productionArea">
         <div id="productionTabs">
-          <button class="tab-button" data-tab="units" title="Click again to focus produced units, newest first">Units</button>
+          <button class="tab-button" data-tab="units" title="Click again to focus produced units. Hold to browse your units.">Units</button>
           <button class="tab-button active" data-tab="buildings" title="Click again to place all ready buildings">Buildings<span class="production-ready-glow" aria-hidden="true"></span></button>
           <button id="mobileCategoryToggle" class="tab-toggle-button" type="button" aria-pressed="false"
             aria-label="Switch to Units build options">
@@ -353,6 +369,11 @@
                   <div class="batch-counter" style="display:none">0</div>
                   <div class="new-label" style="display:none">NEW</div>
                 </button>
+                <button class="production-button" data-unit-type="c5Galaxy">
+                  <img src="images/sidebar/placeholder.webp" data-src="images/sidebar/c5_galaxy_sidebar.webp" alt="C-5 Galaxy heavy airlifter" loading="lazy">
+                  <span class="unit-name">C-5 Galaxy</span><span class="unit-cost"></span>
+                  <div class="production-progress"></div><div class="batch-counter" style="display:none">0</div><div class="new-label" style="display:none">NEW</div>
+                </button>
                 <button class="production-button" data-unit-type="f35">
                   <img src="images/sidebar/placeholder.webp" data-src="images/sidebar/f35_sidebar.webp" alt="F35 stealth strike fighter unit"
                     loading="lazy">
@@ -397,6 +418,11 @@
                   <div class="production-progress"></div>
                   <div class="batch-counter" style="display:none">0</div>
                   <div class="new-label" style="display:none">NEW</div>
+                </button>
+                <button class="production-button" data-unit-type="fireEngine">
+                  <img src="images/sidebar/placeholder.webp" data-src="images/sidebar/fire_engine.webp" alt="Fire Engine" loading="lazy">
+                  <span class="unit-name">Fire Engine</span><span class="unit-cost"></span>
+                  <div class="production-progress"></div><div class="batch-counter" style="display:none">0</div><div class="new-label" style="display:none">NEW</div>
                 </button>
                 <button class="production-button" data-unit-type="tankerTruck">
                   <img src="images/sidebar/placeholder.webp" data-src="images/sidebar/tanker_truck.webp"
@@ -524,6 +550,41 @@
                   <div class="batch-counter" style="display:none">0</div>
                   <div class="new-label" style="display:none">NEW</div>
                 </button>
+                <button class="production-button" data-building-type="commandCenter">
+                  <img draggable="true" src="images/sidebar/placeholder.webp" data-src="images/sidebar/command_center.webp" alt="Command Center" loading="lazy">
+                  <span class="building-name">Command Center</span><span class="building-cost"></span><span class="building-power"></span>
+                  <div class="production-progress"></div><div class="batch-counter" style="display:none">0</div><div class="new-label" style="display:none">NEW</div>
+                </button>
+                <button class="production-button" data-building-type="technologyResearchCenter">
+                  <img draggable="true" src="images/sidebar/placeholder.webp" data-src="images/sidebar/technology_research_center_sidebar.webp" alt="Technology Research Center" loading="lazy">
+                  <span class="building-name">Technology Research Center</span><span class="building-cost"></span><span class="building-power"></span>
+                  <div class="production-progress"></div><div class="batch-counter" style="display:none">0</div><div class="new-label" style="display:none">NEW</div>
+                </button>
+                <button class="production-button" data-building-type="droneFactory">
+                  <img draggable="true" src="images/sidebar/placeholder.webp" data-src="images/sidebar/drone_factory_sidebar.webp" alt="Drone Factory" loading="lazy">
+                  <span class="building-name">Drone Factory</span><span class="building-cost"></span><span class="building-power"></span>
+                  <div class="production-progress"></div><div class="batch-counter" style="display:none">0</div><div class="new-label" style="display:none">NEW</div>
+                </button>
+                <button class="production-button" data-building-type="aiCenter">
+                  <img draggable="true" src="images/sidebar/placeholder.webp" data-src="images/sidebar/ai_center_sidebar.webp" alt="AI Center" loading="lazy">
+                  <span class="building-name">AI Center</span><span class="building-cost"></span><span class="building-power"></span>
+                  <div class="production-progress"></div><div class="batch-counter" style="display:none">0</div><div class="new-label" style="display:none">NEW</div>
+                </button>
+                <button class="production-button" data-building-type="rocketLaunchBase">
+                  <img draggable="true" src="images/sidebar/placeholder.webp" data-src="images/sidebar/rocket_launch_base_sidebar.webp" alt="Rocket Launch Base" loading="lazy">
+                  <span class="building-name">Rocket Launch Base</span><span class="building-cost"></span><span class="building-power"></span>
+                  <div class="production-progress"></div><div class="batch-counter" style="display:none">0</div><div class="new-label" style="display:none">NEW</div>
+                </button>
+                <button class="production-button" data-building-type="spaceshipFactory">
+                  <img draggable="true" src="images/sidebar/placeholder.webp" data-src="images/sidebar/spaceship_factory_sidebar.webp" alt="Spaceship Factory" loading="lazy">
+                  <span class="building-name">Spaceship Factory</span><span class="building-cost"></span><span class="building-power"></span>
+                  <div class="production-progress"></div><div class="batch-counter" style="display:none">0</div><div class="new-label" style="display:none">NEW</div>
+                </button>
+                <button class="production-button" data-building-type="planeFactory">
+                  <img draggable="true" src="images/sidebar/placeholder.webp" data-src="images/sidebar/plane_factory_sidebar.webp" alt="Plane Factory" loading="lazy">
+                  <span class="building-name">Plane Factory</span><span class="building-cost"></span><span class="building-power"></span>
+                  <div class="production-progress"></div><div class="batch-counter" style="display:none">0</div><div class="new-label" style="display:none">NEW</div>
+                </button>
                 <button class="production-button" data-building-type="shipyard">
                   <img draggable="true" src="images/sidebar/placeholder.webp" data-src="images/sidebar/shipyard_sidebar.webp"
                     alt="Shipyard" loading="lazy">
@@ -543,6 +604,11 @@
                   <div class="production-progress"></div>
                   <div class="batch-counter" style="display:none">0</div>
                   <div class="new-label" style="display:none">NEW</div>
+                </button>
+                <button class="production-button" data-building-type="fireDepartment">
+                  <img src="images/sidebar/placeholder.webp" data-src="images/sidebar/fire_department.webp" alt="Fire Department" loading="lazy">
+                  <span class="building-name">Fire Department</span><span class="building-cost"></span>
+                  <div class="production-progress"></div><div class="batch-counter" style="display:none">0</div><div class="new-label" style="display:none">NEW</div>
                 </button>
                 <button class="production-button" data-building-type="vehicleWorkshop">
                   <img draggable="true" src="images/sidebar/placeholder.webp"
@@ -687,6 +753,11 @@
               </div>
             </div>
           </div>
+          <div id="buildGridResizeHandle" class="build-grid-resize-handle" role="separator"
+            aria-orientation="horizontal" aria-label="Resize build list" aria-controls="productionTabContent"
+            aria-valuemin="1" aria-valuenow="0" tabindex="0">
+            <span class="build-grid-resize-handle__grip" aria-hidden="true"></span>
+          </div>
         </div>
         <div id="productionProgress"></div>
       </div>
@@ -759,6 +830,26 @@
           <ul id="replayList" class="save-replay-list"></ul>
         </div>
         </div>
+        </div>
+      </div>
+
+      <div id="automationFilesMenu" class="sidebar-accordion">
+        <button id="automationFilesToggle" class="action-button sidebar-accordion__toggle" type="button"
+          data-sidebar-accordion-toggle aria-expanded="false" aria-controls="automationFilesContent">
+          <span>Automations</span>
+          <span class="sidebar-accordion__icon" data-sidebar-accordion-icon>▼</span>
+        </button>
+        <div id="automationFilesContent" class="sidebar-accordion__content">
+          <div class="sidebar-accordion__body automation-sidebar">
+            <div class="automation-sidebar__actions">
+              <button id="exportAllAutomationsBtn" class="action-button" type="button">Export all</button>
+              <button id="exportSelectedAutomationsBtn" class="action-button" type="button">Export checked</button>
+              <button id="importAutomationBtn" class="action-button" type="button">Import .cfbl</button>
+              <input id="importAutomationInput" type="file" accept=".cfbl,application/json" multiple hidden aria-label="Import automation files">
+            </div>
+            <div class="automation-sidebar__legend"><span>Export</span><span>Automation</span><span>On</span></div>
+            <ul id="automationSidebarList" class="automation-sidebar__list" aria-live="polite"></ul>
+          </div>
         </div>
       </div>
 
@@ -841,10 +932,13 @@
             <button id="openSpriteSheetEditorBtn" class="action-button" type="button">Sprite Sheet Editor</button>
             <button id="openSaveGameEditorBtn" class="action-button" type="button">Save Game Editor</button>
           </div>
-          <label class="sidebar-check-row">
+          <div class="sidebar-check-row">
             <input type="checkbox" id="integratedSpriteSheetModeCheckbox">
-            <span>Custom sprite sheets</span>
-          </label>
+            <span class="graphics-tuner-label">
+              <label for="integratedSpriteSheetModeCheckbox">Custom sprite sheets</label>
+              <button type="button" id="graphics-tuner-info-customSprites" class="graphics-tuner-info" hidden>ⓘ</button>
+            </span>
+          </div>
           <div id="integratedSpriteSheetSelectionContainer" class="sidebar-field" hidden>
             <div class="sidebar-hint">Sprite sheets to use</div>
             <div id="integratedSpriteSheetSelectionList" class="integrated-sheet-selection-list"></div>
@@ -922,19 +1016,19 @@
             <div class="floating-label-input"><input type="number" class="sidebar-input" id="ruinClusterSize" min="3" max="20" value="7" placeholder=" "><label for="ruinClusterSize">Ruin Radius</label></div>
           </div>
           <div class="sidebar-form-row">
-            <div class="floating-label-input"><input type="number" class="sidebar-input" id="lakeCount" min="0" max="800" value="110" placeholder=" "><label for="lakeCount">Lakes</label></div>
-            <div class="floating-label-input"><input type="number" class="sidebar-input" id="decorativeTileCount" min="0" max="8800" value="34" placeholder=" "><label for="decorativeTileCount">Decorative tiles</label></div>
+            <div class="floating-label-input"><input type="number" class="sidebar-input" id="lakeCount" min="0" max="800" value="18" placeholder=" "><label for="lakeCount">Lakes</label></div>
+            <div class="floating-label-input"><input type="number" class="sidebar-input" id="decorativeTileCount" min="0" max="8800" value="112" placeholder=" "><label for="decorativeTileCount">Decorative tiles</label></div>
           </div>
           <div class="sidebar-form-row">
             <div class="floating-label-input"><input type="number" class="sidebar-input" id="stoneCount" min="0" max="400" value="1" placeholder=" "><label for="stoneCount">Stones</label></div>
             <div class="floating-label-input"><input type="number" class="sidebar-input" id="otherVegetationCount" min="0" max="2000" value="6" placeholder=" "><label for="otherVegetationCount">Other vegetation</label></div>
           </div>
           <div class="sidebar-form-row">
-            <div class="floating-label-input"><input type="number" class="sidebar-input" id="singleTreeCount" min="0" max="2000" value="11" placeholder=" "><label for="singleTreeCount">Single trees</label></div>
-            <div class="floating-label-input"><input type="number" class="sidebar-input" id="woodsCount" min="0" max="400" value="1" placeholder=" "><label for="woodsCount">Woods</label></div>
+            <div class="floating-label-input"><input type="number" class="sidebar-input" id="singleTreeCount" min="0" max="2000" value="80" placeholder=" "><label for="singleTreeCount">Single trees</label></div>
+            <div class="floating-label-input"><input type="number" class="sidebar-input" id="woodsCount" min="0" max="400" value="10" placeholder=" "><label for="woodsCount">Woods</label></div>
           </div>
           <div class="sidebar-form-row">
-            <div class="floating-label-input"><input type="number" class="sidebar-input" id="woodClusterCount" min="0" max="24" value="4" placeholder=" "><label for="woodClusterCount">Wood clusters</label></div>
+            <div class="floating-label-input"><input type="number" class="sidebar-input" id="woodClusterCount" min="0" max="24" value="8" placeholder=" "><label for="woodClusterCount">Wood clusters</label></div>
             <div class="floating-label-input"><input type="number" class="sidebar-input" id="woodClusterRadius" min="3" max="30" value="11" placeholder=" "><label for="woodClusterRadius">Wood radius</label></div>
           </div>
           <div class="sidebar-form-row">
@@ -994,6 +1088,10 @@
             <label class="sidebar-check-row">
               <input type="checkbox" id="mapCenterLakeCheckbox" checked>
               <span>Big Center Lake</span>
+            </label>
+            <label class="sidebar-check-row">
+              <input type="checkbox" id="mapRiverCheckbox">
+              <span>Winding river with road crossings</span>
             </label>
           </div>
           <div class="map-settings-apply">
@@ -1061,6 +1159,7 @@
             <span aria-hidden="true">✦</span> Release notes
           </button>
           <a id="sidebarLandingLink" class="sidebar-landing-link" href="/landing" target="_blank" rel="noopener noreferrer"></a>
+          <button id="sessionErrorsLink" type="button" class="sidebar-landing-link sidebar-story-replay">Browser error report</button>
         </div>
       </div>
     </div>
@@ -1152,6 +1251,12 @@
   <canvas id="gameCanvasGPU" aria-hidden="true"></canvas>
   <canvas id="gameCanvasGL" aria-hidden="true"></canvas>
   <canvas id="gameCanvas"></canvas>
+  <section id="diplomacyControls" class="diplomacy-controls" aria-label="Diplomacy" hidden>
+    <span id="diplomacyMessage" role="status"></span>
+    <button id="diplomacyOffer" type="button" hidden>Unite</button>
+    <button id="diplomacyAccept" type="button" hidden>Accept</button>
+    <button id="diplomacyDecline" type="button" hidden>Decline</button>
+  </section>
   <div id="hudStatusCluster" class="hud-status-cluster">
     <div id="gamepadIndicators" class="gamepad-indicators" hidden>
     <span id="gamepadIndicatorP1" class="gamepad-indicator" hidden><i class="gamepad-light"></i>P1</span>
@@ -1241,12 +1346,16 @@
             <button class="config-modal__tab" data-config-tab="keybindings" role="tab" aria-selected="false">Key
               Bindings</button>
             <button class="config-modal__tab" data-config-tab="gamepads" role="tab" aria-selected="false" data-i18n="settings.gamepad.tab">Controllers</button>
+            <button class="config-modal__tab" id="settingsAudioTab" data-config-tab="audio" role="tab" aria-selected="false" aria-controls="settingsAudioPanel">Audio</button>
           </div>
         </div>
         <button id="configModalCloseBtn" class="config-modal__close" aria-label="Close settings">×</button>
       </div>
       <div class="config-modal__body">
         <div class="config-modal__content config-modal__content--active" data-config-tab-panel="runtime">
+          <label class="config-modal__field" for="settingsAutomationPerkMode"><span>Automation perks</span>
+            <select id="settingsAutomationPerkMode"><option value="required">Required</option><option value="allUnlocked">All unlocked (sandbox)</option></select>
+          </label>
           <p class="config-modal__hint">
             Runtime configuration editing still uses the advanced dialog. Open it to tweak live values without
             restarting the match.
@@ -1260,12 +1369,29 @@
                 <option value="">Choose a benchmark…</option>
                 <option value="standard">Map scroll benchmark</option>
                 <option value="heavy">Heavy battle (320 units)</option>
+                <option value="fire">Fire benchmark</option>
+                <option value="graphics">Graphics tuner (60 FPS)</option>
               </select>
             </label>
           </div>
           <label class="config-modal__checkbox-row" for="settingsMapActionLongPressMs">
             Map action long press (ms)
-            <input id="settingsMapActionLongPressMs" type="number" min="300" max="5000" step="50" value="1000">
+            <input id="settingsMapActionLongPressMs" type="number" min="150" max="5000" step="50" value="250">
+          </label>
+          <div class="config-modal__section">
+            <h3 class="config-modal__section-title">Units tab hold menu</h3>
+            <label class="config-modal__checkbox-row" for="settingsUnitPickerVisibleRows">
+              Maximum visible units
+              <input id="settingsUnitPickerVisibleRows" type="number" min="1" max="15" step="1" value="5">
+            </label>
+            <label class="config-modal__checkbox-row" for="settingsUnitPickerScrollSpeed">
+              Maximum scroll speed (units/s)
+              <input id="settingsUnitPickerScrollSpeed" type="number" min="1" max="40" step="1" value="12">
+            </label>
+          </div>
+          <label class="config-modal__checkbox-row" for="settingsSwipeMiniListScale">
+            Swipe to Code Mini List Scale
+            <input id="settingsSwipeMiniListScale" type="number" min="0.25" max="1" step="0.05" value="0.5">
           </label>
           <div class="config-modal__section">
             <h3 class="config-modal__section-title">Building placement</h3>
@@ -1279,6 +1405,17 @@
             </label>
             <p class="config-modal__hint">Click the active Buildings tab to place all ready buildings one by one, even when automatic continuation is off.</p>
           </div>
+          <fieldset id="diplomacySettings" class="config-modal__section">
+            <legend class="config-modal__section-title">Diplomacy</legend>
+            <label class="config-modal__checkbox-row" for="diplomacyBreakup">
+              Alliance breakup threshold (%)
+              <input id="diplomacyBreakup" type="number" min="1" max="99" value="50" required>
+            </label>
+            <label class="config-modal__checkbox-row" for="diplomacyDamageRate">
+              Diplomacy points per 100 damage
+              <input id="diplomacyDamageRate" type="number" min="1" max="100" value="10" required>
+            </label>
+          </fieldset>
           <div id="offlineCacheSettings" class="config-modal__section">
             <h3 class="config-modal__section-title" data-offline-clear-title>Offline</h3>
             <p class="config-modal__hint" data-offline-clear-hint>Removes the downloaded game files. Saved games and settings stay on this device.</p>
@@ -1470,8 +1607,39 @@
               <summary class="config-modal__subsection-summary"><h4 class="config-modal__section-title">Ollama</h4><span class="config-modal__hint">coming soon!</span></summary>
             </details>
           </div>
+          <div class="config-modal__section" data-todo-token-settings hidden>
+            <h3 class="config-modal__section-title">TODO access</h3>
+            <div class="config-modal__field">
+              <label for="settingsTodoAccessToken">TODO access token</label>
+              <div class="config-modal__secret-input">
+                <input id="settingsTodoAccessToken" type="password" maxlength="512" autocomplete="off" spellcheck="false">
+                <button class="config-modal__secret-toggle" type="button" data-todo-token-reveal aria-label="Show TODO access token" aria-pressed="false">Show</button>
+              </div>
+            </div>
+            <div class="config-modal__actions">
+              <button class="config-modal__button" type="button" data-todo-token-save disabled>Save token</button>
+              <button class="config-modal__button" type="button" data-todo-token-remove disabled>Remove token</button>
+            </div>
+            <p class="config-modal__hint" role="status"></p>
+          </div>
         </div>
         <div class="config-modal__content" data-config-tab-panel="graphics" hidden>
+          <div class="config-modal__actions">
+            <button id="settingsRunGraphicsTuner" class="config-modal__button config-modal__button--primary" type="button">Tune graphics for 60 FPS</button>
+            <button id="settingsGraphicsTunerReport" class="config-modal__button" type="button" hidden>Last graphics report</button>
+          </div>
+          <div class="config-modal__field">
+            <span class="graphics-tuner-label">
+              <label for="settingsRenderPixelDensity">Render pixel density</label>
+              <button type="button" id="graphics-tuner-info-density" class="graphics-tuner-info" hidden>ⓘ</button>
+            </span>
+            <select id="settingsRenderPixelDensity">
+              <option value="auto">Automatic</option>
+              <option value="1">1×</option>
+              <option value="2">2×</option>
+              <option value="3">3×</option>
+            </select>
+          </div>
           <label class="config-modal__checkbox-row" for="settingsSeamlessUpdates">
             <input id="settingsSeamlessUpdates" type="checkbox">
             <span>Seamless updates (experimental)</span>
@@ -1491,10 +1659,13 @@
           <div class="config-modal__section">
             <h3 class="config-modal__section-title">Water and terrain</h3>
             <p class="config-modal__hint">Coastal Shallows reveals sand through the water near the coast. Water is fully transparent at the coast and transitions to opaque offshore (1 tile is 10 m). Tone and saturation apply to Ocean Surface Water and Classic Water.</p>
-            <label class="config-modal__field config-modal__field--toggle">
+            <div class="config-modal__field config-modal__field--toggle">
               <input type="checkbox" id="settingsCoastalShallowsToggle" checked>
-              <span>Coastal Shallows (sandy seabed and coastal transparency)</span>
-            </label>
+              <span class="graphics-tuner-label">
+                <label for="settingsCoastalShallowsToggle">Coastal Shallows (sandy seabed and coastal transparency)</label>
+                <button type="button" id="graphics-tuner-info-coastalShallows" class="graphics-tuner-info" hidden>ⓘ</button>
+              </span>
+            </div>
             <label class="config-modal__field" for="settingsCoastalShallowsLengthRange">
               <span class="config-modal__range-label-row">
                 <span>Coastal shallows length</span>
@@ -1507,10 +1678,13 @@
               <input type="range" id="settingsWaterDirectionRange" min="0" max="360" step="1" value="0">
             </label>
 
-            <label class="config-modal__field config-modal__field--toggle">
+            <div class="config-modal__field config-modal__field--toggle">
               <input type="checkbox" id="settingsOceanWaterToggle" aria-describedby="settingsOceanWaterHint" checked>
-              <span>Ocean Surface Water</span>
-            </label>
+              <span class="graphics-tuner-label">
+                <label for="settingsOceanWaterToggle">Ocean Surface Water</label>
+                <button type="button" id="graphics-tuner-info-oceanWater" class="graphics-tuner-info" hidden>ⓘ</button>
+              </span>
+            </div>
             <p id="settingsOceanWaterHint" class="config-modal__hint">Uncheck for Classic Water. Both styles share the tone, saturation and wave controls. Classic Water is used automatically when a hardware GPU is unavailable.</p>
             <label class="config-modal__field" for="settingsWaterHeightRange">
               <span class="config-modal__range-label-row">
@@ -1586,6 +1760,13 @@
           </div>
           <div class="config-modal__section">
             <h3 class="config-modal__section-title">Selection appearance</h3>
+            <div class="config-modal__field config-modal__field--toggle">
+              <input type="checkbox" id="settingsDetailedSelectionHud" checked>
+              <span class="graphics-tuner-label">
+                <label for="settingsDetailedSelectionHud">Detailed selection HUD</label>
+                <button type="button" id="graphics-tuner-info-selectionHud" class="graphics-tuner-info" hidden>ⓘ</button>
+              </span>
+            </div>
             <div class="config-modal__hud-settings-row">
               <div class="config-modal__hud-settings-controls">
                 <label class="config-modal__field">
@@ -1609,6 +1790,73 @@
           </div>
           <div class="config-modal__section">
             <h3 class="config-modal__section-title">Effects</h3>
+            <div class="config-modal__field config-modal__field--toggle">
+              <input type="checkbox" id="settingsUnitShadowsToggle" checked>
+              <span class="graphics-tuner-label">
+                <label for="settingsUnitShadowsToggle">Unit shadows</label>
+                <button type="button" id="graphics-tuner-info-shadows" class="graphics-tuner-info" hidden>ⓘ</button>
+              </span>
+            </div>
+            <div class="config-modal__field config-modal__field--toggle">
+              <input type="checkbox" id="settingsSmokeToggle" checked>
+              <span class="graphics-tuner-label">
+                <label for="settingsSmokeToggle">Smoke particles</label>
+                <button type="button" id="graphics-tuner-info-smoke" class="graphics-tuner-info" hidden>ⓘ</button>
+              </span>
+            </div>
+            <label class="config-modal__field config-modal__field--toggle">
+              <input type="checkbox" id="settingsCrystalGlowToggle" checked>
+              <span>Crystal glow</span>
+            </label>
+            <h4 class="config-modal__section-title">Ground unit shadows</h4>
+            <div class="config-modal__hud-preview-wrap" aria-label="Tank shadow preview">
+              <canvas id="settingsUnitShadowPreviewCanvas" width="180" height="120"></canvas>
+            </div>
+            <label class="config-modal__field" for="settingsUnitShadowOffsetRange">
+              <span class="config-modal__range-label-row"><span>Offset</span><span id="settingsUnitShadowOffsetValue" class="config-modal__range-value">60%</span></span>
+              <input type="range" id="settingsUnitShadowOffsetRange" min="0" max="1.5" step="0.05" value="0.6">
+            </label>
+            <label class="config-modal__field" for="settingsUnitShadowStartStretchRange">
+              <span class="config-modal__range-label-row"><span>Start stretch factor</span><span id="settingsUnitShadowStartStretchValue" class="config-modal__range-value">2×</span></span>
+              <input type="range" id="settingsUnitShadowStartStretchRange" min="0.5" max="2" step="0.05" value="2">
+            </label>
+            <label class="config-modal__field" for="settingsUnitShadowEndStretchRange">
+              <span class="config-modal__range-label-row"><span>End stretch factor</span><span id="settingsUnitShadowEndStretchValue" class="config-modal__range-value">2.65×</span></span>
+              <input type="range" id="settingsUnitShadowEndStretchRange" min="0.5" max="3" step="0.05" value="2.65">
+            </label>
+            <label class="config-modal__field" for="settingsUnitShadowSizeRange">
+              <span class="config-modal__range-label-row"><span>Overall size</span><span id="settingsUnitShadowSizeValue" class="config-modal__range-value">180%</span></span>
+              <input type="range" id="settingsUnitShadowSizeRange" min="0.5" max="2" step="0.05" value="1.8">
+            </label>
+            <label class="config-modal__field" for="settingsUnitShadowOpacityRange">
+              <span class="config-modal__range-label-row"><span>Opacity</span><span id="settingsUnitShadowOpacityValue" class="config-modal__range-value">20%</span></span>
+              <input type="range" id="settingsUnitShadowOpacityRange" min="0" max="1" step="0.05" value="0.2">
+            </label>
+            <label class="config-modal__field" for="settingsUnitShadowBlurRange">
+              <span class="config-modal__range-label-row"><span>Blur</span><span id="settingsUnitShadowBlurValue" class="config-modal__range-value">6.5 px</span></span>
+              <input type="range" id="settingsUnitShadowBlurRange" min="0" max="12" step="0.5" value="6.5">
+            </label>
+            <label class="config-modal__field" for="settingsUnitShadowDirectionRange">
+              <span class="config-modal__range-label-row"><span>Cast direction</span><span id="settingsUnitShadowDirectionValue" class="config-modal__range-value">69°</span></span>
+              <input type="range" id="settingsUnitShadowDirectionRange" min="0" max="360" step="1" value="69">
+            </label>
+            <h4 class="config-modal__section-title">Ship shadows</h4>
+            <label class="config-modal__field config-modal__field--toggle">
+              <input type="checkbox" id="settingsNavalShadowsToggle" checked>
+              <span>Show ship shadows</span>
+            </label>
+            <label class="config-modal__field" for="settingsNavalShadowOffsetXRange">
+              <span class="config-modal__range-label-row"><span>Horizontal offset (X)</span><span id="settingsNavalShadowOffsetXValue" class="config-modal__range-value">6 px</span></span>
+              <input type="range" id="settingsNavalShadowOffsetXRange" min="-32" max="32" step="1" value="6">
+            </label>
+            <label class="config-modal__field" for="settingsNavalShadowOffsetYRange">
+              <span class="config-modal__range-label-row"><span>Vertical offset (Y)</span><span id="settingsNavalShadowOffsetYValue" class="config-modal__range-value">8 px</span></span>
+              <input type="range" id="settingsNavalShadowOffsetYRange" min="-32" max="32" step="1" value="8">
+            </label>
+            <label class="config-modal__field" for="settingsNavalShadowOpacityRange">
+              <span class="config-modal__range-label-row"><span>Ship shadow opacity</span><span id="settingsNavalShadowOpacityValue" class="config-modal__range-value">25%</span></span>
+              <input type="range" id="settingsNavalShadowOpacityRange" min="0" max="1" step="0.05" value="0.25">
+            </label>
             <div id="settingsGraphicsEffects"></div>
           </div>
         </div>
@@ -1624,6 +1872,7 @@
           <div id="keybindingsEditor"></div>
         </div>
         <div class="config-modal__content" data-config-tab-panel="gamepads" hidden></div>
+        <div class="config-modal__content" id="settingsAudioPanel" data-config-tab-panel="audio" role="tabpanel" aria-labelledby="settingsAudioTab" hidden></div>
       </div>
     </div>
   </div>
@@ -1859,6 +2108,7 @@
     </div>
   </div>
 
+  <div id="graphics-tuner-tip" class="offline-mode-tip graphics-tuner-tip" role="tooltip" hidden></div>
   <div id="benchmarkModal" class="benchmark-modal modal-hidden" aria-hidden="true">
     <div class="benchmark-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="benchmarkModalTitle">
       <div class="benchmark-modal__header">
@@ -1867,7 +2117,8 @@
           aria-label="Close benchmark results">×</button>
       </div>
       <div class="benchmark-modal__body">
-        <p id="benchmarkModalStatus">Preparing benchmark…</p>
+        <p id="benchmarkModalStatus" role="status">Preparing benchmark…</p>
+        <div id="benchmarkGraphicsReport" hidden></div>
         <div id="benchmarkResultsContainer" hidden>
           <div class="benchmark-modal__summary">
             <div class="benchmark-modal__metric">Min FPS: <span id="benchmarkMinFps">--</span></div>
@@ -1880,6 +2131,7 @@
         </div>
       </div>
       <div class="benchmark-modal__footer">
+        <button id="benchmarkApplyGraphicsBtn" class="benchmark-modal__button benchmark-modal__button--primary" type="button" hidden>Apply settings</button>
         <button id="benchmarkRunAgainBtn" class="benchmark-modal__button">Run Again</button>
         <button id="benchmarkModalCloseFooterBtn"
           class="benchmark-modal__button benchmark-modal__button--primary">Close</button>

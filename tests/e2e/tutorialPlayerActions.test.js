@@ -1,9 +1,13 @@
 import { expect, test } from '@playwright/test'
 
-async function startAt(page, stepId) {
+async function startAt(page, stepId, { disableOpponentAI = false } = {}) {
   await page.goto('/?seed=41&size=64&players=2&oreFields=8')
   await page.waitForFunction(() => window.gameState?.gameStarted && window.tutorialSystem)
-  await page.evaluate(id => {
+  await page.evaluate(async({ id, disableOpponentAI }) => {
+    if (disableOpponentAI) {
+      const { ensureMultiplayerState } = await import('/src/network/multiplayerStore.js')
+      for (const party of ensureMultiplayerState()) party.aiActive = false
+    }
     const t = window.tutorialSystem
     t.settings.showTutorial = true
     t.settings.speechEnabled = false
@@ -13,19 +17,25 @@ async function startAt(page, stepId) {
     t.progress.completed = false
     t.showUI()
     t.runCurrentStep()
-  }, stepId)
+  }, { id: stepId, disableOpponentAI })
 }
 
 test('[E00230] guides building without clicking and waits for the player and narration', async({ page }) => {
-  await startAt(page, 'build-power')
+  await startAt(page, 'build-power', { disableOpponentAI: true })
   const before = await page.evaluate(async() => {
     const { productionQueue } = await import('/src/productionQueue.js')
-    return { buildings: window.gameState.buildings.length, queued: productionQueue.buildingItems.length }
+    const gs = window.gameState
+    const buildings = gs.buildings.filter(building => building.owner === gs.humanPlayer)
+    return { buildings: buildings.length, powerPlants: buildings.filter(building => building.type === 'powerPlant').length,
+      queued: productionQueue.buildingItems.length }
   })
   await expect(page.locator('#tutorialCursor')).toHaveAttribute('data-instruction', 'Click here!')
   expect(await page.evaluate(async() => {
     const { productionQueue } = await import('/src/productionQueue.js')
-    return { buildings: window.gameState.buildings.length, queued: productionQueue.buildingItems.length }
+    const gs = window.gameState
+    const buildings = gs.buildings.filter(building => building.owner === gs.humanPlayer)
+    return { buildings: buildings.length, powerPlants: buildings.filter(building => building.type === 'powerPlant').length,
+      queued: productionQueue.buildingItems.length }
   })).toEqual(before)
   const button = page.locator('.production-button[data-building-type="powerPlant"]')
   const rect = await button.boundingBox()
@@ -53,7 +63,10 @@ test('[E00230] guides building without clicking and waits for the player and nar
     x: parseFloat(window.tutorialSystem.cursor.style.left), y: parseFloat(window.tutorialSystem.cursor.style.top)
   }))
   await page.mouse.click(placement.x, placement.y)
-  await expect.poll(() => page.evaluate(() => window.gameState.buildings.length)).toBeGreaterThan(before.buildings)
+  await expect.poll(() => page.evaluate(() => {
+    const gs = window.gameState
+    return gs.buildings.filter(building => building.owner === gs.humanPlayer && building.type === 'powerPlant').length
+  })).toBe(before.powerPlants + 1)
   await expect(page.locator('.tutorial-title')).toHaveText('Build a Power Plant')
   await expect(page.locator('[data-tutorial-action="next"]')).toBeDisabled()
   await page.evaluate(() => { window.tutorialSystem.speaking = false })
@@ -98,12 +111,15 @@ test('[E00232] shows map imagery while dragging a production unit and clears it 
   await expect(page.locator('#unitDragPreview')).toBeHidden()
 })
 
+// TEST-925d4c0014b044f397e6a4c664863063
 test('[E00233] Shift-drag adds another tank without replacing the current selection or issuing an attack group order', async({ page }) => {
   await startAt(page, 'input-method')
   await page.locator('[data-tutorial-action="minimize"]').click()
   const point = await page.evaluate(async() => {
     const state = window.gameState
     const units = window.gameInstance.units
+    // Freeze the fixture so a unit cannot move between measuring and dragging.
+    state.gamePaused = true
     const existing = new Set(units.map(unit => unit.id))
     state.cursorX = state.scrollOffset.x + 300
     state.cursorY = state.scrollOffset.y + 200
@@ -117,10 +133,18 @@ test('[E00233] Shift-drag adds another tank without replacing the current select
     const canvas = document.getElementById('gameCanvas').getBoundingClientRect()
     return {
       first: tanks[0].id, second: tanks[1].id,
+      firstX: canvas.left + tanks[0].x + 16 - state.scrollOffset.x,
+      firstY: canvas.top + tanks[0].y + 16 - state.scrollOffset.y,
+      canvas: { left: canvas.left, right: canvas.right, top: canvas.top, bottom: canvas.bottom },
       x: canvas.left + tanks[1].x + 16 - state.scrollOffset.x,
       y: canvas.top + tanks[1].y + 16 - state.scrollOffset.y
     }
   })
+  expect(point.x - 22).toBeGreaterThan(point.canvas.left)
+  expect(point.x + 22).toBeLessThan(point.canvas.right)
+  expect(point.y - 22).toBeGreaterThan(point.canvas.top)
+  expect(point.y + 22).toBeLessThan(point.canvas.bottom)
+  expect(Math.abs(point.firstX - point.x) > 22 || Math.abs(point.firstY - point.y) > 22).toBe(true)
   await page.keyboard.down('Shift')
   await page.mouse.move(point.x - 22, point.y - 22)
   await page.mouse.down()

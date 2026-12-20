@@ -1,3 +1,4 @@
+import { canCommandPolicy } from './policies/policyStore.js'
 import { getSimulationTime } from './game/time.js'
 import { TILE_SIZE } from './config.js'
 import { playSound } from './sound.js'
@@ -5,7 +6,11 @@ import { buildingCosts } from './main.js'
 import { showNotification } from './ui/notifications.js'
 import { productionQueue } from './productionQueue.js'
 import { updateMoneyBar } from './ui/moneyBar.js'
-import { broadcastBuildingSell } from './network/gameCommandSync.js'
+import { broadcastBuildingSell, broadcastGameCommand, isHost, COMMAND_TYPES } from './network/gameCommandSync.js'
+import { sellUnitAtWorkshop } from './game/sellUnitAtWorkshop.js'
+import { getWorkshopUnitSalePrice } from './game/workshopUnitSales.js'
+import { findOwnedUnitAtPoint } from './input/unitHitTest.js'
+import { createReplayEntityReference, recordReplayCommand } from './replaySystem.js'
 import { buildingData } from './data/buildingData.js'
 import { getCascadingBlueprintCancellation } from './planning/blueprintPlanning.js'
 // No need to modify map grid immediately; building removal occurs after the sell animation
@@ -28,6 +33,37 @@ function showPlanCancellationWarning(planCount) {
   })
 }
 
+export function isSellableBuilding(building, owner, state) {
+  return building?.health > 0 && !building.isBeingSold &&
+    canCommandPolicy(owner, building.owner) && buildingCosts[building.type] > 0 &&
+    !state.factories?.some(factory => factory === building)
+}
+
+export function sellOwnedBuilding(building, owner, state, { source, replay = false } = {}) {
+  if (!isSellableBuilding(building, owner, state)) return false
+  const sellValue = Math.floor(buildingCosts[building.type] * 0.7)
+  const local = canCommandPolicy(owner, state.humanPlayer)
+  if (local) {
+    state.money += sellValue
+    productionQueue?.tryResumeProduction?.()
+  }
+  building.isBeingSold = true
+  building.sellStartTime = getSimulationTime(state)
+  if (!replay) {
+    if (local) {
+      if (source) broadcastBuildingSell(building.id, sellValue, building.sellStartTime, source)
+      else broadcastBuildingSell(building.id, sellValue, building.sellStartTime)
+    }
+    if (state.replay?.recordingActive && !state.multiplayerSession?.isRemote) recordReplayCommand({ type: COMMAND_TYPES.BUILDING_SELL, owner, targetRef: createReplayEntityReference(building) }, { source })
+  }
+  if (local) {
+    updateMoneyBar()
+    playSound('deposit')
+    showNotification(`Building sold for $${sellValue}.`)
+  }
+  return true
+}
+
 /**
  * Handles the selling of buildings
  * Returns 70% of the original building cost back to the player
@@ -39,6 +75,36 @@ export function buildingSellHandler(e, gameState, gameCanvas, mapGrid, units, fa
 
   const mouseX = e.clientX - gameCanvas.getBoundingClientRect().left + gameState.scrollOffset.x
   const mouseY = e.clientY - gameCanvas.getBoundingClientRect().top + gameState.scrollOffset.y
+
+  const owner = gameState.humanPlayer
+  const unit = findOwnedUnitAtPoint(units, mouseX, mouseY, owner)
+  if (unit) {
+    gameState.sellPlanCancellationPreview = null
+    const price = getWorkshopUnitSalePrice(unit, gameState.buildings, owner)
+    if (!price) {
+      const message = unit.health < unit.maxHealth
+        ? 'Repair this unit to full health before selling it.'
+        : 'Move this unit into range of a friendly Vehicle Workshop to sell it.'
+      showNotification(message)
+      playSound('error')
+      return false
+    }
+
+    if (!isHost()) {
+      broadcastGameCommand(COMMAND_TYPES.UNIT_SELL, { unitId: unit.id }, owner)
+      return true
+    }
+
+    const unitRef = createReplayEntityReference(unit)
+    const soldPrice = sellUnitAtWorkshop(unit.id, owner, units, gameState, factories)
+    if (!soldPrice) return false
+    recordReplayCommand({ type: COMMAND_TYPES.UNIT_SELL, owner, unitRef })
+    productionQueue?.tryResumeProduction?.()
+    updateMoneyBar()
+    playSound('deposit')
+    showNotification(`Unit sold for $${soldPrice.toLocaleString()}.`)
+    return true
+  }
 
   // Convert to tile coordinates
   const tileX = Math.floor(mouseX / TILE_SIZE)
@@ -117,38 +183,11 @@ export function buildingSellHandler(e, gameState, gameCanvas, mapGrid, units, fa
         return false
       }
 
-      // Calculate sell value (70% of original cost)
-      const buildingType = building.type
-      const originalCost = buildingCosts[buildingType] || 0
-      const sellValue = Math.floor(originalCost * 0.7)
-
-      // Add money to player
-      gameState.money += sellValue
-      if (productionQueue && typeof productionQueue.tryResumeProduction === 'function') {
-        productionQueue.tryResumeProduction()
-      }
-      // Update money display
-      if (typeof updateMoneyBar === 'function') {
-        updateMoneyBar()
-      }
-
-      // Mark the building as being sold
-      building.isBeingSold = true
-      building.sellStartTime = getSimulationTime(gameState)
-
-      // Broadcast sell action to other players
-      broadcastBuildingSell(building.id, sellValue, building.sellStartTime)
-
-      // Play selling sound and show notification
-      playSound('deposit')
-      showNotification(`Building sold for $${sellValue}.`)
-
-      // Selling initiated successfully
-      return true
+      return sellOwnedBuilding(building, owner, gameState)
     }
   }
 
   gameState.sellPlanCancellationPreview = null
-  showNotification('No player building found to sell.')
+  showNotification('No player building or unit found to sell.')
   return false
 }

@@ -52,9 +52,9 @@ export function unitCompletionStatus(unit, objective, context, now) {
     const x = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
     const y = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
     const stopped = !unit.moveTarget && !unit.path?.length
-    const distance = Math.hypot(unit.x - objective.tileX * TILE_SIZE, unit.y - objective.tileY * TILE_SIZE)
-    if (stopped && x === objective.tileX && y === objective.tileY && distance <= TILE_SIZE / 4) return COMPLETED
-    if (!unit.moveTarget && !unit.path?.length) return { status: 'failed', reason: 'the issued destination was not reached' }
+    // BUG-a770eb70a6534b51a73db92a7eb41827: the sprite stops with its center on the tile.
+    if (stopped && x === objective.tileX && y === objective.tileY) return COMPLETED
+    if (stopped) return { status: 'failed', reason: 'the issued destination was not reached' }
   } else if (objective.kind === 'flight') {
     if (unit.flightState === objective.flightState || (objective.flightState === 'airborne' && unit.flightState === 'hovering')) return COMPLETED
     if (unit.manualFlightState && unit.manualFlightState !== objective.command) return { status: 'failed', reason: 'the flight objective was superseded' }

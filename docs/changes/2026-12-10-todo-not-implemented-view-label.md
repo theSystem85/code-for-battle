@@ -1,0 +1,5 @@
+- [x] **Use Not implemented as the sole unfinished TODO view label**
+  - Remove the duplicate Outstanding view filter and rename the overview count to match.
+  - Migrate any persisted Outstanding view choice to Not implemented on load.
+  - TODO ID: `IMP-2d44ee74421c4c9dbf9faa2127c5b528`
+  - Spec: [Repository TODO management](../../specs/repository-todo-management.md#not-implemented-filter)

@@ -16,7 +16,7 @@ export function decimal(value) {
 }
 export function printCFBL(ast) {
   const catalog = getCatalog(ast.variant)
-  const call = (name, node, meta) => `${name}(${(meta?.params || []).map(param => `${param.key}=${typeof (node[param.key] ?? param.default) === 'number' ? decimal(node[param.key] ?? param.default) : node[param.key] ?? param.default}`).join(',')})`
+  const call = (name, node, meta) => `${name}(${(meta?.params || []).map(param => `${param.key}=${param.type === 'route' ? JSON.stringify(node[param.key] ?? param.default) : typeof (node[param.key] ?? param.default) === 'number' ? decimal(node[param.key] ?? param.default) : node[param.key] ?? param.default}`).join(',')})`
   function condition(node) {
     if (node.type === 'not') return `not (${condition(node.of)})`
     if (node.type === 'and' || node.type === 'or') return `(${node.of.map(condition).join(` ${node.type} `)})`
@@ -28,7 +28,8 @@ export function printCFBL(ast) {
   const lines = [`${category} {`, `  scope ${ast.scope === 'perUnit' ? 'individual' : 'global'};`, `  run ${ast.execution === 'oneTime' ? 'once' : 'continuous'};`, `  start ${ast.initialStateId};`]
   for (const state of ast.states) {
     const wait = state.effect?.waitForCompletion === true ? ` wait until ${completionWaitKind(state.effect.type, ast.variant)}` : ''
-    lines.push(`  state ${state.id} {`, `    do ${state.effect ? call(state.effect.type, state.effect, catalog.effects[state.effect.type]) : 'wait'}${wait};`)
+    const name = state.name == null ? '' : ` ${JSON.stringify(state.name)}`
+    lines.push(`  state ${state.id}${name} {`, `    do ${state.effect ? call(state.effect.type, state.effect, catalog.effects[state.effect.type]) : 'wait'}${wait};`)
     for (const rule of state.transitions || []) {
       const head = rule.kind === 'after' ? `after ${decimal(rule.delaySeconds)}s if` : rule.kind
       lines.push(`    ${head} (${condition(rule.when)})${rule.until ? ` until (${condition(rule.until)})` : ''} goto ${rule.to};`)

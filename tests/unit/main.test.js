@@ -51,12 +51,15 @@ vi.mock('../../src/gameState.js', () => ({
   }
 }))
 
+const buildingDataMock = vi.hoisted(() => ({
+  constructionYard: { cost: 5000, health: 1000 },
+  vehicleFactory: { cost: 2000, health: 800 },
+  powerPlant: { cost: 500, health: 400 }
+}))
+
+vi.mock('../../src/data/buildingData.js', () => ({ buildingData: buildingDataMock }))
 vi.mock('../../src/buildings.js', () => ({
-  buildingData: {
-    constructionYard: { cost: 5000, health: 1000 },
-    vehicleFactory: { cost: 2000, health: 800 },
-    powerPlant: { cost: 500, health: 400 }
-  },
+  buildingData: buildingDataMock,
   updatePowerSupply: vi.fn()
 }))
 
@@ -143,7 +146,9 @@ vi.mock('../../src/rendering.js', () => ({
     invalidateAllChunks: vi.fn()
   })),
   notifyTileMutation: vi.fn(),
-  publishPreparedRuntimeMap: vi.fn(() => Promise.resolve(null))
+  publishPreparedRuntimeMap: vi.fn(() => Promise.resolve(null)),
+  prepareSatelliteMinimap: vi.fn(),
+  setSatelliteMinimapEnabled: vi.fn()
 }))
 
 vi.mock('../../src/game/milestoneSystem.js', () => ({

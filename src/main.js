@@ -11,7 +11,7 @@ import { trackBootProgress } from './ui/loadingScreen.js'
 import { bootMark } from './ui/bootTiming.js'
 import { beginBootProgress, getBootProgress } from './ui/bootProgress.js'
 import { initializeGameStorage } from './storage/indexedDbStorage.js'
-import { UNIT_COSTS, RENDERER_BACKEND, loadMapActionLongPressSetting, loadGraphicsSettingsFromIndexedDb, resolveRendererBackendAvailability } from './config.js'
+import { UNIT_COSTS, RENDERER_BACKEND, loadMapActionLongPressSetting, loadUnitPickerSettings, loadSwipeMiniListSettings, loadGraphicsSettingsFromIndexedDb, resolveRendererBackendAvailability } from './config.js'
 import './ui/mobileJoysticks.js'
 import './ui/mobileControlGroups.js'
 import {
@@ -36,6 +36,9 @@ import {
   clearSoundCache
 } from './sound.js'
 import { startOfflineMode } from './pwa/offlineController.js'
+import { initializeMacPwaFullscreen } from './pwa/macFullscreen.js'
+import './pwa/macFullscreen.css'
+import { isGraphicsTunerFrame } from './benchmark/graphicsTunerFrame.js'
 import {
   Game,
   getCurrentGame,
@@ -60,12 +63,6 @@ import {
   MAP_HEIGHT_TILES_STORAGE_KEY
 } from './game/gameOrchestrator.js'
 
-startOfflineMode()
-
-initializeMobileViewportLock()
-registerMapEditorRendering(getTextureManager, notifyTileMutation)
-setMobileLayoutGameAccessor(() => getCurrentGame())
-
 function requestRenderAfterResize() {
   const game = getCurrentGame()
   if (game && game.gameLoop && typeof game.gameLoop.requestRender === 'function') {
@@ -73,10 +70,17 @@ function requestRenderAfterResize() {
   }
 }
 
-initDeviceLifecycle({
-  getGameInstanceAccessor: getCurrentGame,
-  requestRender: requestRenderAfterResize
-})
+if (!isGraphicsTunerFrame()) {
+  startOfflineMode()
+  initializeMacPwaFullscreen()
+  initializeMobileViewportLock()
+  registerMapEditorRendering(getTextureManager, notifyTileMutation)
+  setMobileLayoutGameAccessor(() => getCurrentGame())
+  initDeviceLifecycle({
+    getGameInstanceAccessor: getCurrentGame,
+    requestRender: requestRenderAfterResize
+  })
+}
 
 function setupAudioUnlock() {
   const unlock = () => {
@@ -111,6 +115,8 @@ export async function initializeApp() {
   bootMark('storage-ready')
   loadGraphicsSettingsFromIndexedDb()
   loadMapActionLongPressSetting()
+  loadUnitPickerSettings()
+  loadSwipeMiniListSettings()
   boot.start('backend')
   await resolveRendererBackendAvailability()
   if (RENDERER_BACKEND !== 'webgpu') getBootProgress()?.applyWebGLProfile()

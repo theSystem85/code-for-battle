@@ -1,0 +1,3 @@
+- [x] Drive representative in-world visuals from slider-scaled simulation time: the building repair wrench, turret reload line, factory production bar and unit alert ring. Drawing reads the current phase only; rendering does not mutate gameplay state.
+- At a fixed simulation timestamp, advancing wall time does not change these visuals. Raising in-game speed advances the same phases sooner in wall time. Non-world UI, network timing and diagnostics retain their intentional real-time clocks.
+- Follow-up candidates, not migrated here: attack target bounces, utility/workshop markers, flags and renderer-specific ambient effects. Classify them by whether the effect represents the world or purely UI, and verify pause/5× per feature before changing it.

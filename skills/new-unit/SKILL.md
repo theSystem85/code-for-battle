@@ -1,11 +1,33 @@
 ---
 name: new-unit
-description: Add or revise a Code for Battle unit with complete data, production, movement-domain pathfinding, combat, service, HUD, rendering, audio, cheats, AI, persistence, tests, specs, and prompt history. Use for any new ground, air, or water unit or when auditing an incomplete unit integration.
+description: Add or revise a Code for Battle unit with complete data and art approval. For buildings, use the linked new-building skill. Use for any new ground, air, or water unit or when auditing an incomplete unit integration.
 ---
 
 # New Unit Implementation Checklist
 
 Use this checklist when adding any new unit type to Code for Battle.
+
+For structures, use [New Building](../new-building/SKILL.md). Both workflows follow the same mandatory, user-gated art sequence below. Never generate or implement the two assets in one unreviewed step.
+
+## Mandatory art approval (before implementation)
+
+Generate every game-asset image with **Grok Imagine only**. Never use ChatGPT, OpenAI image models, or any other image generator. Grok Bot uses the built-in GenerateImage tool; a coding agent prompted directly uses the xAI Grok Imagine API.
+
+### Who generates the art
+
+- If a coding agent (Codex or any other vendor) is prompted directly, with no Grok Bot involved, that agent runs this entire art-approval flow itself (8 map options, user pick, 8 fresh button options, user pick) before implementing.
+- If Grok Bot is orchestrating the task, Grok Bot runs the art flow with the user first, then hands the coding agent only the picked final images (paths or already-committed files). The coding agent must not generate or replace art; it only wires the provided images into the game.
+
+Show the user the contact sheets themselves, not file paths. Check every generated image before showing it: correct silhouette, scale of details, no stray flags or logos, and the correct real-world reference. Regenerate mismatches. When presenting a sheet, mention weak options honestly.
+
+Units do **not** need a separate construction icon; the build button serves as that icon. Do not generate construction-icon options.
+
+Nothing is committed or implemented until the user picks. After they pick, commit images only if they ask, and reference the chosen files in the spec.
+
+1. Inventory existing art and visual references. Generate **8 varied map-sprite options** and show them as **one numbered contact sheet**. Wait for an explicit choice.
+2. If the user asks for a tweak of a pick, generate about **4 close variants** of that option and let them pick again. Do not start build-button art until the map sprite is chosen.
+3. Only after the map pick, generate **8 build-button options** based on the chosen map design and show them as **one numbered contact sheet**. Each button must be a **completely new generation** that matches the unit's shape and silhouette but uses its **own camera angle** (a ground-level or eye-level hero shot) and lighting. Never paste or composite the map sprite onto a desert background, and never keep the map-sprite camera. Buttons are opaque, square, with desert ground under a blue sky.
+4. Show that button sheet and wait for an explicit choice. Crop and show previews of the chosen map sprite and chosen build button together. Obtain approval **before implementation begins**.
 
 ## Data and production
 - Add unit stats: cost, health/maxHealth, armor, speed, turn speed/rotation behavior, firepower, weapon ranges, reload times, projectile types, sight/radar visibility, crew capacity, fuel, ammo, repairability, and destruction behavior.
@@ -78,7 +100,7 @@ These rules come from the tank image overhaul (#740, #742) and the light tank. E
   - Generated turrets are often oversized relative to the hull: scale the turret so it matches the real vehicle's proportions (for a Bradley about 40–45% of the hull length) and put the pivot at the turret-ring centre, padding the turret image if a side box (TOW launcher) shifts its centre.
   - Thin parts (barrels) are mostly edge pixels: despill hard (for tan paint clamp blue below green below red) and check them on a dark background.
   - Say explicitly "the hull has NO turret and NO gun" — models tend to bake the turret into the hull.
-  - Build button: photorealistic elevated three-quarter view in the desert with the horizon in the 25–50% band. A 16:9 result must be extended to the square button (extend sky/ground, do not stretch the vehicle) and checked in the sidebar.
+  - Build button: a completely new ground-level or eye-level hero shot in the desert under a blue sky (horizon often in the 25–50% band). Do not composite or reuse the map sprite. Follow the 8-option approval flow above. A 16:9 result must be extended to the square button (extend sky/ground, do not stretch the vehicle) and checked in the sidebar.
   - Keep the raw sheet in `docs/asset-sources/` and record the prompt in `prompt-history/`.
 
 ## Validation
@@ -87,4 +109,16 @@ These rules come from the tank image overhaul (#740, #742) and the light tank. E
 - Take Playwright screenshots at DPR 1 and DPR 3 of the unit in game next to existing units, plus the build button, and inspect them before committing.
 - Run `npm run test:unit` and fix root causes.
 - Run `npm run lint:fix:changed` and manually resolve remaining lint issues.
-- Update the matching TODO file and specs, and record the prompt in `prompt-history/`. A new unit is a feature: add it under the right area heading in `TODO/Features.md` (above Done) as `- [ ] **Title** — description` plus `Spec: [Title](../specs/....md)` or `Spec: none`. Do not append it to Done or to the end of the file.
+- Reconcile the new unit as a feature in the canonical backlog under the relevant subsystem. Follow the [repository TODO reconciliation rules](../../AGENTS.md#todo-reconciliation) and keep its spec and prompt history.
+
+## Supply units with tile effects (fire-system implementation)
+- Model an overlay such as fire as a serializable tile tag plus a compact active-record list; never replace terrain or retain entity references in saved records. Restore tags and the active list together for saves, replay baselines and host snapshots; clear them on map reset.
+- Audit both direct-hit and explosion/splash damage paths, including neutral city structures. Roll ignition once per building per projectile. Use the shared smoke wind vector and simulation milliseconds for spread, service timers and repair pauses. Visual effects such as radar snow and lightning must not call `gameRandom()`.
+- Play supply-unit audio through a helper that does not import `sound.js` at module scope and does not read the simulation random generator. Cap concurrent loops and stop them on pause, reset and extinguish.
+- Register a supply unit in utility/crew classification, vehicle-factory routing, production capacity checks, remote-control input, CFBL load sensing and AI noncombat classification. Building capacity must include queued and alive units, and be rechecked at spawn.
+- Suppression blocks spread only while water is actually being applied; a partly extinguished tile must resume spreading after the crew leaves. Test multiple engines, empty tanks, station destruction and reassignment, save/load during suppression, and capacity released by destruction.
+- Inventory assets before implementation. Prepare new map art and DPR tiers before gameplay. The fire engine map sprite is registered south and rotates with `direction - PI/2`. Its prepared size is about 12 by 29 logical pixels (about 36 by 88 device pixels at DPR 3). Do not resize it during play. The ambulance is a useful width comparison.
+- Generate audio once, poll the same generation, download and verify duration/loop metadata before integrating. Signed media links expire; never ship them as runtime asset URLs. Record network download blockers explicitly.
+- Generate new sound effects with ElevenLabs Sound Effects v3 (`eleven_text_to_sound_v3`) and add one entry per file to `docs/asset-sources/sound-effects-prompts.json` (prompt, model, flow/node/generation ids, date, settings, duration, loudness). Voice lines go into `VOICE_LINES` in `tests/unit/soundEffectsPromptMapping.test.js`; that test fails on any unmapped sound effect. Add every new audio file to `src/audio/audioCatalogue.js` as well (name, when it plays, section, loop, prompt/model). `tests/unit/audioCatalogue.test.js` fails if a shipped audio file is missing.
+- Follow the current AGENTS.md change-note workflow rather than the historical shared TODO instruction above. Update a dedicated spec, change note, release entry and prompt history.
+- For support-building changes, use the [fire department integration lessons](../new-building-fire-integration.md) as the companion building checklist. Treat browser sprite availability as an explicit asynchronous readiness condition; verify gameplay first, then await publication of the final-size prepared asset.

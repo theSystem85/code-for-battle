@@ -15,7 +15,7 @@ The project is fully vibe coded.
 <p align="center">
 	<img
 		src="./public/images/docs/GamePlayDesktop.webp"
-		alt="Code for Battle gameplay on desktop"
+		alt="Desktop battle at two river bridges, with ships on the lake and a C-5 dropping a tank near a burning base"
 		width="900"
 	/>
 </p>
@@ -26,7 +26,7 @@ The project is fully vibe coded.
 			<strong>Mobile (Landscape)</strong><br />
 			<img
 				src="./public/images/docs/GamePlayLandscape.webp"
-				alt="Code for Battle gameplay on mobile in landscape"
+				alt="Landscape phone view of a fire engine protecting the base during the bridge battle"
 				width="520"
 			/>
 		</td>
@@ -34,7 +34,7 @@ The project is fully vibe coded.
 			<strong>Mobile (Portrait)</strong><br />
 			<img
 				src="./public/images/docs/GamePlayPortrait.webp"
-				alt="Code for Battle gameplay on mobile in portrait"
+				alt="Portrait phone view along the river from the air drop to the lake"
 				width="260"
 			/>
 		</td>
@@ -139,6 +139,10 @@ User documentation and gameplay reference:
 
 - [In-game and gameplay documentation](./Documentation.md)
 - [Spec 032: In-Game User Documentation](./specs/032-user-documentation.md)
+
+## 🔊 Sound effect provenance
+
+Every sound effect in `public/sound/` is mapped to the prompt, model and ElevenLabs generation it was created with in [`docs/asset-sources/sound-effects-prompts.json`](docs/asset-sources/sound-effects-prompts.json). Add an entry whenever you add or regenerate a sound effect; `tests/unit/soundEffectsPromptMapping.test.js` fails on unmapped files. Music (`public/sound/music/`) and voice lines are excluded from that mapping. Every shipped audio file, including music and voice lines, is also listed in [`src/audio/audioCatalogue.js`](src/audio/audioCatalogue.js) for the Settings Audio tab; `tests/unit/audioCatalogue.test.js` fails if a file is missing.
 
 ## 🏗️ Architecture Documentation
 

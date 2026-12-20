@@ -1,4 +1,5 @@
 import { getAutomationBehaviorHash } from '../policies/policyStore.js'
+import { getPerkStateHash } from '../perks/perkState.js'
 /**
  * State Hash System for Deterministic Lockstep
  *
@@ -69,6 +70,11 @@ function hashUnit(unit) {
   hash = hashCombine(hash, quantize(unit.tileX, 1))
   hash = hashCombine(hash, quantize(unit.tileY, 1))
 
+  if (unit.aircraftDelivery) {
+    hash = hashCombine(hash, hashString(unit.aircraftDelivery.targetId))
+    hash = hashCombine(hash, quantize(unit.aircraftDelivery.next || 0, 1))
+  }
+
   if (unit.factoryExit) {
     hash = hashCombine(hash, hashString(unit.factoryExit.factoryId || ''))
     hash = hashCombine(hash, hashString(unit.factoryExit.phase))
@@ -77,6 +83,7 @@ function hashUnit(unit) {
     hash = hashCombine(hash, quantize(unit.factoryExit.endY, POSITION_PRECISION))
   }
 
+  if (unit.type === 'fireEngine') hash = hashCombine(hash, quantize(unit.water || 0, 100))
   // Hash health
   hash = hashCombine(hash, quantize(unit.health, 1))
   hash = hashCombine(hash, quantize(unit.maxHealth, 1))
@@ -108,6 +115,11 @@ function hashUnit(unit) {
   hash = hashCombine(hash, hashString(unit.embarkedOnId || ''))
   ;(unit.embarkedUnitIds || []).forEach(id => { hash = hashCombine(hash, hashString(id)) })
   ;(unit.pendingLoadUnitIds || []).forEach(id => { hash = hashCombine(hash, hashString(id)) })
+  hash = hashCombine(hash, quantize(unit.weight || 0, 100))
+  if (unit.c5Mission || unit.dropQueueState || unit.c5Drop || unit.c5Boarding) {
+    hash = hashCombine(hash, hashString(JSON.stringify([unit.c5Mission, unit.dropQueueState, unit.c5Drop, unit.c5Boarding])))
+  }
+  hash = hashCombine(hash, quantize(unit.cargoWeightCapacity || 0, 1))
   hash = hashCombine(hash, hashString(unit.transportOperation?.kind || ''))
   hash = hashCombine(hash, hashString(unit.transportOperation?.phase || ''))
   hash = hashCombine(hash, hashString(unit.transportTransfer?.kind || ''))
@@ -162,6 +174,11 @@ function hashBuilding(building) {
 
   // Hash sell state
   hash = hashCombine(hash, building.isBeingSold ? 1 : 0)
+
+  if (building.type === 'airstrip') {
+    for (const id of building.f22OccupiedSlotUnitIds || []) hash = hashCombine(hash, hashString(id || ''))
+    for (const id of building.f22ReservedSlotUnitIds || []) hash = hashCombine(hash, hashString(id || ''))
+  }
 
   // Hash turret direction if applicable
   if (building.turretDirection !== undefined) {
@@ -298,6 +315,7 @@ export function computeStateHash(gameState, tick) {
   let hash = 2166136261
 
   hash = hashCombine(hash, getAutomationBehaviorHash())
+  hash = hashCombine(hash, getPerkStateHash())
 
   // Include tick number
   hash = hashCombine(hash, tick)
@@ -334,6 +352,15 @@ export function computeStateHash(gameState, tick) {
       hash = hashCombine(hash, hashString(party.partyId))
       hash = hashCombine(hash, quantize(party.money || 0, 1))
     }
+  }
+
+  for (const fire of gameState.fires || []) {
+    hash = hashCombine(hash, fire.x)
+    hash = hashCombine(hash, fire.y)
+    hash = hashCombine(hash, quantize(fire.age, 1000))
+    hash = hashCombine(hash, quantize(fire.spreadElapsed, 1000))
+    hash = hashCombine(hash, quantize(fire.suppression, 1000))
+    hash = hashCombine(hash, fire.spreadBoost || 0)
   }
 
   // Hash global money

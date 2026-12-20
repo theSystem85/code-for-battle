@@ -1,3 +1,4 @@
+import { benchmarkBlocksTutorial as benchmarkMuted, onBenchmarkMuteChange } from './benchmark/tutorialGuard.js'
 import { MUSIC_TRACKS, MUSIC_SKIP_ORDER, MUSIC_TRACK_TITLES, getNextSkipTrack, resetMusicDirector } from './audio/musicDirector.js'
 // sound.js
 import { MASTER_VOLUME } from './config.js'
@@ -7,8 +8,14 @@ import { gameRandom } from './utils/gameRandom.js'
 import { isHeadlessAudioMuted } from './utils/headlessAudioMute.js'
 import { configureAudioElement } from './pwa/audioElementPolicy.js'
 import { getStoredItem, setStoredItem } from './storage/indexedDbStorage.js'
+import { SOUND_VERSION_PAIRS } from './audio/soundVersionPairs.js'
+import { onSoundVersionChange, registerSoundVersionPairs, resolveSoundAssetPath } from './audio/soundVersionPreference.js'
+import { createDecodedSoundCache, shareInflightDecode } from './audio/decodedSoundCache.js'
+import { isGraphicsTunerFrame } from './benchmark/graphicsTunerFrame.js'
 
-const suppressAudioForAutomation = isHeadlessAudioMuted()
+registerSoundVersionPairs(SOUND_VERSION_PAIRS)
+
+const suppressAudioForAutomation = isHeadlessAudioMuted() || isGraphicsTunerFrame()
 
 let audioContext = null
 if (!suppressAudioForAutomation) {
@@ -81,11 +88,11 @@ export function getMixBalance() {
 
 // Effective level for sound effects and narration (master x balance).
 export function getEffectsVolume() {
-  return masterVolume * effectsMixScale()
+  return getMasterVolume() * effectsMixScale()
 }
 
 export function getMusicVolume() {
-  return masterVolume * musicMixScale()
+  return getMasterVolume() * musicMixScale()
 }
 
 export function onAudioVolumeChange(listener) {
@@ -104,7 +111,7 @@ export function reloadMasterVolumeFromStorage() {
   return masterVolume
 }
 
-const soundFiles = {
+export const soundFiles = {
   // Original sound categories
   explosion: ['explosion01.mp3', 'explosion02.mp3', 'explosion03.mp3', 'explosion04.mp3'],
   tankShot: ['tankShot01.mp3', 'tankShot02.mp3', 'tankShot03.mp3'],
@@ -206,47 +213,88 @@ const soundFiles = {
   // Direct file access (for legacy compatibility)
   yesSir01: ['yesSir01.mp3'],
 
-  // Missing sound placeholders (will use fallback beep)
-  error: [], // No error.mp3 file exists - will use fallback
-  cancel: [] // No cancel.mp3 file exists - will use fallback
+  // ElevenLabs pack (2026-11-15). Variant arrays rotate per play.
+  shootM2: ['m2AutocannonBurst1.mp3', 'm2AutocannonBurst2.mp3', 'm2AutocannonBurst3.mp3'],
+  shootHowitzer: ['howitzerFire1.mp3', 'howitzerFire2.mp3'],
+  explosionArtillery: ['artilleryShellImpact1.mp3', 'artilleryShellImpact2.mp3'],
+  shootRocketTank: ['rocketTankLaunch1.mp3', 'rocketTankLaunch2.mp3'],
+  shootApacheRocket: ['apacheRocketLaunch1.mp3', 'apacheRocketLaunch2.mp3'],
+  mineDetonation: ['mineDetonation1.mp3', 'mineDetonation2.mp3'],
+  mineSweeperDefuse: ['mineSweeperDefuse1.mp3', 'mineSweeperDefuse2.mp3'],
+  waterMineBlast: ['waterMineBlast1.mp3', 'waterMineBlast2.mp3'],
+  depthChargeDetonation: ['depthChargeDetonation.mp3'],
+  apacheRotorSpoolUp: ['apacheRotorSpoolUp.mp3'],
+  smallShipCruise: ['smallShipCruise.mp3'],
+  recoveryWinchHook: ['recoveryWinchHook.mp3'],
+  buildingCollapse: ['buildingCollapse1.mp3', 'buildingCollapse2.mp3', 'buildingCollapse3.mp3'],
+  lowPowerAlarm: ['lowPowerAlarm.mp3'],
+  radarOnline: ['radarOnline.mp3'],
+  radarOffline: ['radarOffline.mp3'],
+  crewRestored: ['crewRestored.mp3'],
+  refuelPumpLoop: ['refuelPumpLoop.mp3'],
+  fireLoop: ['fireLoop.mp3'],
+  fireHoseLoop: ['fireHoseLoop.mp3'],
+  fireEngineReady: ['fireEngineReady.mp3'],
+  ammoReloadClunk: ['ammoReloadClunk.mp3'],
+  achievementStinger: ['achievementStinger.mp3'],
+  uiPartyJoin: ['uiPartyJoin.mp3'],
+  uiTabSwitch: ['uiTabSwitch.mp3'],
+  uiToggleOn: ['uiToggleOn.mp3'],
+  uiToggleOff: ['uiToggleOff.mp3'],
+  ambienceWindOpen: ['ambienceWindOpen.mp3'],
+  ambienceWindDesert: ['ambienceWindDesert.mp3'],
+  ambienceWindSnow: ['ambienceWindSnow.mp3'],
+  lowPower: ['lowPower.mp3'],
+  powerRestored: ['powerRestored.mp3'],
+  insufficientFunds: ['insufficientFunds.mp3'],
+  radarOnlineVO: ['radarOnlineVO.mp3'],
+  radarOfflineVO: ['radarOfflineVO.mp3'],
+  ourUnitsUnderAttack: ['ourUnitsUnderAttack.mp3'],
+  ourAircraftUnderAttack: ['ourAircraftUnderAttack.mp3'],
+  aircraftLowFuel: ['aircraftLowFuel.mp3'],
+  unitsBlocked: ['unitsBlocked.mp3'],
+  enemySpotted: ['enemySpotted.mp3'],
+  ackSelectGround: ['ackSelectGround1.mp3', 'ackSelectGround2.mp3', 'ackSelectGround3.mp3'],
+  ackMoveGround: ['ackMoveGround1.mp3', 'ackMoveGround2.mp3', 'ackMoveGround3.mp3'],
+  ackAttackGround: ['ackAttackGround1.mp3', 'ackAttackGround2.mp3', 'ackAttackGround3.mp3'],
+  ackSupportSelect: ['ackSupportSelect1.mp3', 'ackSupportSelect2.mp3'],
+  ackSupportMove: ['ackSupportMove1.mp3', 'ackSupportMove2.mp3'],
+  ackNavalSelect: ['ackNavalSelect1.mp3', 'ackNavalSelect2.mp3'],
+  ackNavalMove: ['ackNavalMove1.mp3', 'ackNavalMove2.mp3'],
+  ackNavalAttack: ['ackNavalAttack1.mp3', 'ackNavalAttack2.mp3'],
+  ackAirSelect: ['ackAirSelect1.mp3', 'ackAirSelect2.mp3'],
+  ackAirMove: ['ackAirMove1.mp3', 'ackAirMove2.mp3'],
+  ackAirAttack: ['ackAirAttack1.mp3', 'ackAirAttack2.mp3'],
+  retreatCall: ['retreatCall1.mp3', 'retreatCall2.mp3', 'retreatCall3.mp3'],
+
+  // UI rejection cues. error1/error2 are the denied buzz; cancel shares them so
+  // playSound('cancel') no longer falls through to the synthetic beep.
+  error: ['error1.mp3', 'error2.mp3'],
+  cancel: ['error1.mp3', 'error2.mp3']
 }
 
 const activeAudioElements = new Map()
 const soundThrottleTimestamps = new Map() // Track last play time for throttled sounds
 
 // Background music files (played as a random playlist; add more files as needed)
-const backgroundMusicFiles = ['music01.mp3', 'music02.mp3']
+export const backgroundMusicFiles = [
+  'music01.mp3',
+  'music02.mp3',
+  'music03.mp3',
+  'music04.mp3',
+  'music05.mp3',
+  'music06.mp3',
+  'music07.mp3',
+  'music08.mp3'
+]
 
-// Cache audio buffers using Web Audio API for true zero-network caching
-const audioBufferCache = new Map()
+// Cache audio buffers using Web Audio API for true zero-network caching.
+// The map is a byte-capped LRU. One in-flight decode is shared per path.
+export const decodedSoundCache = createDecodedSoundCache()
 const loadingPromises = new Map() // Track files currently being loaded
 
-async function getCachedAudioBuffer(soundPath) {
-  // Check if already cached
-  let buffer = audioBufferCache.get(soundPath)
-  if (buffer) {
-    return buffer
-  }
-
-  // Check if currently loading
-  let loadPromise = loadingPromises.get(soundPath)
-  if (loadPromise) {
-    return await loadPromise
-  }
-
-  // Start loading
-  loadPromise = loadAudioBuffer(soundPath)
-  loadingPromises.set(soundPath, loadPromise)
-
-  try {
-    buffer = await loadPromise
-    audioBufferCache.set(soundPath, buffer)
-    loadingPromises.delete(soundPath)
-    return buffer
-  } catch (error) {
-    loadingPromises.delete(soundPath)
-    throw error
-  }
+function getCachedAudioBuffer(soundPath) {
+  return shareInflightDecode(decodedSoundCache, soundPath, () => loadAudioBuffer(soundPath))
 }
 
 async function loadAudioBuffer(soundPath) {
@@ -283,6 +331,7 @@ function playAudioBuffer(audioBuffer, volume = 1.0, onEnded, options = {}) {
 
     source.buffer = audioBuffer
     source.loop = loop
+    source.__cfbSoundPath = options.soundPath || null
     if (typeof audioContext.createStereoPanner === 'function') {
       panner = audioContext.createStereoPanner()
       panner.pan.value = pan
@@ -347,6 +396,29 @@ function _getCachedAudioElement(soundPath) {
 // Keep legacy element cache for background music
 const soundElementCache = new Map()
 
+// Drop decoded copies when the player switches takes so the next playback fetches the chosen file.
+function releaseDecodedSound(soundPath, retained) {
+  if (retained && soundPath) decodedSoundCache.release(soundPath)
+}
+
+onSoundVersionChange(fileName => {
+  const keys = [`sound/${fileName}`, `sound/legacy/${fileName}`, fileName]
+  for (const [audioId, source] of activeAudioElements) {
+    if (!keys.includes(source?.__cfbSoundPath)) continue
+    try { source.stop() } catch { /* already stopped */ }
+    activeAudioElements.delete(audioId)
+  }
+  for (const key of keys) {
+    decodedSoundCache.delete(key)
+    loadingPromises.delete(key)
+    const element = soundElementCache.get(key)
+    if (element) {
+      try { element.pause() } catch { /* already stopped */ }
+      soundElementCache.delete(key)
+    }
+  }
+})
+
 function calculatePositionalAudio(x, y) {
   const canvas = document.getElementById('gameCanvas')
   if (!canvas) {
@@ -373,7 +445,7 @@ async function playAssetSound(eventName, volume = 1.0, onEnded, options = {}) {
   const files = soundFiles[eventName]
   if (files && files.length > 0) {
     const file = files[Math.floor(gameRandom() * files.length)]
-    const soundPath = 'sound/' + file
+    const soundPath = resolveSoundAssetPath('sound/' + file)
 
     try {
       // Use Web Audio API buffer for zero-network cached playback
@@ -382,16 +454,20 @@ async function playAssetSound(eventName, volume = 1.0, onEnded, options = {}) {
       // Track this audio instance
       const audioId = soundPath + '_' + Date.now() + '_' + gameRandom()
 
+      const looping = Boolean(options.playLoop)
+      if (looping) decodedSoundCache.retain(soundPath)
       const cleanup = () => {
         activeAudioElements.delete(audioId)
+        releaseDecodedSound(soundPath, looping)
         if (onEnded) onEnded()
       }
 
-      const nodes = playAudioBuffer(audioBuffer, volume, cleanup, { ...options, loop: options.playLoop })
+      const nodes = playAudioBuffer(audioBuffer, volume, cleanup, { ...options, loop: looping, soundPath })
       if (nodes) {
         activeAudioElements.set(audioId, nodes.source)
         return nodes
       }
+      releaseDecodedSound(soundPath, looping)
     } catch (error) {
       console.error('Error playing cached audio buffer:', soundPath, error)
       if (onEnded) onEnded()
@@ -399,6 +475,40 @@ async function playAssetSound(eventName, volume = 1.0, onEnded, options = {}) {
   }
   // Return null if no files available (will trigger fallback beep)
   return null
+}
+
+const galaxySoundCues = Object.freeze({
+  c5Takeoff: { from: 48, to: 112, duration: 1.65, type: 'sawtooth' },
+  c5Touchdown: { from: 99, to: 42, duration: 0.9, type: 'triangle' },
+  c5CargoRelease: { from: 230, to: 54, duration: 0.32, type: 'square' }
+})
+
+function playGalaxySound(cue, volume, pan) {
+  const now = audioContext.currentTime
+  const end = now + cue.duration
+  const oscillator = audioContext.createOscillator()
+  const filter = audioContext.createBiquadFilter()
+  const gain = audioContext.createGain()
+  oscillator.type = cue.type
+  oscillator.frequency.setValueAtTime(cue.from, now)
+  oscillator.frequency.exponentialRampToValueAtTime(cue.to, end)
+  filter.type = 'lowpass'
+  filter.frequency.value = 580
+  gain.gain.setValueAtTime(0, now)
+  gain.gain.linearRampToValueAtTime(volume * getEffectsVolume() * 0.38, now + cue.duration * 0.18)
+  gain.gain.linearRampToValueAtTime(0, end)
+  oscillator.connect(filter)
+  filter.connect(gain)
+  if (typeof audioContext.createStereoPanner === 'function') {
+    const panner = audioContext.createStereoPanner()
+    panner.pan.value = pan || 0
+    gain.connect(panner)
+    panner.connect(audioContext.destination)
+  } else {
+    gain.connect(audioContext.destination)
+  }
+  oscillator.start(now)
+  oscillator.stop(end)
 }
 
 function playImmediate(eventName, volume = 1.0, throttleSeconds = 0, onEnded, options = {}) {
@@ -422,6 +532,11 @@ function playImmediate(eventName, volume = 1.0, throttleSeconds = 0, onEnded, op
     }
     // Update timestamp for this sound
     soundThrottleTimestamps.set(eventName, now)
+  }
+
+  if (Object.hasOwn(galaxySoundCues, eventName)) {
+    if (typeof audioContext.createBiquadFilter === 'function') playGalaxySound(galaxySoundCues[eventName], volume, options.pan)
+    return Promise.resolve(null)
   }
 
   // Use eventName directly with soundFiles instead of mapping
@@ -484,7 +599,7 @@ function playNextNarrated() {
 }
 
 export function playSound(eventName, volume = 1.0, throttleSeconds = 0, stackable = false, options = {}) {
-  if (suppressAudioForAutomation) {
+  if (suppressAudioForAutomation || benchmarkMuted()) {
     return Promise.resolve(null)
   }
 
@@ -510,6 +625,74 @@ export function playPositionalSound(eventName, x, y, volume = 1.0, throttleSecon
   if (finalVolume <= 0) return Promise.resolve(null)
   options = { ...options, pan }
   return playSound(eventName, finalVolume, throttleSeconds, stackable, options)
+}
+
+// Playback that never touches the simulation RNG. Variant sounds keep using
+// playSound; these helpers always use the first registered file.
+let fixedAudioSerial = 0
+const audioSessionResetters = new Set()
+
+export function onAudioSessionReset(listener) {
+  audioSessionResetters.add(listener)
+  return () => audioSessionResetters.delete(listener)
+}
+
+function notifyAudioSessionReset() {
+  audioSessionResetters.forEach(listener => {
+    try { listener() } catch (error) { window.logger?.warn?.('Audio reset listener failed:', error) }
+  })
+}
+
+function startFixedBuffer(eventName, volume, pan, loop) {
+  const file = soundFiles[eventName]?.[0]
+  if (!file || !audioContext || audioContext.state === 'suspended') return Promise.resolve(null)
+  const soundPath = resolveSoundAssetPath(`sound/${file}`)
+  return getCachedAudioBuffer(soundPath).then(buffer => {
+    const audioId = `fixed:${eventName}:${++fixedAudioSerial}`
+    if (loop) decodedSoundCache.retain(soundPath)
+    const cleanup = () => {
+      activeAudioElements.delete(audioId)
+      releaseDecodedSound(soundPath, loop)
+    }
+    const nodes = playAudioBuffer(buffer, volume, loop ? undefined : cleanup, { pan, loop, soundPath })
+    if (!nodes) {
+      releaseDecodedSound(soundPath, loop)
+      return null
+    }
+    activeAudioElements.set(audioId, nodes.source)
+    nodes.audioId = audioId
+    nodes.soundPath = soundPath
+    nodes.retained = loop
+    return nodes
+  }).catch(() => null)
+}
+
+export function playFixedSound(eventName, volume = 1) {
+  if (suppressAudioForAutomation) return Promise.resolve(null)
+  return startFixedBuffer(eventName, volume, 0, false)
+}
+
+export function playFixedPositionalSound(eventName, x, y, volume = 1, options = {}) {
+  if (suppressAudioForAutomation) return Promise.resolve(null)
+  const { pan, volumeFactor } = calculatePositionalAudio(x, y)
+  const finalVolume = volume * volumeFactor
+  if (finalVolume <= 0) return Promise.resolve(null)
+  return startFixedBuffer(eventName, finalVolume, pan, Boolean(options.playLoop))
+}
+
+export function updateFixedPositionalGain(handle, x, y, volume = 1) {
+  if (!handle?.gainNode) return
+  const { pan, volumeFactor } = calculatePositionalAudio(x, y)
+  handle.gainNode.gain.value = volume * volumeFactor * getEffectsVolume()
+  if (handle.panner) handle.panner.pan.value = pan
+}
+
+export function stopFixedSound(handle) {
+  if (!handle?.source) return
+  if (handle.audioId) activeAudioElements.delete(handle.audioId)
+  releaseDecodedSound(handle.soundPath, handle.retained)
+  handle.retained = false
+  try { handle.source.stop() } catch { /* already stopped */ }
 }
 
 // Test function for narrated sound stacking (can be called from browser console)
@@ -1305,6 +1488,7 @@ export async function toggleBackgroundMusic() {
 // --- Game Pause/Resume Helpers ---
 // Immediately stop all active audio sources from the current session.
 export function terminateAllSounds() {
+  notifyAudioSessionReset()
   musicEnabled = false
   musicRequest++
   stopMusicFade()
@@ -1397,7 +1581,13 @@ export function setMasterVolume(volume) {
   // Save to browser storage
   saveVolumeToStorage(masterVolume)
 
-  // Update background music volume if it exists
+  refreshVolumes()
+}
+
+// IMP-1aa9c0d25ade41f6993ae9f5cc45f379 — keep saved preferences intact.
+onBenchmarkMuteChange(refreshVolumes)
+
+function refreshVolumes() {
   if (bgMusicAudio) {
     applyMusicVolumes()
   }
@@ -1428,7 +1618,7 @@ export function setMixBalance(balance) {
 }
 
 export function getMasterVolume() {
-  return masterVolume
+  return benchmarkMuted() ? 0 : masterVolume
 }
 
 // Keep API compatibility while enforcing lazy-loading behavior.
@@ -1439,10 +1629,10 @@ export async function preloadSounds() {
 
 // Get cache status for debugging
 export function getSoundCacheStatus() {
-  const bufferCacheSize = audioBufferCache.size
+  const bufferCacheSize = decodedSoundCache.size
   const elementCacheSize = soundElementCache.size
-  const loadingCount = loadingPromises.size
-  const cachedBuffers = Array.from(audioBufferCache.keys())
+  const loadingCount = loadingPromises.size + decodedSoundCache.pending.size
+  const cachedBuffers = Array.from(decodedSoundCache.keys())
   const cachedElements = Array.from(soundElementCache.keys())
 
   window.logger('Sound cache status:')
@@ -1474,8 +1664,8 @@ export function clearSoundCache() {
   manualTrack = false
   directedState = 'normal'
   resetMusicDirector()
-  window.logger(`Clearing sound cache (${audioBufferCache.size} buffers, ${soundElementCache.size} elements)...`)
-  audioBufferCache.clear()
+  window.logger(`Clearing sound cache (${decodedSoundCache.size} buffers, ${soundElementCache.size} elements)...`)
+  decodedSoundCache.clear()
   soundElementCache.clear()
   loadingPromises.clear()
 

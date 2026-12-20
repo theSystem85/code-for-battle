@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../../src/config.js', () => ({
-  TILE_SIZE: 32,
-  TANK_FIRE_RANGE: 6
-}))
+vi.mock('../../src/config.js', async(importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    TILE_SIZE: 32,
+    TANK_FIRE_RANGE: 6
+  }
+})
 
 vi.mock('../../src/units.js', () => ({
   findPathForOwner: vi.fn()
@@ -254,13 +258,13 @@ describe('UnitCommandsHandler utility queues', () => {
     const ambulance = { id: 'amb1', type: 'ambulance', owner: 'player', tileX: 0, tileY: 0, medics: 1, health: 10 }
     const target = { id: 'tank1', type: 'tank', owner: 'player', tileX: 1, tileY: 0, crew: { driver: false, gunner: true } }
 
-    findPathForOwner.mockReturnValue([{ x: 0, y: 0 }, { x: 1, y: 0 }])
+    findPathForOwner.mockImplementation((start, destination) => [start, destination])
 
     const result = handler.assignAmbulanceToTarget(ambulance, target, mapGrid, { suppressNotifications: true })
 
     expect(result).toBe(true)
-    expect(ambulance.path).toEqual([{ x: 1, y: 0 }])
-    expect(ambulance.moveTarget).toEqual({ x: 1, y: 0 })
+    expect(ambulance.path).toEqual([{ x: 2, y: 0 }])
+    expect(ambulance.moveTarget).toEqual({ x: 2, y: 0 })
     expect(ambulance.healingTarget).toBe(target)
     expect(ambulance.healingTimer).toBe(0)
   })
@@ -279,13 +283,13 @@ describe('UnitCommandsHandler utility queues', () => {
     const tanker = { id: 'tank1', type: 'tankerTruck', owner: 'player', tileX: 0, tileY: 0, health: 5 }
     const target = { id: 'unit1', type: 'tank', owner: 'player', tileX: 1, tileY: 0, gas: 0, maxGas: 10 }
 
-    findPathForOwner.mockReturnValue([{ x: 0, y: 0 }, { x: 1, y: 0 }])
+    findPathForOwner.mockImplementation((start, destination) => [start, destination])
 
     const result = handler.assignTankerToTarget(tanker, target, mapGrid, { suppressNotifications: true })
 
     expect(result).toBe(true)
-    expect(tanker.path).toEqual([{ x: 1, y: 0 }])
-    expect(tanker.moveTarget).toEqual({ x: 1, y: 0 })
+    expect(tanker.path).toEqual([{ x: 2, y: 0 }])
+    expect(tanker.moveTarget).toEqual({ x: 2, y: 0 })
     expect(tanker.refuelTarget).toBe(target)
   })
 
@@ -801,7 +805,7 @@ describe('UnitCommandsHandler attack group and movement', () => {
       mapGrid,
       { append: true, suppressNotifications: true, priority: true }
     )
-    expect(playSound).toHaveBeenCalledWith('movement', 0.5)
+    expect(playSound).toHaveBeenCalledWith('ackSupportMove', 0.5)
   })
 
   it('[U04716] handleDamagedUnitToRecoveryTankCommand skips fully healthy units', () => {
@@ -899,6 +903,37 @@ describe('UnitCommandsHandler attack group and movement', () => {
     expect(unit.path).toEqual([])
     expect(unit.moveTarget).toBe(null)
     expect(showNotification).toHaveBeenCalledWith('Cannot reach that location. Move command aborted.', 2200)
+  })
+
+  it('[U07181] handleMovementCommand tells the player when a unit is out of fuel', () => {
+    const unit = {
+      id: 'dry-tank',
+      type: 'tank_v1',
+      owner: 'player',
+      tileX: 0,
+      tileY: 0,
+      x: 0,
+      y: 0,
+      gas: 0,
+      maxGas: 1900
+    }
+
+    findPathForOwner.mockReturnValue([{ x: 0, y: 0 }, { x: 1, y: 1 }])
+
+    handler.handleMovementCommand([unit], 96, 96, mapGrid)
+
+    expect(findPathForOwner).not.toHaveBeenCalled()
+    expect(unit.path).toBeUndefined()
+    expect(showNotification).toHaveBeenCalledWith('Out of fuel. Move command aborted.', 2200)
+  })
+
+  it('[U07182] handleMovementCommand names every empty human unit in one fuel notice', () => {
+    const first = { id: 'dry-1', type: 'tank_v1', owner: 'player', tileX: 0, tileY: 0, x: 0, y: 0, gas: 0, maxGas: 1900 }
+    const second = { id: 'dry-2', type: 'tank_v1', owner: 'player', tileX: 1, tileY: 0, x: 32, y: 0, gas: 0, maxGas: 1900 }
+
+    handler.handleMovementCommand([first, second], 96, 96, mapGrid)
+
+    expect(showNotification).toHaveBeenCalledWith('2 units are out of fuel. Move commands aborted.', 2200)
   })
 
   it('[U04721] handleMovementCommand does not notify for unreachable non-human units', () => {
@@ -1139,7 +1174,8 @@ describe('Exported utility functions', () => {
 
       expect(result).toBeTruthy()
       expect(result.path).toEqual([{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 2 }])
-      expect(result.destinationTile).toEqual({ x: 2, y: 2 })
+      expect(result.destinationTile).toEqual({ x: 3, y: 2 })
+      expect(findPathForOwner.mock.calls.every(([, destination]) => destination.x !== 2 || destination.y !== 2)).toBe(true)
       expect(findPathForOwner).toHaveBeenCalled()
     })
 

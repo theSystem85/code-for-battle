@@ -16,6 +16,7 @@ import { recordReplayCommand } from '../replayCommandPrimitives.js'
 // once unless BASE_EVAL_INTERVAL_MS of simulation time has passed. A pass costs
 // one array of the enabled policies and, lazily, one scan of the entity lists.
 
+import { hasCommandLink, hasRequiredPerks } from '../perks/perkState.js'
 import { getSimulationTime } from '../game/time.js'
 import { gameState } from '../gameState.js'
 import { getCompletionReceipt, releaseCompletionReceipt } from './completionReceipts.js'
@@ -189,6 +190,7 @@ function stepRun(run, context, now) {
   run.runtime = outcome.runtime
   if (run.runtime.currentStateId !== previousStateId) run.pending = null
   for (let i = 0; i < outcome.effects.length; i++) {
+    if (!hasCommandLink(context.owner)) break
     const item = outcome.effects[i]
     if (item.phase === 'enter' || now >= run.nextActAt) act(run, item.params, context, now)
   }
@@ -210,6 +212,7 @@ export function updateBasePolicies(context, now = getSimulationTime(gameState)) 
   if (now < lastPass) resetBasePolicyEngine()
   lastPass = now
   const owner = context.owner
+  if (!owner || !hasCommandLink(owner)) return
   const runBase = owner && isBuildAutomationOptedIn(owner)
   const runUnits = owner && isUnitBuildAutomationOptedIn(owner)
   if (!owner || (!runBase && !runUnits)) {
@@ -229,6 +232,9 @@ export function updateBasePolicies(context, now = getSimulationTime(gameState)) 
     })
   }
   for (let i = 0; i < entries.length; i++) {
-    stepRun(ensureRun(entries[i]), context, now)
+    if (!hasCommandLink(owner)) break
+    const entry = entries[i]
+    const program = getCompiledPolicyProgram(entry.policy.id)
+    if (program && hasRequiredPerks(owner, program.requiredPerks)) stepRun(ensureRun(entry), context, now)
   }
 }

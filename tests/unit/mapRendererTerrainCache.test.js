@@ -86,6 +86,7 @@ function installTraceCanvases() {
       width: 300,
       height: 150,
       addEventListener: events.addEventListener.bind(events),
+      removeEventListener: events.removeEventListener.bind(events),
       dispatchEvent: events.dispatchEvent.bind(events)
     }
     const context = makeTraceContext(canvas)
@@ -107,6 +108,216 @@ function snapshotChunks(renderer) {
     }))
     .sort((left, right) => left.key.localeCompare(right.key))
 }
+
+describe('prepared terrain residency', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  function readyRenderer() {
+    installTraceCanvases()
+    const renderer = new MapRenderer(makeTextureManager())
+    renderer.textureManager.allTexturesLoaded = true
+    vi.spyOn(renderer, 'useOrganicTerrain').mockReturnValue(true)
+    vi.spyOn(renderer.crystalGlowRenderer, 'getSprite').mockReturnValue(null)
+    vi.spyOn(renderer.crystalGlowRenderer, 'getSparkle').mockReturnValue(null)
+    vi.spyOn(renderer, 'drawResourceOverlays').mockImplementation(() => {})
+    vi.spyOn(renderer, 'drawBaseLayer').mockImplementation(ctx => ctx.fillRect(0, 0, 16 * TILE_SIZE, 16 * TILE_SIZE))
+    return renderer
+  }
+
+  it('[U07422] treats released chunk canvases as unusable and reports live terrain backing-store usage', () => {
+    const renderer = readyRenderer()
+    const chunk = renderer.createChunk(0, 0, 0, 0, 16, 16)
+    chunk.canvas.width = 517
+    chunk.canvas.height = 517
+    chunk.everRendered = true
+    expect(renderer.chunkTerrainCanvasUsable(chunk)).toBe(true)
+    chunk.canvas.width = 1
+    chunk.canvas.height = 1
+    expect(renderer.chunkTerrainCanvasUsable(chunk)).toBe(false)
+    renderer.chunkCache.set(chunk.key, chunk)
+    renderer.organicTerrain.biomeBlendMasks.stats = { bytes: 4096 }
+    renderer.organicTerrain.biomeTransitionTileCache.stats = { bytes: 0 }
+    renderer.organicTerrain.biomeSotTileCache.stats = { bytes: 0 }
+    renderer.updateTerrainByteTelemetry()
+    expect(renderer.frameChunkStats.liveCacheCanvasCount).toBe(0)
+    chunk.canvas.width = 517
+    chunk.canvas.height = 517
+    renderer.updateTerrainByteTelemetry()
+    expect(renderer.frameChunkStats.liveCacheCanvasCount).toBe(1)
+    expect(renderer.frameChunkStats.liveCacheCanvasPixels).toBe(517 * 517)
+  })
+
+  it('[U07417] discards an incomplete ground bake and retries when the shoreline raster is ready', async() => {
+    const renderer = readyRenderer()
+    const grid = makeMap(16, 16)
+    const budget = createTerrainByteBudget({ residentBytes: 16 * 1024 * 1024, stagingBytes: 2 * 1024 * 1024 })
+    const options = { budget, yieldTask: async() => {} }
+    renderer.drawBaseLayer.mockReturnValueOnce(false)
+    expect(await renderer.prepareStaticTerrain(grid, options)).toBeNull()
+    expect(budget.usage.terrainResident).toBe(0)
+    expect(budget.usage.terrainStaging).toBe(0)
+
+    const pages = await renderer.prepareStaticTerrain(grid, options)
+    expect(pages.pages.get('0,0').everRendered).toBe(true)
+    pages.close()
+  })
+
+  it('[U07063] retains prepared ground across overlay eviction, camera jumps and resource edits', async() => {
+    const renderer = readyRenderer(), grid = makeMap(32, 32)
+    const budget = createTerrainByteBudget({ residentBytes: 16 * 1024 * 1024, stagingBytes: 2 * 1024 * 1024 })
+    const pages = await renderer.prepareStaticTerrain(grid, { budget, yieldTask: async() => {} })
+    renderer.publishStaticTerrain(pages)
+    expect(pages.pages.size).toBe(4)
+    expect(renderer.drawBaseLayer).toHaveBeenCalledTimes(4)
+    renderer.maxCachedChunks = 1
+    for (const x of [0, 16, 0]) renderer.renderTiles(makeOutputContext(), grid, { x: x * TILE_SIZE, y: 0 }, x, 0, x + 16, 16, {}, { skipWaterBase: true, skipWaterSot: true })
+    expect(renderer.drawBaseLayer).toHaveBeenCalledTimes(4)
+    expect(pages.pages.get('0,0').everRendered).toBe(true)
+    grid[0][0].ore = true
+    renderer.terrainRevisions.invalidate(grid, RENDER_REVISION_DOMAINS.RESOURCE, { left: 0, top: 0, right: 1, bottom: 1 })
+    renderer.renderTiles(makeOutputContext(), grid, { x: 0, y: 0 }, 0, 0, 16, 16, {}, { skipWaterBase: true, skipWaterSot: true })
+    expect(renderer.drawResourceOverlays).toHaveBeenCalled()
+    expect(renderer.drawBaseLayer).toHaveBeenCalledTimes(4)
+    renderer.terrainRevisions.invalidate(grid, RENDER_REVISION_DOMAINS.TOPOLOGY, { left: 0, top: 0, right: 1, bottom: 1 }, undefined, 0)
+    renderer.renderTiles(makeOutputContext(), grid, { x: 0, y: 0 }, 0, 0, 16, 16, {}, { skipWaterBase: true, skipWaterSot: true })
+    expect(renderer.drawBaseLayer).toHaveBeenCalledTimes(5)
+    renderer.invalidateAllChunks()
+    expect(budget.usage.terrainResident).toBe(0)
+    expect(budget.usage.terrainStaging).toBe(0)
+  })
+
+  it('[U07069] transfers an offscreen raster and its reservation without resizing or stealing a visible page', () => {
+    installTraceCanvases()
+    const renderer = new MapRenderer(makeTextureManager()), grid = makeMap(64, 16)
+    renderer.maxCachedChunks = 2
+    renderer.terrainByteBudget = createTerrainByteBudget({ residentBytes: 3 * 517 * 517 * 4, stagingBytes: 517 * 517 * 4 })
+    const first = renderer.getOrCreateChunk(0, 0, 0, 0, 16, 16)
+    renderer.updateChunkCache(first, grid, false, null)
+    const visible = renderer.getOrCreateChunk(1, 0, 16, 0, 32, 16)
+    renderer.updateChunkCache(visible, grid, false, null)
+    renderer.activeChunkKeys.add(visible.key)
+    const canvas = first.canvas, bytes = renderer.terrainByteBudget.usage.terrainResident
+    const next = renderer.getOrCreateChunk(2, 0, 32, 0, 48, 16)
+    expect(next.canvas).toBe(canvas)
+    expect(next.canvas.width).toBe(517)
+    expect(renderer.chunkCache.has(visible.key)).toBe(true)
+    expect(renderer.chunkCanvasStats.reused).toBe(1)
+    expect(renderer.terrainByteBudget.usage.terrainResident).toBe(bytes)
+    next.canvas.dispatchEvent(new Event('contextlost'))
+    expect(next.contextLost).toBe(true)
+    expect(first.contextLost).toBe(false)
+    renderer.invalidateAllChunks()
+    expect(renderer.terrainByteBudget.usage.terrainResident).toBe(0)
+  })
+
+  it.each(['count', 'bytes'])('[U07130] restores decorations on retained terrain pages after %s eviction', async(pressure) => {
+    const renderer = readyRenderer(), grid = makeMap(32, 16)
+    const pages = await renderer.prepareStaticTerrain(grid, {
+      budget: createTerrainByteBudget({ residentBytes: 8 * 1024 * 1024, stagingBytes: 2 * 1024 * 1024 }),
+      yieldTask: async() => {}
+    })
+    renderer.publishStaticTerrain(pages)
+    const pageBytes = getTerrainRasterBytes(517, 517)
+    renderer.maxCachedChunks = pressure === 'count' ? 1 : 8
+    renderer.terrainByteBudget = createTerrainByteBudget({
+      residentBytes: pressure === 'bytes' ? pageBytes : pageBytes * 2, stagingBytes: pageBytes
+    })
+    vi.spyOn(renderer, 'drawDecorativeLayer').mockImplementation(ctx => ctx.fillRect(0, 0, 32, 32))
+    const ctx = makeTraceContext({})
+    for (const x of [0, 16, 0]) {
+      renderer.renderTiles(ctx, grid, { x: x * TILE_SIZE, y: 0 }, x, 0, x + 16, 16,
+        { decorativeFadeEnabled: false }, { skipWaterBase: true, skipWaterSot: true })
+      expect(renderer.processDecorativeWarmQueue({ timeRemaining: () => 10 })).toBe(true)
+      const chunk = pages.pages.get(`${x / 16},0`)
+      expect(chunk.decorativeCanvas.width).toBe(517)
+      expect(chunk.decorativeCtx.operations.filter(op => op[0] === 'fillRect')).toHaveLength(256)
+      expect(renderer.drawPreparedDecorations(ctx, chunk, grid, true, 0, 0, 0, false)).toBe(true)
+      expect(renderer.terrainByteBudget.usage.terrainResident).toBeLessThanOrEqual(renderer.terrainByteBudget.limits.terrainResident)
+    }
+    expect(renderer.drawBaseLayer).toHaveBeenCalledTimes(2)
+    expect(renderer.drawDecorativeLayer).toHaveBeenCalledTimes(256 * 3)
+    renderer.invalidateAllChunks()
+    expect(renderer.terrainByteBudget.usage.terrainResident).toBe(0)
+    expect(renderer.terrainByteBudget.usage.terrainStaging).toBe(0)
+  })
+
+  it('[U07064] rejects an oversized raster generation before baking and releases cancelled preparation', async() => {
+    const renderer = readyRenderer()
+    const budget = createTerrainByteBudget({ residentBytes: 16 * 1024 * 1024, stagingBytes: 2 * 1024 * 1024 })
+    expect(await renderer.prepareStaticTerrain(makeMap(256, 256), { budget })).toBeNull()
+    expect(renderer.drawBaseLayer).not.toHaveBeenCalled()
+    const controller = new AbortController()
+    await expect(renderer.prepareStaticTerrain(makeMap(32, 32), {
+      budget, signal: controller.signal, yieldTask: async() => controller.abort()
+    })).rejects.toMatchObject({ name: 'AbortError' })
+    expect(budget.usage.terrainResident).toBe(0)
+    expect(budget.usage.terrainStaging).toBe(0)
+    expect(renderer.preparedPages).toBeNull()
+  })
+
+  it('[U07551] rejects blank iPhone snapshots but accepts textured land and transparent open water', () => {
+    const renderer = readyRenderer()
+    const grid = makeMap(2, 1, 'water')
+    const chunk = renderer.createChunk(0, 0, 0, 0, 2, 1)
+    const data = new Uint8ClampedArray(4)
+    const ctx = { clearRect: vi.fn(), drawImage: vi.fn(), getImageData: () => ({ data }) }
+    const probe = { getContext: () => ctx }
+    const image = {}
+    const check = () => renderer.hasLandPixels(probe, image, chunk, grid, 2)
+    expect(check()).toBe(true)
+    expect(ctx.drawImage).not.toHaveBeenCalled()
+    grid[0][1].type = 'land'
+    expect(check()).toBe(false)
+    data[3] = 255
+    expect(check()).toBe(false)
+    data[1] = 84
+    expect(check()).toBe(true)
+    expect(ctx.drawImage).toHaveBeenLastCalledWith(image, 100, 36, 1, 1, 0, 0, 1, 1)
+  })
+
+  it('[U07552] retries a sand blend after a refused mask instead of publishing a square tile', async() => {
+    const renderer = readyRenderer()
+    renderer.drawBaseLayer.mockRestore()
+    const grid = makeMap(1, 1)
+    grid[0][0].biomeBlend = { biome: 'sand', alpha: 0.5, layers: [{ biome: 'grass' }, { biome: 'sand', cornerWeights: [1, 1, 0, 0] }] }
+    const terrain = renderer.organicTerrain
+    vi.spyOn(terrain, 'drawBiome').mockImplementation(() => {})
+    vi.spyOn(terrain, 'getBiomeTransitionMask').mockReturnValueOnce(null).mockReturnValue({})
+    vi.spyOn(renderer, 'drawOrganicLandTransitions').mockReturnValue(true)
+    const budget = createTerrainByteBudget({ residentBytes: 4194304, stagingBytes: 2097152 })
+    const prepare = () => renderer.prepareStaticTerrain(grid, { budget, yieldTask: async() => {} })
+    expect(await prepare()).toBeNull()
+    expect(budget.usage.terrainResident).toBe(0)
+    const pages = await prepare()
+    expect(pages.pages.size).toBe(1)
+    expect(terrain.biomeTransitionTileCache.size).toBe(1)
+    pages.close()
+  })
+
+  it('[U07272] discards the entire prepared generation when a terrain canvas fails during allocation', async() => {
+    const renderer = readyRenderer()
+    const grid = makeMap(32, 16)
+    const budget = createTerrainByteBudget({ residentBytes: 4 * 1024 * 1024, stagingBytes: 2 * 1024 * 1024 })
+    const createChunk = renderer.createChunk.bind(renderer)
+    vi.spyOn(renderer, 'createChunk').mockImplementation((...args) => {
+      const chunk = createChunk(...args)
+      if (chunk.chunkX === 1) chunk.canvas.getContext = () => null
+      return chunk
+    })
+    const bitmap = { close: vi.fn() }
+    const createBitmap = vi.fn(async() => bitmap)
+    vi.stubGlobal('createImageBitmap', createBitmap)
+    try {
+      expect(await renderer.prepareStaticTerrain(grid, { budget, yieldTask: async() => {} })).toBeNull()
+      expect(createBitmap).toHaveBeenCalledTimes(1)
+      expect(bitmap.close).toHaveBeenCalledOnce()
+      expect(budget.usage.terrainResident).toBe(0)
+      expect(budget.usage.terrainStaging).toBe(0)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
 
 describe('MapRenderer revisioned terrain cache', () => {
   afterEach(() => {
@@ -255,7 +466,9 @@ describe('MapRenderer revisioned terrain cache', () => {
     const unaffectedRevision = {}
     renderer.terrainRevisions.getChunkRevisions(affected.chunkX, affected.chunkY, affectedRevision)
     renderer.terrainRevisions.getChunkRevisions(unaffected.chunkX, unaffected.chunkY, unaffectedRevision)
-    expect(affectedRevision.asset).toBe(1)
+    expect(affectedRevision.asset).toBe(0)
+    expect(affected.decorativeAssetRevision).toBe(1)
+    expect(unaffected.decorativeAssetRevision || 0).toBe(0)
     expect(unaffectedRevision.asset).toBe(0)
   })
 
@@ -280,6 +493,62 @@ describe('MapRenderer revisioned terrain cache', () => {
     expect(renderer.processDecorativeWarmQueue({ timeRemaining: () => 10 })).toBe(true)
     expect(chunk.decorativeCanvas).not.toEqual({ id: 'published' })
     expect(chunk.decorativeReadyAt).toBe(1234)
+  })
+
+  it('[U07193] restores terrain grouping state when a tile image fails during drawing', () => {
+    const renderer = new MapRenderer(makeTextureManager())
+    const mapGrid = makeMap(1, 1)
+    const previousMap = makeMap(2, 2)
+    renderer.groupingMapGrid = previousMap
+    renderer.drawingDecorations = true
+    vi.spyOn(renderer, 'drawTileBase').mockImplementation(() => {
+      throw new DOMException('lost tile', 'InvalidStateError')
+    })
+    expect(() => renderer.drawBaseLayer(makeOutputContext(), mapGrid, 0, 0, 1, 1, 0, 0, false, null)).toThrow('lost tile')
+    expect(renderer.groupingMapGrid).toBe(previousMap)
+    expect(renderer.drawingDecorations).toBe(true)
+  })
+
+  it('[U07194] restores decoration mode when a streamed decoration cannot be drawn', () => {
+    const renderer = new MapRenderer(makeTextureManager())
+    renderer.drawingDecorations = false
+    vi.spyOn(renderer, 'useOrganicTerrain').mockReturnValue(true)
+    vi.spyOn(renderer, 'drawIntegratedLandOverlay').mockImplementation(() => {
+      throw new DOMException('lost decoration', 'InvalidStateError')
+    })
+    expect(() => renderer.drawDecorativeLayer(makeOutputContext(), makeMap(1, 1), 0, 0, 1, 1, 0, 0, true)).toThrow('lost decoration')
+    expect(renderer.drawingDecorations).toBe(false)
+  })
+
+  it('[U07198] invalidates a partly overwritten page after an interrupted refresh', () => {
+    installTraceCanvases()
+    const renderer = new MapRenderer(makeTextureManager())
+    const mapGrid = makeMap(16, 16)
+    const render = () => renderer.renderTiles(makeOutputContext(), mapGrid, { x: 0, y: 0 }, 0, 0, 16, 16, {}, {})
+    render()
+    const chunk = renderer.chunkCache.get('0,0')
+    const originalRaster = [...chunk.ctx.operations]
+    // Match browser canvas semantics: assigning width clears pixels and state.
+    let backingWidth = chunk.canvas.width
+    Object.defineProperty(chunk.canvas, 'width', {
+      get: () => backingWidth,
+      set: value => { backingWidth = value; chunk.ctx.operations.length = 0 }
+    })
+    renderer.terrainRevisions.invalidate(mapGrid, RENDER_REVISION_DOMAINS.SURFACE, { left: 0, top: 0, right: 1, bottom: 1 })
+    expect(chunk.everRendered).toBe(true)
+    const draw = vi.spyOn(renderer, 'drawBaseLayer').mockImplementationOnce(ctx => {
+      ctx.fillRect(0, 0, 2, 2)
+      throw new DOMException('lost image', 'InvalidStateError')
+    })
+    expect(render).toThrow('lost image')
+    expect(chunk.everRendered).toBe(false)
+    expect(chunk.canvas.width).toBe(1)
+    expect(chunk.residentBytes).toBe(0)
+    expect(renderer.terrainByteBudget.usage.terrainStaging).toBe(0)
+    draw.mockRestore()
+    render()
+    expect(chunk.everRendered).toBe(true)
+    expect(chunk.ctx.operations).toEqual(originalRaster)
   })
 
   it('[U07003] rebuilds a previously loaded terrain page after its context is restored', () => {
@@ -321,7 +590,8 @@ describe('MapRenderer revisioned terrain cache', () => {
     expect(output.drawImage).not.toHaveBeenCalled()
     expect(drawBase).toHaveBeenCalledWith(output, mapGrid, 0, 0, 16, 16, 0, 0, false, null, renderer.chunkOptions)
     expect(chunk.everRendered).toBe(false)
-    expect(renderer.updateChunkCache(chunk, mapGrid, false, null)).toBe(false)
+    // An unavailable page requests direct drawing, while false means a cache hit.
+    expect(renderer.updateChunkCache(chunk, mapGrid, false, null)).toBeNull()
     chunk.ctx.isContextLost = () => false
     chunk.canvas.dispatchEvent(new Event('contextrestored'))
     drawBase.mockRestore()

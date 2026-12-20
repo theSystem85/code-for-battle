@@ -3,18 +3,22 @@ import { BATTLESHIP_TURRET_RENDER_SCALE, BATTLESHIP_BARREL_LATERAL_OFFSET, BATTL
 import { getRecoilOffset } from '../rendering/turretFiringEffects.js'
 import { gameState } from '../gameState.js'
 import { getSimulationTime } from '../game/time.js'
+import { normalizeServiceOwner } from '../game/serviceUnitIndex.js'
 import { TILE_SIZE } from '../config.js'
+import { getC5GalaxyRenderedSize } from '../rendering/c5GalaxyImageRenderer.js'
 import masks from './navalImageMasks.json'
 import { getNavalRenderLengthTiles, hasNativeNavalSprite, NAVAL_SPRITE_NATIVE_DENSITY } from '../utils/navalUtils.js'
 
 // Source-alpha runs are prepared offline. Pointer queries allocate no canvas or mask.
 export function unitContainsPoint(unit, worldX, worldY, radius = TILE_SIZE / 2) {
-  if (!unit || unit.health <= 0 || unit.factoryExit || unit.embarkedOnId || unit.transportTransfer) return false
+  const ownsAnimatingCargo = unit?.c5Boarding || (unit?.c5Drop && (unit.owner === gameState.humanPlayer || (gameState.humanPlayer === 'player1' && unit.owner === 'player')))
+  if (!unit || unit.health <= 0 || unit.factoryExit || unit.embarkedOnId || unit.transportTransfer || ownsAnimatingCargo) return false
   const dx = worldX - unit.x - TILE_SIZE / 2
   let dy = worldY - unit.y - TILE_SIZE / 2
+  if (unit.type === 'c5Galaxy') return Math.hypot(dx, dy + (unit.altitude || 0) * 0.4) < getC5GalaxyRenderedSize(unit) / 2
   const mask = masks[unit.type]
   if (!mask) {
-    if (unit.isAirUnit || ['apache', 'f22Raptor', 'f35'].includes(unit.type)) dy += (unit.altitude || 0) * 0.4
+    if (unit.c5Drop || unit.isAirUnit || ['apache', 'f22Raptor', 'f35'].includes(unit.type)) dy += (unit.altitude || 0) * 0.4
     return Math.hypot(dx, dy) < radius
   }
   if (unit.type === 'battleship' && battleshipPartsContainPoint(unit, dx, dy)) return true
@@ -63,4 +67,20 @@ function battleshipPartsContainPoint(unit, dx, dy) {
     }
   }
   return false
+}
+
+export function findOwnedUnitAtPoint(units, worldX, worldY, owner) {
+  let closest = null
+  let closestDistance = Infinity
+  const normalizedOwner = normalizeServiceOwner(owner)
+  for (const unit of units || []) {
+    if (!unit || normalizeServiceOwner(unit.owner) !== normalizedOwner ||
+        !unitContainsPoint(unit, worldX, worldY, TILE_SIZE * 0.8)) continue
+    const distance = Math.hypot(worldX - unit.x - TILE_SIZE / 2, worldY - unit.y - TILE_SIZE / 2)
+    if (distance < closestDistance) {
+      closest = unit
+      closestDistance = distance
+    }
+  }
+  return closest
 }

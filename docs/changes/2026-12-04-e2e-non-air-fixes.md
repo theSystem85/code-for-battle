@@ -1,0 +1,12 @@
+- [x] **Milestone clips use a root path and ungenerated clips are not requested**
+  - Shipped milestone videos load from `/video/<name>.mp4`. Names still listed as not generated are skipped, and a clip that arrives but cannot be decoded is a warning instead of a console error.
+  - TODO ID: `BUG-011e3f5970464f37a9a2c5864ffae348`
+  - Spec: [First-build milestone videos](../../specs/090-first-build-milestone-videos.md)
+- [x] **A move-until-done finishes when the unit stops on the destination tile**
+  - Arrival no longer requires the sprite's top-left to sit within 8 pixels of the tile corner.
+  - TODO ID: `BUG-a770eb70a6534b51a73db92a7eb41827`
+  - Spec: none
+- [x] **Non-aircraft browser specs follow the 60 second timeout**
+  - Specs that need more than a minute are tagged `@slow` or `@flaky`. The smoke set covers core flows that stay inside the new budget.
+  - TODO ID: `TEST-fe7e7646a7764942b85cf2bba9f0f8e6`
+  - Spec: [E2E strategy](../e2e-strategy.md)

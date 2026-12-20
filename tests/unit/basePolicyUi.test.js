@@ -27,6 +27,21 @@ describe('editor: marking a policy as a build policy', () => {
 
   const typeSelect = () => document.querySelector('select[aria-label="Automation type"]')
 
+  it('[U07465] suggests a build name on swipe completion and preserves a user-edited name', () => {
+    const api = editor.openPolicyEditor({ variant: 'build', templateId: 'build-power-when-short' })
+    const launch = () => document.querySelector('.policy-editor__swipe-launch').click()
+    const done = () => [...document.querySelectorAll('.swipe-picker button')].find(button => button.textContent === 'Done').click()
+    launch()
+    done()
+    expect(api.getDraft().name).toMatch(/^buildPowerPlantOnDemand$/i)
+    const input = document.querySelector('[aria-label="Automation name"]')
+    input.value = 'My custom name'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    launch()
+    done()
+    expect(api.getDraft().name).toBe('My custom name')
+  })
+
   it('[U00366] starts as a unit policy and offers the policy type switch for a new draft', () => {
     editor.openPolicyEditor()
     expect(document.getElementById('policyEditorTitle').textContent).toContain('Automation')
@@ -79,7 +94,7 @@ describe('editor: marking a policy as a build policy', () => {
     expect(kinds).not.toContain('hp')
     expect(kinds).not.toContain('airborne')
 
-    const save = [...document.querySelectorAll('button')].find(button => button.textContent === 'Save automation')
+    const save = [...document.querySelectorAll('button')].find(button => button.textContent === 'Save')
     expect(save.disabled).toBe(false)
     save.click()
     const saved = store.listPolicies('player1')

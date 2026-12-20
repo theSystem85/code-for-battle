@@ -1,6 +1,8 @@
 import { buildCliffDepth, cliffContourMask, cliffHeightClass, cliffMacroRect, cliffTallRect, isPlateauTile, CLIFF_LEVELS, CLIFF_CELL, CLIFF_PADDING, CLIFF_TILE, CLIFF_TALL_CELL, CLIFF_TALL_PADDING, CLIFF_VARIANTS } from './cliffTerrain.js'
 import { loadPreparedImage } from './prepared/imagePreparation.js'
 import { TERRAIN_ASSET_MANIFEST } from './prepared/terrainAssetManifest.js'
+import { TerrainCanvasCache } from './terrainCanvasCache.js'
+import { organicTerrainCacheLimits } from './iosCanvasBudget.js'
 
 // These functions run during chunk baking, never per entity or simulation tick.
 export function terrainHash(x, y, seed = 0) {
@@ -62,6 +64,47 @@ export function shorelineCornerMask(grid, x, y) {
     }
   }
   return mask
+}
+
+// IMP-027cac2c840949d78fd217a73e208ee2. Continue the dry tile's
+// shared corner weights into the wet half of a mixed shoreline. Only
+// chunk baking needs this projection. Uniform banks keep the cheap path.
+export function shoreMaterial(grid, x, y, fallback) {
+  let weights
+  for (let i = 0; i < 4; i++) {
+    const [cx, cy] = SHORE_CORNERS[i]
+    for (let j = 0; j < 4; j++) {
+      const [dx, dy] = SHORE_CORNERS[j]
+      const tile = grid[y + cy - dy]?.[x + cx - dx]
+      if (!tile || tile.type === 'water' || tile.airstripStreet) continue
+      const layers = tile.biomeBlend?.layers
+      if (!layers) continue
+      weights ||= new Map()
+      for (const layer of layers) {
+        if (!weights.has(layer.biome)) weights.set(layer.biome, [0, 0, 0, 0])
+        weights.get(layer.biome)[i] = layer.cornerWeights[j]
+      }
+      break
+    }
+  }
+  if (!weights) return fallback
+  // Extend the edge normal into water instead of introducing a strip of
+  // the fallback biome where the far corners have no land neighbours.
+  const entries = [...weights]
+  const known = SHORE_CORNERS.map((_, i) => entries.some(([, w]) => w[i]))
+  for (let i = 0; i < 4; i++) {
+    if (known[i]) continue
+    const adjacent = [(i + 1) % 4, (i + 3) % 4].filter(k => known[k])
+    if (!adjacent.length) adjacent.push((i + 2) % 4)
+    for (const [, w] of entries) w[i] = adjacent.reduce((sum, k) => sum + w[k], 0) / adjacent.length
+  }
+  const under = [0, 0, 0, 0]
+  const layers = entries.map(([biome, cornerWeights]) => {
+    const layer = { biome, cornerWeights, underlayWeights: [...under] }
+    for (let i = 0; i < 4; i++) under[i] += cornerWeights[i]
+    return layer
+  })
+  return { biome: fallback, layers, key: layers.map(l => l.biome + l.cornerWeights.join(',')).join('/') }
 }
 
 function interpolateCornerWeights(weights, u, v) {
@@ -158,10 +201,15 @@ export function cliffVariant(x, y, level = 1) {
 function macroRunLength(depth, x, y, level, mask, heightClass) {
   const horizontal = mask === 3 || mask === 12
   if (!MACRO_MASKS.has(mask)) return 0
-  // Partition every global contour into deterministic 4-cell slots. A run can
-  // begin anywhere, but never crosses a slot boundary; this keeps direct and
-  // neighboring chunk bakes byte-identical while avoiding one-cell fallback art.
-  const maxLength = 4 - positiveModulo(horizontal ? x : y, 4)
+  // IMP-18cc3a34151f4a6b8861ccb947089972 — desynchronize terrace edges without
+  // depending on the chunk origin. Each 11-cell band has two 4s and one 3.
+  const along = horizontal ? x : y
+  const cross = horizontal ? y : x
+  const position = positiveModulo(along, 11)
+  const shortSlot = terrainHash(Math.floor(along / 11), cross, mask * 31 + level) % 3
+  const first = shortSlot === 0 ? 3 : 4
+  const second = shortSlot === 2 ? 8 : 7
+  const maxLength = (position < first ? first : position < second ? second : 11) - position
   for (let length = maxLength; length >= 1; length--) {
     let matches = true
     for (let offset = 0; offset < length; offset++) {
@@ -194,6 +242,9 @@ function macroRunLength(depth, x, y, level, mask, heightClass) {
 export function roadFringeMask(grid, x, y) {
   const tile = grid[y]?.[x]
   if (!tile || tile.airstripStreet || !['land', 'water'].includes(tile.type)) return 0
+  // A raised deck cannot support an asphalt wedge over open water.
+  if (tile.type === 'water' && (tile.bridgeGap || grid[y - 1]?.[x]?.bridge ||
+    grid[y + 1]?.[x]?.bridge || grid[y][x - 1]?.bridge || grid[y][x + 1]?.bridge)) return 0
   const mask = terrainMask(grid, x, y, 'street')
   let corners = 0
   for (let i = 0; i < 4; i++) if ((mask & CORNERS[i]) === CORNERS[i]) corners |= 1 << i
@@ -242,16 +293,42 @@ export function isCliffChain(grid, x, y) {
   return false
 }
 
+// Bake the 16 road-fringe variants once at their native logical size.
+const ROAD_FRINGE_TILE = 32
+const ROAD_FRINGE_DRAW_SIZE = ROAD_FRINGE_TILE + SOT_EDGE_OVERLAP
+function prepareRoadFringeAtlas(details) {
+  if (!details || !globalThis.document?.createElement) return null
+  const canvas = document.createElement('canvas')
+  canvas.width = 16 * ROAD_FRINGE_DRAW_SIZE
+  canvas.height = ROAD_FRINGE_DRAW_SIZE
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  ctx.imageSmoothingEnabled = true
+  for (let index = 0; index < 16; index++) {
+    ctx.drawImage(details, index * ROAD_FRINGE_TILE, ROAD_FRINGE_TILE, ROAD_FRINGE_TILE, ROAD_FRINGE_TILE,
+      index * ROAD_FRINGE_DRAW_SIZE, 0, ROAD_FRINGE_DRAW_SIZE, ROAD_FRINGE_DRAW_SIZE)
+  }
+  return canvas
+}
+
 export class OrganicTerrain {
   constructor(onReady, textureManager = null, options = {}) {
     this.ready = false
     this.textureManager = textureManager
     this.biomeImages = {}
-    this.biomeBlendMasks = new Map()
-    this.biomeTransitionTileCache = new Map()
-    this.biomeSotTileCache = new Map()
+    const organicCacheLimits = organicTerrainCacheLimits()
+    this.biomeBlendMasks = new TerrainCanvasCache(organicCacheLimits)
+    this.biomeTransitionTileCache = new TerrainCanvasCache(organicCacheLimits)
+    this.biomeSotTileCache = new TerrainCanvasCache(organicCacheLimits)
+    this.scratchMaskCanvas = null
+    this.scratchCompositeCanvas = null
+    this.maskPixels = null
+    this.rasterBudgetToken = null
+    this.rasterBudget = null
+    this.rasterBudgetSize = 0
     this.image = null
     this.details = null
+    this.roadFringeAtlas = null
     this.cliffs = null
     this.assetGeneration = 0
     this.assetState = 'idle'
@@ -301,7 +378,14 @@ export class OrganicTerrain {
     this.assetProgress.total = assets.length
     try {
       const decoded = await Promise.all(assets.map(async(entry) => {
-        const image = await this.assetLoader(entry, { signal: controller.signal })
+        let image
+        try {
+          image = await this.assetLoader(entry, { signal: controller.signal })
+        } catch {
+          // Retry only the failed source. A superseded map must stay cancelled.
+          controller.signal.throwIfAborted()
+          image = await this.assetLoader(entry, { signal: controller.signal })
+        }
         controller.signal.throwIfAborted()
         if (generation !== this.assetGeneration) throw new globalThis.DOMException('Organic terrain asset generation is stale', 'AbortError')
         if (!image) throw new Error(`Required organic terrain asset did not decode: ${entry.key}`)
@@ -320,6 +404,7 @@ export class OrganicTerrain {
       }
       this.image = byKey.get('atlas') || null
       this.details = byKey.get('details') || null
+      this.roadFringeAtlas = prepareRoadFringeAtlas(this.details)
       this.cliffs = byKey.get('cliffs') || null
       this.biomeImages = biomeImages
       this.biomeBlendMasks.clear()
@@ -350,7 +435,109 @@ export class OrganicTerrain {
     this.biomeImages = {}
     this.image = null
     this.details = null
+    this.roadFringeAtlas = null
     this.cliffs = null
+    this.maskPixels = null
+    if (this.scratchMaskCanvas) this.scratchMaskCanvas.width = this.scratchMaskCanvas.height = 0
+    if (this.scratchCompositeCanvas) this.scratchCompositeCanvas.width = this.scratchCompositeCanvas.height = 0
+    this.scratchMaskCanvas = null
+    this.scratchCompositeCanvas = null
+    this.rasterBudgetToken?.release()
+    this.rasterBudgetToken = null
+    this.rasterBudget = null
+  }
+
+  async prepareRasterCaches(size, yieldTask, budget) {
+    if (budget && (this.rasterBudget !== budget || this.rasterBudgetSize !== size)) {
+      this.biomeBlendMasks.clear()
+      this.biomeTransitionTileCache.clear()
+      this.biomeSotTileCache.clear()
+      this.rasterBudgetToken?.release()
+      this.rasterBudgetToken = null
+      const bytesPerCanvas = size * size * 4
+      const bytes = [this.biomeBlendMasks, this.biomeTransitionTileCache, this.biomeSotTileCache]
+        .reduce((total, cache) => total + Math.min(cache.maxEntries, Math.floor(cache.maxBytes / bytesPerCanvas)) * bytesPerCanvas, 0)
+      this.rasterBudgetToken = budget.reserve('terrainResident', bytes + bytesPerCanvas)
+      this.rasterBudget = budget
+      this.rasterBudgetSize = size
+    }
+    await this.biomeBlendMasks.prepare(size, yieldTask)
+    await this.biomeTransitionTileCache.prepare(size, yieldTask)
+    await this.biomeSotTileCache.prepare(size, yieldTask)
+    const context = this.biomeBlendMasks.spares[0]?.getContext('2d')
+    if (context) this.getMaskPixels(context, size)
+  }
+
+  resetScratchCanvas(canvas, size) {
+    if (!canvas || canvas.width !== size || canvas.height !== size) {
+      if (canvas) canvas.width = canvas.height = 0
+      canvas = document.createElement('canvas')
+      canvas.width = canvas.height = size
+    }
+    const context = canvas.getContext('2d')
+    if (!context || context.isContextLost?.()) return null
+    context.setTransform?.(1, 0, 0, 1, 0, 0)
+    context.globalAlpha = 1
+    context.globalCompositeOperation = 'source-over'
+    context.clearRect(0, 0, size, size)
+    return { canvas, context }
+  }
+
+  paintShorelineMask(context, size, mask, featherWidth = 0.2, beachPattern = false) {
+    const pixels = this.getMaskPixels(context, size)
+    for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
+      pixels.data[(py * size + px) * 4 + 3] = Math.round(255 * shorelineCoverage(
+        mask,
+        px / (size - 1),
+        py / (size - 1),
+        featherWidth,
+        beachPattern
+      ))
+    }
+    context.putImageData(pixels, 0, 0)
+  }
+
+  drawShoreMaterial(ctx, x, y, size, material) {
+    if (!material.layers) return this.drawBiome(ctx, x, y, 0, 0, size, material)
+    this.drawBiome(ctx, x, y, 0, 0, size, material.layers[0].biome)
+    return this.drawBlendLayers(ctx, x, y, 0, 0, size, material.layers)
+  }
+
+  drawBiomeShoreUncached(ctx, x, y, sx, sy, size, mask, biome, patternVariant) {
+    const maskScratch = this.resetScratchCanvas(this.scratchMaskCanvas, size)
+    if (!maskScratch) return false
+    this.scratchMaskCanvas = maskScratch.canvas
+    this.paintShorelineMask(maskScratch.context, size, mask, 0.2, patternVariant)
+    const compositeScratch = this.resetScratchCanvas(this.scratchCompositeCanvas, size)
+    if (!compositeScratch) return false
+    this.scratchCompositeCanvas = compositeScratch.canvas
+    if (this.drawShoreMaterial(compositeScratch.context, x, y, size, biome) === false) return false
+    compositeScratch.context.globalCompositeOperation = 'destination-in'
+    compositeScratch.context.drawImage(maskScratch.canvas, 0, 0)
+    compositeScratch.context.globalCompositeOperation = 'source-over'
+    ctx.drawImage(compositeScratch.canvas, sx, sy)
+    return true
+  }
+
+  acquireRaster(cache, key, size) {
+    if (cache.acquire) return cache.acquire(key, size)
+    // Compatibility for isolated renderer fixtures using plain Maps.
+    if (cache.size >= TERRAIN_TRANSITION_CACHE_LIMIT) {
+      const oldest = cache.keys().next().value
+      const canvas = cache.get(oldest)
+      cache.delete(oldest)
+      if (canvas) canvas.width = canvas.height = 0
+    }
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = size
+    return canvas
+  }
+
+  getMaskPixels(context, size) {
+    if (!this.maskPixels || this.maskPixels.width !== size || this.maskPixels.height !== size) {
+      this.maskPixels = context.createImageData(size, size)
+    }
+    return this.maskPixels
   }
 
   drawBiome(ctx, x, y, sx, sy, size, biome) {
@@ -377,13 +564,14 @@ export class OrganicTerrain {
     const tangentX = -normalY, tangentY = normalX
     const worldTangent = (x * size) * tangentX + (y * size) * tangentY
     const phase = ((Math.round((worldTangent / size) * 2) % 8) + 8) % 8
-    const key = `${size}|${direction}|${coverage}|${phase}`
-    if (this.biomeBlendMasks.has(key)) return this.biomeBlendMasks.get(key)
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = size
-    const context = canvas.getContext('2d')
-    const pixels = context.createImageData(size, size)
     const featherPixels = Math.max(1, Math.min(size, Number(blend.featherPixels) || size * 0.2))
+    const key = `${size}|${direction}|${coverage}|${phase}|${featherPixels}`
+    const cached = this.biomeBlendMasks.get(key)
+    if (cached) return cached
+    const canvas = this.acquireRaster(this.biomeBlendMasks, key, size)
+    const context = canvas?.getContext('2d')
+    if (!context) return null
+    const pixels = this.getMaskPixels(context, size)
     const threshold = (coverage / 8 - 0.5) * size * 1.35
     for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
       const localX = px + 0.5 - size / 2
@@ -404,10 +592,10 @@ export class OrganicTerrain {
     const key = `biome|${size}|${cornerWeights.join(':')}|${underlayWeights?.join(':') || 'legacy'}`
     let alphaMask = this.biomeBlendMasks.get(key)
     if (alphaMask) return alphaMask
-    alphaMask = document.createElement('canvas')
-    alphaMask.width = alphaMask.height = size
-    const context = alphaMask.getContext('2d')
-    const pixels = context.createImageData(size, size)
+    alphaMask = this.acquireRaster(this.biomeBlendMasks, key, size)
+    const context = alphaMask?.getContext('2d')
+    if (!context) return null
+    const pixels = this.getMaskPixels(context, size)
     for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
       pixels.data[(py * size + px) * 4 + 3] = Math.round(255 * biomeTransitionCoverage(
         cornerWeights,
@@ -426,31 +614,35 @@ export class OrganicTerrain {
     const key = `${size}|${x}|${y}|${blend.biome}|${blend.alpha}|${blend.angle}|${blend.featherPixels || 0}|${cornerWeights?.join(':') || 'directional'}|${blend.underlayWeights?.join(':') || 'legacy'}`
     let canvas = this.biomeTransitionTileCache.get(key)
     if (!canvas) {
-      canvas = document.createElement('canvas')
-      canvas.width = canvas.height = size
-      const blendContext = canvas.getContext('2d')
+      const mask = cornerWeights === null
+        ? this.getBiomeBlendMask(size, x, y, blend)
+        : this.getBiomeTransitionMask(size, cornerWeights, blend.underlayWeights)
+      if (!mask) return false
+      canvas = this.acquireRaster(this.biomeTransitionTileCache, key, size)
+      const blendContext = canvas?.getContext('2d')
+      if (!blendContext || blendContext.isContextLost?.()) {
+        this.biomeTransitionTileCache.delete(key)
+        return false
+      }
       this.drawBiome(blendContext, x, y, 0, 0, size, blend.biome)
       blendContext.globalCompositeOperation = 'destination-in'
-      blendContext.drawImage(cornerWeights === null
-        ? this.getBiomeBlendMask(size, x, y, blend)
-        : this.getBiomeTransitionMask(size, cornerWeights, blend.underlayWeights), 0, 0)
+      blendContext.drawImage(mask, 0, 0)
       blendContext.globalCompositeOperation = 'source-over'
-      if (this.biomeTransitionTileCache.size >= TERRAIN_TRANSITION_CACHE_LIMIT) {
-        this.biomeTransitionTileCache.delete(this.biomeTransitionTileCache.keys().next().value)
-      }
       this.biomeTransitionTileCache.set(key, canvas)
     }
     ctx.drawImage(canvas, sx, sy)
+    return true
   }
 
   getShorelineMask(size, mask, featherWidth = 0.2, beachPattern = false) {
-    const key = `shore|${size}|${mask}|${featherWidth}|${beachPattern ? 'beach' : 'smooth'}`
+    const variant = Number.isInteger(beachPattern) ? beachPattern : beachPattern ? 0 : -1
+    const key = `shore|${size}|${mask}|${featherWidth}|${variant >= 0 ? variant % SHORELINE_PATTERN_VARIATIONS.length : -1}`
     let alphaMask = this.biomeBlendMasks.get(key)
     if (alphaMask) return alphaMask
-    alphaMask = document.createElement('canvas')
-    alphaMask.width = alphaMask.height = size
-    const context = alphaMask.getContext('2d')
-    const pixels = context.createImageData(size, size)
+    alphaMask = this.acquireRaster(this.biomeBlendMasks, key, size)
+    const context = alphaMask?.getContext('2d')
+    if (!context) return null
+    const pixels = this.getMaskPixels(context, size)
     for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
       pixels.data[(py * size + px) * 4 + 3] = Math.round(255 * shorelineCoverage(
         mask,
@@ -466,23 +658,30 @@ export class OrganicTerrain {
   }
 
   drawBiomeShore(ctx, x, y, sx, sy, size, mask, biome) {
-    const key = `shore|${size}|${x}|${y}|${mask}|${biome}`
+    const key = `shore|${size}|${x}|${y}|${mask}|${biome.key || biome}|${biome.biome || biome}`
+    const patternVariant = (biome.biome || biome) === 'sand' ? terrainHash(x, y, 157) % SHORELINE_PATTERN_VARIATIONS.length : false
     let canvas = this.biomeTransitionTileCache.get(key)
     if (!canvas) {
-      const patternVariant = biome === 'sand' ? terrainHash(x, y, 157) % SHORELINE_PATTERN_VARIATIONS.length : false
+      // BUG-fd1b1fff6e614f6686711ab875adace1: retry a missing raster before caching the composite.
       const alphaMask = this.getShorelineMask(size, mask, 0.2, patternVariant)
-      canvas = document.createElement('canvas')
-      canvas.width = canvas.height = size
-      const context = canvas.getContext('2d')
-      this.drawBiome(context, x, y, 0, 0, size, biome)
+      if (!alphaMask) {
+        return this.drawBiomeShoreUncached(ctx, x, y, sx, sy, size, mask, biome, patternVariant)
+      }
+      canvas = this.acquireRaster(this.biomeTransitionTileCache, key, size)
+      const context = canvas?.getContext('2d')
+      if (!context) {
+        return this.drawBiomeShoreUncached(ctx, x, y, sx, sy, size, mask, biome, patternVariant)
+      }
+      if (this.drawShoreMaterial(context, x, y, size, biome) === false) {
+        this.biomeTransitionTileCache.delete(key)
+        return false
+      }
       context.globalCompositeOperation = 'destination-in'
       context.drawImage(alphaMask, 0, 0)
-      if (this.biomeTransitionTileCache.size >= TERRAIN_TRANSITION_CACHE_LIMIT) {
-        this.biomeTransitionTileCache.delete(this.biomeTransitionTileCache.keys().next().value)
-      }
       this.biomeTransitionTileCache.set(key, canvas)
     }
     ctx.drawImage(canvas, sx, sy)
+    return true
   }
 
   drawBiomeSot(ctx, x, y, sx, sy, size, orientation, biome) {
@@ -491,17 +690,14 @@ export class OrganicTerrain {
     const key = `${size}|${x}|${y}|${orientation}|${biome}`
     let canvas = this.biomeSotTileCache.get(key)
     if (!canvas) {
-      canvas = document.createElement('canvas')
-      canvas.width = canvas.height = size
-      const sotContext = canvas.getContext('2d')
+      canvas = this.acquireRaster(this.biomeSotTileCache, key, size)
+      const sotContext = canvas?.getContext('2d')
+      if (!sotContext) return
       this.drawBiome(sotContext, x, y, 0, 0, size, biome)
       sotContext.globalCompositeOperation = 'destination-in'
       const variant = terrainHash(x, y) % 4
       sotContext.drawImage(this.details, (corner * 4 + variant) * 32, 0, 32, 32, 0, 0, size, size)
       sotContext.globalCompositeOperation = 'source-over'
-      if (this.biomeSotTileCache.size >= TERRAIN_TRANSITION_CACHE_LIMIT) {
-        this.biomeSotTileCache.delete(this.biomeSotTileCache.keys().next().value)
-      }
       this.biomeSotTileCache.set(key, canvas)
     }
     const offset = getSotDrawOffset(orientation)
@@ -515,9 +711,15 @@ export class OrganicTerrain {
     const blend = tile?.biomeBlend
     this.drawBiome(ctx, x, y, sx, sy, size, blend?.layers?.[0]?.biome || primaryBiome)
     if (!blend?.biome || !(blend.alpha > 0)) return
-    if (blend.layers) {
-      for (let i = 1; i < blend.layers.length; i++) this.drawBiomeTransition(ctx, x, y, sx, sy, size, blend.layers[i])
-    } else this.drawBiomeTransition(ctx, x, y, sx, sy, size, blend)
+    if (blend.layers) return this.drawBlendLayers(ctx, x, y, sx, sy, size, blend.layers)
+    return this.drawBiomeTransition(ctx, x, y, sx, sy, size, blend)
+  }
+
+  drawBlendLayers(ctx, x, y, sx, sy, size, layers) {
+    for (let i = 1; i < layers.length; i++) {
+      if (this.drawBiomeTransition(ctx, x, y, sx, sy, size, layers[i]) === false) return false
+    }
+    return true
   }
 
   drawRoad(ctx, grid, x, y, sx, sy, size) {
@@ -526,11 +728,19 @@ export class OrganicTerrain {
       80, 80, sx - size / 8, sy - size / 8, size * 1.25, size * 1.25)
   }
 
-  drawRoadFringe(ctx, grid, x, y, sx, sy, size) {
+  drawRoadFringe(ctx, grid, x, y, sx, sy, size, nativeRaster = false) {
     const corners = roadFringeMask(grid, x, y)
     for (let corner = 0; corner < 4; corner++) {
       if (!(corners & (1 << corner))) continue
-      this.drawTriangle(ctx, x, y, sx, sy, size, ORIENTATIONS[corner], 'street')
+      const orientation = ORIENTATIONS[corner]
+      if (nativeRaster && size === ROAD_FRINGE_TILE && this.roadFringeAtlas) {
+        const index = corner * 4 + terrainHash(x, y) % 4
+        const offset = getSotDrawOffset(orientation)
+        ctx.drawImage(this.roadFringeAtlas, index * ROAD_FRINGE_DRAW_SIZE, 0, ROAD_FRINGE_DRAW_SIZE, ROAD_FRINGE_DRAW_SIZE,
+          sx + offset.x, sy + offset.y, ROAD_FRINGE_DRAW_SIZE, ROAD_FRINGE_DRAW_SIZE)
+      } else {
+        this.drawTriangle(ctx, x, y, sx, sy, size, orientation, 'street')
+      }
     }
   }
 
@@ -594,7 +804,7 @@ export class OrganicTerrain {
     ctx.clip()
     for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) {
       if (!isPlateauTile(depth, x, y) || terrainHash(x, y, 313) % PLATEAU_DETAIL_FREQUENCY !== 0) continue
-      ctx.drawImage(this.cliffs, 16 * CLIFF_CELL, cliffVariant(x, y) * CLIFF_CELL, CLIFF_CELL, CLIFF_CELL,
+      ctx.drawImage(this.cliffs, 16 * CLIFF_CELL, (terrainHash(x, y, 317) % CLIFF_VARIANTS) * CLIFF_CELL, CLIFF_CELL, CLIFF_CELL,
         x * size - offsetX - CLIFF_PADDING * scale - (size * (PLATEAU_DETAIL_SCALE - 1)) / 2,
         y * size - offsetY - CLIFF_PADDING * scale - (size * (PLATEAU_DETAIL_SCALE - 1)) / 2,
         CLIFF_CELL * scale * PLATEAU_DETAIL_SCALE, CLIFF_CELL * scale * PLATEAU_DETAIL_SCALE)

@@ -1,3 +1,5 @@
+import { RIVER_VERTEX_GLSL, RIVER_GLSL } from './riverShader.js'
+import { riverRect } from '../game/riverFlow.js'
 import {
   TILE_COLORS,
   TILE_SIZE,
@@ -10,7 +12,8 @@ import {
   WATER_EFFECT_SPEED,
   WATER_EFFECT_STRENGTH,
   WATER_EFFECT_SATURATION,
-  WATER_EFFECT_ZOOM
+  WATER_EFFECT_ZOOM,
+  CRYSTAL_GLOW_ENABLED
 } from '../config.js'
 import { PROFILER_SPAN_IDS
 } from '../performance/profilerIds.js'
@@ -90,6 +93,7 @@ out float vTextureType;
 out vec2 vLocalPos;
 out vec2 vWorldPos;
 out vec4 vWaterEdges;
+out vec4 vRiver;
 out float vClipOrientation;
 out float vTextureSource;
 
@@ -104,6 +108,7 @@ void main() {
   vTextureType = aTextureType;
   vLocalPos = aPosition;
   vWorldPos = worldSamplePos * (float(${TILE_SIZE}) / uTileStep);
+  ${RIVER_VERTEX_GLSL}
   vWaterEdges = aWaterEdges;
   vClipOrientation = aClipOrientation;
   vTextureSource = aTextureSource;
@@ -129,12 +134,14 @@ in float vTextureType;
 in vec2 vLocalPos;
 in vec2 vWorldPos;
 in vec4 vWaterEdges;
+in vec4 vRiver;
 in float vClipOrientation;
 in float vTextureSource;
 
 out vec4 outColor;
 
 ${OCEAN_WATER_GLSL}
+${RIVER_GLSL}
 ${LEGACY_WATER_GLSL}
 
 vec3 applySaturation(vec3 color, float saturation) {
@@ -172,6 +179,8 @@ void main() {
       waterColor = legacyWater(wavePos, uTime, uWaterZoom, uWaterTone, uWaterStrength);
     }
 
+    float depth = mix(mix(vColor.x, vColor.y, vLocalPos.x), mix(vColor.w, vColor.z, vLocalPos.x), vLocalPos.y);
+    waterColor = riverWater(waterColor, vRiver, depth, uTime, uWaterStrength);
     float edgeDistance = 1.0;
     if (vWaterEdges.x > 0.5) edgeDistance = min(edgeDistance, vLocalPos.y);
     if (vWaterEdges.y > 0.5) edgeDistance = min(edgeDistance, 1.0 - vLocalPos.x);
@@ -183,7 +192,6 @@ void main() {
 
     waterColor = applySaturation(waterColor, uWaterSaturation);
     if (uWaterControls.w > 0.5) {
-      float depth = mix(mix(vColor.x, vColor.y, vLocalPos.x), mix(vColor.w, vColor.z, vLocalPos.x), vLocalPos.y);
       float maxDepth = max(uWaterControls.z, 0.001);
       if (depth < maxDepth) {
         float opacity = clamp(depth / maxDepth, 0.0, 1.0);
@@ -531,7 +539,7 @@ export class GameWebGLRenderer {
   }
 
   getWaterTopologyRevision(options = {}) {
-    return options.topologyRevision ?? this.mapRenderer?.sotMaskVersion ?? 0
+    return options.topologyRevision ?? this.mapRenderer?.waterTopologyRevision ?? this.mapRenderer?.sotMaskVersion ?? 0
   }
 
   getTopologyBuildSpanId() {
@@ -620,7 +628,8 @@ export class GameWebGLRenderer {
     this.getSotMask(mapGrid)
     const revision = this.getWaterTopologyRevision(options)
     this.shoreDepth.prepare(mapGrid, revision)
-    const ranges = getTopologyRanges(options)
+    const singleEdit = options.topologyRevision == null && this.waterTopology?.revision === revision - 1
+    const ranges = getTopologyRanges(options) || (singleEdit && this.mapRenderer?.lastWaterChange)
     const dimensionsChanged = !this.waterTopology ||
       this.waterTopology.width !== (mapGrid[0]?.length || 0) ||
       this.waterTopology.height !== mapGrid.length
@@ -635,7 +644,13 @@ export class GameWebGLRenderer {
       if (ranges?.length) this.markWaterRangesDirty(this.waterTopology, ranges)
       else this.markAllWaterChunksDirty(this.waterTopology)
     } else {
-      this.waterTopology.dirtyChunks.length = 0
+      // BUG-9a60c2ef2e3d447abdd37df6f28f9dd6
+      // Preparation and presentation can both request this revision. Preserve
+      // the pending chunks until the matching GPU buffer has consumed them.
+      if (this.uploadedWaterTopology !== this.waterTopology ||
+          this.uploadedWaterTopologyVersion === this.waterTopology.version) {
+        this.waterTopology.dirtyChunks.length = 0
+      }
       return this.waterTopology
     }
 
@@ -785,9 +800,9 @@ export class GameWebGLRenderer {
           }
         }
 
-        if (tile.seedCrystal) {
+        if (tile.seedCrystal && !CRYSTAL_GLOW_ENABLED) {
           resourceInstances.push(this.createInstance('seedCrystal', x, y, mapGrid, canUseTextures, sotMask))
-        } else if (tile.ore) {
+        } else if (tile.ore && !CRYSTAL_GLOW_ENABLED) {
           resourceInstances.push(this.createInstance('ore', x, y, mapGrid, canUseTextures, sotMask))
         }
       }
@@ -815,7 +830,7 @@ export class GameWebGLRenderer {
   createWaterSotInstance(tileX, tileY, orientation) {
     return {
       translation: [tileX, tileY],
-      uvRect: [0, 0, 1, 1],
+      uvRect: riverRect(this.shoreDepth.river, tileX, tileY),
       color: this.shoreDepth.corners(tileX, tileY),
       textureType: 2,
       textureSource: 0,
@@ -896,7 +911,7 @@ export class GameWebGLRenderer {
     const useSecondaryTexture = Boolean(streetTile)
     let uvRect = [0, 0, 0, 0]
     if (isWaterAnimated) {
-      uvRect = [0, 0, 1, 1]
+      uvRect = riverRect(this.shoreDepth.river, tileX, tileY)
     } else if (useSecondaryTexture) {
       const { rect } = streetTile
       const u0 = rect.x / this.secondaryAtlasSize.width
@@ -1008,7 +1023,7 @@ export class GameWebGLRenderer {
     }
 
     let uploadedBytes = 0
-    const uploadAll = newAllocation || this.uploadedWaterTopologyVersion < 0
+    const uploadAll = newAllocation || this.uploadedWaterTopologyVersion !== topology.version - 1
     const uploadChunk = chunkIndex => {
       const baseSlot = chunkIndex * WATER_CHUNK_TILE_CAPACITY
       const baseCount = topology.baseCounts[chunkIndex]
@@ -1149,7 +1164,10 @@ export class GameWebGLRenderer {
     gl.bindTexture(gl.TEXTURE_2D, null)
     gl.activeTexture(gl.TEXTURE0)
     gl.useProgram(null)
-    return drawCalls > 0
+    // An initialized water pass owns the layer even when this viewport has no
+    // water. Treating zero draws as failure flips static-page composition at
+    // every coast/inland boundary and invalidates otherwise clean terrain.
+    return true
   }
 
   render(mapGrid, scrollOffset, canvas, options = {}) {

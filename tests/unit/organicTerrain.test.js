@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import { BLOB_MASKS, biomeTransitionCoverage, normalizeBlobMask, terrainMask, terrainHash, OrganicTerrain, roadVisualMask, roadFringeMask, isCliffChain, cliffConnections, cliffVariant, getSotDrawBounds } from '../../src/rendering/organicTerrain.js'
 
+import { TerrainCanvasCache } from '../../src/rendering/terrainCanvasCache.js'
+
 describe('organic terrain topology', () => {
   it('[U03197] publishes terrain readiness once after every required asset has decoded', async() => {
     const ready = vi.fn()
@@ -95,6 +97,70 @@ describe('organic terrain topology', () => {
 
     expect(output.drawImage).toHaveBeenCalledWith({ id: 'cached-sot' }, 0, 0, 32, 32, 95, 223, 33, 33)
   })
+  it('[U07420] draws shoreline blending directly when cached rasters are unavailable', () => {
+    const terrain = Object.create(OrganicTerrain.prototype)
+    const blocked = { maxEntries: 0, maxBytes: 32 * 32 * 4 }
+    terrain.biomeBlendMasks = new TerrainCanvasCache(blocked)
+    terrain.biomeTransitionTileCache = new TerrainCanvasCache(blocked)
+    terrain.drawBiome = vi.fn()
+    const output = {
+      drawImage: vi.fn()
+    }
+    const context = {
+      createImageData: (width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
+      drawImage: vi.fn(),
+      putImageData: vi.fn(),
+      clearRect: vi.fn(),
+      setTransform: vi.fn(),
+      globalAlpha: 1,
+      globalCompositeOperation: 'source-over'
+    }
+    const createElement = vi.spyOn(document, 'createElement').mockImplementation(() => ({
+      width: 32,
+      height: 32,
+      getContext: () => context
+    }))
+    try {
+      expect(terrain.drawBiomeShore(output, 3, 7, 96, 224, 32, 3, 'grass')).toBe(true)
+      expect(terrain.biomeTransitionTileCache.size).toBe(0)
+      expect(output.drawImage).toHaveBeenCalled()
+    } finally {
+      createElement.mockRestore()
+    }
+  })
+
+  it('[U07418] retries a shoreline mask and composite after Safari refuses a canvas context', () => {
+    const terrain = Object.create(OrganicTerrain.prototype)
+    terrain.biomeBlendMasks = new TerrainCanvasCache()
+    terrain.biomeTransitionTileCache = new TerrainCanvasCache()
+    terrain.drawBiome = vi.fn()
+    const output = { drawImage: vi.fn() }
+    const context = {
+      createImageData: (width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
+      drawImage: vi.fn(),
+      putImageData: vi.fn()
+    }
+    const createElement = vi.spyOn(document, 'createElement')
+      .mockReturnValueOnce({ width: 0, height: 0, getContext: () => null })
+      .mockReturnValueOnce({ width: 0, height: 0, getContext: () => null })
+      .mockReturnValue({ width: 0, height: 0, getContext: () => context })
+    try {
+      expect(terrain.drawBiomeShore(output, 3, 7, 96, 224, 32, 3, 'grass')).toBe(false)
+      expect(terrain.biomeBlendMasks.size).toBe(0)
+      expect(terrain.biomeTransitionTileCache.size).toBe(0)
+      expect(output.drawImage).not.toHaveBeenCalled()
+
+      terrain.drawBiomeShore(output, 3, 7, 96, 224, 32, 3, 'grass')
+      terrain.drawBiomeShore(output, 3, 7, 96, 224, 32, 3, 'grass')
+      expect(terrain.biomeBlendMasks.size).toBe(1)
+      expect(terrain.biomeTransitionTileCache.size).toBe(1)
+      expect(context.putImageData).toHaveBeenCalledOnce()
+      expect(output.drawImage).toHaveBeenCalledTimes(2)
+    } finally {
+      createElement.mockRestore()
+    }
+  })
+
   it('[U03204] stitches the exposed side of every outward and inward SOT corner', () => {
     expect(['top-left', 'top-right', 'bottom-right', 'bottom-left'].map(orientation =>
       getSotDrawBounds(100, 200, 32, orientation)
@@ -275,4 +341,32 @@ describe('organic terrain topology', () => {
     expect(calls).toHaveLength(1)
   })
 
+})
+
+it('[U07514] varies long cliff sections without changing their placement across chunk edges', () => {
+  const grid = Array.from({ length: 16 }, (_, y) => Array.from({ length: 64 }, (_, x) => ({
+    type: y >= 4 && y <= 10 && x > 0 && x < 63 ? 'rock' : 'land'
+  })))
+  const terrain = new OrganicTerrain(() => {})
+  terrain.cliffs = { complete: true, naturalWidth: 4096 }
+  const bake = (left, right) => {
+    const sections = []
+    const ctx = {
+      save() {}, restore() {}, beginPath() {}, rect() {}, clip() {},
+      drawImage(_image, _sx, sy, width, height, dx, dy, _dw, dh) {
+        if (sy < 1280 || sy >= 3584 || height !== 224 || dh !== 112) return
+        const start = (dx + left * 32 + 24) / 32
+        const length = (width - 96) / 64
+        if (start < right && start + length > left) sections.push([start, length, dy])
+      }
+    }
+    terrain.drawCliffs(ctx, grid, left, 0, right, 16, left * 32, 0, 32)
+    return sections
+  }
+  const whole = bake(0, 64)
+  const lengths = whole.filter(([x]) => x >= 11 && x < 55).map(([, length]) => length)
+  expect(new Set(lengths)).toEqual(new Set([3, 4]))
+  for (let left = 8; left < 56; left += 8) {
+    expect(bake(left, left + 8)).toEqual(whole.filter(([x, length]) => x < left + 8 && x + length > left))
+  }
 })

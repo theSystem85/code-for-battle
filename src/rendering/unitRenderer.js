@@ -1,7 +1,14 @@
+import { renderC5Airdrop } from './c5AirdropRenderer.js'
+import { getC5GalaxyRenderedSize } from './c5GalaxyImageRenderer.js'
+import { C5_MAX_PAYLOAD_TONS } from '../config.js'
+import { drawPreparedSpriteCentered, getPreparedSprite } from './prepared/preparedSpritePipeline.js'
+import { gyroSettings, tiltOffset } from '../input/gyroSettings.js'
 // rendering/unitRenderer.js
-import { TILE_SIZE, HARVESTER_CAPPACITY, HARVESTER_UNLOAD_TIME, RECOIL_DISTANCE, RECOIL_DURATION, MUZZLE_FLASH_DURATION, MUZZLE_FLASH_SIZE, TANK_FIRE_RANGE, ATTACK_TARGET_INDICATOR_SIZE, ATTACK_TARGET_BOUNCE_SPEED, UNIT_TYPE_COLORS, PARTY_COLORS, TANKER_SUPPLY_CAPACITY, UTILITY_SERVICE_INDICATOR_SIZE, UTILITY_SERVICE_INDICATOR_BOUNCE_SPEED, SERVICE_DISCOVERY_RANGE, SERVICE_SERVING_RANGE, MINE_DEPLOY_STOP_TIME, VIEW_FRUSTUM_MARGIN, CURSOR_METERS_PER_TILE, BATTLESHIP_FIRE_RANGE, SUBMARINE_TORPEDO_RANGE } from '../config.js'
+import { TILE_SIZE, HARVESTER_CAPPACITY, HARVESTER_UNLOAD_TIME, RECOIL_DISTANCE, RECOIL_DURATION, MUZZLE_FLASH_DURATION, MUZZLE_FLASH_SIZE, TANK_FIRE_RANGE, ATTACK_TARGET_INDICATOR_SIZE, ATTACK_TARGET_BOUNCE_SPEED, UNIT_TYPE_COLORS, PARTY_COLORS, TANKER_SUPPLY_CAPACITY, UTILITY_SERVICE_INDICATOR_SIZE, UTILITY_SERVICE_INDICATOR_BOUNCE_SPEED, SERVICE_DISCOVERY_RANGE, SERVICE_SERVING_RANGE, AMMO_TRUCK_RANGE, MINE_DEPLOY_STOP_TIME, VIEW_FRUSTUM_MARGIN, CURSOR_METERS_PER_TILE, BATTLESHIP_FIRE_RANGE, SUBMARINE_TORPEDO_RANGE, UNIT_SHADOWS_ENABLED, UNIT_SHADOW_OFFSET, UNIT_SHADOW_DIRECTION, UNIT_SHADOW_START_STRETCH, UNIT_SHADOW_END_STRETCH, UNIT_SHADOW_SIZE, UNIT_SHADOW_OPACITY, UNIT_SHADOW_BLUR, FIRE_WATER_CAPACITY } from '../config.js'
 import { isCityOccludedAtTile } from './cityOcclusionIndex.js'
+import { clipShip } from './bridgeRenderer.js'
 import { gameState } from '../gameState.js'
+import { getEffectiveFireRange } from '../game/unitCombat/fireRange.js'
 import { selectedUnits } from '../inputHandler.js'
 import { renderTankWithImages, areTankImagesLoaded } from './tankImageRenderer.js'
 import { renderHarvesterWithImage, isHarvesterImageLoaded } from './harvesterImageRenderer.js'
@@ -16,17 +23,34 @@ import { renderMineSweeperWithImage, isMineSweeperImageLoaded } from './mineSwee
 import { renderApacheWithImage } from './apacheImageRenderer.js'
 import { renderF22WithImage } from './f22ImageRenderer.js'
 import { renderF35WithImage } from './f35ImageRenderer.js'
+import { renderC5GalaxyWithImage } from './c5GalaxyImageRenderer.js'
 import { renderDestroyerWithImage, isDestroyerImageLoaded } from './destroyerImageRenderer.js'
 import { renderSupplyShipWithImage, isSupplyShipImageLoaded } from './supplyShipImageRenderer.js'
-import { renderNavalFleetUnit } from './navalFleetImageRenderer.js'
+import { renderNavalFleetUnit, renderNavalUnitShadow } from './navalFleetImageRenderer.js'
 import { getNavalRenderLengthTiles, isNavalUnitType } from '../utils/navalUtils.js'
 import { getExperienceProgress, initializeUnitLeveling } from '../utils.js'
 import { getSimulationTime } from '../game/time.js'
 import { getCanvasLogicalSize } from './renderingUtils.js'
 import { describeActivePolicies, shouldShowPolicyIndicator } from '../policies/policyActivity.js'
 import { drawStatusBar, fillStatusBar, paintStatusBarOutline, paintStatusBarTrack, strokeStatusArc, strokeStatusRailArc } from '../utils/statusBarGradient.js'
+import { drawCachedUnitShadow, usesUnitGroundShadow } from './unitShadow.js'
+import { DETAILED_SELECTION_HUD_ENABLED } from '../config.js'
+import { drawLevelStars } from '../game/veterancy.js'
 
 const POLICY_ICON_SIZE = 10
+const HUD_EDGE_QUARTERS = Object.freeze({ right: 0, bottom: 1, left: 2, top: 3 })
+const CREW_COLORS = Object.freeze({ driver: '#00F', gunner: '#F00', loader: '#FFA500', commander: '#006400' })
+const CREW_LETTERS = Object.freeze({ driver: 'D', gunner: 'G', loader: 'L', commander: 'C' })
+const DONUT_CREW_OFFSETS = [[0, -1], [1, 0], [0, 1], [-1, 0]]
+const DONUT_CREW_POSITIONS = Object.freeze({ commander: 0, gunner: 1, loader: 2, driver: 3 })
+
+function getCurrentUnitShadowSettings() {
+  return {
+    offset: UNIT_SHADOW_OFFSET, direction: UNIT_SHADOW_DIRECTION,
+    startStretch: UNIT_SHADOW_START_STRETCH, endStretch: UNIT_SHADOW_END_STRETCH,
+    size: UNIT_SHADOW_SIZE, opacity: UNIT_SHADOW_OPACITY, blur: UNIT_SHADOW_BLUR
+  }
+}
 
 export class UnitRenderer {
   constructor() {
@@ -34,6 +58,8 @@ export class UnitRenderer {
     this.aliveCrewRoles = []
     this.policyIconRect = { x: 0, y: 0, width: POLICY_ICON_SIZE, height: POLICY_ICON_SIZE }
     this.donutGlowColorStops = new Map()
+    this.donutGlowGradients = new WeakMap()
+    this.shadowMaskDrawers = new Map()
     this.loadRepairIcon()
   }
 
@@ -70,6 +96,11 @@ export class UnitRenderer {
         this.renderAlertMode(ctx, unit, centerX, adjustedCenterY)
         return
       }
+    }
+
+    if (unit.type === 'c5Galaxy' && renderC5GalaxyWithImage(ctx, unit, centerX, centerY)) {
+      this.renderSelection(ctx, unit, centerX, centerY - (unit.altitude || 0) * 0.4)
+      return
     }
 
     if (unit.type === 'f35') {
@@ -115,7 +146,7 @@ export class UnitRenderer {
   }
 
   renderTurret(ctx, unit, centerX, centerY) {
-    if (unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35') {
+    if (unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') {
       return
     }
     // Harvesters use image rendering. Show mining bar only if image not loaded
@@ -223,6 +254,8 @@ export class UnitRenderer {
   }
 
   renderSelection(ctx, unit, centerX, centerY) {
+    // Cargo under a parachute or walking into the Galaxy is not a selectable unit.
+    if (unit.c5Drop || unit.c5Boarding) return
     // Draw selection corner indicators if unit is selected (like buildings)
     if (unit.selected) {
       if (this.isDonutSelectionHud()) {
@@ -290,6 +323,7 @@ export class UnitRenderer {
   }
 
   getHudVisualSize(unit) {
+    if (unit?.type === 'c5Galaxy') return getC5GalaxyRenderedSize(unit)
     return unit && (unit.isNaval || isNavalUnitType(unit.type))
       ? TILE_SIZE * (getNavalRenderLengthTiles(unit.type) + 0.2)
       : TILE_SIZE
@@ -334,7 +368,7 @@ export class UnitRenderer {
   }
 
   getHudCenter(unit, scrollOffset) {
-    const altitudeLift = ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35') && unit.altitude) ? unit.altitude * 0.4 : 0
+    const altitudeLift = ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
     const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
     const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y - altitudeLift
     return { centerX, centerY, altitudeLift }
@@ -393,6 +427,7 @@ export class UnitRenderer {
   hasHudAmmoBar(unit) {
     return unit.selected && (
       unit.type === 'harvester' ||
+      unit.type === 'fireEngine' ||
       typeof unit.maxAmmunition === 'number' ||
       typeof unit.maxRocketAmmo === 'number' ||
       unit.type === 'mineLayer' ||
@@ -402,7 +437,7 @@ export class UnitRenderer {
 
   hasHudBottomProgressBar(unit) {
     if (!unit.selected) return false
-    if (unit.type === 'hovercraft' || unit.type === 'vehicleFerry') return true
+    if (unit.type === 'hovercraft' || unit.type === 'vehicleFerry' || unit.type === 'c5Galaxy') return true
     if (unit.type === 'harvester') return (Number.isFinite(unit.level) ? unit.level : 0) < 3
     if (unit.type === 'ambulance' || unit.type === 'tankerTruck' || unit.type === 'ammunitionTruck' || unit.type === 'supplyShip') return true
     if (unit.type === 'mineLayer') return Boolean(unit.deployingMine && unit.deployStartTime)
@@ -424,6 +459,11 @@ export class UnitRenderer {
   }
 
   getHudAmmoTooltipValue(unit) {
+    if (unit.type === 'fireEngine') {
+      const capacity = unit.maxWater ?? FIRE_WATER_CAPACITY
+      return `water ${this.roundHudValue(unit.water ?? capacity)}/${this.roundHudValue(capacity)}`
+    }
+
     if (unit.type === 'harvester') {
       return `load ${this.roundHudValue(unit.oreCarried ?? 0)}`
     }
@@ -478,8 +518,10 @@ export class UnitRenderer {
           .sort(([typeA], [typeB]) => typeA.localeCompare(typeB))
           .map(([type, count]) => `${count}× ${type.replaceAll('_', '-')}`)
           .join('\n')
-        const loaded = unit.embarkedUnitIds?.length || cargoTypes.length
-        return `loaded ${loaded}/${unit.transportCapacity || 0}${manifest ? `\n${manifest}` : '\nempty'}`
+        const amount = unit.type === 'c5Galaxy'
+          ? `${unit.cargoWeight || 0} / ${C5_MAX_PAYLOAD_TONS} t`
+          : `${unit.embarkedUnitIds?.length || cargoTypes.length}/${unit.transportCapacity || 0}`
+        return `loaded ${amount}${manifest ? `\n${manifest}` : '\nempty'}`
       }
       default:
         return label
@@ -523,7 +565,7 @@ export class UnitRenderer {
       angle <= Math.PI - crewHalfSpanAngle
     ) {
       if (unit.type === 'supplyShip') return 'supply'
-      if (unit.type === 'hovercraft' || unit.type === 'vehicleFerry') return 'cargo'
+      if (unit.type === 'hovercraft' || unit.type === 'vehicleFerry' || unit.type === 'c5Galaxy') return 'cargo'
       return 'experience'
     }
     return null
@@ -628,7 +670,7 @@ export class UnitRenderer {
   getHudHoverLabelForUnit(unit, scrollOffset, mouseScreenX, mouseScreenY) {
     if (!unit?.selected || unit.health <= 0) return null
 
-    const altitudeLift = ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35') && unit.altitude) ? unit.altitude * 0.4 : 0
+    const altitudeLift = ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
     const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
     const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y - altitudeLift
     const hudBounds = this.getSelectedHudBounds(centerX, centerY, unit)
@@ -659,7 +701,7 @@ export class UnitRenderer {
       }
       if (hasBottomProgress && this.isPointInRect(mouseScreenX, mouseScreenY, this.getLegacyProgressBarRect(unit, scrollOffset))) {
         if (unit.type === 'supplyShip') return 'supply'
-        return unit.type === 'hovercraft' || unit.type === 'vehicleFerry' ? 'cargo' : 'experience'
+        return unit.type === 'hovercraft' || unit.type === 'vehicleFerry' || unit.type === 'c5Galaxy' ? 'cargo' : 'experience'
       }
     } else {
       if (this.isPointInRect(mouseScreenX, mouseScreenY, this.getHudBarRect(hudBounds, 'top'))) return 'health'
@@ -667,7 +709,7 @@ export class UnitRenderer {
       if (canShowAmmo && this.isPointInRect(mouseScreenX, mouseScreenY, this.getHudBarRect(hudBounds, 'left'))) return 'ammo'
       if (hasBottomProgress && this.isPointInRect(mouseScreenX, mouseScreenY, this.getHudBarRect(hudBounds, 'bottom'))) {
         if (unit.type === 'supplyShip') return 'supply'
-        return unit.type === 'hovercraft' || unit.type === 'vehicleFerry' ? 'cargo' : 'experience'
+        return unit.type === 'hovercraft' || unit.type === 'vehicleFerry' || unit.type === 'c5Galaxy' ? 'cargo' : 'experience'
       }
     }
 
@@ -769,17 +811,10 @@ export class UnitRenderer {
       const crewGap = 3
       const crewHalfSpanAngle = ((crewSize / 2) + crewGap) / donutRadius
 
-      const arcRanges = {
-        left: [Math.PI + crewHalfSpanAngle, (Math.PI * 1.5) - crewHalfSpanAngle],
-        top: [(Math.PI * 1.5) + crewHalfSpanAngle, (Math.PI * 2) - crewHalfSpanAngle],
-        right: [crewHalfSpanAngle, (Math.PI / 2) - crewHalfSpanAngle],
-        bottom: [(Math.PI / 2) + crewHalfSpanAngle, Math.PI - crewHalfSpanAngle]
-      }
-
-      const selectedArc = arcRanges[edge]
-      if (!selectedArc) return
-
-      const [startAngle, endAngle] = selectedArc
+      const quarter = HUD_EDGE_QUARTERS[edge]
+      if (quarter === undefined) return
+      const startAngle = quarter * (Math.PI / 2) + crewHalfSpanAngle
+      const endAngle = (quarter + 1) * (Math.PI / 2) - crewHalfSpanAngle
       const sweep = endAngle - startAngle
 
       ctx.save()
@@ -820,7 +855,7 @@ export class UnitRenderer {
   }
 
   getSelectionHudMode() {
-    return gameState.selectionHudMode || 'modern-donut'
+    return DETAILED_SELECTION_HUD_ENABLED ? gameState.selectionHudMode || 'modern-donut' : 'legacy'
   }
 
   getSelectionHudBarThickness() {
@@ -888,16 +923,24 @@ export class UnitRenderer {
     // Leave the unit's center clear and fade the party color inward from the donut ring.
     const innerRadius = outerRadius * 0.36
     const partyColor = PARTY_COLORS[unit.owner] || PARTY_COLORS.player
-    const colorStops = this.getDonutGlowColorStops(partyColor)
-    const gradient = ctx.createRadialGradient(centerX, centerY, innerRadius, centerX, centerY, outerRadius)
-    for (let index = 0; index < colorStops.length; index += 1) {
-      gradient.addColorStop(colorStops[index][0], colorStops[index][1])
+    let gradients = this.donutGlowGradients.get(ctx)
+    if (!gradients) {
+      gradients = new Map()
+      this.donutGlowGradients.set(ctx, gradients)
+    }
+    const key = `${outerRadius}:${partyColor}`
+    let gradient = gradients.get(key)
+    if (!gradient) {
+      gradient = ctx.createRadialGradient(0, 0, innerRadius, 0, 0, outerRadius)
+      for (const [offset, color] of this.getDonutGlowColorStops(partyColor)) gradient.addColorStop(offset, color)
+      if (gradients.size < 64) gradients.set(key, gradient)
     }
 
     ctx.save()
+    ctx.translate(centerX, centerY)
     ctx.beginPath()
-    ctx.arc(centerX, centerY, outerRadius, 0, Math.PI * 2)
-    ctx.arc(centerX, centerY, innerRadius, 0, Math.PI * 2, true)
+    ctx.arc(0, 0, outerRadius, 0, Math.PI * 2)
+    ctx.arc(0, 0, innerRadius, 0, Math.PI * 2, true)
     ctx.fillStyle = gradient
     ctx.fill('evenodd')
     ctx.restore()
@@ -906,9 +949,11 @@ export class UnitRenderer {
   renderUtilityServiceRange(ctx, unit, centerX, centerY) {
     if (!unit?.selected) return
 
-    const rangeInTiles = unit.type === 'supplyShip'
-      ? (unit.supplyRadiusTiles || 2.66)
-      : (unit?.isUtilityUnit ? SERVICE_SERVING_RANGE : undefined)
+    let rangeInTiles
+    if (unit.type === 'supplyShip') rangeInTiles = unit.supplyRadiusTiles || 2.66
+    else if (unit.type === 'ammunitionTruck') rangeInTiles = AMMO_TRUCK_RANGE
+    else if (unit.type === 'fireEngine') rangeInTiles = SERVICE_SERVING_RANGE / 1.25
+    else if (unit.isUtilityUnit) rangeInTiles = SERVICE_SERVING_RANGE
     if (!rangeInTiles) return
 
     const radius = rangeInTiles * TILE_SIZE
@@ -921,6 +966,23 @@ export class UnitRenderer {
     ctx.arc(centerX, centerY, radius, 0, Math.PI * 2)
     ctx.stroke()
     ctx.setLineDash([])
+    ctx.restore()
+  }
+
+  // FEAT-625588329f874b449e6f4cd0bd7c24c4
+  // Preview against level ground until a target supplies its actual elevation.
+  renderElevationBonus(ctx, unit, centerX, centerY) {
+    if (!unit.selected || unit.c5Drop || unit.c5Boarding) return
+    const base = getEffectiveFireRange(unit)
+    const outer = getEffectiveFireRange(unit, unit.target, gameState.mapGrid)
+    if (outer <= base) return
+    ctx.save()
+    ctx.fillStyle = 'rgba(255, 255, 0, 0.2)'
+    ctx.beginPath()
+    ctx.arc(centerX, centerY, outer, 0, Math.PI * 2)
+    ctx.moveTo(centerX + base, centerY)
+    ctx.arc(centerX, centerY, base, 0, Math.PI * 2)
+    ctx.fill('evenodd')
     ctx.restore()
   }
 
@@ -961,7 +1023,7 @@ export class UnitRenderer {
       return
     }
 
-    const now = performance.now()
+    const now = getSimulationTime(gameState)
     const pulse = Math.sin(now * 0.005) * 0.3 + 0.7 // Pulsing effect between 0.4 and 1.0
 
     // Tank-v2 alert should only show the larger range indicator ring (no inner tile-sized ring).
@@ -1002,7 +1064,7 @@ export class UnitRenderer {
     }
 
     // Apply altitude adjustment for Apache helicopters to align with selection markers
-    const altitudeLift = ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35') && unit.altitude) ? unit.altitude * 0.4 : 0
+    const altitudeLift = ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
 
     // Draw health bar with party colors for owner distinction
     const unitHealthRatio = unit.health / unit.maxHealth
@@ -1094,9 +1156,11 @@ export class UnitRenderer {
       shouldShowBar = true
       progress = 1
       barColor = '#FFFFFF'
-    } else if (unit.type === 'hovercraft' || unit.type === 'vehicleFerry') {
+    } else if (unit.type === 'hovercraft' || unit.type === 'vehicleFerry' || unit.type === 'c5Galaxy') {
       shouldShowBar = true
-      progress = (unit.embarkedUnitIds?.length || 0) / Math.max(1, unit.transportCapacity || 1)
+      progress = unit.type === 'c5Galaxy'
+        ? (unit.cargoWeight || 0) / C5_MAX_PAYLOAD_TONS
+        : (unit.embarkedUnitIds?.length || 0) / Math.max(1, unit.transportCapacity || 1)
       barColor = '#66D9FF'
     } else if (unit.type === 'mineLayer') {
       // Mine Layer - show deployment progress when deploying
@@ -1124,7 +1188,7 @@ export class UnitRenderer {
 
     if (shouldShowBar) {
       if (unit.selected && !this.isLegacySelectionHud()) {
-        const altitudeLift = ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35') && unit.altitude) ? unit.altitude * 0.4 : 0
+        const altitudeLift = ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
         const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
         const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y - altitudeLift
         const hudBounds = this.getSelectedHudBounds(centerX, centerY, unit)
@@ -1138,7 +1202,7 @@ export class UnitRenderer {
       }
 
       // Apply altitude adjustment for Apache helicopters to align with health bar
-      const altitudeLift = ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35') && unit.altitude) ? unit.altitude * 0.4 : 0
+      const altitudeLift = ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
 
       const progressBarWidth = TILE_SIZE * 0.8
       const progressBarHeight = unit.selected ? this.getSelectionHudBarThickness() : 3
@@ -1222,7 +1286,7 @@ export class UnitRenderer {
     const ratio = unit.gas / unit.maxGas
 
     // Apply altitude adjustment for Apache helicopters to align with selection
-    const altitudeLift = ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35') && unit.altitude) ? unit.altitude * 0.4 : 0
+    const altitudeLift = ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
 
     const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
     const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y - altitudeLift
@@ -1256,7 +1320,12 @@ export class UnitRenderer {
     let barColor = '#FFA500' // Default orange color for ammunition
     let reloadRatio = null // Additional reload indicator for rocket tanks
 
-    if (unit.type === 'harvester') {
+    if (unit.type === 'fireEngine') {
+      const capacity = unit.maxWater ?? FIRE_WATER_CAPACITY
+      ratio = Math.max(0, Math.min(1, (unit.water ?? capacity) / Math.max(1, capacity)))
+      hasAmmo = true
+      barColor = '#45c9ed'
+    } else if (unit.type === 'harvester') {
       const cargoCapacity = Math.max(1, Number.isFinite(unit.cargoCapacity) ? unit.cargoCapacity : HARVESTER_CAPPACITY)
       ratio = Math.max(0, Math.min(1, (unit.oreCarried ?? 0) / cargoCapacity))
       hasAmmo = true
@@ -1280,7 +1349,7 @@ export class UnitRenderer {
       } else {
         reloadRatio = Math.min(1, timeSinceLastShot / fireRate) // Progress toward next shot
       }
-    } else if (unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35') {
+    } else if (unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') {
       if (typeof unit.maxRocketAmmo === 'number') {
         ratio = Math.max(0, Math.min(1, (unit.rocketAmmo ?? 0) / unit.maxRocketAmmo))
         hasAmmo = true
@@ -1310,7 +1379,7 @@ export class UnitRenderer {
     if (!hasAmmo) return
 
     // Apply altitude adjustment for Apache helicopters to align with selection
-    const altitudeLift = ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35') && unit.altitude) ? unit.altitude * 0.4 : 0
+    const altitudeLift = ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
     const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
     const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y - altitudeLift
 
@@ -1391,7 +1460,7 @@ export class UnitRenderer {
 
   getPolicyIconRect(unit, scrollOffset) {
     const rect = this.policyIconRect
-    const lift = ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35') && unit.altitude) ? unit.altitude * 0.4 : 0
+    const lift = ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
     rect.width = POLICY_ICON_SIZE
     rect.height = POLICY_ICON_SIZE
     rect.x = unit.x + TILE_SIZE - POLICY_ICON_SIZE + 2 - scrollOffset.x
@@ -1430,9 +1499,6 @@ export class UnitRenderer {
     const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y
     const hudBounds = this.getSelectedHudBounds(centerX, centerY, unit)
     const size = 5
-    const colors = { driver: '#00F', gunner: '#F00', loader: '#FFA500', commander: '#006400' }
-    const letters = { driver: 'D', gunner: 'G', loader: 'L', commander: 'C' }
-
     const aliveCrew = this.getAliveCrewRoles(unit)
     if (aliveCrew.length === 0) return
 
@@ -1461,14 +1527,14 @@ export class UnitRenderer {
         ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'
         ctx.fillRect(x - 1, y - rectHeight - 1, size + 2, rectHeight + 2)
 
-        ctx.fillStyle = colors[role]
+        ctx.fillStyle = CREW_COLORS[role]
         ctx.fillRect(x, y - rectHeight, size, rectHeight)
 
         ctx.fillStyle = '#FFF'
         ctx.font = '4px "Rajdhani", "Arial Narrow", sans-serif'
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
-        ctx.fillText(letters[role], x + size / 2, y - rectHeight / 2)
+        ctx.fillText(CREW_LETTERS[role], x + size / 2, y - rectHeight / 2)
       })
       ctx.restore()
       return
@@ -1477,39 +1543,25 @@ export class UnitRenderer {
     if (this.isDonutSelectionHud()) {
       const rectHeight = size * 2 * 0.7
       const donutRadius = (Math.min(hudBounds.width, hudBounds.height) / 2) + 2
-      const anchorOffsets = {
-        commander: { x: 0, y: -donutRadius },
-        gunner: { x: donutRadius, y: 0 },
-        loader: { x: 0, y: donutRadius },
-        driver: { x: -donutRadius, y: 0 }
-      }
-
-      const fallbackOffsets = [
-        { x: 0, y: -donutRadius },
-        { x: donutRadius, y: 0 },
-        { x: 0, y: donutRadius },
-        { x: -donutRadius, y: 0 }
-      ]
-
       ctx.save()
+      ctx.font = '4px "Rajdhani", "Arial Narrow", sans-serif'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
       aliveCrew.forEach((role, idx) => {
-        const offset = anchorOffsets[role] || fallbackOffsets[idx % fallbackOffsets.length]
-        const centerPx = centerX + offset.x
-        const centerPy = centerY + offset.y
+        const offset = DONUT_CREW_OFFSETS[DONUT_CREW_POSITIONS[role] ?? (idx % DONUT_CREW_OFFSETS.length)]
+        const centerPx = centerX + offset[0] * donutRadius
+        const centerPy = centerY + offset[1] * donutRadius
         const x = centerPx - (size / 2)
         const y = centerPy + (rectHeight / 2)
 
         ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'
         ctx.fillRect(x - 1, y - rectHeight - 1, size + 2, rectHeight + 2)
 
-        ctx.fillStyle = colors[role]
+        ctx.fillStyle = CREW_COLORS[role]
         ctx.fillRect(x, y - rectHeight, size, rectHeight)
 
         ctx.fillStyle = '#FFF'
-        ctx.font = '4px "Rajdhani", "Arial Narrow", sans-serif'
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
-        ctx.fillText(letters[role], x + size / 2, y - rectHeight / 2)
+        ctx.fillText(CREW_LETTERS[role], x + size / 2, y - rectHeight / 2)
       })
       ctx.restore()
       return
@@ -1526,14 +1578,14 @@ export class UnitRenderer {
         const y = baseY
         const rectHeight = size * 2 * 0.7
 
-        ctx.fillStyle = colors[role]
+        ctx.fillStyle = CREW_COLORS[role]
         ctx.fillRect(x, y - rectHeight, size, rectHeight)
 
         ctx.fillStyle = '#FFF'
         ctx.font = '4px "Rajdhani", "Arial Narrow", sans-serif'
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
-        ctx.fillText(letters[role], x + size / 2, y - rectHeight / 2)
+        ctx.fillText(CREW_LETTERS[role], x + size / 2, y - rectHeight / 2)
 
         idx++
       })
@@ -1553,14 +1605,14 @@ export class UnitRenderer {
 
       const rectHeight = size * 2 * 0.7
 
-      ctx.fillStyle = colors[role]
+      ctx.fillStyle = CREW_COLORS[role]
       ctx.fillRect(x, y - rectHeight, size, rectHeight)
 
       ctx.fillStyle = '#FFF'
       ctx.font = '4px "Rajdhani", "Arial Narrow", sans-serif'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.fillText(letters[role], x + size / 2, y - rectHeight / 2)
+      ctx.fillText(CREW_LETTERS[role], x + size / 2, y - rectHeight / 2)
     })
     ctx.restore()
   }
@@ -1640,7 +1692,7 @@ export class UnitRenderer {
 
   drawAttackTargetIndicator(ctx, indicatorX, indicatorBaseY, shouldShowAttackIndicator, forcedAttackQueuePosition) {
     if (shouldShowAttackIndicator) {
-      const indicatorY = indicatorBaseY + Math.sin(performance.now() * ATTACK_TARGET_BOUNCE_SPEED) * 3
+      const indicatorY = indicatorBaseY + Math.sin(getSimulationTime(gameState) * ATTACK_TARGET_BOUNCE_SPEED) * 3
 
       // Draw semi-transparent red triangle (50% transparency, half size)
       ctx.save()
@@ -1744,7 +1796,7 @@ export class UnitRenderer {
       }
     }
 
-    const now = performance.now()
+    const now = getSimulationTime(gameState)
     const bounceOffset = Math.sin(now * UTILITY_SERVICE_INDICATOR_BOUNCE_SPEED) * 3
     const baseIndicatorY = centerY - TILE_SIZE / 2 - 15 + bounceOffset
     const indicatorX = centerX
@@ -1781,7 +1833,7 @@ export class UnitRenderer {
     }
 
     const iconSize = TILE_SIZE * 0.75
-    const bounce = Math.sin(performance.now() / 250) * 3
+    const bounce = Math.sin(getSimulationTime(gameState) / 250) * 3
     const iconX = centerX - iconSize / 2
     const iconY = centerY - TILE_SIZE / 2 - iconSize - 6 + bounce
 
@@ -1810,59 +1862,47 @@ export class UnitRenderer {
       initializeUnitLeveling(unit)
     }
 
-    const altitudeLift = ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35') && unit.altitude) ? unit.altitude * 0.4 : 0
+    const altitudeLift = ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
     const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
     const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y - altitudeLift
     const hudBounds = this.getSelectedHudBounds(centerX, centerY, unit)
 
     // Position stars directly over the health bar with slight overlap
-    const starSize = 6
-    const starSpacing = 8
-    const totalWidth = (unit.level * starSpacing) - (starSpacing - starSize)
-    const startX = (centerX - totalWidth / 2) + (this.isDonutSelectionHud() ? 2 : 0)
     const starY = this.isLegacySelectionHud()
       ? unit.y - 20 - scrollOffset.y
       : this.isDonutSelectionHud()
         ? hudBounds.top - 12
         : hudBounds.top - 3
-    ctx.save()
-    ctx.fillStyle = '#FFD700' // Gold color for stars
-    ctx.strokeStyle = '#FFA500' // Orange outline
-    ctx.lineWidth = 1
+    drawLevelStars(ctx, centerX + (this.isDonutSelectionHud() ? 2 : 0), starY, unit.level)
+  }
 
-    for (let i = 0; i < unit.level; i++) {
-      const starX = startX + (i * starSpacing)
-
-      // Draw a simple 5-pointed star
-      ctx.beginPath()
-      for (let j = 0; j < 5; j++) {
-        const angle = (j * 4 * Math.PI) / 5 - Math.PI / 2 // Start at top
-        const outerRadius = starSize / 2
-        const innerRadius = starSize / 4
-
-        if (j === 0) {
-          ctx.moveTo(starX + outerRadius * Math.cos(angle), starY + outerRadius * Math.sin(angle))
-        } else {
-          ctx.lineTo(starX + outerRadius * Math.cos(angle), starY + outerRadius * Math.sin(angle))
-        }
-
-        // Inner point
-        const innerAngle = angle + (2 * Math.PI) / 10
-        ctx.lineTo(starX + innerRadius * Math.cos(innerAngle), starY + innerRadius * Math.sin(innerAngle))
-      }
-      ctx.closePath()
-      ctx.fill()
-      ctx.stroke()
+  renderUnitShadow(ctx, unit, scrollOffset) {
+    if (!UNIT_SHADOWS_ENABLED) return
+    const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
+    const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y
+    if (!usesUnitGroundShadow(unit)) {
+      renderNavalUnitShadow(ctx, unit, centerX, centerY)
+      return
     }
 
-    ctx.restore()
+    let drawMask = this.shadowMaskDrawers.get(unit.type)
+    if (!drawMask) {
+      const maskUnit = { ...unit, selected: false, showSelection: false }
+      drawMask = (maskCtx, maskX, maskY) => this.renderUnitBody(maskCtx, maskUnit, maskX, maskY)
+      this.shadowMaskDrawers.set(unit.type, drawMask)
+    }
+    drawCachedUnitShadow(ctx, unit.type, centerX, centerY, TILE_SIZE, drawMask, getCurrentUnitShadowSettings)
   }
 
   renderUnitBase(ctx, unit, scrollOffset, viewportWidth, viewportHeight, alreadyVisible = false) {
     if (!alreadyVisible && !this.shouldRenderUnit(unit, scrollOffset, viewportWidth, viewportHeight)) return
 
-    const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
-    const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y
+    const parallax = gyroSettings.air && unit.altitude > 0
+    const centerX = (parallax ? tiltOffset.x : 0) + unit.x + TILE_SIZE / 2 - scrollOffset.x
+    let centerY = (parallax ? tiltOffset.y : 0) + unit.y + TILE_SIZE / 2 - scrollOffset.y
+    if (unit.c5Drop) centerY -= (unit.altitude || 0) * 0.4
+
+    this.renderElevationBonus(ctx, unit, centerX, centerY)
 
     // Check if this is a tank type and if image rendering is enabled
     const isTank = ['tank_v1', 'tank-v2', 'tank-v3', 'tank_v2', 'tank_v3', 'lightTank'].includes(unit.type)
@@ -1908,6 +1948,18 @@ export class UnitRenderer {
       }
     }
 
+    if (unit.type === 'fireEngine') {
+      const sprite = getPreparedSprite('unit:fireEngine:base')
+      if (sprite) {
+        ctx.save()
+        ctx.translate(centerX, centerY)
+        ctx.rotate(unit.direction - Math.PI / 2)
+        drawPreparedSpriteCentered(ctx, sprite, 0, 0)
+        ctx.restore()
+        this.renderSelection(ctx, unit, centerX, centerY)
+        return
+      }
+    }
     if (unit.type === 'tankerTruck' && isTankerTruckImageLoaded()) {
       const ok = renderTankerTruckWithImage(ctx, unit, centerX, centerY)
       if (ok) {
@@ -2031,6 +2083,15 @@ export class UnitRenderer {
       }
     }
 
+    if (unit.type === 'c5Galaxy') {
+      const rendered = renderC5GalaxyWithImage(ctx, unit, centerX, centerY)
+      if (rendered) {
+        const adjustedCenterY = centerY - (unit.altitude || 0) * 0.4
+        this.renderSelection(ctx, unit, centerX, adjustedCenterY)
+        return
+      }
+    }
+
     if (unit.type === 'f35') {
       const ok = renderF35WithImage(ctx, unit, centerX, centerY)
       if (ok) {
@@ -2062,13 +2123,15 @@ export class UnitRenderer {
       if (unit.selected) this.renderSelection(ctx, unit, centerX, centerY)
       this.renderHealthBar(ctx, unit, scrollOffset, true)
     } else this.renderHealthBar(ctx, unit, scrollOffset)
-    this.renderGasBar(ctx, unit, scrollOffset)
-    this.renderAmmunitionBar(ctx, unit, scrollOffset)
+    if (DETAILED_SELECTION_HUD_ENABLED) {
+      this.renderGasBar(ctx, unit, scrollOffset)
+      this.renderAmmunitionBar(ctx, unit, scrollOffset)
+      this.renderCrewStatus(ctx, unit, scrollOffset)
+    }
     this.renderLevelStars(ctx, unit, scrollOffset)
     this.renderHarvesterProgress(ctx, unit, scrollOffset)
     this.renderQueueNumber(ctx, unit, scrollOffset)
     this.renderGroupNumber(ctx, unit, scrollOffset)
-    this.renderCrewStatus(ctx, unit, scrollOffset)
     this.renderPolicyActiveIcon(ctx, unit, scrollOffset)
     this.renderAttackTargetIndicator(ctx, unit, centerX, centerY, entityIndex)
     this.renderUtilityServiceIndicator(ctx, unit, centerX, centerY, entityIndex)
@@ -2085,10 +2148,21 @@ export class UnitRenderer {
     return output
   }
 
+  renderC5Canopies(ctx, units, scrollOffset) {
+    for (const unit of units) {
+      if (!unit.c5Drop) continue
+      const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
+      const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y - (unit.altitude || 0) * 0.4
+      renderC5Airdrop(ctx, unit, centerX, centerY)
+    }
+  }
+
   renderBases(ctx, units, scrollOffset, alreadyVisible = false) {
     const { width: viewportWidth, height: viewportHeight } = getCanvasLogicalSize(ctx.canvas)
     units.forEach(unit => {
+      const clipped = unit.isNaval && clipShip(ctx, gameState.mapGrid, unit, scrollOffset)
       this.renderUnitBase(ctx, unit, scrollOffset, viewportWidth, viewportHeight, alreadyVisible)
+      if (clipped) ctx.restore()
     })
   }
 
@@ -2104,7 +2178,7 @@ export class UnitRenderer {
       this.renderUnitOverlay(ctx, unit, scrollOffset, viewportWidth, viewportHeight, alreadyVisible, entityIndex)
       this.renderApacheRemoteReticle(ctx, unit, scrollOffset)
     })
-    this.renderHudHoverTooltip(ctx, units, scrollOffset, entityIndex)
+    if (DETAILED_SELECTION_HUD_ENABLED) this.renderHudHoverTooltip(ctx, units, scrollOffset, entityIndex)
   }
 
   renderApacheRemoteReticle(ctx, unit, scrollOffset) {
@@ -2262,7 +2336,7 @@ export class UnitRenderer {
   }
 
   renderRecoveryProgressBar(ctx, unit, scrollOffset) {
-    if (!unit || !unit.recoveryTask || unit.recoveryTask.mode !== 'recycle' || unit.recoveryTask.state !== 'recycling') {
+    if (!unit?.recoveryTask || (unit.recoveryTask.state !== 'repairing' && unit.recoveryTask.state !== 'recycling')) {
       return
     }
 

@@ -1,10 +1,17 @@
 // gameState.js
 import { DEFAULT_MAP_TILES_X, DEFAULT_MAP_TILES_Y } from './config.js'
+import { normalizeDecorationSettings } from './game/decorationSettings.js'
+
+export const STARTING_BUILDING_TYPES = Object.freeze([
+  'constructionYard', 'oreRefinery', 'powerPlant', 'vehicleFactory', 'vehicleWorkshop',
+  'radarStation', 'hospital', 'helipad', 'gasStation', 'turretGunV1', 'street', 'concreteWall'
+])
 
 export const gameState = {
   money: 20000,
   startMoney: 20000,
   gameTime: 0,
+  diplomacy: null,
   frameCount: 0, // Add frame counter for milestone checking
   wins: 0,
   losses: 0,
@@ -71,10 +78,12 @@ export const gameState = {
   simulationStepMs: 1000 / 60,
   // Building related properties
   buildings: [],
+  perks: { automationPerkMode: 'required', owners: {} },
   units: [], // Add units array to gameState
   factories: [], // Add factories array to gameState
   mapGrid: [], // Add mapGrid array to gameState
   occupancyMap: [], // Global occupancy map updated incrementally
+  fires: [],
   occupancyMapViewIndex: 0,
   occupancyMapViewMode: 'off',
   powerSupply: 0,
@@ -202,7 +211,10 @@ export const gameState = {
   benchmarkActive: false,
 
   dangerZoneMaps: {},
+  dynamicDangerMaps: {},
+  dynamicDangerUpdatedAt: null,
   dzmOverlayIndex: -1,
+  dzmOverlayLayer: 'off',
 
   // FPS display toggle and tracking
   fpsVisible: false,
@@ -291,7 +303,7 @@ export const gameState = {
 
   // Initially no units are available (require vehicle factory), only basic buildings
   availableUnitTypes: new Set([]),
-  availableBuildingTypes: new Set(['constructionYard', 'oreRefinery', 'powerPlant', 'vehicleFactory', 'vehicleWorkshop', 'radarStation', 'hospital', 'helipad', 'gasStation', 'turretGunV1', 'street', 'concreteWall']),
+  availableBuildingTypes: new Set(STARTING_BUILDING_TYPES),
   newUnitTypes: new Set(),
   newBuildingTypes: new Set(),
 
@@ -303,20 +315,7 @@ export const gameState = {
 
   // Number of generated ore fields for map generation
   mapTopologyFingerprint: null,
-  citySeeds: 4,
-  cityClusterSize: 8,
-  cityDensityFactor: 100,
-  ruinSeeds: 3,
-  ruinClusterSize: 7,
-  lakeCount: 110,
-  decorativeTileCount: 34,
-  stoneCount: 1,
-  woodClusterCount: 4,
-  woodClusterRadius: 11,
-  singleTreeCount: 11,
-  woodsCount: 1,
-  otherVegetationCount: 6,
-  groundDetailCount: 15,
+  ...normalizeDecorationSettings(),
   mapOreFieldCount: 8,
   mapOreTotalValue: 64000,
   mapWaterPercent: 10,
@@ -326,11 +325,13 @@ export const gameState = {
   mapShoreEast: true,
   mapShoreSouth: true,
   mapCenterLake: true,
+  mapRiver: false,
   mapBiomeRegionCount: 4,
   mapBiomeDistribution: 'random',
   mapBiomeWeights: { grass: 25, soil: 25, sand: 25, snow: 25 },
   mapShorelineWidth: 2,
   mapBiomeTransitionPixels: 8,
+  // IMP-b7a1f6115ad143b2b0d0dc155b319b2c — stored map preferences override this default.
   mapSnowOnPlateaus: true,
   dynamicWaterLandBlendEnabled: true,
 

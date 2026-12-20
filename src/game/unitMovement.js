@@ -1,3 +1,7 @@
+import { DESTROYER_AIR_DEFENCE, isAirDefenceTarget } from './unitCombat/destroyerCombat.js'
+import { isHoldingStance, isStanceTarget } from './combatStanceState.js'
+import { getCombatManeuver, prepareCombatManeuvers } from './combatManeuvers.js'
+import { isGroundAircraftDelivery } from '../production/aircraftProduction.js'
 // unitMovement.js - Handles all unit movement logic
 import {
   TILE_SIZE,
@@ -21,9 +25,13 @@ import { updateRetreatBehavior, shouldExitRetreat, cancelRetreat } from '../beha
 import { logPerformance } from '../performanceUtils.js'
 import { getEffectiveFireRange } from './unitCombat/combatHelpers.js'
 import { observeUnitCommandSignals, pruneUnitCommandHistory } from './unitCommandHistory.js'
-import { rebuildOwnerUnitIndex } from './unitOwnerIndex.js'
+import { MovementCollisionIndex } from './movementCollisionIndex.js'
+import { getAircraftAltitudeLift } from './aircraftTargeting.js'
+import { navalTurnBlocked } from './navalClearance.js'
 
 const REMOTE_ATTACK_CHASE_SUPPRESSION_MS = 5000
+const ROCKET_CHASE_RETRY_MS = 500
+const movementCollisionIndex = new MovementCollisionIndex()
 
 function signedAngleDelta(currentAngle, targetAngle) {
   let difference = (targetAngle - currentAngle) % (Math.PI * 2)
@@ -49,8 +57,9 @@ function isAiControlledUnit(unit, gameState) {
 /**
  * Updates unit movement, pathfinding, and formation handling
  */
-export const updateUnitMovement = logPerformance(function updateUnitMovement(units, mapGrid, occupancyMap, gameState, now, factories = null) {
-  rebuildOwnerUnitIndex(units)
+export const updateUnitMovement = logPerformance(function updateUnitMovement(units, mapGrid, occupancyMap, gameState, now, factories = null, bullets = null) {
+  prepareCombatManeuvers(units, bullets)
+  movementCollisionIndex.rebuild(units, mapGrid[0]?.length || 0)
   // Clean up unit selection - prevent null references
   cleanupDestroyedSelectedUnits()
 
@@ -69,7 +78,7 @@ export const updateUnitMovement = logPerformance(function updateUnitMovement(uni
       continue
     }
 
-    if (unit.factoryExit) continue
+    if (unit.factoryExit || isGroundAircraftDelivery(unit) || unit.type === 'c5Galaxy' || unit.c5Drop || unit.c5Boarding?.loading) continue
     if (unit.embarkedOnId || unit.carrierOperation || unit.transportOperation || unit.transportTransfer || unit.transportBoardingLocked) {
       initializeUnitMovement(unit)
       unit.movement.velocity = { x: 0, y: 0 }
@@ -90,6 +99,9 @@ export const updateUnitMovement = logPerformance(function updateUnitMovement(uni
       const dodgeExpired = unit.dodgeEndTime && now > unit.dodgeEndTime
       const dodgeFinished = !unit.path || unit.path.length === 0 || (unit.localAvoidanceRemainingSteps || 0) <= 0
       if (dodgeExpired || dodgeFinished) {
+        if (dodgeExpired && unit.path && unit.localAvoidanceRemainingSteps > 0) {
+          unit.path.splice(0, unit.localAvoidanceRemainingSteps)
+        }
         unit.isDodging = false
         unit.dodgeEndTime = null
         unit.localAvoidanceRemainingSteps = 0
@@ -122,12 +134,16 @@ export const updateUnitMovement = logPerformance(function updateUnitMovement(uni
       now - unit.lastRemoteControlTime < REMOTE_ATTACK_CHASE_SUPPRESSION_MS
     )
     const aiControlledUnit = isAiControlledUnit(unit, gameState)
+    const combatWaypoint = getCombatManeuver(unit, mapGrid, occupancyMap, now)
 
     // --- ATTACK-MOVE FIX: If not retreating, and has a target, and is out of range, set moveTarget/path to target ---
     // Regression guard: while a human-selected unit was recently remote-controlled, keep attack auto-chase paused
     // so remote control can aim/fire at a selected target without forcing movement until deselect or timeout.
     if (
       !unit.isRetreating &&
+      !combatWaypoint &&
+      !unit.patrol &&
+      !isHoldingStance(unit) &&
       !unit.mapHoldPosition &&
       !unit.mapArrivalAction &&
       unit.target &&
@@ -144,6 +160,7 @@ export const updateUnitMovement = logPerformance(function updateUnitMovement(uni
       if (unit.target.tileX !== undefined) {
         targetCenterX = unit.target.x + TILE_SIZE / 2
         targetCenterY = unit.target.y + TILE_SIZE / 2
+        if (unit.type === 'rocketTank') targetCenterY -= getAircraftAltitudeLift(unit.target)
       } else {
         targetCenterX = unit.target.x * TILE_SIZE + (unit.target.width * TILE_SIZE) / 2
         targetCenterY = unit.target.y * TILE_SIZE + (unit.target.height * TILE_SIZE) / 2
@@ -153,7 +170,8 @@ export const updateUnitMovement = logPerformance(function updateUnitMovement(uni
       const distToTarget = Math.hypot(targetCenterX - unitCenterX, targetCenterY - unitCenterY)
       // Use the same effective fire range calculation as combat system to avoid range mismatch
       // This includes level bonuses and unit-specific range modifiers
-      const ATTACK_RANGE = getEffectiveFireRange(unit)
+      const ATTACK_RANGE = unit.type === 'destroyer' && isStanceTarget(unit) && isAirDefenceTarget(unit.target)
+        ? DESTROYER_AIR_DEFENCE.range : getEffectiveFireRange(unit, unit.target, mapGrid)
       if (distToTarget > ATTACK_RANGE) {
         // Calculate target tile position
         const targetTileX = unit.target.tileX !== undefined ? unit.target.tileX : unit.target.x
@@ -188,7 +206,10 @@ export const updateUnitMovement = logPerformance(function updateUnitMovement(uni
         // 1. We need an initial path
         // 2. Target has moved significantly
         // 3. We're getting farther from target (and interval passed)
-        const shouldRecalculatePath = needsInitialPath || (!aiControlledUnit && pathRecalcNeeded && (targetHasMoved || shouldRecalcForDistance))
+        const rocketTank = unit.type === 'rocketTank'
+        const canRetryRocketPath = !unit.lastAttackPathCalcTime || now - unit.lastAttackPathCalcTime >= ROCKET_CHASE_RETRY_MS
+        const shouldRecalculatePath = (needsInitialPath && (!rocketTank || canRetryRocketPath || targetHasMoved)) ||
+          (!aiControlledUnit && pathRecalcNeeded && (targetHasMoved || shouldRecalcForDistance))
 
         if (shouldRecalculatePath) {
           unit.moveTarget = { x: targetTileX, y: targetTileY }
@@ -207,6 +228,9 @@ export const updateUnitMovement = logPerformance(function updateUnitMovement(uni
           if (path.length > 1) {
             unit.path = path.slice(1)
             unit.pathComputedWithOccupancy = true
+          } else if (rocketTank) {
+            unit.moveTarget = null
+            if (unit.path?.length) unit.path = []
           } else {
             unit.path = [{ x: targetTileX, y: targetTileY }]
           }
@@ -232,13 +256,14 @@ export const updateUnitMovement = logPerformance(function updateUnitMovement(uni
 
     // Update rotation BEFORE position update so canAccelerate is current
     // This ensures tanks rotate to face target before starting to move
-    updateUnitRotation(unit, now)
+    updateUnitRotation(unit, now, combatWaypoint, mapGrid)
 
     // Use unified movement system for natural movement
-    updateUnitPosition(unit, mapGrid, occupancyMap, now, units, gameState, factories)
+    updateUnitPosition(unit, mapGrid, occupancyMap, now, units, gameState, factories, movementCollisionIndex, combatWaypoint)
 
     // Update last moved time
     if (unit.x !== prevX || unit.y !== prevY) {
+      movementCollisionIndex.update(unit)
       unit.lastMovedTime = now
     }
 
@@ -370,7 +395,7 @@ export function updateSpawnExit(units, factories, mapGrid, occupancyMap) {
 /**
  * Updates unit rotation (body and turret)
  */
-function updateUnitRotation(unit, now) {
+function updateUnitRotation(unit, now, combatWaypoint, mapGrid) {
   // Initialize rotation properties if missing
   if (unit.direction === undefined) unit.direction = 0
   if (unit.turretDirection === undefined) unit.turretDirection = 0
@@ -385,6 +410,8 @@ function updateUnitRotation(unit, now) {
   if (unit.isRetreating && unit.retreatIssuedByPlayer && unit.targetDirection !== undefined) {
     // For player retreat, the target direction is explicitly set by the retreat behavior.
     bodyTargetDirection = unit.targetDirection
+  } else if (combatWaypoint) {
+    bodyTargetDirection = Math.atan2(combatWaypoint.y - unit.y, combatWaypoint.x - unit.x)
   } else if (unit.path && unit.path.length > 0) {
     // For normal movement, face the next tile in the path.
     const nextTile = unit.path[0]
@@ -409,6 +436,13 @@ function updateUnitRotation(unit, now) {
     const unitCenterX = unit.x + TILE_SIZE / 2
     const unitCenterY = unit.y + TILE_SIZE / 2
     bodyTargetDirection = Math.atan2(targetCenterY - unitCenterY, targetCenterX - unitCenterX)
+  }
+
+  if (unit.isNaval) {
+    unit.navalReverse = Boolean(unit.type !== 'hovercraft' && !unit.remoteControlActive && !unit.isRetreating && !combatWaypoint &&
+      unit.path?.length && Math.abs(signedAngleDelta(unit.direction, bodyTargetDirection)) > Math.PI / 2 &&
+      navalTurnBlocked(mapGrid, unit))
+    if (unit.navalReverse) bodyTargetDirection = signedAngleDelta(0, bodyTargetDirection + Math.PI)
   }
 
   // Rotate the body if needed
@@ -464,6 +498,7 @@ function updateUnitRotation(unit, now) {
       const unitCenterY = unit.y + TILE_SIZE / 2
 
       // Calculate target turret angle
+      if (combatWaypoint && unit.type === 'rocketTank') targetCenterY -= getAircraftAltitudeLift(unit.target)
       const turretAngle = Math.atan2(targetCenterY - unitCenterY, targetCenterX - unitCenterX)
 
       // Check crew restrictions for turret rotation
@@ -502,7 +537,12 @@ function updateUnitRotation(unit, now) {
   }
 
   if (isHowitzer) {
-    unit.turretDirection = unit.direction
+    if (combatWaypoint && unit.target) {
+      const target = unit.target
+      const x = target.tileX === undefined ? (target.x + target.width / 2) * TILE_SIZE : target.x + TILE_SIZE / 2
+      const y = target.tileY === undefined ? (target.y + target.height / 2) * TILE_SIZE : target.y + TILE_SIZE / 2
+      unit.turretDirection = Math.atan2(y - unit.y - TILE_SIZE / 2, x - unit.x - TILE_SIZE / 2)
+    } else unit.turretDirection = unit.direction
   }
 
   // Set movement restriction flag
@@ -516,8 +556,8 @@ function updateUnitRotation(unit, now) {
   }
 
   if (isHowitzer) {
-    updateHowitzerGunState(unit, now)
-    if (!unit.isRetreating && unit.howitzerMovementLock) {
+    updateHowitzerGunState(unit, now, combatWaypoint ? unit.turretDirection : unit.direction)
+    if (!combatWaypoint && !unit.isRetreating && unit.howitzerMovementLock) {
       unit.canAccelerate = false
     }
   }

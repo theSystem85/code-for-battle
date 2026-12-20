@@ -1,3 +1,4 @@
+import { diplomacyOwner, diplomacyPartyIds, diplomacyScore } from '../game/diplomacy.js'
 // rendering/buildingRenderer.js
 import { TILE_SIZE, TURRET_RECOIL_DISTANCE, RECOIL_DURATION, MUZZLE_FLASH_DURATION, MUZZLE_FLASH_SIZE, ATTACK_TARGET_INDICATOR_SIZE, ATTACK_TARGET_BOUNCE_SPEED, PARTY_COLORS, WIND_DIRECTION, BUILDING_SELL_DURATION, VIEW_FRUSTUM_MARGIN } from '../config.js'
 import { getBuildingImage } from '../buildingImageMap.js'
@@ -5,15 +6,17 @@ import { gameState } from '../gameState.js'
 import { selectedUnits } from '../inputHandler.js'
 import { renderTurretWithImages, turretImagesAvailable } from './turretImageRenderer.js'
 import { getServiceRadiusPixels, isServiceBuilding } from '../utils/serviceRadius.js'
-import { recordBuildingCompleted } from '../ai-api/transitionCollector.js'
+import { BUILDING_CONSTRUCTION_DURATION_MS, getBuildingConstructionElapsed } from '../game/buildingConstruction.js'
 import { ROCKET_TURRET_IMAGE_COORDS_SIZE, ROCKET_TURRET_MUZZLE_OFFSETS } from '../game/turretMuzzleConfig.js'
 import { getSimulationTime } from '../game/time.js'
 import { getCanvasLogicalSize } from './renderingUtils.js'
 import { getShipyardServiceWaterTiles } from '../utils/navalUtils.js'
 import { getPreparedSprite as getPublishedPreparedSprite } from './prepared/preparedSpritePipeline.js'
 import { drawStatusBar, fillStatusBar, paintStatusBarOutline, paintStatusBarTrack } from '../utils/statusBarGradient.js'
+import { DEFENCE_VETERANCY_TYPES, drawLevelStars } from '../game/veterancy.js'
 
 const AMMO_TURRET_TYPES = new Set(['turretGunV1', 'turretGunV2', 'turretGunV3', 'rocketTurret', 'artilleryTurret'])
+const VETERAN_TURRET_TYPES = new Set(DEFENCE_VETERANCY_TYPES)
 
 export class BuildingRenderer {
   constructor() {
@@ -100,8 +103,6 @@ export class BuildingRenderer {
     const img = this.getPreparedSprite(`building:${imageKey}:base`) || getBuildingImage(imageKey)
 
     if (img) {
-      const now = performance.now()
-
       if (building.isBeingSold) {
         const progress = Math.min((getSimulationTime(gameState) - building.sellStartTime) / BUILDING_SELL_DURATION, 1)
         const heightProgress = 1 - progress
@@ -109,25 +110,11 @@ export class BuildingRenderer {
         return
       }
 
-      const elapsed = now - (building.constructionStartTime || 0)
-
-      if (!building.constructionFinished) {
+      if (building.constructionFinished === false) {
+        const elapsed = getBuildingConstructionElapsed(building, getSimulationTime(gameState))
         // Calculate progress for construction animation
         const heightProgress = Math.min(elapsed / 3000, 1)
-        const colorProgress = elapsed > 3000 ? Math.min((elapsed - 3000) / 2000, 1) : 0
-
-        // Mark as finished after animation completes
-        if (elapsed >= 5000) {
-          building.constructionFinished = true
-          if (!building.aiApiCompletionRecorded && gameState.gameStarted && !gameState.mapEditMode) {
-            recordBuildingCompleted({
-              building,
-              tick: gameState.frameCount,
-              timeSeconds: gameState.gameTime
-            })
-            building.aiApiCompletionRecorded = true
-          }
-        }
+        const colorProgress = elapsed > 3000 ? Math.min((elapsed - 3000) / (BUILDING_CONSTRUCTION_DURATION_MS - 3000), 1) : 0
 
         this.drawBuildingUnderConstruction(
           ctx,
@@ -213,6 +200,16 @@ export class BuildingRenderer {
     const height = building.height * TILE_SIZE
 
     this.renderHealthBar(ctx, building, screenX, screenY, width)
+    if (building.selected && building.type === 'constructionYard') {
+      this.renderDiplomacy(ctx, building.owner || building.id, screenX, screenY, width)
+    }
+    if (building.level > 0 && VETERAN_TURRET_TYPES.has(building.type)) {
+      drawLevelStars(ctx, screenX + width / 2, screenY - 13, building.level)
+    }
+    if (building.selected && building.level < 3 && building.baseCost > 0 && VETERAN_TURRET_TYPES.has(building.type)) {
+      const required = [2, 4, 6][building.level || 0] * building.baseCost
+      drawStatusBar(ctx, screenX, screenY - 4, width, 3, Math.min((building.experience || 0) / required, 1), '#FFFF00', 'horizontal')
+    }
     this.renderHelipadFuel(ctx, building, screenX, screenY, width, height)
     this.renderHelipadAmmo(ctx, building, screenX, screenY, width, height)
     this.renderTurretAmmo(ctx, building, screenX, screenY, width, height)
@@ -681,6 +678,30 @@ export class BuildingRenderer {
     )
   }
 
+  renderDiplomacy(ctx, owner, x, y, width) {
+    owner = diplomacyOwner(owner)
+    if (this.diplomacyParties !== gameState.partyStates || this.diplomacyPartyCount !== gameState.playerCount) {
+      this.diplomacyParties = gameState.partyStates
+      this.diplomacyPartyCount = gameState.playerCount
+      this.diplomacyPartyIds = diplomacyPartyIds(gameState)
+    }
+    ctx.save()
+    ctx.font = '10px sans-serif'
+    ctx.textAlign = 'left'
+    ctx.fillStyle = '#fff'
+    ctx.fillText('Diplomacy', x + 2, y + 6)
+    y += 9
+    for (const other of this.diplomacyPartyIds) {
+      if (other === owner) continue
+      const score = diplomacyScore(gameState, owner, other)
+      drawStatusBar(ctx, x + 2, y, width - 34, 5, score / 100, PARTY_COLORS[other], 'horizontal')
+      ctx.fillStyle = '#fff'
+      ctx.fillText(Math.floor(score) + '%', x + width - 28, y + 6)
+      y += 9
+    }
+    ctx.restore()
+  }
+
   renderHelipadFuel(ctx, building, screenX, screenY, width, height) {
     if (building.type !== 'helipad' && building.type !== 'airstrip') {
       return
@@ -754,7 +775,7 @@ export class BuildingRenderer {
     paintStatusBarOutline(ctx, barX, barY, barWidth, barHeight)
 
     const cooldown = Math.max(1, building.fireCooldown || 1)
-    const now = performance.now()
+    const now = getSimulationTime(gameState)
     const elapsed = building.lastShotTime ? now - building.lastShotTime : cooldown
     const reloadRatio = building.currentBurst > 0 ? 0 : Math.max(0, Math.min(1, elapsed / cooldown))
     const reloadLineY = barY + barHeight - (barHeight * reloadRatio)
@@ -795,7 +816,7 @@ export class BuildingRenderer {
     const topX = baseX + poleWidth / 2
     const topY = baseY - poleHeight + 1
 
-    const time = performance.now()
+    const time = getSimulationTime(gameState)
     const amplitude = 1.5
     const segments = 3
 
@@ -898,7 +919,7 @@ export class BuildingRenderer {
 
   drawAttackTargetIndicator(ctx, indicatorX, indicatorBaseY, shouldShowAttackIndicator, forcedAttackQueuePosition) {
     if (shouldShowAttackIndicator) {
-      const indicatorY = indicatorBaseY + Math.sin(performance.now() * ATTACK_TARGET_BOUNCE_SPEED) * 3
+      const indicatorY = indicatorBaseY + Math.sin(getSimulationTime(gameState) * ATTACK_TARGET_BOUNCE_SPEED) * 3
 
       // Draw semi-transparent red triangle (50% transparency, half size)
       ctx.save()
@@ -938,7 +959,7 @@ export class BuildingRenderer {
       return
     }
 
-    const now = performance.now()
+    const now = getSimulationTime(gameState)
     const cycleTime = 4000 // 4 second cycle time
     const cycleProgress = (now % cycleTime) / cycleTime
 
@@ -1033,6 +1054,14 @@ export class BuildingRenderer {
     let buildStartTime = null
     let buildDuration = null
 
+    if (Number.isFinite(building.productionProgress)) {
+      const progress = Math.max(0, Math.min(building.productionProgress, 1))
+      if (progress < 1) {
+        drawStatusBar(ctx, screenX, screenY - 16, width, 3, progress, '#2196F3', 'horizontal')
+      }
+      return
+    }
+
     // Check if it's a construction yard factory
     if (building.type === 'constructionYard' && building.id && gameState.factories) {
       factory = entityIndex?.get(`factory:${building.owner}`) ||
@@ -1063,7 +1092,7 @@ export class BuildingRenderer {
       return
     }
 
-    const now = performance.now()
+    const now = getSimulationTime(gameState)
     const elapsed = now - (buildStartTime || 0)
     const progress = Math.min(elapsed / (buildDuration || 5000), 1)
 

@@ -28,7 +28,7 @@ vi.mock('../../src/game/unitWreckManager.js', () => ({
 
 import { CursorManager } from '../../src/input/cursorManager.js'
 import { GAME_DEFAULT_CURSOR } from '../../src/input/cursorStyles.js'
-import { TILE_SIZE, CURSOR_METERS_PER_TILE } from '../../src/config.js'
+import { TILE_SIZE, CURSOR_METERS_PER_TILE, UNIT_COSTS } from '../../src/config.js'
 import { gameState } from '../../src/gameState.js'
 import { findWreckAtTile } from '../../src/game/unitWreckManager.js'
 import { createTestMapGrid, resetGameState } from '../testUtils.js'
@@ -251,6 +251,27 @@ describe('CursorManager', () => {
     expect(canvas.classList.contains('sell-mode')).toBe(true)
   })
 
+  it('[U07353] shows the workshop resale price above the green cursor only at full health', () => {
+    const manager = new CursorManager()
+    const canvas = createCanvas()
+    const mapGrid = createTestMapGrid(8, 8)
+    const unit = { type: 'rocketTank', owner: 'player1', x: TILE_SIZE * 3, y: TILE_SIZE * 2, health: 99, maxHealth: 100 }
+    gameState.buildings = [{ type: 'vehicleWorkshop', owner: 'player1', x: 0, y: 1, width: 2, height: 2, health: 100 }]
+    gameState.sellMode = true
+    const event = createMouseEvent(unit.x + TILE_SIZE / 2, unit.y + TILE_SIZE / 2)
+
+    manager.updateCustomCursor(event, mapGrid, [], [unit], [unit])
+    expect(canvas.classList.contains('sell-blocked-mode')).toBe(true)
+    expect(manager.rangeCursorElements.container.classList.contains('visible')).toBe(false)
+
+    unit.health = unit.maxHealth
+    manager.updateCustomCursor(event, mapGrid, [], [unit], [unit])
+    expect(canvas.classList.contains('sell-mode')).toBe(true)
+    expect(manager.rangeCursorElements.container.classList.contains('range-cursor-info--above')).toBe(true)
+    expect(manager.rangeCursorElements.container.classList.contains('visible')).toBe(true)
+    expect(manager.rangeCursorElements.rangeText.textContent).toBe(`$${Math.floor(UNIT_COSTS.rocketTank * 0.66).toLocaleString()}`)
+  })
+
   it('[U01119] uses move-blocked cursor for blocked terrain with selected units', () => {
     const manager = new CursorManager()
     const canvas = createCanvas()
@@ -341,6 +362,22 @@ describe('CursorManager', () => {
     expect(canvas.classList.contains('attack-out-of-range-mode')).toBe(true)
   })
 
+  it('[U07309] uses the default cursor when force attack is held over a built street', () => {
+    const manager = new CursorManager()
+    const canvas = createCanvas()
+    const mapGrid = createTestMapGrid(5, 5)
+    const selectedUnits = [{ owner: 'player1', type: 'tank' }]
+    setTileAt(mapGrid, 1, 1, { type: 'street', building: { type: 'street' }, buildOnlyOccupied: 1 })
+    manager.updateForceAttackMode(true)
+
+    manager.updateCustomCursor(createMouseEvent(TILE_SIZE + 1, TILE_SIZE + 1), mapGrid, [], selectedUnits)
+    expect(canvas.style.cursor).toBe(GAME_DEFAULT_CURSOR)
+    expect(canvas.classList.contains('attack-mode')).toBe(false)
+
+    manager.updateCustomCursor(createMouseEvent(TILE_SIZE * 2 + 1, TILE_SIZE + 1), mapGrid, [], selectedUnits)
+    expect(canvas.classList.contains('attack-mode')).toBe(true)
+  })
+
   it('[U01124] shows guard cursor when guard mode is active', () => {
     const manager = new CursorManager()
     const canvas = createCanvas()
@@ -353,6 +390,28 @@ describe('CursorManager', () => {
     manager.updateCustomCursor(event, mapGrid, [], selectedUnits, [])
 
     expect(canvas.classList.contains('guard-mode')).toBe(true)
+  })
+
+  it.each(['truck', 'factory'])('[U07123] shows move-into for mine layer and %s in both selection directions', sourceType => {
+    const manager = new CursorManager()
+    const canvas = createCanvas({ left: 0, top: 0, right: 400, bottom: 400 })
+    const mapGrid = createTestMapGrid(12, 12)
+    const layer = { id: 'layer', type: 'mineLayer', owner: 'player1', health: 100,
+      x: 2 * TILE_SIZE, y: 2 * TILE_SIZE, tileX: 2, tileY: 2, remainingMines: 0, mineCapacity: 20 }
+    const source = sourceType === 'truck'
+      ? { id: 'truck', type: 'ammunitionTruck', owner: 'player1', health: 100,
+        x: 5 * TILE_SIZE, y: 5 * TILE_SIZE, tileX: 5, tileY: 5, ammoCargo: 100 }
+      : { id: 'factory', type: 'ammunitionFactory', owner: 'player1', health: 100,
+        x: 5, y: 5, width: 2, height: 2, isBuilding: true }
+    const units = sourceType === 'truck' ? [layer, source] : [layer]
+    gameState.buildings = sourceType === 'factory' ? [source] : []
+    manager.updateCustomCursor(createMouseEvent(5 * TILE_SIZE + 16, 5 * TILE_SIZE + 16), mapGrid, [], [layer], units)
+    expect(canvas.classList.contains('move-into-mode')).toBe(true)
+    manager.updateCustomCursor(createMouseEvent(layer.x + 16, layer.y + 16), mapGrid, [], [source], units)
+    expect(canvas.classList.contains('move-into-mode')).toBe(true)
+    layer.remainingMines = layer.mineCapacity
+    manager.updateCustomCursor(createMouseEvent(layer.x + 16, layer.y + 16), mapGrid, [], [source], units)
+    expect(canvas.classList.contains('move-into-mode')).toBe(false)
   })
 
   it('[U01125] uses move-into cursor when hovering a recoverable wreck', () => {

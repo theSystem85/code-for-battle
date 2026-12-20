@@ -102,7 +102,7 @@ export function isWaterTile(mapGrid, x, y) {
 
 export function isWaterPassableTile(mapGrid, x, y) {
   const tile = mapGrid?.[y]?.[x]
-  return Boolean(tile && tile.type === 'water' && !tile.building && !tile.seedCrystal)
+  return Boolean(tile && (tile.type === 'water' || tile.bridge) && !tile.bridgePier && !tile.building && !tile.seedCrystal)
 }
 
 export function getShipyardWaterLocalTiles(width = 5, height = 5, shore = 'south') {
@@ -147,6 +147,7 @@ export function getShipyardLaunchTile(shipyard, mapGrid) {
 export function getNavalPathOptions(unitOrOwner = null) {
   return {
     movementType: typeof unitOrOwner === 'object' && unitOrOwner?.type === 'hovercraft' ? 'amphibious' : WATER_MOVEMENT_TYPE,
+    navalUnitType: typeof unitOrOwner === 'object' ? unitOrOwner?.type : undefined,
     unitOwner: typeof unitOrOwner === 'string' ? unitOrOwner : unitOrOwner?.owner
   }
 }

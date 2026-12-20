@@ -21,7 +21,7 @@ export function updateHowitzerCombat(unit, units, bullets, mapGrid, now, occupan
     return
   }
 
-  const CHASE_THRESHOLD = getHowitzerRange(unit) * 1.1
+  const CHASE_THRESHOLD = getHowitzerRange(unit, unit.target, mapGrid) * 1.1
   const { distance, targetCenterX, targetCenterY } = handleTankMovement(
     unit,
     unit.target,
@@ -33,7 +33,7 @@ export function updateHowitzerCombat(unit, units, bullets, mapGrid, now, occupan
 
   const canAttack = isHumanControlledParty(unit.owner) || unit.allowedToAttack === true
   const minRangePx = getHowitzerMinRange()
-  const effectiveRange = getHowitzerRange(unit)
+  const effectiveRange = getHowitzerRange(unit, unit.target, mapGrid)
   const targetVisible = isHowitzerTargetVisible(unit, unit.target, mapGrid)
   const unitCenterX = unit.x + TILE_SIZE / 2
   const unitCenterY = unit.y + TILE_SIZE / 2

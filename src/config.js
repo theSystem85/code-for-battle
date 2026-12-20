@@ -232,9 +232,14 @@ async function loadOverridesFromFile() {
 
 // Experience system multiplier (adjusts how quickly units gain XP)
 export let XP_MULTIPLIER = 3
+export let BUILDING_KILL_XP_FACTOR = 1.0
 
 export function setXpMultiplier(value) {
   XP_MULTIPLIER = value
+}
+
+export function setBuildingKillXpFactor(value) {
+  BUILDING_KILL_XP_FACTOR = value
 }
 
 // config.js
@@ -365,6 +370,7 @@ function saveGraphicsSettingsToIndexedDb() {
       GRAPHICS_SETTINGS_STORAGE_KEY,
       JSON.stringify({
         useProceduralWaterRendering: USE_PROCEDURAL_WATER_RENDERING,
+        bridgePillarWaves: BRIDGE_PILLAR_WAVES,
         useOceanWaterRendering: USE_OCEAN_WATER_RENDERING,
         waterEffectTone: WATER_EFFECT_TONE,
         waterEffectSaturation: WATER_EFFECT_SATURATION,
@@ -374,6 +380,23 @@ function saveGraphicsSettingsToIndexedDb() {
         coastalShallowsEnabled: COASTAL_SHALLOWS_ENABLED,
         coastalShallowsLength: COASTAL_SHALLOWS_LENGTH,
         waterWaveDirection: WATER_WAVE_DIRECTION,
+        unitShadowsEnabled: UNIT_SHADOWS_ENABLED,
+        detailedSelectionHudEnabled: DETAILED_SELECTION_HUD_ENABLED,
+        smokeRenderingEnabled: SMOKE_RENDERING_ENABLED,
+        renderPixelDensity: RENDER_PIXEL_DENSITY,
+        crystalGlowEnabled: CRYSTAL_GLOW_ENABLED,
+        largeExplosionVisualRadius: LARGE_EXPLOSION_VISUAL_RADIUS,
+        unitShadowOffset: UNIT_SHADOW_OFFSET,
+        unitShadowDirection: UNIT_SHADOW_DIRECTION,
+        unitShadowStartStretch: UNIT_SHADOW_START_STRETCH,
+        unitShadowEndStretch: UNIT_SHADOW_END_STRETCH,
+        unitShadowSize: UNIT_SHADOW_SIZE,
+        unitShadowOpacity: UNIT_SHADOW_OPACITY,
+        unitShadowBlur: UNIT_SHADOW_BLUR,
+        navalShadowsEnabled: NAVAL_SHADOWS_ENABLED,
+        navalShadowOffsetX: NAVAL_SHADOW_OFFSET_X,
+        navalShadowOffsetY: NAVAL_SHADOW_OFFSET_Y,
+        navalShadowOpacity: NAVAL_SHADOW_OPACITY,
         mobileCanvasPixelRatioCap: MOBILE_CANVAS_PIXEL_RATIO_CAP,
         rendererBackend: persistedRendererBackend(),
         rendererBackendChoice: RENDERER_BACKEND_CHOICE
@@ -393,9 +416,9 @@ function requestGraphicsSettingsRender() {
   window.gameInstance?.gameLoop?.requestRender?.()
 }
 
-export function loadGraphicsSettingsFromIndexedDb() {
+export function loadGraphicsSettingsFromIndexedDb(serialized = undefined) {
   try {
-    const stored = getStoredItem(GRAPHICS_SETTINGS_STORAGE_KEY)
+    const stored = serialized === undefined ? getStoredItem(GRAPHICS_SETTINGS_STORAGE_KEY) : serialized
     if (!stored) {
       return
     }
@@ -404,6 +427,7 @@ export function loadGraphicsSettingsFromIndexedDb() {
     // Procedural water is the only water renderer; a stored legacy
     // useProceduralWaterRendering=false value is ignored.
 
+    BRIDGE_PILLAR_WAVES = parsed?.bridgePillarWaves !== false
     USE_OCEAN_WATER_RENDERING = parsed?.useOceanWaterRendering !== false
     WATER_EFFECT_TONE = clampNumber(parsed?.waterEffectTone, -1, 1, WATER_EFFECT_TONE)
     WATER_EFFECT_SATURATION = clampNumber(parsed?.waterEffectSaturation, 0, 2, WATER_EFFECT_SATURATION)
@@ -414,6 +438,23 @@ export function loadGraphicsSettingsFromIndexedDb() {
     COASTAL_SHALLOWS_ENABLED = typeof parsed?.coastalShallowsEnabled === 'boolean' ? parsed.coastalShallowsEnabled : COASTAL_SHALLOWS_ENABLED
     COASTAL_SHALLOWS_LENGTH = clampNumber(parsed?.coastalShallowsLength, 10, 100, COASTAL_SHALLOWS_LENGTH)
     WATER_WAVE_DIRECTION = clampNumber(parsed?.waterWaveDirection, 0, 360, WATER_WAVE_DIRECTION)
+    UNIT_SHADOWS_ENABLED = typeof parsed?.unitShadowsEnabled === 'boolean' ? parsed.unitShadowsEnabled : UNIT_SHADOWS_ENABLED
+    DETAILED_SELECTION_HUD_ENABLED = parsed?.detailedSelectionHudEnabled !== false
+    SMOKE_RENDERING_ENABLED = parsed?.smokeRenderingEnabled !== false
+    RENDER_PIXEL_DENSITY = normalizeRenderPixelDensity(parsed?.renderPixelDensity)
+    CRYSTAL_GLOW_ENABLED = typeof parsed?.crystalGlowEnabled === 'boolean' ? parsed.crystalGlowEnabled : CRYSTAL_GLOW_ENABLED
+    LARGE_EXPLOSION_VISUAL_RADIUS = clampNumber(parsed?.largeExplosionVisualRadius, 16, 160, LARGE_EXPLOSION_VISUAL_RADIUS)
+    UNIT_SHADOW_OFFSET = clampNumber(parsed?.unitShadowOffset ?? parsed?.unitShadowLength, 0, 1.5, UNIT_SHADOW_OFFSET)
+    UNIT_SHADOW_DIRECTION = clampNumber(parsed?.unitShadowDirection, 0, 360, UNIT_SHADOW_DIRECTION)
+    UNIT_SHADOW_START_STRETCH = clampNumber(parsed?.unitShadowStartStretch, 0.5, 2, UNIT_SHADOW_START_STRETCH)
+    UNIT_SHADOW_END_STRETCH = clampNumber(parsed?.unitShadowEndStretch, 0.5, 3, UNIT_SHADOW_END_STRETCH)
+    UNIT_SHADOW_SIZE = clampNumber(parsed?.unitShadowSize, 0.5, 2, UNIT_SHADOW_SIZE)
+    UNIT_SHADOW_OPACITY = clampNumber(parsed?.unitShadowOpacity, 0, 1, UNIT_SHADOW_OPACITY)
+    UNIT_SHADOW_BLUR = clampNumber(parsed?.unitShadowBlur, 0, 12, UNIT_SHADOW_BLUR)
+    NAVAL_SHADOWS_ENABLED = typeof parsed?.navalShadowsEnabled === 'boolean' ? parsed.navalShadowsEnabled : NAVAL_SHADOWS_ENABLED
+    NAVAL_SHADOW_OFFSET_X = clampNumber(parsed?.navalShadowOffsetX, -TILE_SIZE, TILE_SIZE, NAVAL_SHADOW_OFFSET_X)
+    NAVAL_SHADOW_OFFSET_Y = clampNumber(parsed?.navalShadowOffsetY, -TILE_SIZE, TILE_SIZE, NAVAL_SHADOW_OFFSET_Y)
+    NAVAL_SHADOW_OPACITY = clampNumber(parsed?.navalShadowOpacity, 0, 1, NAVAL_SHADOW_OPACITY)
     applyStoredRendererBackendChoice(parsed)
   } catch (error) {
     window.logger?.warn('Failed to load graphics settings from IndexedDB:', error)
@@ -442,6 +483,15 @@ export const USE_PROCEDURAL_WATER_RENDERING = true
 
 export function setUseProceduralWaterRendering() {
   return USE_PROCEDURAL_WATER_RENDERING
+}
+
+export let BRIDGE_PILLAR_WAVES = true
+
+export function setBridgePillarWaves(enabled) {
+  BRIDGE_PILLAR_WAVES = Boolean(enabled)
+  saveGraphicsSettingsToIndexedDb()
+  if (typeof window !== 'undefined') window.gameInstance?.gameLoop?.requestRender?.()
+  return BRIDGE_PILLAR_WAVES
 }
 
 // The preference stays enabled even when a renderer temporarily falls back.
@@ -668,6 +718,39 @@ export function setWaterEffectSpeed(value) {
 export let COASTAL_SHALLOWS_ENABLED = true
 export let COASTAL_SHALLOWS_LENGTH = 15
 export let WATER_WAVE_DIRECTION = 0
+export let UNIT_SHADOWS_ENABLED = true
+export let DETAILED_SELECTION_HUD_ENABLED = true
+export let SMOKE_RENDERING_ENABLED = true
+export let RENDER_PIXEL_DENSITY = null
+
+function normalizeRenderPixelDensity(value) {
+  return value === 1 || value === 2 || value === 3 ? value : null
+}
+
+export function setGraphicsTunerOptions(values, { persist = true, notify = true } = {}) {
+  if (typeof values.shadows === 'boolean') UNIT_SHADOWS_ENABLED = values.shadows
+  if (typeof values.selectionHud === 'boolean') DETAILED_SELECTION_HUD_ENABLED = values.selectionHud
+  if (typeof values.smoke === 'boolean') SMOKE_RENDERING_ENABLED = values.smoke
+  if (typeof values.oceanWater === 'boolean') USE_OCEAN_WATER_RENDERING = values.oceanWater
+  if (typeof values.coastalShallows === 'boolean') COASTAL_SHALLOWS_ENABLED = values.coastalShallows
+  if (Object.hasOwn(values, 'density')) RENDER_PIXEL_DENSITY = normalizeRenderPixelDensity(values.density)
+  if (persist) saveGraphicsSettingsToIndexedDb()
+  if (notify) requestGraphicsSettingsRender()
+}
+export let CRYSTAL_GLOW_ENABLED = true
+// Cosmetic only: tank shell impacts render at half this large-blast baseline.
+export let LARGE_EXPLOSION_VISUAL_RADIUS = TILE_SIZE * 2
+export let UNIT_SHADOW_OFFSET = 0.8
+export let UNIT_SHADOW_DIRECTION = 69
+export let UNIT_SHADOW_START_STRETCH = 2
+export let UNIT_SHADOW_END_STRETCH = 2.9
+export let UNIT_SHADOW_SIZE = 1.8
+export let UNIT_SHADOW_OPACITY = 0.45
+export let UNIT_SHADOW_BLUR = 6.5
+export let NAVAL_SHADOWS_ENABLED = true
+export let NAVAL_SHADOW_OFFSET_X = 6
+export let NAVAL_SHADOW_OFFSET_Y = 8
+export let NAVAL_SHADOW_OPACITY = 0.25
 export function setCoastalShallowsEnabled(value) {
   COASTAL_SHALLOWS_ENABLED = Boolean(value)
   saveGraphicsSettingsToIndexedDb()
@@ -685,6 +768,74 @@ export function setWaterWaveDirection(value) {
   saveGraphicsSettingsToIndexedDb()
   requestGraphicsSettingsRender()
   return WATER_WAVE_DIRECTION
+}
+export function setUnitShadowsEnabled(value) {
+  UNIT_SHADOWS_ENABLED = Boolean(value)
+  saveGraphicsSettingsToIndexedDb()
+  requestGraphicsSettingsRender()
+  return UNIT_SHADOWS_ENABLED
+}
+function applyNavalShadowSetting(value) {
+  saveGraphicsSettingsToIndexedDb()
+  globalThis.window?.gameInstance?.gameLoop?.requestRender?.()
+  return value
+}
+export function setNavalShadowsEnabled(value) {
+  NAVAL_SHADOWS_ENABLED = Boolean(value)
+  return applyNavalShadowSetting(NAVAL_SHADOWS_ENABLED)
+}
+export function setNavalShadowOffsetX(value) {
+  NAVAL_SHADOW_OFFSET_X = clampNumber(value, -TILE_SIZE, TILE_SIZE, NAVAL_SHADOW_OFFSET_X)
+  return applyNavalShadowSetting(NAVAL_SHADOW_OFFSET_X)
+}
+export function setNavalShadowOffsetY(value) {
+  NAVAL_SHADOW_OFFSET_Y = clampNumber(value, -TILE_SIZE, TILE_SIZE, NAVAL_SHADOW_OFFSET_Y)
+  return applyNavalShadowSetting(NAVAL_SHADOW_OFFSET_Y)
+}
+export function setNavalShadowOpacity(value) {
+  NAVAL_SHADOW_OPACITY = clampNumber(value, 0, 1, NAVAL_SHADOW_OPACITY)
+  return applyNavalShadowSetting(NAVAL_SHADOW_OPACITY)
+}
+export function setCrystalGlowEnabled(value) {
+  CRYSTAL_GLOW_ENABLED = Boolean(value)
+  saveGraphicsSettingsToIndexedDb()
+  requestGraphicsSettingsRender()
+  return CRYSTAL_GLOW_ENABLED
+}
+export function setLargeExplosionVisualRadius(value) {
+  LARGE_EXPLOSION_VISUAL_RADIUS = clampNumber(value, 16, 160, LARGE_EXPLOSION_VISUAL_RADIUS)
+  saveGraphicsSettingsToIndexedDb()
+  requestGraphicsSettingsRender()
+  return LARGE_EXPLOSION_VISUAL_RADIUS
+}
+export function setUnitShadowOffset(value) {
+  UNIT_SHADOW_OFFSET = clampNumber(value, 0, 1.5, UNIT_SHADOW_OFFSET)
+  saveGraphicsSettingsToIndexedDb()
+  requestGraphicsSettingsRender()
+  return UNIT_SHADOW_OFFSET
+}
+export function setUnitShadowStartStretch(value) { return setShadowNumber('start', value, 0.5, 2) }
+export function setUnitShadowEndStretch(value) { return setShadowNumber('end', value, 0.5, 3) }
+export function setUnitShadowSize(value) { return setShadowNumber('size', value, 0.5, 2) }
+export function setUnitShadowOpacity(value) { return setShadowNumber('opacity', value, 0, 1) }
+export function setUnitShadowBlur(value) { return setShadowNumber('blur', value, 0, 12) }
+function setShadowNumber(name, value, min, max) {
+  const variables = { start: UNIT_SHADOW_START_STRETCH, end: UNIT_SHADOW_END_STRETCH, size: UNIT_SHADOW_SIZE, opacity: UNIT_SHADOW_OPACITY, blur: UNIT_SHADOW_BLUR }
+  const next = clampNumber(value, min, max, variables[name])
+  if (name === 'start') UNIT_SHADOW_START_STRETCH = next
+  if (name === 'end') UNIT_SHADOW_END_STRETCH = next
+  if (name === 'size') UNIT_SHADOW_SIZE = next
+  if (name === 'opacity') UNIT_SHADOW_OPACITY = next
+  if (name === 'blur') UNIT_SHADOW_BLUR = next
+  saveGraphicsSettingsToIndexedDb()
+  requestGraphicsSettingsRender()
+  return next
+}
+export function setUnitShadowDirection(value) {
+  UNIT_SHADOW_DIRECTION = clampNumber(value, 0, 360, UNIT_SHADOW_DIRECTION)
+  saveGraphicsSettingsToIndexedDb()
+  requestGraphicsSettingsRender()
+  return UNIT_SHADOW_DIRECTION
 }
 
 loadGraphicsSettingsFromIndexedDb()
@@ -802,12 +953,12 @@ export function setDesktopEdgeAutoscrollEnabled(value) {
   DESKTOP_EDGE_AUTOSCROLL_ENABLED = Boolean(value)
 }
 
-export const DEFAULT_MAP_ACTION_LONG_PRESS_MS = 500
+export const DEFAULT_MAP_ACTION_LONG_PRESS_MS = 250
 export let MAP_ACTION_LONG_PRESS_MS = DEFAULT_MAP_ACTION_LONG_PRESS_MS
 export function setMapActionLongPressMs(value) {
   const ms = Number(value)
   if (!Number.isFinite(ms)) return false
-  MAP_ACTION_LONG_PRESS_MS = Math.max(300, Math.min(5000, Math.round(ms)))
+  MAP_ACTION_LONG_PRESS_MS = Math.max(150, Math.min(5000, Math.round(ms)))
   setStoredItem('rts_map_action_long_press_ms', String(MAP_ACTION_LONG_PRESS_MS))
   return true
 }
@@ -815,8 +966,43 @@ export function setMapActionLongPressMs(value) {
 export function loadMapActionLongPressSetting() {
   const stored = getStoredItem('rts_map_action_long_press_ms')
   if (stored !== null && Number.isFinite(Number(stored))) {
-    MAP_ACTION_LONG_PRESS_MS = Math.max(300, Math.min(5000, Math.round(Number(stored))))
+    MAP_ACTION_LONG_PRESS_MS = Math.max(150, Math.min(5000, Math.round(Number(stored))))
   }
+}
+
+export let UNIT_PICKER_VISIBLE_ROWS = 5
+export let UNIT_PICKER_SCROLL_SPEED = 12
+
+export function setUnitPickerVisibleRows(value) {
+  if (!Number.isFinite(value)) return
+  UNIT_PICKER_VISIBLE_ROWS = Math.max(1, Math.min(15, Math.round(value)))
+  setStoredItem('rts_unit_picker_visible_rows', String(UNIT_PICKER_VISIBLE_ROWS))
+}
+
+export function setUnitPickerScrollSpeed(value) {
+  if (!Number.isFinite(value)) return
+  UNIT_PICKER_SCROLL_SPEED = Math.max(1, Math.min(40, value))
+  setStoredItem('rts_unit_picker_scroll_speed', String(UNIT_PICKER_SCROLL_SPEED))
+}
+
+export function loadUnitPickerSettings() {
+  const rows = getStoredItem('rts_unit_picker_visible_rows')
+  const speed = getStoredItem('rts_unit_picker_scroll_speed')
+  if (rows !== null) setUnitPickerVisibleRows(Number(rows))
+  if (speed !== null) setUnitPickerScrollSpeed(Number(speed))
+}
+
+export let SWIPE_MINI_LIST_SCALE = 0.5
+
+export function setSwipeMiniListScale(value) {
+  if (!Number.isFinite(value)) return
+  SWIPE_MINI_LIST_SCALE = Math.max(0.25, Math.min(1, value))
+  setStoredItem('rts_swipe_mini_list_scale', String(SWIPE_MINI_LIST_SCALE))
+}
+
+export function loadSwipeMiniListSettings() {
+  const scale = getStoredItem('rts_swipe_mini_list_scale')
+  if (scale !== null) setSwipeMiniListScale(Number(scale))
 }
 
 // Long-press duration to show production tooltips (in milliseconds)
@@ -841,6 +1027,7 @@ export function setCheatConsoleHistoryLimit(value) {
 
 // Increase tank range by 50% (for example, from 6 to 9 tiles)
 export let TANK_FIRE_RANGE = 9
+export const ROCKET_TANK_RANGE_MULTIPLIER = 1.8
 
 // Apache helicopters should maintain a slightly closer standoff distance than
 // their original configuration. Apply a shared reduction factor so both
@@ -864,7 +1051,7 @@ export function setServiceDiscoveryRange(value) {
 }
 
 // Effective service range for utility vehicles (defaults to close support distance)
-export let SERVICE_SERVING_RANGE = Math.SQRT2
+export let SERVICE_SERVING_RANGE = 1.75 * 1.25
 
 export function setServiceServingRange(value) {
   SERVICE_SERVING_RANGE = value
@@ -878,7 +1065,7 @@ export const BUILDING_PROXIMITY_RANGE = MAX_BUILDING_GAP_TILES
 // Shadow of War configuration
 export const SHADOW_OF_WAR_CONFIG = {
   tilePadding: 0.5,
-  rocketRangeMultiplier: 1.5,
+  rocketRangeMultiplier: ROCKET_TANK_RANGE_MULTIPLIER,
   defaultNonCombatRange: 2,
   harvesterRange: 5,
   initialBaseDiscoveryRadius: 10,
@@ -1120,6 +1307,9 @@ export function setStreetSpeedMultiplier(value) {
 
 export const STREET_PATH_COST = 1 / STREET_SPEED_MULTIPLIER  // Prefer streets in pathfinding
 
+// C-5M maximum payload in metric tons.
+export const C5_MAX_PAYLOAD_TONS = 122
+
 // Unit costs
 export let HOWITZER_COST = 2500
 
@@ -1137,11 +1327,13 @@ export const UNIT_COSTS = {
   'tank-v3': 3000,
   lightTank: 700,
   ambulance: 500,
+  fireEngine: 900,
   tankerTruck: 300,
   ammunitionTruck: 800,
   recoveryTank: 3000,
   apache: 3000,
   f22Raptor: 6000,
+  c5Galaxy: 4000,
   f35: 3000,
   howitzer: HOWITZER_COST,
   mineLayer: 1000,
@@ -1168,6 +1360,8 @@ export const UNIT_PROPERTIES = {
   },
   // Harvester properties
   harvester: {
+    weight: 35,
+    airliftable: true,
     health: 150,
     maxHealth: 150,
     speed: 0.4,  // 50% slower: 0.8 * 0.5 = 0.4
@@ -1176,6 +1370,8 @@ export const UNIT_PROPERTIES = {
   },
   // Tank properties
   tank_v1: {
+    weight: 42,
+    airliftable: true,
     impactVfxProfile: 'blasty',
     health: 100,
     maxHealth: 100,
@@ -1185,6 +1381,8 @@ export const UNIT_PROPERTIES = {
   },
   // Tank V2 properties
   'tank-v2': {
+    weight: 60,
+    airliftable: true,
     impactVfxProfile: 'blasty',
     health: 150,
     maxHealth: 150,
@@ -1195,6 +1393,8 @@ export const UNIT_PROPERTIES = {
   },
   // Tank V3 properties
   'tank-v3': {
+    weight: 73,
+    airliftable: true,
     impactVfxProfile: 'blasty',
     health: 200,
     maxHealth: 200,
@@ -1205,16 +1405,20 @@ export const UNIT_PROPERTIES = {
   },
   // Light tank / IFV (M2 Bradley style): fast, lightly armored, rapid-fire autocannon
   lightTank: {
+    weight: 20,
+    airliftable: true,
     impactVfxProfile: 'sparky',
     health: 70,
     maxHealth: 70,
-    speed: 0.46, // ~1.4x tank_v1 speed
+    speed: 0.429, // 30% faster than the standard tank (0.33)
     rotationSpeed: TANK_WAGON_ROT * 1.3,
     turretRotationSpeed: TANK_TURRET_ROT * 1.5,
     armor: 0.8 // light armor: damage is divided by armor, so it takes 25% more damage
   },
   // Rocket tank properties
   rocketTank: {
+    weight: 25,
+    airliftable: true,
     health: 100,
     maxHealth: 100,
     speed: 0.35,  // 50% slower: 0.7 * 0.5 = 0.35
@@ -1222,6 +1426,8 @@ export const UNIT_PROPERTIES = {
     turretRotationSpeed: TANK_TURRET_ROT
   },
   recoveryTank: {
+    weight: 64,
+    airliftable: true,
     health: 150,
     maxHealth: 150,
     speed: 0.525, // 50% faster than rocket tank when unloaded
@@ -1231,6 +1437,8 @@ export const UNIT_PROPERTIES = {
     armor: 3
   },
   ambulance: {
+    weight: 4,
+    airliftable: true,
     health: 25,
     maxHealth: 25,
     speed: 0.175, // 65% slower than previous base (0.5 -> 0.175) for reduced mobility
@@ -1240,7 +1448,10 @@ export const UNIT_PROPERTIES = {
     maxMedics: 10,
     medics: 10 // Initial crew capacity
   },
+  fireEngine: { weight: 20, airliftable: true, health: 60, maxHealth: 60, speed: 0.66, rotationSpeed: TANK_WAGON_ROT, turretRotationSpeed: 0, armor: 1 },
   tankerTruck: {
+    weight: 28,
+    airliftable: true,
     health: 20,
     maxHealth: 20,
     speed: 0.66,
@@ -1248,6 +1459,8 @@ export const UNIT_PROPERTIES = {
     turretRotationSpeed: 0
   },
   ammunitionTruck: {
+    weight: 30,
+    airliftable: true,
     health: 30,
     maxHealth: 30,
     speed: 0.66, // 2x tank speed (tank_v1 is 0.33)
@@ -1255,6 +1468,9 @@ export const UNIT_PROPERTIES = {
     turretRotationSpeed: 0
   },
   apache: {
+    weight: 5.2,
+    airliftable: false,
+    isAirUnit: true,
     health: 40,
     maxHealth: 40,
     speed: 4, // 25% slower than previous value (6.75 -> 5.0625)
@@ -1263,6 +1479,9 @@ export const UNIT_PROPERTIES = {
     accelerationMultiplier: 1.25
   },
   f22Raptor: {
+    weight: 19.7,
+    airliftable: false,
+    isAirUnit: true,
     health: 80,
     maxHealth: 80,
     speed: 6.075,
@@ -1271,6 +1490,9 @@ export const UNIT_PROPERTIES = {
     accelerationMultiplier: 1.5
   },
   f35: {
+    weight: 13.3,
+    airliftable: false,
+    isAirUnit: true,
     health: 70,
     maxHealth: 70,
     speed: 5,
@@ -1278,7 +1500,13 @@ export const UNIT_PROPERTIES = {
     turretRotationSpeed: 0,
     accelerationMultiplier: 1.35
   },
+  c5Galaxy: {
+    weight: 172, airliftable: false, isAirUnit: true, health: 300, maxHealth: 300, speed: 3.3,
+    rotationSpeed: 0.035, turretRotationSpeed: 0, accelerationMultiplier: 0.55, armor: 2, footprintTiles: 3, renderScale: 3.5
+  },
   howitzer: {
+    weight: 32,
+    airliftable: true,
     health: 160,
     maxHealth: 160,
     speed: 0.22,
@@ -1288,6 +1516,8 @@ export const UNIT_PROPERTIES = {
     armor: 2
   },
   mineLayer: {
+    weight: 28,
+    airliftable: true,
     health: 30,
     maxHealth: 30,
     speed: 0.528, // 80% of tanker truck speed (0.66 * 0.8)
@@ -1297,6 +1527,8 @@ export const UNIT_PROPERTIES = {
     mineCapacity: 20
   },
   supplyShip: {
+    weight: 1800,
+    airliftable: false,
     health: 260,
     maxHealth: 260,
     speed: 0.546,
@@ -1313,6 +1545,8 @@ export const UNIT_PROPERTIES = {
     maxSupplyRepairTools: 260
   },
   destroyer: {
+    weight: 8300,
+    airliftable: false,
     health: 250,
     maxHealth: 250,
     speed: 0.42,
@@ -1324,6 +1558,8 @@ export const UNIT_PROPERTIES = {
     isNaval: true
   },
   hovercraft: {
+    weight: 185,
+    airliftable: false,
     health: 140,
     maxHealth: 140,
     speed: 0.72,
@@ -1336,6 +1572,8 @@ export const UNIT_PROPERTIES = {
     transportCapacity: 4
   },
   vehicleFerry: {
+    weight: 1200,
+    airliftable: false,
     health: 520,
     maxHealth: 520,
     speed: 0.3,
@@ -1348,6 +1586,8 @@ export const UNIT_PROPERTIES = {
     transportCapacity: 10
   },
   aircraftCarrier: {
+    weight: 100000,
+    airliftable: false,
     health: 1100,
     maxHealth: 1100,
     speed: 0.24,
@@ -1362,6 +1602,8 @@ export const UNIT_PROPERTIES = {
     maxCarrierAmmo: 64
   },
   navalMineLayer: {
+    weight: 600,
+    airliftable: false,
     health: 280,
     maxHealth: 280,
     speed: 0.4,
@@ -1374,6 +1616,8 @@ export const UNIT_PROPERTIES = {
     waterMineCapacity: 20
   },
   battleship: {
+    weight: 58000,
+    airliftable: false,
     health: 950,
     maxHealth: 950,
     speed: 0.26,
@@ -1385,6 +1629,8 @@ export const UNIT_PROPERTIES = {
     isNaval: true
   },
   submarine: {
+    weight: 7800,
+    airliftable: false,
     health: 260,
     maxHealth: 260,
     speed: 0.36,
@@ -1396,6 +1642,8 @@ export const UNIT_PROPERTIES = {
     isNaval: true
   },
   mineSweeper: {
+    weight: 53,
+    airliftable: true,
     health: 200,
     maxHealth: 200,
     speed: 0.231, // 70% of tank_v1 speed (0.33 * 0.7)
@@ -1603,7 +1851,7 @@ export function setAmmoFactoryRange(value) {
   AMMO_FACTORY_RANGE = value
 }
 
-export let AMMO_TRUCK_RANGE = 1.5 // tiles for ammunition supply truck resupply range (50% increase)
+export let AMMO_TRUCK_RANGE = 1.75 * 1.25 // tiles for ammunition supply truck resupply range
 
 export function setAmmoTruckRange(value) {
   AMMO_TRUCK_RANGE = value
@@ -1893,6 +2141,7 @@ export const UNIT_GAS_PROPERTIES = {
   apache: { tankSize: 5200, consumption: 120 },
   f22Raptor: { tankSize: 8000, consumption: 200 },
   f35: { tankSize: 8000, consumption: 180 },
+  c5Galaxy: { tankSize: 800, consumption: 1 },
   mineLayer: { tankSize: 700, consumption: 150 },
   mineSweeper: { tankSize: 1900, consumption: 450 },
   destroyer: { tankSize: 6000, consumption: 220 },
@@ -1916,6 +2165,7 @@ export const BATTLESHIP_FIRE_RANGE = TILE_SIZE * 36
 
 const EXPORTED_CONFIG_VARIABLES = [
   'XP_MULTIPLIER',
+  'BUILDING_KILL_XP_FACTOR',
   'TILE_SIZE',
   'MIN_MAP_TILES',
   'DEFAULT_MAP_TILES_X',
@@ -2088,3 +2338,16 @@ export const CONFIG_VARIABLE_NAMES = [...EXPORTED_CONFIG_VARIABLES]
 
 // Neutral city structure durability by occupied tile count.
 export const CITY_BUILDING_HEALTH = Object.freeze({ 1: 150, 2: 250, 4: 400 })
+
+// Fire spread is rolled once per eligible neighbour every five simulation seconds.
+export let FIRE_SPREAD_PROBABILITY = 0.04
+export let FIRE_DAMAGE_PER_SECOND = 0.2
+export const FIRE_WATER_CAPACITY = 1800
+export const FIRE_WATER_PER_SECOND = 40
+export const FIRE_EXTINGUISH_SECONDS = 0.5
+export const FIRE_HOSE_RANGE = 4
+export function setFireSpreadProbability(value) { FIRE_SPREAD_PROBABILITY = Math.max(0, Math.min(1, Number(value) || 0)) }
+export function setFireDamagePerSecond(value) { FIRE_DAMAGE_PER_SECOND = Math.max(0, Number(value) || 0) }
+
+export let FIRE_DETAIL = 'high'
+export function setFireDetail(value) { FIRE_DETAIL = value === 'low' ? 'low' : 'high' }

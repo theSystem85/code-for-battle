@@ -1,3 +1,4 @@
+import { suspendTutorialForBenchmark } from '../../src/benchmark/tutorialGuard.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const storage = vi.hoisted(() => new Map())
@@ -34,6 +35,49 @@ beforeEach(() => {
 afterEach(() => { tutorial?.stop(); vi.clearAllTimers(); vi.useRealTimers() })
 
 describe('tutorial input onboarding flow', () => {
+  it.each(['heavyBattle=1', 'e2eIosBenchmark=1'])('[U07508] skips tutorial setup on %s', query => {
+    const originalUrl = window.location.href
+    try {
+      window.history.replaceState(null, '', '?' + query)
+      expect(initTutorialSystem()).toBeNull()
+      vi.advanceTimersByTime(700)
+      expect(document.getElementById('tutorialOverlay')).toBeNull()
+    } finally {
+      window.history.replaceState(null, '', originalUrl)
+    }
+  })
+
+  it('[U07509] stops open tutorials and blocks delayed and manual starts during benchmarks', () => {
+    tutorial = initTutorialSystem()
+    tutorial.start({ manual: true })
+    expect(tutorial.overlay.hidden).toBe(false)
+    const saved = [...storage]
+    const release = suspendTutorialForBenchmark()
+    try {
+      expect(tutorial.active).toBe(false)
+      vi.advanceTimersByTime(700)
+      tutorial.start({ manual: true, reset: true })
+      expect(tutorial.overlay.hidden).toBe(true)
+      expect(tutorial.dockButton.hidden).toBe(true)
+      expect([...storage]).toEqual(saved)
+    } finally {
+      release()
+    }
+    tutorial.start({ manual: true })
+    expect(tutorial.overlay.hidden).toBe(false)
+  })
+
+  it('[U07206] honors the tutorial=0 startup flag even when the saved tutorial is enabled', () => {
+    const originalUrl = window.location.href
+    window.history.replaceState(null, '', '?tutorial=0')
+    try {
+      expect(initTutorialSystem()).toBeNull()
+      expect(document.querySelector('.tutorial-overlay')).toBeNull()
+    } finally {
+      window.history.replaceState(null, '', originalUrl)
+    }
+  })
+
   it('[U05430] shows ready-placement and produced-unit shortcuts as additional tutorial guidance', () => {
     tutorial = initTutorialSystem()
     tutorial.start({ reset: true, manual: true })

@@ -1,3 +1,5 @@
+import { areAllied } from '../diplomacy.js'
+import { isHoldingStance } from '../combatStanceState.js'
 import { TILE_SIZE } from '../../config.js'
 import { smoothRotateTowardsAngle } from '../../logic.js'
 import { gameState } from '../../gameState.js'
@@ -9,6 +11,7 @@ import { getEffectiveFireRange, getEffectiveFireRate, isHumanControlledParty } f
 import { getAirstripParkingSpots, reserveAirstripParkingSlot } from '../../utils/airstripUtils.js'
 import { handleApacheVolley, handleF35BombDrop } from './firingHandlers.js'
 import { canF35ReleaseWeapons } from '../f35Behavior.js'
+import { announceAircraftLowFuel } from '../../audio/announcerCues.js'
 import { shouldJetReturnHomeForFuel } from '../jetFuel.js'
 import { getAircraftAltitudeLift } from '../aircraftTargeting.js'
 
@@ -40,7 +43,7 @@ function resolveStoredApacheTarget(unit, units) {
 
   if (targetType === 'building') {
     return Array.isArray(gameState.buildings)
-      ? gameState.buildings.find(building => building && building.id === targetId && building.health > 0)
+      ? gameState.buildings.find(building => building && building.id === targetId && building.health > 0 && building.type !== 'street')
       : null
   }
 
@@ -345,7 +348,13 @@ export function updateApacheCombat(unit, units, bullets, mapGrid, now, _occupanc
   }
 
   if ((!unit.target || unit.target.health <= 0) && unit.autoHelipadReturnAttackTargetId) {
-    unit.target = resolveStoredApacheTarget(unit, units)
+    const storedTarget = resolveStoredApacheTarget(unit, units)
+    if (storedTarget && areAllied(gameState, unit.owner, storedTarget.owner)) {
+      unit.autoHelipadReturnAttackTargetId = null
+      unit.autoHelipadReturnAttackTargetType = null
+    } else {
+      unit.target = storedTarget
+    }
   }
 
   if (!unit.target || unit.target.health <= 0) {
@@ -487,7 +496,12 @@ export function updateApacheCombat(unit, units, bullets, mapGrid, now, _occupanc
     }
   }
 
-  if (unit.mapHoldPosition) {
+  if (isHoldingStance(unit)) {
+    if (existingPlan) {
+      unit.flightPlan = null
+      unit.moveTarget = null
+    }
+  } else if (unit.mapHoldPosition) {
     unit.flightPlan = null
     unit.moveTarget = null
   } else if (inRange && !targetDirectlyBelow) {
@@ -622,7 +636,7 @@ export function updateF35Combat(unit, units, bullets, mapGrid, now, _occupancyMa
   const shouldReturnForFuel = shouldJetReturnHomeForFuel(unit)
 
   if ((!unit.target || unit.target.health <= 0) && Array.isArray(unit.attackQueue) && unit.attackQueue.length > 0) {
-    unit.attackQueue = unit.attackQueue.filter(target => target && target.health > 0 && target.owner !== unit.owner)
+    unit.attackQueue = unit.attackQueue.filter(target => target && target.health > 0 && target.owner !== unit.owner && !areAllied(gameState, unit.owner, target.owner))
     if (unit.attackQueue.length > 0) {
       unit.target = unit.attackQueue[0]
     }
@@ -632,6 +646,7 @@ export function updateF35Combat(unit, units, bullets, mapGrid, now, _occupancyMa
     unit.volleyState = null
     const alreadyLanding = Boolean(unit.helipadLandingRequested || unit.flightPlan?.mode === 'helipad' || unit.flightPlan?.mode === 'airstrip')
     if (!unit.homeCarrierId && !unit.guardMode && !alreadyLanding && (ammoRemaining <= 0 || shouldReturnForFuel || unit.autoReturnToHelipadOnTargetLoss)) {
+      if (shouldReturnForFuel) announceAircraftLowFuel(unit)
       const padInfo = findNearestLandingPadForF35(unit, units)
       if (padInfo) {
         initiateF35PadReturn(unit, padInfo)
@@ -672,7 +687,12 @@ export function updateF35Combat(unit, units, bullets, mapGrid, now, _occupancyMa
     unit.movement.targetRotation = newDirection
   }
 
-  if (!unit.helipadLandingRequested && !unit.mapHoldPosition) {
+  if (isHoldingStance(unit)) {
+    if (unit.flightPlan?.mode === 'combat') {
+      unit.flightPlan = null
+      unit.moveTarget = null
+    }
+  } else if (!unit.helipadLandingRequested && !unit.mapHoldPosition) {
     const overflyX = targetCenter.x
     const overflyY = targetCenter.y
     unit.flightPlan = {

@@ -32,13 +32,13 @@ describe('production hover card data', () => {
     const index = buildProductionUnlockIndex()
     expect(index.get('radarStation')).toEqual({
       units: ['tank-v2', 'howitzer'],
-      buildings: ['shipyard', 'helipad', 'airstrip', 'turretGunV2', 'turretGunV3', 'rocketTurret', 'teslaCoil', 'artilleryTurret']
+      buildings: ['commandCenter', 'shipyard', 'helipad', 'airstrip', 'turretGunV2', 'turretGunV3', 'rocketTurret', 'teslaCoil', 'artilleryTurret']
     })
     expect(index.get('vehicleFactory').units).toEqual(expect.arrayContaining(['tank', 'lightTank', 'tank-v3', 'harvester', 'mineLayer']))
     expect(index.get('vehicleFactory').units).not.toContain('tank_v1')
     expect(new Set(index.get('vehicleFactory').units).size).toBe(index.get('vehicleFactory').units.length)
-    expect(index.get('ammunitionFactory').units).toEqual(['ammunitionTruck', 'mineLayer', 'f35', 'supplyShip'])
-    expect(index.get('helipad').units).toEqual(['apache', 'f35'])
+    expect(index.get('ammunitionFactory').units).toEqual(['ammunitionTruck', 'mineLayer', 'supplyShip'])
+    expect(index.get('planeFactory').units).toEqual(['apache', 'f22Raptor', 'f35', 'c5Galaxy'])
     expect(index.get('shipyard').units).toHaveLength(8)
     expect(index.get('concreteWall')).toEqual({ units: [], buildings: [] })
   })
@@ -47,8 +47,8 @@ describe('production hover card data', () => {
     ['constructionYard', 0, ['powerPlant']],
     ['powerPlant', 0, ['oreRefinery']],
     ['oreRefinery', 1, ['vehicleFactory']],
-    ['vehicleFactory', 10, ['radarStation', 'gasStation', 'vehicleWorkshop', 'ammunitionFactory', 'hospital', 'turretGunV1', 'concreteWall']],
-    ['radarStation', 2, ['shipyard', 'helipad', 'airstrip', 'turretGunV2', 'turretGunV3', 'rocketTurret', 'teslaCoil', 'artilleryTurret']],
+    ['vehicleFactory', 11, ['radarStation', 'gasStation', 'vehicleWorkshop', 'ammunitionFactory', 'fireDepartment', 'hospital', 'turretGunV1', 'concreteWall']],
+    ['radarStation', 2, ['commandCenter', 'shipyard', 'helipad', 'airstrip', 'turretGunV2', 'turretGunV3', 'rocketTurret', 'teslaCoil', 'artilleryTurret']],
     ['vehicleWorkshop', 4, ['constructionYard']]
   ])('[U03476] attributes %s unlocks to the last normal-build-order prerequisite', (type, units, buildings) => {
     const unlocks = buildProductionUnlockIndex().get(type)
@@ -71,12 +71,17 @@ describe('production hover card data', () => {
     const buildings = types => types.map(type => ({ type, owner: 'player', health: 100 }))
     visitProductionUnlocks(buildings(['vehicleFactory', 'helipad']), 'player', controller)
     expect(unlocked.has('apache')).toBe(true)
+    expect(unlocked.has('f22Raptor')).toBe(false)
+    expect(controller.forceUnlockBuildingType).toHaveBeenCalledWith('planeFactory')
     expect(unlocked.has('f35')).toBe(false)
     expect(unlocked.has('tank-v3')).toBe(false)
     unlocked.clear()
     visitProductionUnlocks(buildings(['vehicleFactory', 'vehicleFactory', 'airstrip', 'ammunitionFactory']), 'player', controller)
     expect(unlocked.has('tank-v3')).toBe(true)
-    expect(unlocked.has('f35')).toBe(true)
+    expect(unlocked.has('f22Raptor')).toBe(true)
+    expect(unlocked.has('f35')).toBe(false)
+    visitProductionUnlocks(buildings(['planeFactory']), 'player', controller)
+    expect(['apache', 'f22Raptor', 'f35', 'c5Galaxy'].every(type => unlocked.has(type))).toBe(true)
     expect(unlocked.has('mineLayer')).toBe(false)
     unlocked.clear()
     visitProductionUnlocks(buildings(['shipyard', 'hospital']), 'player', controller)
@@ -96,7 +101,7 @@ describe('production hover card data', () => {
     const queue = { getConstructionYardMultiplier: () => 2, getVehicleFactoryMultiplier: () => 3 }
     expect(getCardBuildTime('building', 'powerPlant', {}, queue)).toBe('Build time: 1.5s')
     expect(getCardBuildTime('building', 'powerPlant', { playerPowerSupply: -100, playerBuildSpeedModifier: 0.5 }, queue)).toBe('Build time: 3s')
-    expect(getCardBuildTime('unit', 'apache', {}, queue)).toBe('Build time: 6s')
+    expect(getCardBuildTime('unit', 'apache', {}, queue)).toBe('Build time: 18s')
     queue.getVehicleFactoryMultiplier = () => 0
     expect(getCardBuildTime('unit', 'apache', {}, queue)).toBe('Build time: 18s')
     queue.getVehicleFactoryMultiplier = vi.fn(() => 10)

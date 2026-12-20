@@ -22,11 +22,15 @@ Visible landing copy lives in `src/landing/locales/en.json` and `src/landing/loc
 
 ## Content
 
-Screenshots are WebP captures of the built-in `demo` save (`builtin:demo`) after combat has started. Regenerate the save with `node --import ./scripts/demoSaveRegister.js scripts/generateDemoSave.js`, then recapture with the dev server running and `node scripts/captureLandingScreenshots.mjs`.
+IMP-5251b068f84348fc9bd684299c141d00
 
-Slots keep the previous viewport sizes:
+Run `npm run dev` and then `node scripts/captureLandingScreenshots.mjs` in another terminal. Use `PLAYWRIGHT_BASE_URL` for another local port and `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` for a system browser. The script captures the live UI at 2× density and writes five WebPs at quality 85. Both landing locales and the README share the gallery files.
 
-- `GamePlayDesktop.webp` — 1254×784 desktop
+For a Playwright scene, import `/scripts/landingBattle.js` in the booted page. Await `stageBattle()` and call `frameBattle(0, 0)` to center the desktop view. Coordinates are tile offsets from the crossing. The fixture borrows save structure and entity templates from the demo, builds its own terrain and armies, and restores the transient shots and impacts while paused. Use the staging function for the full picture. Loading `battleSave()` alone omits those effects. The scene stays out of the mission list. Animated water, rotors and flame detail can vary between frames.
+
+Check the desktop for both armies, two bridges, a lake fleet, snowy cliffs, crystal fields, a hose reaching the burning base, and the C-5 with a parachuting tank. Landscape focuses on the rescue and north bridge. Portrait follows the river.
+
+- `GamePlayDesktop.webp` — 1600×1000 desktop
 - `GamePlayLandscape.webp` — 845×392 phone landscape
 - `GamePlayPortrait.webp` — 391×846 phone portrait
 

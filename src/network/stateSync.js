@@ -1,7 +1,16 @@
+import { getBuildingConstructionElapsed } from '../game/buildingConstruction.js'
+import { bridges } from '../game/bridgeRoads.js'
+import { applyBridgeSnapshot } from '../game/bridgeDamage.js'
+import { showAircraftDeliveryBlock } from '../game/aircraftDelivery.js'
+import { playC5TransitionSound } from '../game/c5GalaxySystem.js'
+import { FIRE_SPREAD_PROBABILITY, FIRE_DAMAGE_PER_SECOND, setFireSpreadProbability, setFireDamagePerSecond, WIND_DIRECTION, setWindDirectionX, setWindDirectionY } from '../config.js'
+import { burnOut, restoreFires } from '../game/fireSystem.js'
+import { notifyBuildingFire } from '../ui/fireNotifications.js'
 import { normalizeDecorationSettings } from '../game/decorationSettings.js'
 import { getCityBuildings, applyCitySnapshot } from '../game/cityBuildings.js'
 import { applyProductionCompletionAck, getCompletionReceipt } from '../policies/completionReceipts.js'
 import { exportAutomationSession, restoreAutomationSession, getPolicyStoreVersion } from '../policies/policyStore.js'
+import { exportPerkState, restorePerkState } from '../perks/perkState.js'
 /**
  * Game State Synchronization Module
  * Handles state snapshots, interpolation, and synchronization between host and clients
@@ -21,13 +30,15 @@ import {
   commitMapMutationTransaction,
   notifyDecalTileMutation
 } from '../rendering/prepared/mapMutationNotifier.js'
-import { bindRenderingDensityPreparation, prepareRuntimeMap } from '../rendering/prepared/renderingPipeline.js'
+import { bindRenderingDensityPreparation } from '../rendering/prepared/renderingPipeline.js'
+import { withPreparedRendering } from '../rendering/prepared/runtimeGraphicsPreparation.js'
 
 // Re-export COMMAND_TYPES for convenience (will need to import from gameCommandSync or define here)
 // For now, we'll assume it's imported where needed
 
 // Interval for game state snapshots (ms) - 100ms for smoother movement sync
 const GAME_STATE_SYNC_INTERVAL_MS = 100
+const previouslyBurningBuildingIds = new Set()
 
 // Handle for periodic state sync
 let stateSyncHandle = null
@@ -245,13 +256,14 @@ function serializeExplosion(exp, explosionTime) {
   return payload
 }
 
-function serializeMapDecals(mapGrid) {
+function serializeMapDecals(mapGrid, burnedFuel) {
   if (!Array.isArray(mapGrid)) return []
   const decals = []
   for (let y = 0; y < mapGrid.length; y++) {
     const row = mapGrid[y]
     if (!Array.isArray(row)) continue
     for (let x = 0; x < row.length; x++) {
+      if (row[x]?.burnedFuel) burnedFuel.push({ x, y })
       const decal = row[x]?.decal
       if (!decal || typeof decal !== 'object' || !decal.tag) continue
       decals.push({
@@ -486,7 +498,6 @@ function createPartyMoneySnapshot() {
  * @returns {Object} Game state snapshot
  */
 export function createGameStateSnapshot({ fullAutomation = false } = {}) {
-  const now = performance.now()
   const simNow = getSimulationTime(gameState)
 
   // Serialize units with essential properties - use mainUnits from main.js as that's the authoritative array
@@ -496,6 +507,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     type: unit.type,
     owner: unit.owner,
     productionCompletedAt: unit.productionCompletedAt ?? null,
+    unitCreatedAt: unit.unitCreatedAt ?? null,
     x: unit.x,
     y: unit.y,
     tileX: unit.tileX,
@@ -506,6 +518,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     turretDirection: unit.turretDirection,
     target: unit.target ? { id: unit.target.id, x: unit.target.x, y: unit.target.y } : null,
     moveTarget: unit.moveTarget,
+    water: unit.water, maxWater: unit.maxWater, fireHomeId: unit.fireHomeId, fireRepathAt: unit.fireRepathAt, extinguishing: unit.extinguishing,
     gas: unit.gas,
     maxGas: unit.maxGas,
     ammunition: unit.ammunition,
@@ -526,6 +539,10 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     attackTarget: unit.attackTarget ? { id: unit.attackTarget.id } : null,
     guardPosition: unit.guardPosition,
     guardOrderMode: unit.guardOrderMode,
+    combatStance: unit.combatStance || null,
+    patrol: unit.patrol || null,
+    formationActive: unit.formationActive,
+    formationOffset: unit.formationOffset,
     mapHoldPosition: unit.mapHoldPosition,
     mapArrivalAction: unit.mapArrivalAction,
     // Leveling/experience state
@@ -543,6 +560,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     sweeping: unit.sweeping,
     isNaval: unit.isNaval,
     isAirUnit: unit.isAirUnit,
+    aircraftDelivery: unit.aircraftDelivery ? { blocked: unit.aircraftDelivery.blocked } : null,
     factoryExit: unit.factoryExit ? { ...unit.factoryExit } : null,
     embarkedOnId: unit.embarkedOnId,
     embarkedUnitIds: unit.embarkedUnitIds,
@@ -553,6 +571,15 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     transportOperation: unit.transportOperation,
     transportTransfer: unit.transportTransfer,
     transportCapacity: unit.transportCapacity,
+    weight: unit.weight,
+    cargoWeight: unit.cargoWeight,
+    c5Mission: unit.c5Mission ?? null,
+    c5GroundOccupancy: unit.c5GroundOccupancy,
+    c5Drop: unit.c5Drop ?? null,
+    c5Boarding: unit.c5Boarding ?? null,
+    dropQueueState: unit.dropQueueState ?? null,
+    flightState: unit.flightState,
+    altitude: unit.altitude,
     carrierId: unit.carrierId,
     homeCarrierId: unit.homeCarrierId || null,
     homeAirstripId: unit.homeAirstripId || null,
@@ -587,9 +614,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
 
   // Serialize buildings with essential properties
   const buildings = (gameState.buildings || []).map(building => {
-    const constructionElapsed = typeof building.constructionStartTime === 'number'
-      ? Math.max(0, now - building.constructionStartTime)
-      : null
+    const constructionElapsed = getBuildingConstructionElapsed(building, simNow)
     const sellElapsed = typeof building.sellStartTime === 'number'
       ? Math.max(0, simNow - building.sellStartTime)
       : null
@@ -607,11 +632,14 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
       constructionProgress: building.constructionProgress,
       constructionStartTime: building.constructionStartTime,
       constructionElapsed,
+      simulationConstructionStartedAt: building.simulationConstructionStartedAt,
       constructionFinished: building.constructionFinished,
       isBeingBuilt: building.isBeingBuilt,
       isBeingSold: building.isBeingSold,
       sellStartTime: building.sellStartTime,
       sellElapsed,
+      f22OccupiedSlotUnitIds: building.f22OccupiedSlotUnitIds,
+      f22ReservedSlotUnitIds: building.f22ReservedSlotUnitIds,
       ammo: building.ammo,
       maxAmmo: building.maxAmmo,
       turretDirection: building.turretDirection,
@@ -694,7 +722,9 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
   const automationVersion = getPolicyStoreVersion()
   if (!fullAutomation && lastAutomationSourceVersion === automationVersion) delete automationSession.records
   lastAutomationSourceVersion = automationVersion
+  const burnedFuel = []
   return {
+    perks: exportPerkState(),
     automationSession,
     units,
     buildings,
@@ -709,6 +739,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     gamePaused: gameState.gamePaused,
     gameStarted: gameState.gameStarted,
     partyStates: gameState.partyStates,
+    diplomacy: gameState.diplomacy,
     // Include map seed, dimensions, and player count so client can generate matching map
     mapSeed: gameState.mapSeed,
     mapTopologyFingerprint: gameState.mapTopologyFingerprint,
@@ -729,6 +760,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     mapShoreEast: gameState.mapShoreEast,
     mapShoreSouth: gameState.mapShoreSouth,
     mapCenterLake: gameState.mapCenterLake,
+    mapRiver: gameState.mapRiver,
     activeSpriteSheetBiomeTag: gameState.activeSpriteSheetBiomeTag,
     mapBiomeRegionCount: gameState.mapBiomeRegionCount,
     mapBiomeDistribution: gameState.mapBiomeDistribution,
@@ -739,7 +771,11 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     // Game settings that clients must inherit from host
     oreSpreadEnabled: ORE_SPREAD_ENABLED,
     oreSpreadInterval: ORE_SPREAD_INTERVAL,
-    mapDecals: serializeMapDecals(gameState.mapGrid),
+    fireSettings: { spread: FIRE_SPREAD_PROBABILITY, damage: FIRE_DAMAGE_PER_SECOND, windX: WIND_DIRECTION.x, windY: WIND_DIRECTION.y },
+    fires: gameState.fires || [],
+    riverBridges: bridges(gameState.mapGrid).map(span => ({ ...span })),
+    mapDecals: serializeMapDecals(gameState.mapGrid, burnedFuel),
+    burnedFuel,
     simulationTime: simNow,
     shadowOfWarEnabled: gameState.shadowOfWarEnabled,
     showEnemyResources: gameState.showEnemyResources,
@@ -809,6 +845,7 @@ function syncClientMap(seed, width, height, playerCount, mapOreFieldCount, mapOr
       gameState.mapShoreEast = !!terrainSettings.mapShoreEast
       gameState.mapShoreSouth = !!terrainSettings.mapShoreSouth
       gameState.mapCenterLake = !!terrainSettings.mapCenterLake
+      gameState.mapRiver = !!terrainSettings.mapRiver
       gameState.activeSpriteSheetBiomeTag = ['soil', 'sand', 'grass', 'snow', 'mixed'].includes(terrainSettings.activeSpriteSheetBiomeTag) ? terrainSettings.activeSpriteSheetBiomeTag : 'grass'
       gameState.mapBiomeRegionCount = terrainSettings.mapBiomeRegionCount
       gameState.mapBiomeDistribution = terrainSettings.mapBiomeDistribution
@@ -853,10 +890,23 @@ function syncClientMap(seed, width, height, playerCount, mapOreFieldCount, mapOr
     const restoredGrid = gameState.mapGrid
     if (Array.isArray(restoredGrid) && restoredGrid.length) {
       bindRenderingDensityPreparation()
-      const sheetPreparation = typeof terrainSettings?.useIntegratedSpriteSheetMode === 'boolean'
-        ? import('../ui/mapEditorControls.js').then(module => module.applyIntegratedSpriteSheetRuntime(null, { preserveTopology: true, authoritative: true, sheetsOverride: terrainSettings.mapTopologySheets }))
-        : Promise.resolve()
-      sheetPreparation.then(() => prepareRuntimeMap({ grid: restoredGrid })).catch(error => {
+      const firstRow = restoredGrid[0]
+      const isCurrentMap = () => restoredGrid === gameState.mapGrid && restoredGrid[0] === firstRow
+      withPreparedRendering(async() => {
+        if (!isCurrentMap()) return
+        if (typeof terrainSettings?.useIntegratedSpriteSheetMode === 'boolean') {
+          const { applyIntegratedSpriteSheetRuntime } = await import('../ui/mapEditorControls.js')
+          if (!isCurrentMap()) return
+          await applyIntegratedSpriteSheetRuntime(null, { preserveTopology: true, authoritative: true, sheetsOverride: terrainSettings.mapTopologySheets })
+        } else {
+          const { publishPreparedRuntimeMap } = await import('../rendering.js')
+          if (!isCurrentMap()) return
+          await publishPreparedRuntimeMap(restoredGrid)
+        }
+        if (!isCurrentMap()) return
+        const { prepareSatelliteMinimap } = await import('../rendering.js')
+        if (isCurrentMap()) await prepareSatelliteMinimap(restoredGrid)
+      }).catch(error => {
         window.logger?.warn?.('Prepared map generation failed after network restore', error)
       })
     }
@@ -905,6 +955,21 @@ export function applyGameStateSnapshot(snapshot) {
     gameState.gameStarted = snapshot.gameStarted
   }
 
+  const previousCoalitionWinners = gameState.diplomacy?.winners
+  gameState.diplomacy = snapshot.diplomacy ?? null
+  const coalitionWinners = gameState.diplomacy?.winners
+  if (coalitionWinners?.length && !gameState.gameOver) {
+    gameState.gameOver = true
+    const localVictory = !gameState.isSpectator && coalitionWinners.includes(localPartyId)
+    gameState.gameResult = localVictory ? 'victory' : 'spectator_end'
+    gameState.gameOverMessage = localVictory ? 'VICTORY - Your alliance won!' : 'GAME OVER - Alliance victory!'
+    if (localVictory) gameState.wins++
+  } else if (previousCoalitionWinners?.length && !coalitionWinners?.length) {
+    gameState.gameOver = false
+    gameState.gameResult = null
+    gameState.gameOverMessage = null
+  }
+
   // Sync party states
   if (Array.isArray(snapshot.partyStates)) {
     gameState.partyStates = snapshot.partyStates
@@ -926,6 +991,7 @@ export function applyGameStateSnapshot(snapshot) {
       mapShoreEast: snapshot.mapShoreEast,
       mapShoreSouth: snapshot.mapShoreSouth,
       mapCenterLake: snapshot.mapCenterLake,
+      mapRiver: snapshot.mapRiver,
       activeSpriteSheetBiomeTag: snapshot.activeSpriteSheetBiomeTag,
       mapBiomeRegionCount: snapshot.mapBiomeRegionCount,
       mapBiomeDistribution: snapshot.mapBiomeDistribution,
@@ -936,6 +1002,17 @@ export function applyGameStateSnapshot(snapshot) {
     })
   }
 
+  if (snapshot.fireSettings) { setFireSpreadProbability(snapshot.fireSettings.spread); setFireDamagePerSecond(snapshot.fireSettings.damage); if (Number.isFinite(snapshot.fireSettings.windX)) setWindDirectionX(snapshot.fireSettings.windX); if (Number.isFinite(snapshot.fireSettings.windY)) setWindDirectionY(snapshot.fireSettings.windY) }
+  previouslyBurningBuildingIds.clear()
+  if (gameState.fires?.length) {
+    for (const { x, y } of gameState.fires) {
+      const building = gameState.mapGrid?.[y]?.[x]?.building
+      if (building?.id && building.owner === gameState.humanPlayer) previouslyBurningBuildingIds.add(building.id)
+    }
+  }
+  restoreFires(gameState, gameState.mapGrid, snapshot.fires || [])
+  for (const { x, y } of snapshot.burnedFuel || []) burnOut(gameState, gameState.mapGrid, x, y)
+  applyBridgeSnapshot(gameState.mapGrid, gameState, snapshot.riverBridges)
   if (Array.isArray(snapshot.cityBuildings)) applyCitySnapshot(gameState.mapGrid, gameState, snapshot.cityBuildings)
 
   if (Array.isArray(snapshot.mapDecals)) {
@@ -1037,7 +1114,14 @@ export function applyGameStateSnapshot(snapshot) {
 
         // Merge all snapshot data EXCEPT position (which we'll interpolate) and elapsed times (already converted)
         const { x, y, tileX, tileY, direction, turretDirection, muzzleFlashElapsed: _mfe, recoilElapsed: _re, ...nonPositionData } = snapshotUnit
+        const previousFlightState = existing.flightState
+        const wasDescending = Boolean(existing.c5Drop)
+        const previousBlock = existing.aircraftDelivery?.blocked
         Object.assign(existing, nonPositionData)
+        if (existing.owner === localPartyId && existing.aircraftDelivery?.blocked && existing.aircraftDelivery.blocked !== previousBlock) {
+          showAircraftDeliveryBlock(existing)
+        }
+        if (existing.type === 'c5Galaxy' || existing.c5Drop) playC5TransitionSound(existing, previousFlightState, wasDescending)
         // Apply converted animation times
         existing.muzzleFlashStartTime = muzzleFlashStartTime
         existing.recoilStartTime = recoilStartTime
@@ -1063,11 +1147,9 @@ export function applyGameStateSnapshot(snapshot) {
         })
         // Create new unit with converted animation times
         const { muzzleFlashElapsed: _mfe, recoilElapsed: _re, ...unitData } = snapshotUnit
-        return {
-          ...unitData,
-          muzzleFlashStartTime,
-          recoilStartTime
-        }
+        const unit = { ...unitData, muzzleFlashStartTime, recoilStartTime }
+        if (unit.owner === localPartyId && unit.aircraftDelivery?.blocked) showAircraftDeliveryBlock(unit)
+        return unit
       }
     })
 
@@ -1127,6 +1209,12 @@ export function applyGameStateSnapshot(snapshot) {
       const constructionStartTime = snapshotBuilding.constructionElapsed != null
         ? now - snapshotBuilding.constructionElapsed
         : (snapshotBuilding.constructionStartTime ?? existing?.constructionStartTime ?? now)
+      // A joining client's local tick origin may differ from the host's.
+      // Rebase the authoritative elapsed progress onto the local visual clock.
+      const constructionElapsed = snapshotBuilding.constructionElapsed
+      const simulationConstructionStartedAt = Number.isFinite(constructionElapsed)
+        ? simNow - Math.max(0, constructionElapsed)
+        : existing?.simulationConstructionStartedAt ?? simNow
       const sellStartTime = snapshotBuilding.sellElapsed != null
         ? simNow - snapshotBuilding.sellElapsed
         : (snapshotBuilding.sellStartTime ?? existing?.sellStartTime ?? null)
@@ -1141,6 +1229,7 @@ export function applyGameStateSnapshot(snapshot) {
         existing.recoilStartTime = recoilStartTime
         restoreBuildingBarrelTimes(existing, snapshotBuilding, simNow)
         existing.constructionStartTime = constructionStartTime
+        existing.simulationConstructionStartedAt = simulationConstructionStartedAt
         existing.sellStartTime = sellStartTime
         return existing
       } else {
@@ -1154,6 +1243,7 @@ export function applyGameStateSnapshot(snapshot) {
           isBuilding: true,
           constructionFinished: snapshotBuilding.constructionFinished === true,
           constructionStartTime,
+          simulationConstructionStartedAt,
           sellStartTime
         }
         restoreBuildingBarrelTimes(newBuilding, snapshotBuilding, simNow)
@@ -1185,6 +1275,14 @@ export function applyGameStateSnapshot(snapshot) {
       }
     } else if (newBuildings.length > 0) {
       window.logger.warn('[GameCommandSync] Cannot place buildings - mapGrid not ready. newBuildings:', newBuildings.length, 'mapGrid length:', gameState.mapGrid?.length)
+    }
+  }
+
+  for (const { x, y } of gameState.fires) {
+    const building = gameState.mapGrid?.[y]?.[x]?.building
+    if (building?.id && building.owner === gameState.humanPlayer && !previouslyBurningBuildingIds.has(building.id)) {
+      previouslyBurningBuildingIds.add(building.id)
+      notifyBuildingFire(gameState, gameState.mapGrid, building)
     }
   }
 
@@ -1300,6 +1398,7 @@ export function applyGameStateSnapshot(snapshot) {
     gameState.unitWrecks = updatedWrecks
   }
 
+  if (snapshot.perks) restorePerkState(snapshot.perks)
   if (snapshot.automationSession) restoreAutomationSession(snapshot.automationSession, [...mainUnits, ...(gameState.buildings || []), ...mainFactories], { authority: 'host-snapshot' })
   lastSnapshotTime = now
 }
@@ -1310,7 +1409,6 @@ export function applyGameStateSnapshot(snapshot) {
  * @returns {Object}
  */
 function createClientStateUpdate() {
-  const now = performance.now()
   const explosionTime = getSimulationTime(gameState)
   const partyId = gameState.humanPlayer
 
@@ -1346,7 +1444,8 @@ function createClientStateUpdate() {
     .map(building => ({
       id: building.id,
       health: building.health,
-      constructionElapsed: typeof building.constructionStartTime === 'number' ? Math.max(0, now - building.constructionStartTime) : null,
+      constructionElapsed: getBuildingConstructionElapsed(building, explosionTime),
+      simulationConstructionStartedAt: building.simulationConstructionStartedAt,
       constructionStartTime: building.constructionStartTime,
       sellElapsed: typeof building.sellStartTime === 'number' ? Math.max(0, explosionTime - building.sellStartTime) : null,
       constructionFinished: building.constructionFinished,

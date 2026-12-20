@@ -242,14 +242,14 @@ export function broadcastBuildingDamage(buildingId, damage, newHealth) {
  * @param {number} sellValue - Money received from selling
  * @param {number} sellStartTime - Time when sell animation started
  */
-export function broadcastBuildingSell(buildingId, sellValue, sellStartTime) {
+export function broadcastBuildingSell(buildingId, sellValue, sellStartTime, source) {
   if (!hasActiveRemoteSession()) {
     return
   }
 
   broadcastGameCommand(
     COMMAND_TYPES.BUILDING_SELL,
-    { buildingId, sellValue, sellStartTime },
+    { buildingId, sellValue, sellStartTime, source },
     gameState.humanPlayer
   )
 }
@@ -305,4 +305,10 @@ export function broadcastGamePauseState(paused) {
     { paused },
     gameState.humanPlayer
   )
+}
+
+export function broadcastBridgeRepair(tank, span) {
+  if (!unitCommandBroadcastSuppressed() && hasActiveRemoteSession()) {
+    broadcastGameCommand(COMMAND_TYPES.BRIDGE_REPAIR, { unitId: tank.id, x: span.x, y: span.y }, tank.owner)
+  }
 }

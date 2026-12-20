@@ -1,3 +1,6 @@
+import { AIRCRAFT_TYPES, aircraftProductionRequirement, findAircraftProducer } from '../production/aircraftProduction.js'
+import { advancedBuildingTypes, hasBuildingBlueprint } from '../production/advancedBuildingAccess.js'
+import { subscribePerks } from '../perks/perkState.js'
 import { setupProductionHoverCard } from './productionHoverCard.js'
 import { failCompletionReceipt } from '../policies/completionReceipts.js'
 import { gameState } from '../gameState.js'
@@ -38,6 +41,13 @@ export function handleProductionStackWheel(event, { increase, decrease }) {
 const mobileLandscapeBuildingLabelMap = {
   vehicleFactory: 'Vehicle Fab',
   radarStation: 'Radar',
+  droneFactory: 'Drone',
+  aiCenter: 'AI',
+  rocketLaunchBase: 'Launch',
+  spaceshipFactory: 'Spaceship',
+  planeFactory: 'Plane',
+  commandCenter: 'Command',
+  technologyResearchCenter: 'Research',
   vehicleWorkshop: 'Workshop',
   ammunitionFactory: 'Ammo Fab',
   turretGunV1: 'Turret V1',
@@ -130,6 +140,12 @@ export function setupAllProductionButtons(controller) {
 
   controller.setupUnitButtons()
   controller.setupBuildingButtons()
+  subscribePerks(() => {
+    const owner = gameState.humanPlayer || 'player1'
+    if (advancedBuildingTypes.some(type => hasBuildingBlueprint(type, owner) !== gameState.availableBuildingTypes.has(type))) {
+      controller.syncTechTreeWithBuildings()
+    }
+  })
 
   // Initial update of button states when setting up
   controller.updateVehicleButtonStates()
@@ -203,7 +219,10 @@ export function setupUnitButtons(controller) {
       let requirementsMet = true
       let requirementText = ''
 
-      if (unitType === 'tankerTruck') {
+      if (unitType === 'fireEngine') {
+        requirementsMet = gameState.buildings.some(b => b.type === 'fireDepartment' && b.owner === gameState.humanPlayer && b.health > 0)
+        requirementText = 'Requires Fire Department'
+      } else if (unitType === 'tankerTruck') {
         const hasVehicleFactory = gameState.buildings.some(b => b.type === 'vehicleFactory' && b.owner === gameState.humanPlayer)
         const hasGasStation = gameState.buildings.some(b => b.type === 'gasStation' && b.owner === gameState.humanPlayer)
         if (!hasVehicleFactory || !hasGasStation) {
@@ -217,26 +236,9 @@ export function setupUnitButtons(controller) {
           requirementsMet = false
           requirementText = 'Requires Vehicle Factory & Radar Station'
         }
-      } else if (unitType === 'apache') {
-        const hasHelipad = gameState.buildings.some(b => b.type === 'helipad' && b.owner === gameState.humanPlayer)
-        if (!hasHelipad) {
-          requirementsMet = false
-          requirementText = 'Requires Helipad'
-        }
-      } else if (unitType === 'f22Raptor') {
-        const hasAirstrip = gameState.buildings.some(b => b.type === 'airstrip' && b.owner === gameState.humanPlayer)
-        if (!hasAirstrip) {
-          requirementsMet = false
-          requirementText = 'Requires Airstrip'
-        }
-      } else if (unitType === 'f35') {
-        const hasHelipad = gameState.buildings.some(b => b.type === 'helipad' && b.owner === gameState.humanPlayer)
-        const hasAirstrip = gameState.buildings.some(b => b.type === 'airstrip' && b.owner === gameState.humanPlayer)
-        const hasAmmunitionFactory = gameState.buildings.some(b => b.type === 'ammunitionFactory' && b.owner === gameState.humanPlayer)
-        if ((!hasHelipad && !hasAirstrip) || !hasAmmunitionFactory) {
-          requirementsMet = false
-          requirementText = 'Requires Helipad or Airstrip and Ammunition Factory'
-        }
+      } else if (AIRCRAFT_TYPES.includes(unitType)) {
+        requirementsMet = Boolean(findAircraftProducer(gameState.buildings, unitType, gameState.humanPlayer))
+        requirementText = aircraftProductionRequirement(unitType)
       } else if (['destroyer', 'hovercraft', 'vehicleFerry', 'aircraftCarrier', 'navalMineLayer', 'battleship', 'submarine'].includes(unitType)) {
         const hasShipyard = gameState.buildings.some(b => b.type === 'shipyard' && b.owner === gameState.humanPlayer)
         if (!hasShipyard) {

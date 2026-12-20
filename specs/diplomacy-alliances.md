@@ -1,0 +1,15 @@
+# Diplomacy and alliances
+
+TODO #30
+
+- Each party tracks a separate 0–100% opinion of each other party. Scores start at 50%. Selecting a construction yard shows its party's scores beneath the health bar in each other party's color.
+- Damage to an opponent raises the attacker's standing with the opponent's enemies and reduces it with the victim and its allies. Confirmed health damage, capped at remaining health, drives the change so repeated orders and overkill cannot farm trust. The default is 10 percentage points per 100 HP, scaled proportionally and rounded to hundredths of a point. Damage attribution uses the existing combat source for projectiles, splash, Tesla hits, and land and naval mines.
+- Select a rival's yard at 100% in both directions and choose **Unite** to send an offer. Human recipients can accept or decline. AI accepts when both parties still have a living shared rival with a construction yard. That gives the AI a reason to cooperate and a rule for declining when that benefit has disappeared. An unanswered offer lapses if either score drops below 100%. A declined offer can be renewed after trust drops and is rebuilt, so a recipient cannot be spammed with the same offer.
+- Alliance members keep separate ownership. Direct combat targeting excludes allies. Damage from area effects and projectiles already in flight can still reduce trust. Either side falling **below** 50% breaks the alliance by default. This returns the parties to hostility after trust drops below its starting value and gives the alliance room to absorb smaller incidents.
+- The host can tune the breakup threshold and the damage rate in Settings → Runtime Config → Diplomacy. Settings are match state and carry into restarts in the same session. Saves, replays, and host snapshots carry the match's diplomacy state. The host validates offers and responses against the issuing party.
+- Alliances are pairwise. If every surviving party is allied with every other survivor, the match ends in a shared victory. With two initially hostile parties there is no third party to fight to earn trust, so a standard two-party match cannot start an alliance.
+
+## Verification
+
+- Unit coverage exercises directional scores, overkill, offer validation, human decline, AI decisions, tuning, and breakup. The browser regression exercises the Unite control, its pending and allied states, and whether targeting resumes after breakup.
+- At simulation frequency, offer processing exits immediately with no pending offers. With an offer pending it walks at most six pair records, scanning buildings only when an AI actually evaluates an offer. Combat checks use a constant-time lookup and skip pair construction when there are zero alliances. There is no new per-unit search. On render, at most three bars are added per selected visible yard. There are at most four starting yards, so a four-yard selection draws up to 12 narrow bars at the active DPR. No new viewport-sized effects. Qualifying-hardware 75 FPS acceptance is pending.

@@ -1,12 +1,12 @@
+import { serviceUnitDistanceTiles } from '../utils/serviceUnitDistance.js'
 // ambulanceSystem.js - Handle ambulance healing functionality
 import { SERVICE_DISCOVERY_RANGE, SERVICE_SERVING_RANGE, TILE_SIZE } from '../config.js'
 import { logPerformance } from '../performanceUtils.js'
 import { getUnitCommandsHandler } from '../inputHandler.js'
 import { getServiceRadiusPixels } from '../utils/serviceRadius.js'
-import { findPath } from '../units.js'
-function normalizeServiceOwner(owner) {
-  return owner === 'player' ? 'player1' : owner
-}
+import { computeUtilityApproachPath, UTILITY_QUEUE_MODES } from '../input/unitCommands/utilityHelpers.js'
+import { playSound } from '../sound.js'
+import { isReturningForSupplies, lookupServiceUnit, normalizeServiceOwner } from './serviceUnitIndex.js'
 
 function isAirborneServiceTarget(unit) {
   if (!unit) return false
@@ -19,7 +19,7 @@ function isEligibleFriendlyGroundServiceTarget(source, unit) {
   return normalizeServiceOwner(source.owner) === normalizeServiceOwner(unit.owner) && !isAirborneServiceTarget(unit)
 }
 
-export const updateAmbulanceLogic = logPerformance(function(units, gameState, delta) {
+export const updateAmbulanceLogic = logPerformance(function(units, gameState, delta, serviceIndex = null) {
   // Reset active service markers before processing to avoid stale indicators
   if (Array.isArray(units)) {
     units.forEach(unit => {
@@ -29,12 +29,14 @@ export const updateAmbulanceLogic = logPerformance(function(units, gameState, de
     })
   }
 
-  const ambulances = units.filter(u => !u.factoryExit && u.type === 'ambulance')
+  const ambulances = serviceIndex?.ambulances || units.filter(u => !u.factoryExit && u.type === 'ambulance')
   if (ambulances.length === 0) return
 
   const unitCommands = getUnitCommandsHandler ? getUnitCommandsHandler() : null
 
   ambulances.forEach(ambulance => {
+    if (isReturningForSupplies(ambulance)) return
+    const friendly = serviceIndex?.friendly(ambulance.owner) || units
     const queueState = ambulance.utilityQueue
     const queueActive = queueState && queueState.mode === 'heal' && (
       (Array.isArray(queueState.targets) && queueState.targets.length > 0) || queueState.currentTargetId
@@ -74,7 +76,7 @@ export const updateAmbulanceLogic = logPerformance(function(units, gameState, de
       for (let i = 0; i < maxQueueChecks; i++) {
         const request = pendingQueue.shift()
         if (!request) continue
-        const target = units.find(u => u.id === request.unitId)
+        const target = lookupServiceUnit(serviceIndex, units, request.unitId)
         if (!target || !target.crew || typeof target.crew !== 'object') {
           continue
         }
@@ -97,7 +99,7 @@ export const updateAmbulanceLogic = logPerformance(function(units, gameState, de
     if (canAutoScan && unitCommands) {
       const nextScan = ambulance.nextUtilityScanTime || 0
       if (now >= nextScan) {
-        const candidates = units
+        const candidates = friendly
           .filter(u =>
             u.id !== ambulance.id &&
             isEligibleFriendlyGroundServiceTarget(ambulance, u) &&
@@ -107,7 +109,7 @@ export const updateAmbulanceLogic = logPerformance(function(units, gameState, de
           )
           .map(u => ({
             unit: u,
-            distance: Math.hypot(u.tileX - ambulance.tileX, u.tileY - ambulance.tileY)
+            distance: serviceUnitDistanceTiles(ambulance, u)
           }))
           .filter(entry => entry.distance <= SERVICE_DISCOVERY_RANGE)
           .sort((a, b) => a.distance - b.distance)
@@ -132,12 +134,12 @@ export const updateAmbulanceLogic = logPerformance(function(units, gameState, de
 
     // Auto-acquire healing target if none set (legacy close-range behaviour)
     if (!ambulance.healingTarget && !queueActive && !ambulance.alertMode) {
-      const potential = units.find(u =>
+      const potential = friendly.find(u =>
         u.id !== ambulance.id &&
         isEligibleFriendlyGroundServiceTarget(ambulance, u) &&
         u.crew && typeof u.crew === 'object' &&
         Object.values(u.crew).some(alive => !alive) &&
-        Math.hypot(u.tileX - ambulance.tileX, u.tileY - ambulance.tileY) <= SERVICE_SERVING_RANGE &&
+        serviceUnitDistanceTiles(ambulance, u) <= SERVICE_SERVING_RANGE &&
         !(u.movement && u.movement.isMoving)
       )
       if (potential && ambulance.medics > 0) {
@@ -149,15 +151,15 @@ export const updateAmbulanceLogic = logPerformance(function(units, gameState, de
       const target = ambulance.healingTarget
 
       // Check if target still exists and is within range
-      const targetExists = units.find(u => u.id === target.id)
+      const targetExists = lookupServiceUnit(serviceIndex, units, target.id)
       if (!targetExists) {
         ambulance.healingTarget = null
         ambulance.healingTimer = 0
         return
       }
 
-      // Check distance (within 1 tile)
-      const distanceInTiles = Math.hypot(ambulance.tileX - target.tileX, ambulance.tileY - target.tileY)
+      // Check the actual world distance, rather than rounded tile positions.
+      const distanceInTiles = serviceUnitDistanceTiles(ambulance, target)
       const withinRange = distanceInTiles <= SERVICE_SERVING_RANGE
 
       if (!withinRange) {
@@ -225,8 +227,9 @@ export const updateAmbulanceLogic = logPerformance(function(units, gameState, de
         ambulance.medics = Math.max(ambulance.medics - 1, 0)
         ambulance.healingTimer -= healingInterval
 
-        // Play sound effect
-        // playSound('crewRestored')
+        if (ambulance.owner === gameState.humanPlayer || target.owner === gameState.humanPlayer) {
+          playSound('crewRestored', 0.8, 1.2)
+        }
       }
     }
 
@@ -315,35 +318,9 @@ export function assignAmbulanceToHealUnit(ambulance, targetUnit, mapGrid) {
   ambulance.healingTimer = 0
   ambulance.target = null
 
-  if (mapGrid) {
-    const targetTileX = Number.isFinite(targetUnit.tileX)
-      ? targetUnit.tileX
-      : Math.floor(((targetUnit.x ?? 0) + TILE_SIZE / 2) / TILE_SIZE)
-    const targetTileY = Number.isFinite(targetUnit.tileY)
-      ? targetUnit.tileY
-      : Math.floor(((targetUnit.y ?? 0) + TILE_SIZE / 2) / TILE_SIZE)
-
-    if (Number.isFinite(targetTileX) && Number.isFinite(targetTileY)) {
-      const path = findPath(ambulance, targetTileX, targetTileY, mapGrid)
-      if (Array.isArray(path) && path.length > 1) {
-        ambulance.path = path.slice(1)
-      } else if (Array.isArray(path)) {
-        ambulance.path = path.slice()
-      } else {
-        ambulance.path = []
-      }
-      ambulance.moveTarget = {
-        x: (targetTileX + 0.5) * TILE_SIZE,
-        y: (targetTileY + 0.5) * TILE_SIZE
-      }
-    } else {
-      ambulance.path = []
-      ambulance.moveTarget = null
-    }
-  } else {
-    ambulance.path = []
-    ambulance.moveTarget = null
-  }
+  const plan = computeUtilityApproachPath(ambulance, targetUnit, UTILITY_QUEUE_MODES.HEAL, mapGrid)
+  ambulance.path = plan ? plan.path.slice(1) : []
+  ambulance.moveTarget = plan ? { ...plan.moveTarget } : null
 
   return true
 }

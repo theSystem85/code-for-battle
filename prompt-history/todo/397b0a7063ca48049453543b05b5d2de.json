@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "397b0a7063ca48049453543b05b5d2de",
+  "at": "2026-12-04T23:39:14.683Z",
+  "text": "Fix two aircraft simulation bugs found while repairing the air e2e suite: an empty Apache that is already landing must keep its helipad request so the pad can rearm it, and a destroyed F-22 must finish its crash on the simulation clock.",
+  "harness": "Grok 4.7 in Cursor Grok Build",
+  "todoIds": [
+    "BUG-bdc607ec5f014511a17a80451619b1dd",
+    "BUG-a70ce3ab484c41819436ec63953bee27"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

@@ -95,7 +95,10 @@ function applyTile(tileX, tileY, entry, _options = {}) {
   const row = grid[tileY]
   if (!row || !row[tileX]) return
   const tile = row[tileX]
+  // A generated deck is one structure. A brush cannot replace one lane.
+  if (tile.bridge || tile.bridgeGap) return
   const oldType = tile.type
+  const oldCliffLevel = tile.cliffLevel
   const oldAirstripStreet = tile.airstripStreet
   const oldOre = tile.ore
   const oldOreDensity = tile.oreDensity
@@ -139,6 +142,8 @@ function applyTile(tileX, tileY, entry, _options = {}) {
     tile.noBuild = 0
   } else {
     // Normal tile placement - change the tile type
+    delete tile.cliffLevel
+    delete tile.cliffApproach
     tile.type = entry.type
     tile.ore = entry.type === 'ore'
     tile.oreDensity = tile.ore ? 1 : 0
@@ -150,7 +155,7 @@ function applyTile(tileX, tileY, entry, _options = {}) {
   if (tileMutationNotifier) {
     tileMutationNotifier(grid, tileX, tileY)
   }
-  if (oldType !== tile.type || oldAirstripStreet !== tile.airstripStreet) {
+  if (oldType !== tile.type || oldCliffLevel !== tile.cliffLevel || oldAirstripStreet !== tile.airstripStreet) {
     notifyTopologyTileMutation(grid, tileX, tileY)
   }
   if (

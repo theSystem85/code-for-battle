@@ -1,0 +1,17 @@
+.mac-pwa-fullscreen {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 10000;
+  padding: 8px 12px;
+  border: 1px solid #91a6b8;
+  border-radius: 4px;
+  background: #243746;
+  color: white;
+  cursor: pointer;
+  font: inherit;
+}
+
+.mac-pwa-fullscreen[hidden] {
+  display: none;
+}

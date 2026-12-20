@@ -18,6 +18,14 @@
 - Land-to-land biome transitions use the same shared tile-junction coverage as water shorelines, so biome turns have matching edge endpoints and no detached corner notches.
 - Street fringes currently retain the original `roadFringeMask` plus oriented triangle path. Shared-junction biome coverage is intentionally limited to biome transitions until the street rendering is revisited.
 
+## Safari canvas allocation recovery
+
+TODO ID `BUG-fd1b1fff6e614f6686711ab875adace1`
+
+When a shoreline mask or composite cannot acquire a 2D context, discard the incomplete raster and let the existing terrain fallback draw the map. A later successful bake restores the feathered coast. Recycled backing stores with unavailable contexts are released.
+
+The added result check runs once per terrain cell only during an existing ground bake or direct fallback. A 16×16 chunk checks at most 256 results per bake. At the observed iPhone overlay DPR of 2 the existing draw and backing sizes are unchanged. Cache hits perform no new canvas operations. Qualifying frame-deadline acceptance is pending.
+
 ## Validation
 
 - Unit coverage verifies cardinal and SOT-driven land transitions target water tiles and that land tiles no longer receive the animated-water transition.

@@ -1,9 +1,12 @@
 import {
   TILE_SIZE,
+  SERVICE_SERVING_RANGE,
+  AMMO_TRUCK_RANGE,
   MINE_TRIGGER_RADIUS,
   STREET_SPEED_MULTIPLIER,
   TILE_LENGTH_METERS
 } from '../config.js'
+import { serviceUnitDistanceTiles } from '../utils/serviceUnitDistance.js'
 import { getMineAtTile, detonateMine } from './mineSystem.js'
 import { unitCrossesOwnMineSafely } from './ownMineSafety.js'
 import { detonateTankerTruck } from './tankerTruckUtils.js'
@@ -38,6 +41,7 @@ import {
 import { handleStuckUnit } from './movementStuck.js'
 import { ownerUnitList } from './unitOwnerIndex.js'
 import { addShipWake, getNavalHullSegment } from '../utils/navalUtils.js'
+import { riverSpeedMultiplier } from './riverFlow.js'
 
 const MOVEMENT_SOUND_STOP_FADE_SECONDS = 0.08
 const TANK_ENGINE_LOOP_VOLUME = 0.2
@@ -53,12 +57,20 @@ const NO_AUTO_ROTATION_TYPES = new Set([
   'apache',
   'f35'
 ])
-const friendlyCandidateLists = [null, null]
 const NAVAL_CRUISE_LOOP_VOLUME = 0.22
+
+const SMALL_SHIP_CRUISE_TYPES = new Set([
+  'destroyer',
+  'supplyShip',
+  'vehicleFerry',
+  'navalMineLayer',
+  'aircraftCarrier'
+])
 
 function navalCruiseLoopEvent(unit) {
   if (unit?.type === 'battleship') return 'battleshipCruise'
   if (unit?.type === 'hovercraft') return 'hovercraftMoving'
+  if (SMALL_SHIP_CRUISE_TYPES.has(unit?.type)) return 'smallShipCruise'
   return null
 }
 
@@ -84,7 +96,7 @@ function stopLoopedMovementSound(soundHandle, fadeSeconds = MOVEMENT_SOUND_STOP_
 }
 
 function getWaypointReachDistance(unit, targetX, targetY, centerDistance, isFinalWaypoint) {
-  if (unit.type !== 'aircraftCarrier' || !isFinalWaypoint) return centerDistance
+  if (unit.type !== 'aircraftCarrier' || !isFinalWaypoint || unit.navalReverse) return centerDistance
   const bow = getNavalHullSegment(unit)
   const targetCenterX = targetX + TILE_SIZE / 2
   const targetCenterY = targetY + TILE_SIZE / 2
@@ -221,49 +233,29 @@ export function isUnitCenterInsideMineCircle(unit, tileX, tileY) {
   return dx * dx + dy * dy <= radiusSq
 }
 
-export function hasFriendlyUnitOnTile(unit, tileX, tileY, units = []) {
-  if (!unit || !Number.isFinite(tileX) || !Number.isFinite(tileY) || !Array.isArray(units)) {
+export function hasFriendlyUnitOnTile(unit, tileX, tileY, units = [], collisionIndex = null) {
+  if (!unit || !Number.isInteger(tileX) || !Number.isInteger(tileY) || !Array.isArray(units)) {
     return false
   }
 
-  const indexedFriendlies = ownerUnitList(unit.owner)
-  let listCount = 0
-  if (indexedFriendlies) {
-    friendlyCandidateLists[0] = indexedFriendlies
-    listCount = 1
-    const aliasOwner = unit.owner === 'player' ? 'player1' : (unit.owner === 'player1' ? 'player' : null)
-    const aliasFriendlies = aliasOwner ? ownerUnitList(aliasOwner) : null
-    if (aliasFriendlies && aliasFriendlies.length && aliasFriendlies !== indexedFriendlies) {
-      friendlyCandidateLists[1] = aliasFriendlies
-      listCount = 2
-    }
+  if (collisionIndex) {
+    const candidates = collisionIndex.nearby((tileX + 0.5) * TILE_SIZE, (tileY + 0.5) * TILE_SIZE, TILE_SIZE / 2)
+    return hasFriendlyCenterOnTile(unit, tileX, tileY, candidates)
   }
+  const friendlies = ownerUnitList(unit.owner)
+  if (hasFriendlyCenterOnTile(unit, tileX, tileY, friendlies || units)) return true
+  const alias = unit.owner === 'player' ? 'player1' : unit.owner === 'player1' ? 'player' : null
+  const aliasFriendlies = friendlies && alias ? ownerUnitList(alias) : null
+  return Boolean(aliasFriendlies && hasFriendlyCenterOnTile(unit, tileX, tileY, aliasFriendlies))
+}
 
-  const scans = listCount || 1
-  const minX = tileX * TILE_SIZE - TILE_SIZE / 2
-  const minY = tileY * TILE_SIZE - TILE_SIZE / 2
-  const maxX = minX + TILE_SIZE
-  const maxY = minY + TILE_SIZE
-  for (let listIndex = 0; listIndex < scans; listIndex++) {
-    const candidates = listCount ? friendlyCandidateLists[listIndex] : units
-    for (let index = 0; index < candidates.length; index++) {
-      const otherUnit = candidates[index]
-      if (!otherUnit || otherUnit.id === unit.id || otherUnit.health <= 0) continue
-      // Reject distant live positions before domain/ownership checks. Do not
-      // cache occupancy here: earlier collision responses can move BOTH units
-      // during this pass. The final center-based check retains boundary rules.
-      if (otherUnit.x < minX || otherUnit.x >= maxX || otherUnit.y < minY || otherUnit.y >= maxY) continue
-      if (!listCount && ownersAreEnemies(unit.owner, otherUnit.owner)) continue
-      if (!isGroundUnit(otherUnit)) continue
-
-      const otherTileX = Math.floor((otherUnit.x + TILE_SIZE / 2) / TILE_SIZE)
-      const otherTileY = Math.floor((otherUnit.y + TILE_SIZE / 2) / TILE_SIZE)
-      if (otherTileX === tileX && otherTileY === tileY && !ownersAreEnemies(unit.owner, otherUnit.owner)) {
-        return true
-      }
-    }
+function hasFriendlyCenterOnTile(unit, tileX, tileY, candidates) {
+  for (const other of candidates) {
+    if (!other || other.id === unit.id || other.health <= 0) continue
+    if (Math.floor((other.x + TILE_SIZE / 2) / TILE_SIZE) !== tileX ||
+        Math.floor((other.y + TILE_SIZE / 2) / TILE_SIZE) !== tileY) continue
+    if (isGroundUnit(other) && !ownersAreEnemies(unit.owner, other.owner)) return true
   }
-
   return false
 }
 
@@ -296,8 +288,29 @@ function clearBlockedMovement(unit) {
   movement.currentSpeed = 0
 }
 
-export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [], gameState = globalGameState, factories = null) {
+export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [], gameState = globalGameState, factories = null, collisionIndex = null, combatWaypoint = null) {
   initializeUnitMovement(unit)
+
+  // Runs once per unit per simulation tick: direct references, no entity scans.
+  const serviceTarget = unit.type === 'ambulance' ? unit.healingTarget
+    : unit.type === 'tankerTruck' ? unit.refuelTarget
+      : unit.type === 'recoveryTank' ? (unit.repairTargetUnit || unit.repairTarget)
+        : unit.type === 'ammunitionTruck' ? unit.ammoResupplyTarget : null
+  const serviceRange = unit.type === 'ammunitionTruck' ? AMMO_TRUCK_RANGE : SERVICE_SERVING_RANGE
+  const serviceWaypoint = serviceTarget && unit.path?.[unit.path.length - 1]
+  // A later move order can leave an old service reference behind. Only stop
+  // an approach ending beside that target, or an already idle provider.
+  const hasServiceDestination = !unit.moveTarget || (serviceWaypoint &&
+    Math.abs(serviceWaypoint.x - serviceTarget.tileX) <= 1 &&
+    Math.abs(serviceWaypoint.y - serviceTarget.tileY) <= 1)
+  const approachingServiceTarget = serviceTarget && Number.isFinite(serviceTarget.tileX) &&
+    hasServiceDestination && !(serviceTarget.movement && serviceTarget.movement.isMoving)
+  const serviceDistance = approachingServiceTarget ? serviceUnitDistanceTiles(unit, serviceTarget) * TILE_SIZE : Infinity
+  if (approachingServiceTarget && serviceDistance <= serviceRange * TILE_SIZE) {
+    clearBlockedMovement(unit)
+    stopTankEngineLoop(unit)
+    return
+  }
 
   const isAirborne = isAirborneUnit(unit)
   const hasRestorationOverride = Boolean(unit.restorationMoveOverride)
@@ -315,7 +328,14 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
       if (unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35') {
         unit.flightPlan = null
         unit.autoHoldAltitude = false
-        unit.helipadLandingRequested = false
+        // An Apache already committed to a pad must keep that request, or an
+        // empty tank never settles and the pad never refills it.
+        const keepHelipadLanding = unit.type === 'apache' &&
+          unit.helipadLandingRequested &&
+          unit.helipadTargetId
+        if (!keepHelipadLanding) {
+          unit.helipadLandingRequested = false
+        }
         if (unit.flightState !== 'grounded') {
           unit.manualFlightState = 'land'
         }
@@ -358,7 +378,7 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
   const onOre = Boolean(tile && tile.ore)
   const isGroundMover = !isAirborne
 
-  let terrainMultiplier = onStreet ? STREET_SPEED_MULTIPLIER : 1
+  let terrainMultiplier = onStreet && (!unit.isNaval || unit.type === 'hovercraft') ? STREET_SPEED_MULTIPLIER : 1
   if (unit.type === 'ambulance' && onStreet) {
     const ambulanceProps = unit.ambulanceProps || { streetSpeedMultiplier: 6.0 }
     terrainMultiplier = ambulanceProps.streetSpeedMultiplier || 6.0
@@ -473,7 +493,15 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
     (isAirFlightUnit && !unit.remoteControlActive && hadFlightPlanAtStart) ||
     isF22RunwayControlled ||
     isF22CrashControlled
-  if (!skipPathHandlingForAirFlight && unit.path && unit.path.length > 0) {
+  if (combatWaypoint) {
+    const dx = combatWaypoint.x - unit.x
+    const dy = combatWaypoint.y - unit.y
+    const distance = Math.hypot(dx, dy)
+    movement.targetVelocity.x = dx / distance * effectiveMaxSpeed
+    movement.targetVelocity.y = dy / distance * effectiveMaxSpeed
+    movement.targetRotation = Math.atan2(dy, dx)
+    movement.isMoving = true
+  } else if (!skipPathHandlingForAirFlight && unit.path && unit.path.length > 0) {
     const nextTile = unit.path[0]
     const targetX = nextTile.x * TILE_SIZE
     const targetY = nextTile.y * TILE_SIZE
@@ -493,7 +521,7 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
     const baseReachDistance = TILE_SIZE / 3
     let waypointReachDistance = baseReachDistance
 
-    if (distance >= baseReachDistance && hasFriendlyUnitOnTile(unit, nextTile.x, nextTile.y, units)) {
+    if (distance >= baseReachDistance && hasFriendlyUnitOnTile(unit, nextTile.x, nextTile.y, units, collisionIndex)) {
       const friendlyAllowance = Math.min(TILE_SIZE * 0.95, MOVEMENT_CONFIG.MIN_UNIT_DISTANCE * 1.25)
       waypointReachDistance = Math.max(baseReachDistance, friendlyAllowance)
     }
@@ -536,7 +564,15 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
       if (unit.isRetreating) {
         const currentDirection = unit.direction || 0
 
-        if (unit.isMovingBackwards) {
+        if (unit.retreatForceBackward) {
+          // Follow each path segment in reverse, including turns around obstacles.
+          const reverseDirection = Math.atan2(dy, dx) + Math.PI
+          const aligned = Math.abs(normalizeAngle(reverseDirection - currentDirection)) < 0.25
+          movement.targetRotation = reverseDirection
+          movement.targetVelocity.x = aligned ? dirX * effectiveMaxSpeed : 0
+          movement.targetVelocity.y = aligned ? dirY * effectiveMaxSpeed : 0
+          movement.isMoving = aligned
+        } else if (unit.isMovingBackwards) {
           const forwardX = Math.cos(currentDirection)
           const forwardY = Math.sin(currentDirection)
 
@@ -579,7 +615,7 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
         movement.targetVelocity.y = dirY * effectiveMaxSpeed * finalNavalApproachScale
         movement.isMoving = true
 
-        movement.targetRotation = Math.atan2(dy, dx)
+        movement.targetRotation = Math.atan2(dy, dx) + (unit.navalReverse ? Math.PI : 0)
       }
     }
   } else if (!skipPathHandlingForAirFlight) {
@@ -623,7 +659,7 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
       avoidanceForce = { x: 0, y: 0 }
     } else {
       avoidanceForce = isAirborne
-        ? calculateAirCollisionAvoidance(unit, units)
+        ? calculateAirCollisionAvoidance(unit, collisionIndex?.aircraft || units)
         : calculateCollisionAvoidance(unit, units, mapGrid, occupancyMap)
     }
   }
@@ -652,6 +688,11 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
   } else {
     targetVelX = movement.targetVelocity.x + avoidanceForce.x
     targetVelY = movement.targetVelocity.y + avoidanceForce.y
+    if (unit.isNaval && unit.type !== 'hovercraft') {
+      const current = riverSpeedMultiplier(mapGrid, tileX, tileY, targetVelX, targetVelY)
+      targetVelX *= current
+      targetVelY *= current
+    }
   }
 
   movement.velocity.x += (targetVelX - movement.velocity.x) * accelRate
@@ -670,6 +711,16 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
   const prevY = unit.y
   const prevTileX = Math.floor((prevX + TILE_SIZE / 2) / TILE_SIZE)
   const prevTileY = Math.floor((prevY + TILE_SIZE / 2) / TILE_SIZE)
+
+  // Bound even a fast ambulance's last step before collision/yield processing.
+  // A subpixel margin lets diagonal approaches enter serving range despite rounding.
+  const serviceStep = serviceDistance - serviceRange * TILE_SIZE + 0.001
+  if (approachingServiceTarget && currentSpeed > serviceStep && currentSpeed > 0) {
+    const scale = Math.max(0, serviceStep) / currentSpeed
+    movement.velocity.x *= scale
+    movement.velocity.y *= scale
+    movement.currentSpeed = Math.hypot(movement.velocity.x, movement.velocity.y)
+  }
 
   unit.x += movement.velocity.x
   unit.y += movement.velocity.y
@@ -744,7 +795,8 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
         gameState,
         mapGrid,
         occupancyMap,
-        wrecks
+        wrecks,
+        collisionIndex
       )
       if (detonated) {
         movement.velocity.x = 0
@@ -775,7 +827,8 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
           mapGrid,
           occupancyMap,
           units,
-          wrecks
+          wrecks,
+          collisionIndex
         )
       }
     } else if (collisionResult.type === 'terrain' || collisionResult.type === 'bounds') {
@@ -788,7 +841,8 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
         mapGrid,
         occupancyMap,
         units,
-        wrecks
+        wrecks,
+        collisionIndex
       )
     } else {
       trySlideMovement(unit, movement, mapGrid, occupancyMap, units, wrecks)
@@ -855,7 +909,7 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
     unit.restorationProtectedFromRecovery = false
   }
 
-  handleStuckUnit(unit, mapGrid, occupancyMap, units, gameState, factories)
+  if (!combatWaypoint) handleStuckUnit(unit, mapGrid, occupancyMap, units, gameState, factories)
 
   if (unit.returningFromWorkshop && (!unit.path || unit.path.length === 0) && !unit.moveTarget) {
     unit.returningFromWorkshop = false

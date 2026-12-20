@@ -166,13 +166,15 @@ describe('Building System', () => {
       expect(building).toBeNull()
     })
 
-    it('[U00600] should set constructionStartTime on creation', () => {
-      const before = performance.now()
-      const building = createBuilding('powerPlant', 10, 10)
-      const after = performance.now()
-
-      expect(building.constructionStartTime).toBeGreaterThanOrEqual(before)
-      expect(building.constructionStartTime).toBeLessThanOrEqual(after)
+    it('[U00600] captures the simulation clock when construction starts', () => {
+      const previousTime = gameState.simulationTime
+      try {
+        gameState.simulationTime = 4321
+        const building = createBuilding('powerPlant', 10, 10)
+        expect(building.simulationConstructionStartedAt).toBe(4321)
+      } finally {
+        gameState.simulationTime = previousTime
+      }
     })
 
     it('[U00601] should initialize constructionFinished to false', () => {
@@ -782,11 +784,17 @@ describe('Building System', () => {
         }
       })
       expect(playPositionalSound).toHaveBeenCalledWith(
-        'explosion',
+        'buildingCollapse',
         expect.any(Number),
         expect.any(Number),
-        0.5
+        0.55,
+        0
       )
+      expect(gameState.explosions).toHaveLength(1)
+      expect(gameState.explosions[0]).toMatchObject({
+        maxRadius: 64,
+        impactSurface: 'building'
+      })
     })
 
     it('[U00651] spawns ammunition factory scatter particles on destruction', () => {
@@ -809,6 +817,11 @@ describe('Building System', () => {
         expect.any(Number),
         0.7
       )
+      expect(gameState.explosions).toHaveLength(1)
+      expect(gameState.explosions[0]).toMatchObject({
+        maxRadius: 64,
+        impactSurface: 'building'
+      })
     })
 
     it('[U00652] fires turret projectiles when aligned with a target in range', () => {
@@ -1421,6 +1434,29 @@ describe('Building System', () => {
 
       // Health should have increased
       expect(building.health).toBeGreaterThanOrEqual(50)
+    })
+
+    it('[U07350] applies the 30-second voice cooldown when repair starts and then pauses for funds', () => {
+      const building = createBuilding('powerPlant', 5, 5)
+      building.owner = 'player1'
+      building.health = 50
+      building.maxHealth = 100
+
+      gameState.money = 0
+      gameState.humanPlayer = 'player1'
+      gameState.buildingsAwaitingRepair = [{
+        building,
+        repairCost: 50,
+        healthToRepair: 50,
+        lastAttackedTime: 1000
+      }]
+
+      buildingsModule.updateBuildingsAwaitingRepair(gameState, 11000)
+      expect(playSound).toHaveBeenCalledWith('repairStarted', 1, 30, true)
+
+      buildingsModule.updateBuildingsUnderRepair(gameState, 12000)
+      expect(gameState.buildingsUnderRepair[0].paused).toBe(true)
+      expect(playSound).toHaveBeenCalledWith('repairPaused', 1, 30, true)
     })
 
     it('[U00689] should complete repair when duration elapsed', () => {

@@ -19,7 +19,7 @@ import { createCompletionReceipt, releaseCompletionReceipt } from './completionR
 //
 // Units are not part of this API. Enemy AI building code does not use it.
 
-import { BUILDABLE_TYPES } from './policyEffects.js'
+import { BUILDABLE_TYPES, EFFECTS } from './policyEffects.js'
 
 function typeLabel(type) {
   const found = BUILDABLE_TYPES.find(item => item.value === type)
@@ -45,7 +45,35 @@ function planBuild(args, ctx) {
   return { type, placement }
 }
 
+function maintenanceCommand(name) {
+  function validType(type) {
+    return EFFECTS[name].params[0].options.some(option => option.value === type)
+  }
+  function check(args, ctx) {
+    if (!validType(args.buildingType)) return 'unsupported building type'
+    const build = ctx?.build
+    if (!build?.maintainBuilding) return 'no building maintenance handler is available'
+    return build.lockReason() || (build.findMaintenanceTarget(name, args.buildingType, ctx.owner) ? null : 'no eligible owned building')
+  }
+  return {
+    check,
+    run(args, ctx) {
+      if (!validType(args.buildingType)) return { ok: false, reason: 'unsupported building type' }
+      const build = ctx?.build
+      const locked = !build?.maintainBuilding ? 'no building maintenance handler is available' : build.lockReason()
+      if (locked) return { ok: false, reason: locked }
+      const building = build.findMaintenanceTarget(name, args.buildingType, ctx.owner)
+      if (!building) return { ok: false, reason: 'no eligible owned building' }
+      return build.maintainBuilding(name, building, ctx.owner)
+        ? { ok: true, reason: null }
+        : { ok: false, reason: 'the engine did not accept the order' }
+    }
+  }
+}
+
 const COMMANDS = {
+  repairBuilding: maintenanceCommand('repairBuilding'),
+  sellBuilding: maintenanceCommand('sellBuilding'),
   buildBuilding: {
     check(args, ctx) {
       return planBuild(args, ctx).reason || null

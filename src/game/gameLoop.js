@@ -1,3 +1,4 @@
+import { RenderBudget } from './renderBudget.js'
 import { evaluateMusicDirector } from '../audio/musicDirector.js'
 import { updateDirectedMusic } from '../sound.js'
 import { TILE_SIZE, UNIT_COSTS } from '../config.js'
@@ -13,6 +14,7 @@ import { updateMoneyBar } from '../ui/moneyBar.js'
 import { milestoneSystem } from './milestoneSystem.js'
 import { FPSDisplay } from '../ui/fpsDisplay.js'
 import { logPerformance } from '../performanceUtils.js'
+import { syncBattlefieldAmbience } from '../audio/ambienceManager.js'
 import { pauseAllSounds, resumeAllSounds } from '../sound.js'
 import { updateMapScrolling } from './gameStateManager.js'
 import { isLockstepEnabled, processLockstepTick } from '../network/gameCommandSync.js'
@@ -32,6 +34,8 @@ const MAX_FOREGROUND_SIMULATION_DELTA_MS = 100
 
 export class GameLoop {
   constructor(canvasManager, productionController, mapGrid, factories, units, bullets, productionQueue, moneyEl, gameTimeEl) {
+    this.renderBudget = new URLSearchParams(globalThis.location?.search).get('renderFirst') === '1'
+      ? new RenderBudget() : null
     this.canvasManager = canvasManager
     this.productionController = productionController
     this.mapGrid = mapGrid
@@ -57,6 +61,7 @@ export class GameLoop {
     this.lastSchedulerDelayMs = 0
     this.fpsDisplay = new FPSDisplay()
     this.forceRender = false
+    this.battlefieldCovered = false
     this.lastMinimapRenderTime = 0
 
     // Track last UI update values to avoid unnecessary DOM writes
@@ -116,6 +121,16 @@ export class GameLoop {
     if (this.frameTimeoutId !== null) {
       clearTimeout(this.frameTimeoutId)
       this.frameTimeoutId = null
+    }
+  }
+
+  // BUG-ac28a12bf055480299e1106408a86e2a — the opaque archive covers every game canvas.
+  setBattlefieldCovered(covered) {
+    if (this.battlefieldCovered === covered) return
+    this.battlefieldCovered = covered
+    if (!covered) {
+      this.lastMinimapRenderTime = -Infinity
+      this.requestRender()
     }
   }
 
@@ -280,7 +295,7 @@ export class GameLoop {
     const updateEnd = performance.now()
     let minimapMs = 0
 
-    if (shouldRenderFrame) {
+    if (shouldRenderFrame && !this.battlefieldCovered) {
       renderGame(
         gameCtx,
         gameCanvas,
@@ -306,7 +321,7 @@ export class GameLoop {
     }
 
     const renderEnd = performance.now()
-    this.fpsDisplay.render(gameCtx, gameCanvas)
+    if (!this.battlefieldCovered) this.fpsDisplay.render(gameCtx, gameCanvas)
     const frameEnd = performance.now()
     const totalPausedFrameMs = frameEnd - frameStart
     globalThis.__cfbFrameHeadroomMs = Math.max(0, (1000 / 75) - totalPausedFrameMs)
@@ -346,6 +361,10 @@ export class GameLoop {
     this.animationId = null
     this.frameTimeoutId = null
 
+    const budget = this.renderBudget
+    const callbackStart = budget ? performance.now() : 0
+    if (budget) budget.active = false
+
     // B-008 safe point: downloaded modules and live-state migrations take
     // effect between frames, before this frame can advance simulation state.
     applyLiveSwapAtSafePoint(gameState)
@@ -373,10 +392,11 @@ export class GameLoop {
         this.lastFrameTime = now
       }
     }
+    syncBattlefieldAmbience(gameState)
 
     if (!gameState.gameStarted) {
       this.fpsDisplay.reportFrameBreakdown({ updateMs: 0, renderMs: 0, idleMs: 0 })
-      this.fpsDisplay.render(gameCtx, gameCanvas)
+      if (!this.battlefieldCovered) this.fpsDisplay.render(gameCtx, gameCanvas)
       this.scheduleNextFrame()
       return
     }
@@ -433,6 +453,9 @@ export class GameLoop {
     }
 
     // Update game elements - use lockstep or variable timestep
+    let tailStart = 0
+    let clipped = 0
+    let budgetStep = 0
     if (isLockstepEnabled()) {
       // Lockstep mode: Fixed timestep tick-based simulation
       // Accumulate time and process ticks
@@ -460,21 +483,37 @@ export class GameLoop {
       const fixedStepMs = getFixedSimulationStepMs(gameState)
       const speedMultiplier = Number.isFinite(gameState.speedMultiplier) ? Math.max(gameState.speedMultiplier, 0.5) : 1
       gameState.simulationAccumulator += delta * speedMultiplier
+      // PERF-a34bca27775f4d589354ab2168a28843 — never defer the first tick or increase legacy clipping.
+      if (budget && budget.eligible(gameState)) {
+        budget.active = true
+        budgetStep = fixedStepMs
+        clipped = (frameInterval - delta) * speedMultiplier
+      }
 
       let ticksProcessed = 0
       while (gameState.simulationAccumulator >= fixedStepMs &&
              ticksProcessed < LOCKSTEP_CONFIG.MAX_TICKS_PER_FRAME) {
+        const tickStart = budgetStep ? performance.now() : 0
+        if (budgetStep && ticksProcessed > 0 &&
+            gameState.simulationAccumulator <= fixedStepMs * LOCKSTEP_CONFIG.MAX_TICKS_PER_FRAME &&
+            !budget.canFit(tickStart - callbackStart)) {
+          budget.deferredFrames++
+          break
+        }
         advanceSimulationTime(fixedStepMs, gameState)
         updateGame(fixedStepMs, this.mapGrid, this.factories, this.units, this.bullets, gameState)
+        if (budgetStep) budget.sampleTick(performance.now() - tickStart)
         gameState.simulationAccumulator -= fixedStepMs
         ticksProcessed++
       }
 
       if (gameState.simulationAccumulator > fixedStepMs * LOCKSTEP_CONFIG.MAX_TICKS_PER_FRAME) {
+        if (budgetStep) clipped += gameState.simulationAccumulator - fixedStepMs * LOCKSTEP_CONFIG.MAX_TICKS_PER_FRAME
         gameState.simulationAccumulator = fixedStepMs * LOCKSTEP_CONFIG.MAX_TICKS_PER_FRAME
       }
     }
 
+    if (budgetStep) tailStart = performance.now()
     updateMapScrolling(gameState, this.mapGrid, delta)
     const updateEnd = performance.now()
     if (!this.bootFrameMarked) {
@@ -492,27 +531,25 @@ export class GameLoop {
       gameState.pendingButtonUpdate = false
     }
 
-    // Get minimap contexts for rendering
-    const minimapCtx = this.canvasManager.getMinimapContext()
-    const minimapCanvas = this.canvasManager.getMinimapCanvas()
+    let minimapMs = 0
+    const renderBattlefield = !this.battlefieldCovered || !this.bootFrameEnded
+    if (renderBattlefield) {
+      renderGame(gameCtx, gameCanvas, this.mapGrid, this.factories, this.units, this.bullets, gameState.buildings,
+        gameState.scrollOffset, gameState.selectionActive,
+        gameState.selectionStart, gameState.selectionEnd, gameState, gameGl, gameGlCanvas, gameGpuCanvas)
+      if (this.bootFrameMarked && !this.bootFrameEnded) {
+        this.bootFrameEnded = true
+        bootMark('first-frame:end')
+        finishBootFrame()
+      }
 
-    renderGame(gameCtx, gameCanvas, this.mapGrid, this.factories, this.units, this.bullets, gameState.buildings,
-      gameState.scrollOffset, gameState.selectionActive,
-      gameState.selectionStart, gameState.selectionEnd, gameState, gameGl, gameGlCanvas, gameGpuCanvas)
-    if (this.bootFrameMarked && !this.bootFrameEnded) {
-      this.bootFrameEnded = true
-      bootMark('first-frame:end')
-      finishBootFrame()
+      framePhases.begin(FRAME_PHASE.minimap)
+      minimapMs = this.renderMinimapIfDue(now, this.canvasManager.getMinimapContext(), this.canvasManager.getMinimapCanvas(), gameCanvas)
+      framePhases.end(FRAME_PHASE.minimap)
     }
-
-    // Render minimap with low energy effects if applicable
-    framePhases.begin(FRAME_PHASE.minimap)
-    const minimapMs = this.renderMinimapIfDue(now, minimapCtx, minimapCanvas, gameCanvas)
-    framePhases.end(FRAME_PHASE.minimap)
     const renderEnd = performance.now()
 
-    // Render FPS overlay on top of everything when game is running
-    this.fpsDisplay.render(gameCtx, gameCanvas)
+    if (renderBattlefield) this.fpsDisplay.render(gameCtx, gameCanvas)
     const frameEnd = performance.now()
     const updateMs = Math.max(0, updateEnd - frameStart)
     const renderMs = Math.max(0, renderEnd - updateEnd)
@@ -531,8 +568,10 @@ export class GameLoop {
     })
     this.lastFrameTimestampForMonitor = now
     framePhases.finishFrame(frameInterval)
-    this.canvasManager.updateAdaptivePixelRatio?.(this.fpsDisplay.fps, now, this.hasActiveScrollActivity())
-    this.canvasManager.updateTerrainDensityGovernor?.(this.fpsDisplay.fps, now)
+    if (!this.battlefieldCovered) {
+      this.canvasManager.updateAdaptivePixelRatio?.(this.fpsDisplay.fps, now, this.hasActiveScrollActivity())
+      this.canvasManager.updateTerrainDensityGovernor?.(this.fpsDisplay.fps, now)
+    }
 
     this.forceRender = false
 
@@ -585,6 +624,10 @@ export class GameLoop {
     }
 
     this.scheduleNextFrame()
+    if (budgetStep) {
+      const end = performance.now()
+      budget.finish(end, end - tailStart, gameState.simulationAccumulator, budgetStep, clipped)
+    }
   }, false, 'GameLoop.animate', PROFILER_SPAN_IDS.FRAME)
 
   // Legacy game loop for compatibility (if needed)

@@ -1,6 +1,12 @@
+import { areAllied, recordDiplomacyDamage } from './diplomacy.js'
+import { recordUnitHit } from './hitRecord.js'
+import { trackCombatProjectile } from './combatManeuvers.js'
+import { CAPSTONE_PERK_ID } from '../perks/perkCatalog.js'
+import { hasCommandLink, isCommandPerkActive } from '../perks/perkState.js'
 import { noteCompletionTargetDestroyed } from '../policies/unitCompletion.js'
 // Building System Module - Handles building updates, defensive buildings, and Tesla coils
-import { TILE_SIZE, TANK_TURRET_ROT, BUILDING_SELL_DURATION } from '../config.js'
+import { TILE_SIZE, TANK_TURRET_ROT, BUILDING_SELL_DURATION, LARGE_EXPLOSION_VISUAL_RADIUS } from '../config.js'
+import { playVisiblePositionalSound } from '../audio/worldSound.js'
 import { playSound, playPositionalSound } from '../sound.js'
 import { selectedUnits } from '../inputHandler.js'
 import { angleDiff, hasLineOfSightToTarget, smoothRotateTowardsAngle, triggerExplosion } from '../logic.js'
@@ -13,17 +19,30 @@ import { getTurretImageConfig, turretImagesAvailable } from '../rendering/turret
 import { logPerformance } from '../performanceUtils.js'
 import { gameRandom } from '../utils/gameRandom.js'
 import { getSimulationTime } from './time.js'
-import { recordDestroyed } from '../ai-api/transitionCollector.js'
+import { advanceBuildingConstruction } from './buildingConstruction.js'
+import { recordBuildingCompleted, recordDestroyed } from '../ai-api/transitionCollector.js'
 import { gameState as globalGameState } from '../gameState.js'
 import { ROCKET_TURRET_IMAGE_COORDS_SIZE, ROCKET_TURRET_MUZZLE_OFFSETS } from './turretMuzzleConfig.js'
 import { spawnDestructionExplosion } from './spriteSheetEffects.js'
+import { createImpactVisual } from '../rendering/vfx/impactVfx.js'
 import { setBuildingDebrisDecals } from './tileDecals.js'
-import { getAircraftAltitudeLift } from './aircraftTargeting.js'
+import { getAircraftAltitudeLift, isAirborneCombatTarget } from './aircraftTargeting.js'
 import { teardownDefenceAutomation } from '../policies/defencePolicyEngine.js'
 import { defenceTargetById, prepareDefenceWorld } from '../policies/defenceSensors.js'
+import { DEFENCE_VETERANCY_TYPES } from './veterancy.js'
 
 const defenceCombatWorld = { units: null, now: 0 }
 const forwardAim = { x: 0, y: 0, tileX: 0, tileY: 0, health: 1 }
+const veteranDefenceTypes = new Set(DEFENCE_VETERANCY_TYPES)
+
+function isBuildingBurning(building, mapGrid) {
+  for (let y = building.y; y < building.y + building.height; y++) {
+    for (let x = building.x; x < building.x + building.width; x++) {
+      if (mapGrid?.[y]?.[x]?.fire) return true
+    }
+  }
+  return false
+}
 
 
 /**
@@ -41,6 +60,16 @@ export const updateBuildings = logPerformance(function updateBuildings(gameState
   if (gameState.buildings && gameState.buildings.length > 0) {
     for (let i = gameState.buildings.length - 1; i >= 0; i--) {
       const building = gameState.buildings[i]
+
+      if (building.health > 0 && !building.isBeingSold && advanceBuildingConstruction(building, now) &&
+          !building.aiApiCompletionRecorded && gameState.gameStarted && !gameState.mapEditMode) {
+        recordBuildingCompleted({
+          building,
+          tick: gameState.frameCount,
+          timeSeconds: gameState.gameTime
+        })
+        building.aiApiCompletionRecorded = true
+      }
 
       // Handle buildings currently being sold
       if (building.isBeingSold) {
@@ -124,11 +153,16 @@ export const updateBuildings = logPerformance(function updateBuildings(gameState
 
         setBuildingDebrisDecals(mapGrid, gameState, building)
 
-        // Play explosion sound with reduced volume (0.5)
-        playPositionalSound('explosion', buildingCenterX, buildingCenterY, 0.5)
+        playVisiblePositionalSound('buildingCollapse', buildingCenterX, buildingCenterY, 0.55, building.owner)
 
         if (!building.destructionExplosionSpawned) {
-          spawnDestructionExplosion(gameState, buildingCenterX, buildingCenterY)
+          if (building.type === 'gasStation' || building.type === 'ammunitionFactory') {
+            gameState.explosions.push(createImpactVisual(
+              buildingCenterX, buildingCenterY, now, LARGE_EXPLOSION_VISUAL_RADIUS, null, null, 'building'
+            ))
+          } else {
+            spawnDestructionExplosion(gameState, buildingCenterX, buildingCenterY)
+          }
           building.destructionExplosionSpawned = true
         }
 
@@ -147,6 +181,7 @@ export const updateBuildings = logPerformance(function updateBuildings(gameState
             false,
             {
               spawnVisual: false,
+              soundEvent: false,
               damageRingMultipliers: [1, 0.75, 0.5, 0.25],
               buildingDamageCaps: {
                 constructionYard: Math.round(buildingData.constructionYard.health * 0.9)
@@ -173,7 +208,8 @@ export const updateBuildings = logPerformance(function updateBuildings(gameState
             initialRadius,
             false,
             {
-              spawnVisual: false
+              spawnVisual: false,
+              soundEvent: false
             }
           )
 
@@ -208,7 +244,8 @@ export const updateBuildings = logPerformance(function updateBuildings(gameState
         } else {
           // Apply standard destruction splash damage without spawning duplicate VFX
           triggerExplosion(buildingCenterX, buildingCenterY, 40, units, factories, null, now, undefined, TILE_SIZE * 2, false, {
-            spawnVisual: false
+            spawnVisual: false,
+            soundEvent: false
           })
         }
 
@@ -247,12 +284,20 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
   const _teslaCoils = buildings.filter(b => b.type === 'teslaCoil' && b.health > 0)
 
   buildings.forEach(building => {
+    const veteranBonuses = (building.level || 0) > 0 && veteranDefenceTypes.has(building.type) && isCommandPerkActive(building.owner, CAPSTONE_PERK_ID)
+    if (veteranBonuses && building.selfRepair && building.health < building.maxHealth && !isBuildingBurning(building, gameState.mapGrid)) {
+      if (!Number.isFinite(building.lastRepairTime)) building.lastRepairTime = now
+      if (now - building.lastRepairTime >= 3000) {
+        building.health = Math.min(building.maxHealth, building.health + building.maxHealth * 0.01)
+        building.lastRepairTime = now
+      }
+    }
     // Defensive buildings: turrets and tesla coil
     if ((building.type === 'rocketTurret' || building.type.startsWith('turretGun') || building.type === 'teslaCoil' || building.type === 'artilleryTurret') && building.health > 0) {
       if (building.holdFire) {
         return
       }
-      const intent = building.automationIntent
+      const intent = building.automationIntent && hasCommandLink(building.owner) ? building.automationIntent : null
       const automationDominant = intent && (!building.automationManualOverride || building.automationControl === intent.issuerId)
       const action = automationDominant ? intent.action : null
       if (action === 'holdFire') return
@@ -265,7 +310,7 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
       const centerX = (building.x + building.width / 2) * TILE_SIZE
       const centerY = (building.y + building.height / 2) * TILE_SIZE
       // Find closest enemy for all defensive buildings
-      const maxRange = building.fireRange * TILE_SIZE
+      const maxRange = building.fireRange * (veteranBonuses ? building.rangeMultiplier || 1 : 1) * TILE_SIZE
       const minRange = (building.minFireRange || 0) * TILE_SIZE
       let closestEnemy = null
       let closestDistance = Infinity
@@ -276,7 +321,7 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
 
       if (building.forcedAttackTarget) {
         const t = building.forcedAttackTarget
-        if (!isSubmergedSubmarineTarget(t) && (t.health === undefined || t.health > 0)) {
+        if (!isSubmergedSubmarineTarget(t) && !areAllied(gameState, building.owner, t.owner) && (t.health === undefined || t.health > 0)) {
           const tx = t.x + (t.width ? t.width * TILE_SIZE / 2 : 0)
           const ty = t.y + (t.height ? t.height * TILE_SIZE / 2 : 0)
           const dist = Math.hypot(tx - centerX, ty - centerY)
@@ -293,21 +338,19 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
 
       while (!building.forcedAttackTarget && building.forcedAttackQueue.length > 0) {
         const nextQueuedTarget = building.forcedAttackQueue.shift()
-        if (nextQueuedTarget && !isSubmergedSubmarineTarget(nextQueuedTarget) && (nextQueuedTarget.health === undefined || nextQueuedTarget.health > 0)) {
+        if (nextQueuedTarget && !isSubmergedSubmarineTarget(nextQueuedTarget) && !areAllied(gameState, building.owner, nextQueuedTarget.owner) && (nextQueuedTarget.health === undefined || nextQueuedTarget.health > 0)) {
           building.forcedAttackTarget = nextQueuedTarget
         }
       }
 
       if (!closestEnemy && action !== 'aimNearestEnemy' && action !== 'fireAtLocked' && action !== 'fireForward') {
         for (const unit of units) {
-          if (!unit.factoryExit && unit.owner !== building.owner && unit.health > 0) {
+          if (!unit.factoryExit && !unit.embarkedOnId && unit.owner !== building.owner && unit.health > 0 && !areAllied(gameState, building.owner, unit.owner)) {
             if (isSubmergedSubmarineTarget(unit)) {
               continue
             }
             // Check if target is an airborne Apache - only certain buildings can target them
-            const targetIsAirborneApache =
-              (unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35') &&
-              unit.flightState !== 'grounded'
+            const targetIsAirborneApache = isAirborneCombatTarget(unit)
             const canTargetAir = building.type === 'rocketTurret'
 
             // Skip airborne Apache if this building can't target air units
@@ -332,8 +375,8 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
         prepareDefenceWorld(defenceCombatWorld)
         const locked = defenceTargetById(intent.targetId)
         closestEnemy = null
-        if (locked && locked.health > 0 && locked.owner !== building.owner && !isSubmergedSubmarineTarget(locked)) {
-          const air = (locked.type === 'apache' || locked.type === 'f22Raptor' || locked.type === 'f35') && locked.flightState !== 'grounded'
+        if (locked && locked.health > 0 && locked.owner !== building.owner && !areAllied(gameState, building.owner, locked.owner) && !locked.embarkedOnId && !isSubmergedSubmarineTarget(locked)) {
+          const air = isAirborneCombatTarget(locked)
           const distance = Math.hypot(locked.x + TILE_SIZE / 2 - centerX, locked.y + TILE_SIZE / 2 - centerY)
           if ((!air || building.type === 'rocketTurret') && distance >= minRange && distance <= maxRange) closestEnemy = locked
         }
@@ -422,10 +465,12 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
 
               if (actualDamage > 0) {
                 teslaTarget.health -= actualDamage
+                recordDiplomacyDamage(gameState, building, teslaTarget, actualDamage)
               }
 
               if (building.owner !== teslaTarget.owner) {
                 teslaTarget.lastDamageTime = now
+                recordUnitHit(teslaTarget, building, true, now)
                 teslaTarget.lastAttacker = building
                 if (teslaTarget.owner === 'enemy') {
                   teslaTarget.isBeingAttacked = true
@@ -445,7 +490,7 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
           return
         }
 
-        const effectiveCooldown = building.fireCooldown
+        const effectiveCooldown = building.fireCooldown / (veteranBonuses ? building.fireRateMultiplier || 1 : 1)
         if ((!building.lastShotTime || now - building.lastShotTime >= effectiveCooldown) && closestEnemy) {
           playPositionalSound('teslacoil_loading', centerX, centerY, 1.0)
           building.teslaState = 'charging'
@@ -502,7 +547,7 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
           }
         } else {
           // Normal firing cooldown check
-          const effectiveCooldown = building.fireCooldown
+          const effectiveCooldown = building.fireCooldown / (veteranBonuses ? building.fireRateMultiplier || 1 : 1)
           if (!building.lastShotTime || now - building.lastShotTime >= effectiveCooldown) {
             // We already have closestEnemy from the shared enemy detection code above
 
@@ -734,7 +779,7 @@ function fireTurretProjectile(building, target, centerX, centerY, now, bullets, 
     projectile.arcHeight = projectile.distance * 0.5
     projectile.targetPosition = { x: targetPos.x, y: targetPos.y }
     projectile.explosionRadius = TILE_SIZE * 3
-    playPositionalSound('shoot_heavy', centerX, centerY, 0.5)
+    playVisiblePositionalSound('shootHowitzer', centerX, centerY, 0.5, building.owner)
   } else {
     // Standard bullet - calculate trajectory and store target position with spread
     projectile.homing = false
@@ -785,6 +830,7 @@ function fireTurretProjectile(building, target, centerX, centerY, now, bullets, 
     }
   }
 
+  trackCombatProjectile(projectile, target)
   bullets.push(projectile)
 
   // Trigger recoil and muzzle flash animations for turrets

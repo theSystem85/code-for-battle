@@ -1,6 +1,9 @@
+import { clipDecks, renderPierWaves } from './bridgeRenderer.js'
+import { strokeFoam } from './wakeFoam.js'
+import { gyroSettings, tiltOffset } from '../input/gyroSettings.js'
 import { ImpactVfx, isLowImpactQuality } from './vfx/impactVfx.js'
 // rendering/effectsRenderer.js
-import { TILE_SIZE } from '../config.js'
+import { SMOKE_RENDERING_ENABLED, TILE_SIZE } from '../config.js'
 import { drawTeslaCoilLightning, getCanvasLogicalSize } from './renderingUtils.js'
 import { getSimulationTime } from '../game/time.js'
 import { computeSweepDustRadius, getDustEffectNow } from '../game/mineSweeperBehavior.js'
@@ -21,6 +24,7 @@ export class EffectsRenderer {
     this.impactVfx = new ImpactVfx()
     this.blackBlendAnimations = []
     this.alphaBlendAnimations = []
+    this.smokeScroll = { x: 0, y: 0 }
     this.gpuSmoke = new PreparedSmokeBatch()
   }
   renderBullets(ctx, bullets, scrollOffset) {
@@ -181,6 +185,9 @@ export class EffectsRenderer {
   renderSmoke(ctx, gameState, scrollOffset) {
     if (!gameState?.smokeParticles || gameState.smokeParticles.length === 0) return
 
+    this.smokeScroll.x = scrollOffset.x - (gyroSettings.smoke ? tiltOffset.x : 0)
+    this.smokeScroll.y = scrollOffset.y - (gyroSettings.smoke ? tiltOffset.y : 0)
+    scrollOffset = this.smokeScroll
     const visibilityMap = gameState?.visibilityMap
     const shadowEnabled = Boolean(gameState?.shadowOfWarEnabled && visibilityMap && visibilityMap.length)
     const { width: canvasWidth, height: canvasHeight } = getCanvasLogicalSize(ctx.canvas)
@@ -492,13 +499,14 @@ export class EffectsRenderer {
     }
   }
 
-  renderShipWakes(ctx, gameState, scrollOffset) {
+  renderShipWakes(ctx, gameState, scrollOffset, grid = gameState?.mapGrid) {
     const wakes = gameState?.shipWakes
-    if (!Array.isArray(wakes) || wakes.length === 0) return
     const span = renderProfiler.startSpan(PROFILER_SPAN_IDS.EFFECTS)
     try {
       const now = Number.isFinite(gameState?.simulationTime) ? getSimulationTime(gameState) : performance.now()
       const { width: canvasWidth, height: canvasHeight } = getCanvasLogicalSize(ctx.canvas)
+      renderPierWaves(ctx, grid, scrollOffset, canvasWidth, canvasHeight, now)
+      if (!Array.isArray(wakes) || wakes.length === 0) return
       ctx.save()
       let writeIndex = 0
       for (let readIndex = 0; readIndex < wakes.length; readIndex++) {
@@ -510,38 +518,54 @@ export class EffectsRenderer {
         const progress = age / wake.duration
         const screenX = wake.x - scrollOffset.x
         const screenY = wake.y - scrollOffset.y
-        if (wake.kind === 'turn') {
-          const radius = wake.size * (0.45 + progress * 1.05)
-          if (isCircleOutsideViewport(screenX, screenY, radius + 3, canvasWidth, canvasHeight)) continue
-          ctx.save()
-          ctx.translate(screenX, screenY)
-          ctx.strokeStyle = `rgba(205, 240, 255, ${0.45 * alpha})`
-          ctx.lineWidth = 0.8 + alpha * 1.4
-          ctx.beginPath()
-          ctx.arc(0, 0, radius, 0, Math.PI * 2)
-          ctx.stroke()
-          ctx.restore()
-          continue
-        }
-        const isBowWake = wake.kind === 'bow'
-        const length = wake.size * (isBowWake ? 0.65 + progress * 1.2 : 0.8 + progress * 1.8)
-        const halfWidth = isBowWake
-          ? length * Math.tan(BOW_WAKE_INNER_ANGLE_RADIANS / 2)
-          : wake.size * (0.18 + progress * 0.75)
-        if (isCircleOutsideViewport(screenX, screenY, Math.hypot(length, halfWidth) + 3, canvasWidth, canvasHeight)) continue
+        const turn = wake.kind === 'turn'
+        const bow = wake.kind === 'bow'
+        const length = wake.size * (turn ? .45 + progress * 1.05
+          : bow ? .65 + progress * 1.2 : .8 + progress * 1.8)
+        const halfWidth = bow ? length * Math.tan(BOW_WAKE_INNER_ANGLE_RADIANS / 2)
+          : wake.size * (.18 + progress * .75)
+        const radius = (turn ? length : Math.hypot(length, halfWidth)) + 3
+        if (isCircleOutsideViewport(screenX, screenY, radius, canvasWidth, canvasHeight)) continue
+        const clipped = clipDecks(ctx, grid, wake.x, wake.y, scrollOffset, radius)
         ctx.save()
         ctx.translate(screenX, screenY)
-        ctx.rotate(wake.direction || 0)
-        ctx.strokeStyle = `rgba(205, 240, 255, ${0.5 * alpha})`
-        ctx.lineWidth = (isBowWake ? 0.8 : 1.4) + alpha
         ctx.lineCap = 'round'
         ctx.beginPath()
-        ctx.moveTo(0, 0)
-        ctx.quadraticCurveTo(-length * 0.48, -halfWidth * 0.35, -length, -halfWidth)
-        ctx.moveTo(0, 0)
-        ctx.quadraticCurveTo(-length * 0.48, halfWidth * 0.35, -length, halfWidth)
-        ctx.stroke()
+        if (turn) {
+          ctx.arc(0, 0, length, 0, Math.PI * 2)
+          strokeFoam(ctx, .5 + alpha, .28 * alpha)
+          // Broken crests travel around the quieter outer ring.
+          const phase = progress * 2 + wake.createdAt * .003
+          ctx.beginPath()
+          ctx.arc(0, 0, length * .82, phase, phase + 1.4)
+          ctx.moveTo(-Math.cos(phase) * length * .82, -Math.sin(phase) * length * .82)
+          ctx.arc(0, 0, length * .82, phase + Math.PI, phase + Math.PI + 1.4)
+          strokeFoam(ctx, .85, .5 * alpha)
+        } else {
+          ctx.rotate(wake.direction || 0)
+          if (bow) {
+            // Round the nose and open the two crests as they pass the hull.
+            const gap = halfWidth * progress
+            ctx.moveTo(-length, -halfWidth)
+            ctx.quadraticCurveTo(0, -halfWidth * .65, 0, -gap)
+            ctx.moveTo(0, gap)
+            ctx.quadraticCurveTo(0, halfWidth * .65, -length, halfWidth)
+          } else {
+            // Break the wash into uneven streaks without random frame noise.
+            for (let side = -1; side <= 1; side += 2) {
+              const curl = Math.sin(wake.createdAt * .03 + side * 2)
+              const edge = side * halfWidth
+              const tail = -length * (.81 + .19 * curl)
+              ctx.moveTo(-length * .24, edge * (.19 + .18 * curl))
+              ctx.quadraticCurveTo(tail * .68, edge * .75, tail, edge * (.8 + .2 * curl))
+              ctx.moveTo(0, edge * .21)
+              ctx.quadraticCurveTo(tail * .38, -edge * .15, tail * .72, edge * .39 * curl)
+            }
+          }
+          strokeFoam(ctx, (bow ? .45 : .65) + alpha, alpha * (bow ? .52 : .44))
+        }
         ctx.restore()
+        if (clipped) ctx.restore()
       }
       wakes.length = writeIndex
       ctx.restore()
@@ -587,7 +611,7 @@ export class EffectsRenderer {
     const span = renderProfiler.startSpan(PROFILER_SPAN_IDS.EFFECTS)
     try {
       this.renderBullets(ctx, bullets, scrollOffset)
-      this.renderSmoke(ctx, gameState, scrollOffset)
+      if (SMOKE_RENDERING_ENABLED) this.renderSmoke(ctx, gameState, scrollOffset)
       this.renderDust(ctx, gameState, scrollOffset)
       this.renderDustParticles(ctx, gameState, scrollOffset)
       this.renderExplosions(ctx, gameState, scrollOffset)

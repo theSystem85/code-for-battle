@@ -1,4 +1,5 @@
 import { renderCityOverhangs } from '../../src/rendering/cityOverhangs.js'
+import { selectedUnits } from '../../src/inputHandler.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const createSimpleRendererClass = (methods = {}) => class {
@@ -45,6 +46,7 @@ vi.mock('../../src/rendering/unitRenderer.js', () => ({
       return output
     }),
     renderBases: vi.fn(),
+    renderC5Canopies: vi.fn(),
     renderOverlays: vi.fn()
   })
 }))
@@ -152,12 +154,13 @@ describe('Renderer airborne layering', () => {
 
   beforeEach(async() => {
     vi.clearAllMocks()
+    selectedUnits.length = 0
     ;({ Renderer } = await import('../../src/rendering/renderer.js'))
   })
 
   it('[U03713] partitions airborne and carrier-deck units into the top render layer', () => {
     const renderer = new Renderer()
-    const exitingTank = { id: 'exiting', type: 'tank_v1', x: 0, y: 0, factoryExit: { elapsed: 800, duration: 1200, phase: 'waiting' } }
+    const exitingTank = { id: 'exiting', type: 'tank_v1', x: 0, y: 0, factoryExit: { elapsed: 800, duration: 1200, phase: 'moving' } }
     const groundedTank = { id: 'ground-1', type: 'tank_v1', x: 0, y: 0, flightState: 'grounded' }
     const airborneApache = { id: 'air-1', type: 'apache', x: 0, y: 0, flightState: 'airborne', isAirUnit: true }
     const parkedApache = { id: 'air-2', type: 'apache', x: 0, y: 0, flightState: 'grounded', isAirUnit: true }
@@ -179,6 +182,50 @@ describe('Renderer airborne layering', () => {
     expect(result.airborneUnits.map(unit => unit.id)).toEqual(['air-1', 'deck-1'])
   })
 
+  it('[U07450] draws parachuting cargo before the Galaxy so the aircraft stays on top', () => {
+    const renderer = new Renderer()
+    const cargo = { id: 'cargo', type: 'tank_v1', c5Drop: { tile: { x: 1, y: 1 } } }
+    const galaxy = { id: 'galaxy', type: 'c5Galaxy', flightState: 'airborne', altitude: 100 }
+    const result = renderer.partitionUnitsByRenderLayer([galaxy, cargo])
+    expect(result.descendingUnits.map(unit => unit.id)).toEqual(['cargo'])
+    expect(result.airborneUnits.map(unit => unit.id)).toEqual(['galaxy'])
+
+    const order = []
+    renderer.unitRenderer.renderBases.mockImplementation((_ctx, entities) => {
+      order.push(entities.map(entity => entity.id).join(',') || 'none')
+    })
+    renderer.unitRenderer.renderC5Canopies.mockImplementation((_ctx, entities) => {
+      order.push(`canopies:${entities.map(entity => entity.id).join(',')}`)
+    })
+    const gameCtx = {
+      canvas: { width: 200, height: 200 },
+      getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+      drawImage: vi.fn(),
+      globalAlpha: 1,
+      save: vi.fn(),
+      restore: vi.fn(),
+      setTransform: vi.fn(),
+      clearRect: vi.fn(),
+      fillRect: vi.fn(),
+      strokeRect: vi.fn(),
+      beginPath: vi.fn(),
+      rect: vi.fn(),
+      clip: vi.fn(),
+      closePath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      stroke: vi.fn(),
+      setLineDash: vi.fn(),
+      arc: vi.fn(),
+      fill: vi.fn(),
+      fillText: vi.fn(),
+      measureText: vi.fn(() => ({ width: 8 }))
+    }
+    renderer.renderGame(gameCtx, { width: 200, height: 200 }, [[{ type: 'land' }]], [], [galaxy, cargo], [], [], { x: 0, y: 0 }, false, { x: 0, y: 0 }, { x: 0, y: 0 }, { unitWrecks: [] })
+    expect(order.indexOf('cargo')).toBeLessThan(order.indexOf('canopies:cargo'))
+    expect(order.indexOf('canopies:cargo')).toBeLessThan(order.indexOf('galaxy'))
+  })
+
   it('[U03714] reuses frame lists and only builds the shared ID index when a target needs it', () => {
     const renderer = new Renderer()
     const first = renderer.partitionUnitsByRenderLayer([{ id: 'one', type: 'tank_v1' }])
@@ -195,12 +242,15 @@ describe('Renderer airborne layering', () => {
 
     expect(index).toBe(renderer.frameEntityIndex)
     expect(index.get('unit:target')).toBe(target)
+
+    selectedUnits.push({ id: 'recovery', type: 'recoveryTank', selected: true, towedUnit: target })
+    expect(renderer.prepareFrameEntityIndex([target], [], [], [], {}).get('utilityPosition:unit:target')).toBe(1)
   })
 
   it('[U03715] renders airborne units after grounded units and building overlays', () => {
     const renderer = new Renderer()
     const callOrder = []
-    const exitingTank = { id: 'exiting', type: 'tank_v1', x: 0, y: 0, factoryExit: { elapsed: 800, duration: 1200, phase: 'waiting' } }
+    const exitingTank = { id: 'exiting', type: 'tank_v1', x: 0, y: 0, factoryExit: { elapsed: 800, duration: 1200, phase: 'moving' } }
     const groundedTank = { id: 'ground-1', type: 'tank_v1', x: 0, y: 0, flightState: 'grounded' }
     const airborneApache = { id: 'air-1', type: 'apache', x: 64, y: 64, flightState: 'airborne', isAirUnit: true }
     const carrier = { id: 'carrier-1', type: 'aircraftCarrier', x: 96, y: 96, flightState: 'grounded' }
@@ -216,9 +266,12 @@ describe('Renderer airborne layering', () => {
     }
     const gameCtx = {
       canvas: { width: 800, height: 600 },
+      getTransform: vi.fn(() => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })),
+      drawImage: vi.fn(() => callOrder.push('shadow-composite')),
       globalAlpha: 1,
       save: vi.fn(() => callOrder.push('ctx.save')),
       restore: vi.fn(() => callOrder.push('ctx.restore')),
+      setTransform: vi.fn(),
       clearRect: vi.fn(),
       fillRect: vi.fn(),
       strokeRect: vi.fn(),
@@ -243,6 +296,7 @@ describe('Renderer airborne layering', () => {
       callOrder.push(`building-bases:${entities.length}`)
     })
     renderer.wreckRenderer.render.mockImplementation(() => callOrder.push('wrecks'))
+    renderer.unitRenderer.renderUnitShadow = vi.fn((_ctx, unit) => callOrder.push(`shadow:${unit.id}`))
     renderer.unitRenderer.renderBases.mockImplementation((_ctx, entities) => {
       callOrder.push(`unit-bases:${entities.map(entity => entity.id).join(',') || 'none'}`)
     })
@@ -272,6 +326,14 @@ describe('Renderer airborne layering', () => {
       { entityImageOpacityLevel: 0, unitWrecks: [] }
     )
 
+    expect(renderer.unitRenderer.renderOverlays.mock.calls).toHaveLength(3)
+    for (const [, , , index] of renderer.unitRenderer.renderOverlays.mock.calls) {
+      expect(index).toBe(renderer.frameEntityIndex)
+    }
+    expect(callOrder.indexOf('shadow:exiting')).toBeLessThan(callOrder.indexOf('building-bases:1'))
+    expect(gameCtx.drawImage).toHaveBeenCalledWith(renderer.unitShadowLayer, 0, 0, 800, 600)
+    expect(callOrder.indexOf('shadow-composite')).toBeLessThan(callOrder.indexOf('unit-bases:exiting'))
+    expect(callOrder.indexOf('shadow:ground-1')).toBeLessThan(callOrder.indexOf('unit-bases:exiting'))
     expect(callOrder.indexOf('unit-bases:exiting')).toBeLessThan(callOrder.indexOf('building-bases:1'))
     expect(callOrder).not.toContain('unit-overlays:exiting')
     expect(callOrder).toContain('unit-bases:ground-1,carrier-1')
@@ -290,6 +352,7 @@ describe('Renderer airborne layering', () => {
   it('[U03716] keeps GPU procedural water active in water-only mode when custom sheets have no water tags', () => {
     const renderer = new Renderer()
     const gameCtx = {
+      setTransform: vi.fn(),
       clearRect: vi.fn(),
       save: vi.fn(),
       restore: vi.fn(),
@@ -347,7 +410,7 @@ describe('Renderer airborne layering', () => {
       gameCanvas,
       expect.objectContaining({ useIntegratedSpriteSheetMode: true, unitWrecks: [] }),
       null,
-      { skipBaseLayer: false, skipWaterSot: true, skipWaterBase: true, gpuRenderedResources: false, separateWaterLayer: false, gpuRenderedStreetTerrain: false }
+      { units: [], gpuStaticGround: false, skipBaseLayer: false, skipWaterSot: true, skipWaterBase: true, gpuRenderedResources: false, separateWaterLayer: false, gpuRenderedStreetTerrain: false }
     )
   })
 
@@ -355,6 +418,7 @@ describe('Renderer airborne layering', () => {
     const renderer = new Renderer()
     renderer.textureManager.integratedSpriteSheetMode = false
     const gameCtx = {
+      setTransform: vi.fn(),
       clearRect: vi.fn(),
       save: vi.fn(),
       restore: vi.fn(),
@@ -414,7 +478,7 @@ describe('Renderer airborne layering', () => {
       gameCanvas,
       expect.objectContaining({ useIntegratedSpriteSheetMode: customCheckbox, unitWrecks: [] }),
       null,
-      { skipBaseLayer: false, skipWaterSot: true, skipWaterBase: true, gpuRenderedResources: false, separateWaterLayer: false, gpuRenderedStreetTerrain: false }
+      { units: [], gpuStaticGround: false, skipBaseLayer: false, skipWaterSot: true, skipWaterBase: true, gpuRenderedResources: false, separateWaterLayer: false, gpuRenderedStreetTerrain: false }
     )
     expect(gameState.renderStats.gpuTerrain).toEqual(expect.objectContaining({
       waterOnly: true,
@@ -425,6 +489,7 @@ describe('Renderer airborne layering', () => {
   it('[U03718] does not use legacy GPU terrain when integrated custom water tiles are available', () => {
     const renderer = new Renderer()
     const gameCtx = {
+      setTransform: vi.fn(),
       clearRect: vi.fn(),
       save: vi.fn(),
       restore: vi.fn(),
@@ -483,7 +548,7 @@ describe('Renderer airborne layering', () => {
       gameCanvas,
       expect.objectContaining({ useIntegratedSpriteSheetMode: true, unitWrecks: [] }),
       null,
-      { skipBaseLayer: false, skipWaterSot: false, skipWaterBase: false, gpuRenderedResources: false, separateWaterLayer: false, gpuRenderedStreetTerrain: false }
+      { units: [], gpuStaticGround: false, skipBaseLayer: false, skipWaterSot: false, skipWaterBase: false, gpuRenderedResources: false, separateWaterLayer: false, gpuRenderedStreetTerrain: false }
     )
     expect(gpuContext.clear).toHaveBeenCalledWith(gpuContext.COLOR_BUFFER_BIT)
   })

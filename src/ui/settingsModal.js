@@ -1,5 +1,11 @@
+import { initDiplomacySettings, refreshDiplomacySettings } from './diplomacyPanel.js'
+import { initTodoTokenSettings } from './todoTokenSettings.js'
+import { renderGyroSettings } from '../input/gyro.js'
 import { isSeamlessUpdateEnabled, setSeamlessUpdateEnabled } from '../pwa/seamlessUpdateSettings.js'
+import { createUnitShadowCanvas, rebuildUnitShadowCaches } from '../rendering/unitShadow.js'
+import { getRocketTankBaseImage, preloadRocketTankImage } from '../rendering/rocketTankImageRenderer.js'
 import { getProductionPlacementSettings, setProductionPlacementSetting } from './productionPlacementSettings.js'
+import { applyGraphicsTunerSettings, refreshGraphicsTunerControls } from './graphicsTunerSettings.js'
 // settingsModal.js
 // Tabbed settings modal that hosts runtime config shortcuts and the keybindings editor
 
@@ -15,6 +21,7 @@ import { initLlmSettingsPanel
 } from './llmSettingsPanel.js'
 import { gameState
 } from '../gameState.js'
+import { getAutomationPerkMode, setAutomationPerkMode } from '../perks/perkState.js'
 import { configRegistry, getConfigValue, setConfigValue
 } from '../configRegistry.js'
 import { getRendererBackendStatusText, whenRendererBackendResolved
@@ -44,6 +51,23 @@ const WATER_SETTINGS_CONFIG_IDS = {
   pixelDensity: 'mobileCanvasPixelRatioCap',
   rendererBackend: 'rendererBackend'
 }
+const UNIT_SHADOW_CONTROLS = [
+  ['Offset', 'unitShadowOffset', value => `${Math.round(value * 100)}%`],
+  ['StartStretch', 'unitShadowStartStretch', value => `${Number(value).toFixed(2)}×`],
+  ['EndStretch', 'unitShadowEndStretch', value => `${Number(value).toFixed(2)}×`],
+  ['Size', 'unitShadowSize', value => `${Math.round(value * 100)}%`],
+  ['Opacity', 'unitShadowOpacity', value => `${Math.round(value * 100)}%`],
+  ['Blur', 'unitShadowBlur', value => `${value} px`],
+  ['Direction', 'unitShadowDirection', value => `${value}°`]
+]
+const NAVAL_SHADOW_CONTROLS = [
+  ['OffsetX', 'navalShadowOffsetX', value => `${value} px`],
+  ['OffsetY', 'navalShadowOffsetY', value => `${value} px`],
+  ['Opacity', 'navalShadowOpacity', value => `${Math.round(value * 100)}%`]
+]
+let unitShadowSettingsDirty = false
+const UNIT_SHADOW_CONFIG_IDS = ['unitShadowsEnabled', ...UNIT_SHADOW_CONTROLS.map(([, id]) => id)]
+const NAVAL_SHADOW_CONFIG_IDS = ['navalShadowsEnabled', ...NAVAL_SHADOW_CONTROLS.map(([, id]) => id)]
 
 function formatWaterTone(value) {
   const percentage = Math.round(Number(value) * 100)
@@ -78,6 +102,13 @@ function rendererBackendSelectValue(value) {
   return value === 'webgl' || value === 'webgpu' || value === 'auto' ? value : 'auto'
 }
 
+const CONTROL_NUMBER_INPUTS = [
+  ['mapActionLongPressMs', 'settingsMapActionLongPressMs'],
+  ['unitPickerVisibleRows', 'settingsUnitPickerVisibleRows'],
+  ['unitPickerScrollSpeed', 'settingsUnitPickerScrollSpeed'],
+  ['swipeMiniListScale', 'settingsSwipeMiniListScale']
+]
+
 const EXTRA_WATER_CONTROLS = [
   ['Direction', 'waterWaveDirection', '°']
 ]
@@ -88,26 +119,38 @@ function bindGraphicsEffects(modal) {
   if (!container) return
   const dedicated = new Set(['waterEffectTone', 'waterEffectSaturation', 'waterEffectZoom',
     'coastalShallowsEnabled', 'coastalShallowsLength', 'waterWaveDirection', 'waterEffectSpeed', 'waterEffectStrength', 'useOceanWaterRendering',
-    'mobileCanvasPixelRatioCap', 'rendererBackend'])
+    'mobileCanvasPixelRatioCap', 'rendererBackend', ...UNIT_SHADOW_CONFIG_IDS, ...NAVAL_SHADOW_CONFIG_IDS])
   for (const [id, config] of Object.entries(configRegistry)) {
     if (config.category !== 'Graphics' || dedicated.has(id)) continue
     const label = document.createElement('label')
     label.className = 'config-modal__field'
     const text = document.createElement('span')
     text.textContent = config.name
-    const input = document.createElement('input')
+    const input = document.createElement(config.options ? 'select' : 'input')
+    if (config.options) for (const value of config.options) {
+      const option = document.createElement('option')
+      option.value = value
+      option.textContent = value === 'high' ? 'High detail' : 'Low detail'
+      input.append(option)
+    }
     input.id = `settingsGraphics-${id}`
-    input.type = config.type === 'boolean' ? 'checkbox' : config.type === 'number' ? 'number' : 'text'
+    const isExplosionRadius = id === 'largeExplosionVisualRadius'
+    if (!config.options) input.type = config.type === 'boolean' ? 'checkbox' : isExplosionRadius ? 'range' : config.type === 'number' ? 'number' : 'text'
     if (config.type === 'boolean') input.checked = Boolean(getConfigValue(id))
     else input.value = String(getConfigValue(id))
     for (const field of ['min', 'max', 'step']) if (config[field] != null) input[field] = config[field]
     input.disabled = typeof config.set !== 'function'
     input.title = config.description
-    input.addEventListener('change', () => {
+    const valueLabel = isExplosionRadius ? document.createElement('output') : null
+    if (valueLabel) valueLabel.textContent = `${input.value}px (tank: ${Number(input.value) / 2}px)`
+    const applyValue = () => {
       setConfigValue(id, config.type === 'boolean' ? input.checked : config.type === 'number' ? Number(input.value) : input.value)
       if (config.type !== 'boolean') input.value = String(getConfigValue(id))
-    })
+      if (valueLabel) valueLabel.textContent = `${input.value}px (tank: ${Number(input.value) / 2}px)`
+    }
+    input.addEventListener(isExplosionRadius ? 'input' : 'change', applyValue)
     label.append(text, input)
+    if (valueLabel) label.append(valueLabel)
     container.append(label)
   }
 }
@@ -182,6 +225,62 @@ function syncWaterGraphicsControls(modal) {
   }
 }
 
+function currentUnitShadowSettings() {
+  return {
+    offset: getConfigValue('unitShadowOffset'), direction: getConfigValue('unitShadowDirection'),
+    startStretch: getConfigValue('unitShadowStartStretch'), endStretch: getConfigValue('unitShadowEndStretch'),
+    size: getConfigValue('unitShadowSize'), opacity: getConfigValue('unitShadowOpacity'),
+    blur: getConfigValue('unitShadowBlur')
+  }
+}
+
+function renderUnitShadowPreview(modal) {
+  const canvas = modal.querySelector('#settingsUnitShadowPreviewCanvas')
+  const ctx = canvas?.getContext('2d')
+  if (!ctx) return
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  ctx.fillStyle = '#273322'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  const image = getRocketTankBaseImage()
+  const drawMask = (maskCtx, x, y) => {
+    if (image) maskCtx.drawImage(image, x - 22, y - 18, 44, 36)
+    else {
+      maskCtx.fillStyle = '#777'
+      maskCtx.fillRect(x - 20, y - 12, 40, 24)
+    }
+  }
+  if (getConfigValue('unitShadowsEnabled')) {
+    const shadow = createUnitShadowCanvas(drawMask, 40, currentUnitShadowSettings())
+    ctx.drawImage(shadow, 90 - shadow.width / 2, 68 - shadow.height / 2)
+  }
+  drawMask(ctx, 90, 68)
+}
+
+function syncUnitShadowControls(modal) {
+  const enabled = modal.querySelector('#settingsUnitShadowsToggle')
+  if (enabled) enabled.checked = Boolean(getConfigValue('unitShadowsEnabled'))
+  for (const [name, configId, format] of UNIT_SHADOW_CONTROLS) {
+    const value = getConfigValue(configId)
+    const input = modal.querySelector(`#settingsUnitShadow${name}Range`)
+    const output = modal.querySelector(`#settingsUnitShadow${name}Value`)
+    if (input) input.value = String(value)
+    if (output) output.textContent = format(value)
+  }
+  renderUnitShadowPreview(modal)
+}
+
+function syncNavalShadowControls(modal) {
+  const enabled = modal.querySelector('#settingsNavalShadowsToggle')
+  if (enabled) enabled.checked = getConfigValue('navalShadowsEnabled')
+  for (const [name, configId, format] of NAVAL_SHADOW_CONTROLS) {
+    const value = getConfigValue(configId)
+    const input = modal.querySelector(`#settingsNavalShadow${name}Range`)
+    const output = modal.querySelector(`#settingsNavalShadow${name}Value`)
+    if (input) input.value = String(value)
+    if (output) output.textContent = format(value)
+  }
+}
+
 function refreshRendererBackendControls(modal) {
   syncWaterGraphicsControls(modal)
   void whenRendererBackendResolved().then(() => {
@@ -209,6 +308,23 @@ function saveRadarOfflineAnimationSetting(enabled) {
   }
 }
 
+let audioCatalogueModule = null
+
+function syncAudioCatalogue(modal, tabId) {
+  if (tabId !== 'audio') {
+    if (audioCatalogueModule) audioCatalogueModule.then(api => api.stopAudioCatalogue())
+    return
+  }
+  const panel = modal.querySelector('[data-config-tab-panel="audio"]')
+  if (!audioCatalogueModule) audioCatalogueModule = import('./audioCataloguePanel.js')
+  audioCatalogueModule.then(api => {
+    if (modal.querySelector('[data-config-tab="audio"]')?.getAttribute('aria-selected') !== 'true') return
+    api.mountAudioCatalogue(panel)
+  }).catch(error => {
+    window.logger?.warn?.('Audio catalogue failed to open:', error)
+  })
+}
+
 function setActiveTab(modal, tabId) {
   const tabs = modal.querySelectorAll('[data-config-tab]')
   const panels = modal.querySelectorAll('[data-config-tab-panel]')
@@ -222,6 +338,7 @@ function setActiveTab(modal, tabId) {
     panel.classList.toggle('config-modal__content--active', isActive)
     panel.hidden = !isActive
   })
+  syncAudioCatalogue(modal, tabId)
 }
 
 function bindTabs(modal) {
@@ -241,14 +358,19 @@ function bindTabs(modal) {
 
 function openModal(modal, defaultTab = 'keybindings') {
   setActiveTab(modal, defaultTab)
+  refreshDiplomacySettings(modal)
+  const graphics = modal.querySelector('[data-config-tab-panel="graphics"]')
+  if (graphics) renderGyroSettings(graphics, true)
   const seamless = modal.querySelector('#settingsSeamlessUpdates')
   if (seamless) seamless.checked = isSeamlessUpdateEnabled()
   for (const [name, id] of [['autoActivate', 'settingsAutoActivatePlacement'], ['autoAdvance', 'settingsAutoAdvancePlacement']]) {
     const input = modal.querySelector(`#${id}`)
     if (input) input.checked = getProductionPlacementSettings()[name]
   }
-  const mapHoldInput = modal.querySelector('#settingsMapActionLongPressMs')
-  if (mapHoldInput) mapHoldInput.value = String(getConfigValue('mapActionLongPressMs'))
+  for (const [configId, inputId] of CONTROL_NUMBER_INPUTS) {
+    const input = modal.querySelector(`#${inputId}`)
+    if (input) input.value = String(getConfigValue(configId))
+  }
   modal.classList.add('config-modal--open')
   modal.setAttribute('aria-hidden', 'false')
   document.body.classList.add('config-modal-open')
@@ -262,6 +384,8 @@ function openModal(modal, defaultTab = 'keybindings') {
     radarOfflineAnimationToggle.checked = gameState.radarOfflineAnimationEnabled !== false
   }
   refreshRendererBackendControls(modal)
+  refreshGraphicsTunerControls()
+  syncNavalShadowControls(modal)
   syncTrackMarkControls(modal)
   bindMixBalanceControl(modal)
   if (keybindingsPanel) {
@@ -274,7 +398,12 @@ function openModal(modal, defaultTab = 'keybindings') {
 }
 
 function closeModal(modal) {
+  if (unitShadowSettingsDirty) {
+    rebuildUnitShadowCaches(currentUnitShadowSettings())
+    unitShadowSettingsDirty = false
+  }
   stopGamepadMenu()
+  if (audioCatalogueModule) audioCatalogueModule.then(api => api.stopAudioCatalogue())
   modal.classList.remove('config-modal--open')
   modal.setAttribute('aria-hidden', 'true')
   document.body.classList.remove('config-modal-open')
@@ -365,9 +494,14 @@ export function initSettingsModal() {
   const waterSaturationRange = document.getElementById('settingsWaterSaturationRange')
   const mobilePixelDensityRange = document.getElementById('settingsMobilePixelDensityRange')
   const rendererBackendSelect = document.getElementById('settingsRendererBackend')
+  const automationPerkMode = document.getElementById('settingsAutomationPerkMode')
 
   if (!modal || initializedSettingsModals.has(modal)) return
   initializedSettingsModals.add(modal)
+  if (automationPerkMode) {
+    automationPerkMode.value = getAutomationPerkMode()
+    automationPerkMode.addEventListener('change', () => setAutomationPerkMode(automationPerkMode.value))
+  }
   const seamless = modal.querySelector('#settingsSeamlessUpdates')
   if (seamless) {
     seamless.checked = isSeamlessUpdateEnabled()
@@ -391,12 +525,13 @@ export function initSettingsModal() {
     window.logger.warn('Failed to load decorative fade setting:', error)
   }
 
-  const mapHoldInput = modal.querySelector('#settingsMapActionLongPressMs')
-  if (mapHoldInput) {
-    mapHoldInput.value = String(getConfigValue('mapActionLongPressMs'))
-    mapHoldInput.addEventListener('change', () => {
-      setConfigValue('mapActionLongPressMs', Number(mapHoldInput.value))
-      mapHoldInput.value = String(getConfigValue('mapActionLongPressMs'))
+  for (const [configId, inputId] of CONTROL_NUMBER_INPUTS) {
+    const input = modal.querySelector(`#${inputId}`)
+    if (!input) continue
+    input.value = String(getConfigValue(configId))
+    input.addEventListener('change', () => {
+      if (input.value !== '') setConfigValue(configId, Number(input.value))
+      input.value = String(getConfigValue(configId))
     })
   }
   for (const [name, id] of [['autoActivate', 'settingsAutoActivatePlacement'], ['autoAdvance', 'settingsAutoAdvancePlacement']]) {
@@ -407,6 +542,53 @@ export function initSettingsModal() {
   }
   bindTabs(modal)
   bindGraphicsEffects(modal)
+  for (const [key, id] of [['density', 'settingsRenderPixelDensity'], ['selectionHud', 'settingsDetailedSelectionHud'], ['smoke', 'settingsSmokeToggle']]) {
+    const input = modal.querySelector(`#${id}`)
+    input?.addEventListener('change', async() => {
+      input.disabled = true
+      try {
+        const value = key === 'density' ? (input.value === 'auto' ? null : Number(input.value)) : input.checked
+        await applyGraphicsTunerSettings({ [key]: value })
+      } catch (error) {
+        refreshGraphicsTunerControls()
+        window.logger?.warn('Could not apply graphics setting:', error)
+      } finally {
+        input.disabled = false
+      }
+    })
+  }
+  refreshGraphicsTunerControls()
+  syncUnitShadowControls(modal)
+  preloadRocketTankImage(() => renderUnitShadowPreview(modal))
+  modal.querySelector('#settingsUnitShadowsToggle')?.addEventListener('change', event => {
+    setConfigValue('unitShadowsEnabled', event.target.checked)
+    syncUnitShadowControls(modal)
+  })
+  modal.querySelector('#settingsNavalShadowsToggle')?.addEventListener('change', event => {
+    setConfigValue('navalShadowsEnabled', event.target.checked)
+  })
+  for (const [name, configId] of NAVAL_SHADOW_CONTROLS) {
+    modal.querySelector(`#settingsNavalShadow${name}Range`)?.addEventListener('input', event => {
+      setConfigValue(configId, Number(event.target.value))
+      syncNavalShadowControls(modal)
+    })
+  }
+  const crystalGlowToggle = modal.querySelector('#settingsCrystalGlowToggle')
+  if (crystalGlowToggle) {
+    crystalGlowToggle.checked = Boolean(getConfigValue('crystalGlowEnabled'))
+    crystalGlowToggle.addEventListener('change', event => {
+      setConfigValue('crystalGlowEnabled', event.target.checked)
+    })
+  }
+  for (const [inputId, configId] of [
+    ...UNIT_SHADOW_CONTROLS.map(([name, configId]) => [`settingsUnitShadow${name}Range`, configId])
+  ]) {
+    modal.querySelector(`#${inputId}`)?.addEventListener('input', event => {
+      setConfigValue(configId, Number(event.target.value))
+      unitShadowSettingsDirty = true
+      syncUnitShadowControls(modal)
+    })
+  }
   for (const [name, id] of EXTRA_WATER_CONTROLS) {
     modal.querySelector(`#settingsWater${name}Range`)?.addEventListener('input', event => {
       setConfigValue(id, Number(event.target.value))
@@ -420,6 +602,8 @@ export function initSettingsModal() {
     setConfigValue('coastalShallowsLength', Number(event.target.value))
     syncWaterGraphicsControls(modal)
   })
+  initTodoTokenSettings(modal)
+  initDiplomacySettings(modal)
   initLlmSettingsPanel()
 
   if (closeBtn) {

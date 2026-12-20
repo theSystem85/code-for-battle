@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "60d87b3ad27246d68e3e64d5a3e60194",
+  "at": "2026-12-03T05:48:05.002Z",
+  "text": "Fix the game occasionally reloading an older build and then offering a second update, and explain the cause. On desktop Swipe to Code, select options on mouse hover and keep list arrow keys from scrolling the map. On mobile, focus the STC toggle first to avoid iOS AutoFill. Investigate the white flash and automatic reload when opening STC on an iPhone 13 Pro Max, using an iOS 27 simulator if possible. Save browser errors in IndexedDB and show the last session's errors with a copy button under the About the Game link. Preview the street from the Hangar to the Airstrip during placement, offer to build it after placement, and identify the aircraft that need that connection. Require either a Helipad or an Airstrip to build a Hangar. Build Apache directly on either landing facility and the F-22 directly on an Airstrip. Build three times as fast in a Hangar. Enable the scripted opponent's early Apache attack from its Helipad before it builds a Hangar.",
+  "harness": "Codex desktop · GPT-6",
+  "todoIds": [
+    "BUG-f729e9219dea4947bf6deac068290212",
+    "BUG-832946a26a444e8fb263b178872e98a5",
+    "BUG-61a3c475fd1547af8994e680fa15de08",
+    "FEAT-64a941a2ce224e7b8b02544551ff87ec",
+    "FEAT-bd8ce229e5bf43beaeba97224230a839",
+    "FEAT-4bf584a2341b80cf57d44d426138b599"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

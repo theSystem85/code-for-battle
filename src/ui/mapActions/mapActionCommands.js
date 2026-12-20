@@ -1,3 +1,12 @@
+import { canSetCombatStance, canUseCombatStances } from '../../game/combatStanceState.js'
+import { setCombatStance } from '../../game/combatStances.js'
+import { beginPatrol, patrolUnitAvailable } from '../../game/patrolRoutes.js'
+import { isCommandPerkActive } from '../../perks/perkState.js'
+import { getSimulationTime } from '../../game/time.js'
+import { createReplayUnitReferences, recordReplayCommand } from '../../replaySystem.js'
+import { isC5CargoAnimating } from '../../game/c5Cargo.js'
+import { applyC5Order } from '../../game/c5GalaxySystem.js'
+import { gameState } from '../../gameState.js'
 import { applyUnitAction } from './unitActions.js'
 import { withoutUnitCommandBroadcast } from '../../network/commandBroadcastScope.js'
 import { TILE_SIZE } from '../../config.js'
@@ -7,11 +16,12 @@ import { isDefenceReady } from '../../policies/defenceCapabilities.js'
 import { COMBAT_UNIT_TYPES } from '../../policies/policyWorld.js'
 import { queueDefenseBuildingTarget } from '../../input/unitCommands/defenceCommands.js'
 import { noteDefenceDirectOrder } from '../../policies/defenceCommandApi.js'
+import { GROUND_ACTIONS, GROUND_COMMANDS, groundSelection, applyGroundAction } from './groundActions.js'
 
 const MAP_COMBAT_TYPES = new Set([...COMBAT_UNIT_TYPES, 'destroyer'])
 
 export function commandableSelection(selection, owner) {
-  return selection.filter(entity => entity?.health > 0 && !entity.factoryExit &&
+  return selection.filter(entity => entity?.health > 0 && !entity.factoryExit && !isC5CargoAnimating(entity) &&
     canCommandPolicy(owner, entity.owner) && (!entity.isBuilding || isDefenceReady(entity)))
 }
 
@@ -28,6 +38,10 @@ export function mapActionOptions(selection, owner) {
   const options = []
   if (entities.some(entity => entity.isBuilding || MAP_COMBAT_TYPES.has(entity.type))) options.push('forceAttackAt')
   if (units) options.push('defendHoldAt')
+  if (entities.some(patrolUnitAvailable)) options.push('patrol')
+  if (groundSelection(entities, owner).length) options.push(...GROUND_ACTIONS)
+  if (entities.some(entity => entity.type === 'c5Galaxy' && !entity.c5Mission && entity.embarkedUnitIds?.length)) options.push('c5Airdrop')
+  if (entities.some(entity => entity.type === 'c5Galaxy' && entity.flightState === 'grounded')) options.push('c5Unload')
   if (applicableAutomations(entities, owner).length) options.push('applyAutomationOnArrival')
   if (defence) options.push('holdFire', 'clearTarget')
   return options
@@ -36,16 +50,53 @@ export function mapActionOptions(selection, owner) {
 // Called both locally and by the authoritative multiplayer command processor.
 export function applyMapAction(payload, owner, context) {
   const { action, x, y, policyId, entityIds } = payload || {}
+  if (action === 'stance') {
+    if (!Array.isArray(entityIds) || !canUseCombatStances(owner)) return false
+    const ids = new Set(entityIds)
+    const now = getSimulationTime(gameState)
+    const appliedIds = []
+    for (const unit of context.units) {
+      if (ids.has(unit.id) && canCommandPolicy(owner, unit.owner) && canSetCombatStance(unit) &&
+          setCombatStance(unit, payload.stance, context.units, now)) appliedIds.push(unit.id)
+    }
+    if (!appliedIds.length) return false
+    recordReplayCommand({ type: 'unit_command', owner, command: 'stance', stance: payload.stance,
+      unitIds: appliedIds, unitRefs: createReplayUnitReferences(appliedIds) }, { source: 'human' })
+    return true
+  }
+  if (action === 'patrol') {
+    if (!Array.isArray(entityIds) || !isCommandPerkActive(owner, 'cc.unit.do.patrol')) return false
+    const ids = new Set(entityIds)
+    const selected = context.units.filter(unit => ids.has(unit.id) && canCommandPolicy(owner, unit.owner) && patrolUnitAvailable(unit))
+    const accepted = withoutUnitCommandBroadcast(() => beginPatrol(selected, payload.points, { ...context, now: getSimulationTime(gameState) }))
+    if (accepted) recordReplayCommand({ type: 'unit_command', owner, command: 'patrol', unitIds: selected.map(unit => unit.id),
+      unitRefs: createReplayUnitReferences(selected.map(unit => unit.id)), points: payload.points }, { source: 'human' })
+    return accepted
+  }
+  if (GROUND_COMMANDS.includes(action) && Array.isArray(entityIds) && Number.isFinite(x) && Number.isFinite(y)) {
+    return withoutUnitCommandBroadcast(() => applyGroundAction(payload, owner, context))
+  }
   if (typeof action === 'string' && action.endsWith('Unit') && Array.isArray(entityIds)) {
     return withoutUnitCommandBroadcast(() => applyUnitAction(payload, owner, context))
   }
-  if (!['forceAttackAt', 'defendHoldAt', 'applyAutomationOnArrival', 'holdFire', 'clearTarget'].includes(action) ||
+  if (!['forceAttackAt', 'defendHoldAt', 'applyAutomationOnArrival', 'holdFire', 'clearTarget', 'c5Airdrop', 'c5Unload'].includes(action) ||
     !Number.isFinite(x) || !Number.isFinite(y) || !Array.isArray(entityIds)) return false
   const grid = context.mapGrid
   if (x < 0 || y < 0 || x >= (grid?.[0]?.length || 0) * TILE_SIZE || y >= (grid?.length || 0) * TILE_SIZE) return false
   const ids = new Set(entityIds)
   const entities = commandableSelection([...context.units, ...(context.buildings || [])].filter(entity => ids.has(entity.id)), owner)
   if (!entities.length) return false
+  if (action === 'c5Airdrop' || action === 'c5Unload') {
+    const target = { x: Math.floor(x / TILE_SIZE), y: Math.floor(y / TILE_SIZE) }
+    const order = action === 'c5Airdrop' ? 'airdrop' : 'unload'
+    let accepted = false
+    for (const entity of entities) {
+      if (entity.type === 'c5Galaxy' && applyC5Order(order, { galaxyId: entity.id, target }, owner, context.units, {
+        ...gameState, mapGrid: grid, occupancyMap: context.occupancyMap ?? gameState.occupancyMap, buildings: context.buildings
+      })) accepted = true
+    }
+    return accepted
+  }
   if (action === 'applyAutomationOnArrival' && !applicableAutomations(entities, owner).some(entry => entry.policy.id === policyId)) return false
   const target = action === 'forceAttackAt' ? {
     id: `ground_${Math.floor(x / TILE_SIZE)}_${Math.floor(y / TILE_SIZE)}`, type: 'groundTarget',

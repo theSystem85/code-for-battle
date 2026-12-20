@@ -1,3 +1,4 @@
+import { suspendTutorialForBenchmark } from './tutorialGuard.js'
 import { setupBenchmarkScenario, teardownBenchmarkScenario } from './benchmarkScenario.js'
 import { setupHeavyBattleScenario, stepHeavyBattleCamera, clampHeavyBattleUnitCount } from './heavyBattleScenario.js'
 import { uiText } from '../ui/uiText.js'
@@ -15,6 +16,7 @@ import {
   startBenchmarkCountdown
 } from '../ui/benchmarkModal.js'
 import { gameState } from '../gameState.js'
+import { loadGraphicsTunerReport, storeGraphicsTunerReport } from './graphicsTunerReportStore.js'
 
 const BENCHMARK_DURATION_MS = 60_000
 const AUTO_IOS_BENCHMARK_PARAM = 'e2eIosBenchmark'
@@ -28,6 +30,7 @@ let buttonInitialized = false
 let autoBenchmarkStarted = false
 let heavyBattleStarted = false
 let heavyBattleRunning = false
+let graphicsTunerRunning = false
 let lastBenchmarkKind = 'standard'
 
 const SETTINGS_HEAVY_BATTLE = Object.freeze({
@@ -318,7 +321,7 @@ async function maybeRunAutoIosBenchmark() {
 }
 
 async function runBenchmarkInternal(durationMs = BENCHMARK_DURATION_MS, options = {}) {
-  if (isBenchmarkRunning()) {
+  if (isBenchmarkRunning() || graphicsTunerRunning || heavyBattleRunning) {
     return null
   }
 
@@ -332,22 +335,32 @@ async function runBenchmarkInternal(durationMs = BENCHMARK_DURATION_MS, options 
   let scenarioInitialized = false
   let stopCountdown = null
 
-  lastBenchmarkKind = 'standard'
+  const fireBenchmark = options.fireBenchmark === true
+  lastBenchmarkKind = fireBenchmark ? 'fire' : 'standard'
+  let stopScroll
 
+  const releaseTutorial = suspendTutorialForBenchmark()
   try {
     setBenchmarkRunningState(true)
-    showBenchmarkStatus('Preparing benchmark scenario…')
-    showBenchmarkCountdownMessage('Benchmark: preparing scenario…')
+    const scenarioName = fireBenchmark ? uiText('settings.benchmark.fire') : 'Benchmark'
+    showBenchmarkStatus(`Preparing ${scenarioName.toLowerCase()} scenario…`)
+    showBenchmarkCountdownMessage(`${scenarioName}: preparing scenario…`)
 
-    setupBenchmarkScenario()
+    if (fireBenchmark) {
+      const { seedBenchmarkFires } = await import('./fireBenchmarkScenario.js')
+      setupBenchmarkScenario({ seedFires: seedBenchmarkFires })
+    } else setupBenchmarkScenario()
     scenarioInitialized = true
     await waitForAnimationFrames(2)
+    if (fireBenchmark) stopScroll = startAutoBenchmarkScroll()
     options.onScenarioReady?.()
 
     showBenchmarkStatus(`Running benchmark (${Math.round(benchmarkDurationMs / 1000)}s)…`)
     stopCountdown = startBenchmarkCountdown(benchmarkDurationMs)
 
-    const resultPromise = startBenchmarkSession(benchmarkDurationMs)
+    const resultPromise = fireBenchmark
+      ? startBenchmarkSession(benchmarkDurationMs, 1000, { autoFocus: false })
+      : startBenchmarkSession(benchmarkDurationMs)
     if (!resultPromise) {
       throw new Error('Benchmark session already running')
     }
@@ -377,6 +390,8 @@ async function runBenchmarkInternal(durationMs = BENCHMARK_DURATION_MS, options 
     openBenchmarkModal()
     return null
   } finally {
+    releaseTutorial()
+    stopScroll?.()
     if (scenarioInitialized) {
       teardownBenchmarkScenario()
     }
@@ -427,6 +442,7 @@ function readHeavyBattleConfig() {
   return {
     unitCount: clampHeavyBattleUnitCount(params.get(HEAVY_BATTLE_UNITS_PARAM)),
     durationMs: getBenchmarkDuration(params.get(AUTO_IOS_BENCHMARK_DURATION_PARAM)),
+    paced: params.get('battlePacing') === 'paced',
     warmupMs: Math.max(0, Number.parseInt(params.get(HEAVY_BATTLE_WARMUP_PARAM) || '2000', 10) || 0),
     seed: params.get('seed') || gameState.mapSeed || '11'
   }
@@ -438,7 +454,7 @@ async function runHeavyBattleMeasurement(config) {
   const summary = setupHeavyBattleScenario({
     unitCount: config.unitCount,
     seed: config.seed,
-    uncapped: true
+    uncapped: !config.paced
   })
   const stopCamera = startHeavyBattleCameraLoop()
   let phases
@@ -505,12 +521,15 @@ async function maybeRunHeavyBattle() {
   const config = readHeavyBattleConfig()
   if (!config) return
   heavyBattleStarted = true
+  const releaseTutorial = suspendTutorialForBenchmark()
   try {
     await waitForGameReady()
     await runHeavyBattleMeasurement(config)
   } catch (error) {
     window.__heavyBattleError = error?.message || String(error)
     console.error('Heavy battle benchmark failed:', error)
+  } finally {
+    releaseTutorial()
   }
 }
 
@@ -522,14 +541,17 @@ function applyBenchmarkSelectLabels(select) {
   if (options[0]) options[0].textContent = uiText('settings.benchmark.placeholder')
   if (options[1]) options[1].textContent = uiText('settings.benchmark.standard')
   if (options[2]) options[2].textContent = uiText('settings.benchmark.heavy')
+  const fireOption = select.querySelector?.('[value="fire"]')
+  if (fireOption) fireOption.textContent = uiText('settings.benchmark.fire')
 }
 
 async function runHeavyBattleFromSettings() {
-  if (heavyBattleRunning || isBenchmarkRunning()) return null
+  if (heavyBattleRunning || isBenchmarkRunning() || graphicsTunerRunning) return null
   heavyBattleRunning = true
   lastBenchmarkKind = 'heavy'
   const select = document.getElementById('settingsBenchmarkSelect')
   if (select) select.disabled = true
+  const releaseTutorial = suspendTutorialForBenchmark()
   try {
     setBenchmarkRunningState(true)
     showBenchmarkStatus(uiText('settings.benchmark.heavy'))
@@ -546,9 +568,39 @@ async function runHeavyBattleFromSettings() {
     openBenchmarkModal()
     return null
   } finally {
+    releaseTutorial()
     heavyBattleRunning = false
     if (select) select.disabled = false
     hideBenchmarkCountdown()
+  }
+}
+
+async function runGraphicsFromSettings() {
+  if (graphicsTunerRunning || heavyBattleRunning || isBenchmarkRunning()) return
+  graphicsTunerRunning = true
+  lastBenchmarkKind = 'graphics'
+  const select = document.getElementById('settingsBenchmarkSelect')
+  if (select) select.disabled = true
+  const releaseTutorial = suspendTutorialForBenchmark()
+  try {
+    const { runDeviceGraphicsTuner } = await import('./graphicsTunerRunner.js')
+    const report = await runDeviceGraphicsTuner()
+    if (!report) return
+    storeGraphicsTunerReport(report)
+    const { refreshGraphicsTunerControls } = await import('../ui/graphicsTunerSettings.js')
+    refreshGraphicsTunerControls(report)
+    const { showGraphicsTunerReport } = await import('../ui/graphicsTunerReport.js')
+    showGraphicsTunerReport(report)
+  } catch (error) {
+    if (error.name !== 'GraphicsTunerCancelled') {
+      console.error('Graphics tuner failed:', error)
+      showBenchmarkStatus(error.message || 'Graphics tuner failed.')
+      openBenchmarkModal()
+    }
+  } finally {
+    releaseTutorial()
+    graphicsTunerRunning = false
+    if (select) select.disabled = false
   }
 }
 
@@ -568,11 +620,16 @@ export function attachBenchmarkButton() {
 
   initializeBenchmarkModal({
     onRunAgain: () => {
+      if (lastBenchmarkKind === 'graphics') {
+        void runGraphicsFromSettings()
+        return
+      }
       if (lastBenchmarkKind === 'heavy') {
         void runHeavyBattleFromSettings()
         return
       }
-      void runBenchmarkInternal()
+      if (lastBenchmarkKind === 'fire') void runBenchmarkInternal(20000, { fireBenchmark: true })
+      else void runBenchmarkInternal()
     },
     onClose: () => {
       select.disabled = false
@@ -581,13 +638,28 @@ export function attachBenchmarkButton() {
 
   select.addEventListener('change', () => {
     const kind = select.value
-    if (kind !== 'standard' && kind !== 'heavy') return
+    if (kind !== 'standard' && kind !== 'heavy' && kind !== 'graphics' && kind !== 'fire') return
     select.value = ''
+    if (kind === 'graphics') {
+      void runGraphicsFromSettings()
+      return
+    }
     if (kind === 'heavy') {
       void runHeavyBattleFromSettings()
       return
     }
-    void runBenchmarkInternal()
+    if (kind === 'fire') void runBenchmarkInternal(20000, { fireBenchmark: true })
+    else void runBenchmarkInternal()
+  })
+
+  document.getElementById('settingsRunGraphicsTuner')?.addEventListener('click', () => { void runGraphicsFromSettings() })
+  document.getElementById('settingsGraphicsTunerReport')?.addEventListener('click', async() => {
+    if (graphicsTunerRunning || heavyBattleRunning || isBenchmarkRunning()) return
+    const report = loadGraphicsTunerReport()
+    if (!report) return
+    lastBenchmarkKind = 'graphics'
+    const { showGraphicsTunerReport } = await import('../ui/graphicsTunerReport.js')
+    showGraphicsTunerReport(report)
   })
 
   buttonInitialized = true

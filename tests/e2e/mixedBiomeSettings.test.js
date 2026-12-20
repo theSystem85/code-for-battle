@@ -36,6 +36,8 @@ test('[E00070] mixed biome controls regenerate the map on Apply', async({ page }
   await page.locator('#mapSettingsToggle').click()
 
   await expect(page.locator('#integratedSpriteSheetBiomeSelect')).toHaveValue('mixed')
+  await expect(page.locator('#mapSnowOnPlateausCheckbox')).toBeChecked()
+  expect(await page.evaluate(() => window.gameState.mapSnowOnPlateaus)).toBe(true)
   await expect(page.locator('#mapBiomeRegionCount')).toHaveValue('4')
   for (const biome of ['Grass', 'Soil', 'Sand', 'Snow']) {
     await expect(page.locator(`#mapBiome${biome}Weight`)).toHaveValue('25')

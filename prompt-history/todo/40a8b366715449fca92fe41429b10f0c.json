@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "40a8b366715449fca92fe41429b10f0c",
+  "at": "2026-12-16T00:37:31.963Z",
+  "text": "make a deep performance analysis of the game to ensure the fps after initial loading is stable at 60 and no micro stutters can happen at all bcs the rendering pipeline has prio over all other computer like ai and physics. Based on that analysis update the existing todo list with improvement todos that other less capable agents like you can handle like qwen4-35B-A3 or gpt6.2-sol. make recommendations of which model should implement which todo. You can also make proposals for architectural changes and refactorings and put them in todo list of the game repo. You can also make use of the graphify mcp if needed that should be already setup. Let me know if graphify mcp added any value to your research or if and how we could better integrate it. You can also play the game a little (if you do not burn all my quota no it ;) to figure out the current state of the game and how to improve. Ensure to label all new todos that you can push directly to dev so I can see that they still need some review from my side when I inspect them from within the games todo list display. You can also make proposals for visual improvements on the game for example on how to better render the rock formations (cliffs) or how to integrate rivers into the game. If you find good proposals then also put them into todos with potential open questions I can later answer from within the games todo list reply feature. I am curious how good you are GPT-6.3 Astra :)\n\nif you need the hardware GPU, the let me shift this task from cloud to local, ok?\n\nthe app uses webgpu so it should be able to use it\n\nplease also feel free to update/improve or add new benchmarks for the game or make todos for it!",
+  "harness": "Codex, GPT-6",
+  "todoIds": [
+    "TEST-8ac6ddbd4a4c438e91581db78c78dff7",
+    "TEST-2f5fbecf055d4f87baab6e41dd4ecae6",
+    "TEST-44c2c402a81e4b76805734d8a093faf4",
+    "PERF-a34bca27775f4d589354ab2168a28843",
+    "PERF-9a2c90498c6b4938abab9c2473b29181",
+    "PERF-6e60a718366c458aafda4c34ad1ea797",
+    "PERF-c0414d27fdd1413eb5c2ef826e85dea9",
+    "PERF-41dc77aabcfe4c108485872819631483",
+    "PERF-b77d92af69e14d9d908dbf53b93a34ce",
+    "REF-4d245880dd744eb6b07e28d76b352504",
+    "REF-e4097a6524a0447586122726a0f1fed4",
+    "IMP-18cc3a34151f4a6b8861ccb947089972",
+    "FEAT-d9ea68bcf1fe49e989fe0f510bbc79f2",
+    "IMP-04f1d4e991c04ec08229cd048ac9665e"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

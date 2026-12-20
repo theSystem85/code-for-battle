@@ -6,7 +6,7 @@ async function startGame(page) {
     localStorage.setItem('rts_tutorial_progress', JSON.stringify({ completed: true, stepIndex: 0 }))
   })
   await page.goto('/?seed=41&size=64&players=2&oreFields=8')
-  await page.waitForFunction(() => window.gameState?.gameStarted && window.gameInstance?.gameLoop)
+  await page.waitForFunction(() => window.gameState?.gameStarted && window.gameInstance?.gameLoop?.running && document.getElementById('loadingScreen')?.getAttribute('aria-busy') === 'false')
 }
 
 test('[E00066] map wheel movement consumes diagonal and boundary gestures while sidebar scrolling stays separate', async({ page }) => {
@@ -114,6 +114,7 @@ test('[E00068] a touch tap sells a selected vehicle factory without changing its
   } finally { await context.close() }
 })
 
+// TEST-18cbb42b31184a4da5fe4afd8c55af04
 test('[E00069] Controls inversion reverses two-finger touch panning', async({ browser }) => {
   const context = await browser.newContext({ ...devices['iPhone 13'] })
   const page = await context.newPage()
@@ -140,7 +141,7 @@ test('[E00069] Controls inversion reverses two-finger touch panning', async({ br
     const normal = await pan()
     expect(normal.x).toBeLessThan(500)
     expect(normal.y).toBeLessThan(500)
-    await page.keyboard.press('k')
+    await page.keyboard.press('Shift+K')
     await page.getByRole('button', { name: 'Controls', exact: true }).click()
     await page.locator('#config-invertTouchMapScroll').check()
     await page.locator('#runtime-config-close').click()

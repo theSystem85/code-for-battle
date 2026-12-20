@@ -1,3 +1,4 @@
+import { createDiplomacy } from './diplomacy.js'
 import { showUpdateRecovery } from '../pwa/updateRecovery.js'
 import { preloadRemainingPreparedSprites } from '../rendering/prepared/preparedSpritePipeline.js'
 import { clearPathCache } from './pathCache.js'
@@ -9,8 +10,9 @@ import { bindDecorationCountInputs } from '../ui/decorationCountSync.js'
 // Core game orchestration extracted from main.js
 import { setupInputHandlers, setRenderScheduler, selectedUnits } from '../inputHandler.js'
 import { unitCosts, initializeOccupancyMap, rebuildOccupancyMapWithTextures } from '../units.js'
-import { gameState } from '../gameState.js'
-import { buildingData, updatePowerSupply } from '../buildings.js'
+import { gameState, STARTING_BUILDING_TYPES } from '../gameState.js'
+import { buildingData } from '../data/buildingData.js'
+import { updatePowerSupply } from '../buildings.js'
 import { productionQueue } from '../productionQueue.js'
 import {
   TILE_SIZE,
@@ -33,11 +35,12 @@ import { initAiPartySync } from '../network/aiPartySync.js'
 import { setProductionControllerRef } from '../network/gameCommandSync.js'
 import { initFactories } from '../factories.js'
 import { initializeGameAssets, generateMap as generateMapFromSetup, cleanupOreFromBuildings } from '../gameSetup.js'
-import { initSaveGameSystem, initLastGameRecovery, maybeResumeLastPausedGame, finishLiveUpdateRecovery, persistLastGameCheckpoint } from '../saveGame.js'
+import { initSaveGameSystem, initLastGameRecovery, maybeResumeLastPausedGame, finishLiveUpdateRecovery, persistLastGameCheckpoint, waitForSavedGamePreparation } from '../saveGame.js'
 import { initReplaySystem } from '../replaySystem.js'
 import { showNotification } from '../ui/notifications.js'
 import { resetAttackDirections } from '../ai/enemyStrategies.js'
-import { getTextureManager, preloadTileTextures, getMapRenderer, publishPreparedRuntimeMap } from '../rendering.js'
+import { getTextureManager, preloadTileTextures, getMapRenderer, publishPreparedRuntimeMap, prepareSatelliteMinimap, setSatelliteMinimapEnabled } from '../rendering.js'
+import { withPreparedRendering } from '../rendering/prepared/runtimeGraphicsPreparation.js'
 import { milestoneSystem } from '../game/milestoneSystem.js'
 import { updateDangerZoneMaps } from '../game/dangerZoneMap.js'
 import { APP_VERSION } from '../version.js'
@@ -49,6 +52,7 @@ import { attachBenchmarkButton } from '../benchmark/benchmarkRunner.js'
 import { getPlayableViewportWidth, getPlayableViewportHeight } from '../utils/layoutMetrics.js'
 import { initMapEditorControls } from '../ui/mapEditorControls.js'
 import { bindSidebarAccordions } from '../ui/sidebarAccordion.js'
+import { bindBuildGridResize } from '../ui/buildGridResize.js'
 import { initializeSessionRNG } from '../network/deterministicRandom.js'
 import { resetHarvesterRuntimeState } from './harvesterLogic.js'
 import { clearTransientMapTraces } from './mapTraceReset.js'
@@ -121,6 +125,8 @@ import { GameLoop } from '../game/gameLoop.js'
 import { setupMinimapHandlers } from '../ui/minimap.js'
 import { addPowerIndicator } from '../ui/energyBar.js'
 import { addMoneyIndicator } from '../ui/moneyBar.js'
+import { initPerkStarChip } from '../ui/perks/perkStarChip.js'
+import { getAutomationPerkMode, resetPerkState } from '../perks/perkState.js'
 import { closeMobileSidebarModal, isMobileSidebarModalVisible } from '../ui/mobileLayout.js'
 import { resetLlmUsage } from '../ai/llmUsage.js'
 import { terminateAllSounds } from '../sound.js'
@@ -157,6 +163,7 @@ const MAP_SHORE_WEST_STORAGE_KEY = 'rts-map-shore-west'
 const MAP_SHORE_EAST_STORAGE_KEY = 'rts-map-shore-east'
 const MAP_SHORE_SOUTH_STORAGE_KEY = 'rts-map-shore-south'
 const MAP_CENTER_LAKE_STORAGE_KEY = 'rts-map-center-lake'
+const MAP_RIVER_STORAGE_KEY = 'rts-map-river'
 const MAP_BIOME_STORAGE_KEY = 'rts-integrated-spritesheet-biome'
 const MAP_BIOME_REGION_COUNT_STORAGE_KEY = 'rts-map-biome-region-count'
 const MAP_BIOME_DISTRIBUTION_STORAGE_KEY = 'rts-map-biome-distribution'
@@ -493,7 +500,8 @@ function loadPersistedSettings() {
     const storedOreTotalValue = getStoredItem(ORE_TOTAL_VALUE_STORAGE_KEY)
     const storedOreSpreadInterval = getStoredItem(ORE_SPREAD_INTERVAL_STORAGE_KEY)
 
-    if (oreFieldInput && mapOverrides?.oreFieldCount) {
+    // TEST-8c8ccd970e6349d5a15baa4288fece14: a URL may explicitly request zero fields.
+    if (oreFieldInput && Number.isInteger(mapOverrides?.oreFieldCount)) {
       const sanitized = sanitizeOreFieldCount(mapOverrides.oreFieldCount)
       oreFieldInput.value = sanitized
       gameState.mapOreFieldCount = sanitized
@@ -538,6 +546,7 @@ function loadPersistedSettings() {
     const shoreEastCheckbox = document.getElementById('mapShoreEastCheckbox')
     const shoreSouthCheckbox = document.getElementById('mapShoreSouthCheckbox')
     const centerLakeCheckbox = document.getElementById('mapCenterLakeCheckbox')
+    const riverCheckbox = document.getElementById('mapRiverCheckbox')
     const storedWater = getStoredItem(MAP_WATER_PERCENT_STORAGE_KEY)
     const storedRock = getStoredItem(MAP_ROCK_PERCENT_STORAGE_KEY)
     const storedShoreNorth = getStoredItem(MAP_SHORE_NORTH_STORAGE_KEY)
@@ -545,6 +554,7 @@ function loadPersistedSettings() {
     const storedShoreEast = getStoredItem(MAP_SHORE_EAST_STORAGE_KEY)
     const storedShoreSouth = getStoredItem(MAP_SHORE_SOUTH_STORAGE_KEY)
     const storedCenterLake = getStoredItem(MAP_CENTER_LAKE_STORAGE_KEY)
+    const storedRiver = getStoredItem(MAP_RIVER_STORAGE_KEY)
 
     const normalizedTerrain = normalizeTerrainPercents(
       sanitizeTerrainPercent(storedWater, gameState.mapWaterPercent),
@@ -559,6 +569,7 @@ function loadPersistedSettings() {
     gameState.mapShoreEast = parseStoredBoolean(storedShoreEast, gameState.mapShoreEast)
     gameState.mapShoreSouth = parseStoredBoolean(storedShoreSouth, gameState.mapShoreSouth)
     gameState.mapCenterLake = parseStoredBoolean(storedCenterLake, gameState.mapCenterLake)
+    gameState.mapRiver = parseStoredBoolean(storedRiver, gameState.mapRiver)
 
     if (waterInput) waterInput.value = waterPercent
     if (rockInput) rockInput.value = rockPercent
@@ -567,6 +578,7 @@ function loadPersistedSettings() {
     if (shoreEastCheckbox) shoreEastCheckbox.checked = gameState.mapShoreEast
     if (shoreSouthCheckbox) shoreSouthCheckbox.checked = gameState.mapShoreSouth
     if (centerLakeCheckbox) centerLakeCheckbox.checked = gameState.mapCenterLake
+    if (riverCheckbox) riverCheckbox.checked = gameState.mapRiver
   } catch (e) {
     window.logger.warn('Failed to load terrain map settings from IndexedDB:', e)
   }
@@ -715,10 +727,9 @@ class Game {
         await waitForLoadingPaint()
         bootMark('map-start')
         const terrainPromise = this.setupGameWorld()
-        await Promise.race([
-          Promise.resolve(terrainPromise),
-          new Promise(resolve => setTimeout(resolve, 10000))
-        ])
+        // Rendering before the prepared generation finishes can invalidate its
+        // in-flight pages and silently leave the streaming path active.
+        await terrainPromise
         bootMark('map-end')
         boot?.finish('map')
 
@@ -727,7 +738,7 @@ class Game {
         bootMark('systems-start')
         this.setupUI()
         try {
-          this.setupAutoSaveResume()
+          await this.setupAutoSaveResume()
         } catch (error) {
           if (window.__cfbUpdateHandoff) throw error
           window.logger.warn('Failed to restore the saved battle during startup', error)
@@ -741,6 +752,7 @@ class Game {
         await waitForBootPhase('present')
 
         stopBootProgressPaint()
+        await prepareSatelliteMinimap(mapGrid)
         boot?.finishAll()
         updateLoadingScreen({
           phase: 'ready',
@@ -888,7 +900,7 @@ class Game {
 
     initSpatialQuadtree(MAP_TILES_X * TILE_SIZE, MAP_TILES_Y * TILE_SIZE)
 
-    updateDangerZoneMaps(gameState)
+    // IMP-e4bb4bd188af45a6bcf46e104bb52804 Build each player’s initial danger map once.
     updateDangerZoneMaps(gameState)
     updateShadowOfWar(gameState, units, mapGrid, factories)
     return terrainPromise
@@ -932,6 +944,7 @@ class Game {
 
     addPowerIndicator()
     addMoneyIndicator()
+    initPerkStarChip()
 
     this.setupSpeedControl()
     this.setupMapShuffle()
@@ -949,7 +962,10 @@ class Game {
     )
     this.eventHandlers.setProductionController(this.productionController)
 
-    setupMinimapHandlers(this.canvasManager.getGameCanvas())
+    setupMinimapHandlers(this.canvasManager.getGameCanvas(), enabled => {
+      setSatelliteMinimapEnabled(enabled)
+      this.gameLoop?.requestRender()
+    })
 
     gameState.gamePaused = false
 
@@ -965,7 +981,10 @@ class Game {
     scheduleAfterNextPaint('startup:after-paint-ui', () => {
       initTutorialSystem()
       initUserDocs()
-      initReleaseNotes()
+      initReleaseNotes({ onVisibilityChange: visible => {
+        this.releaseNotesVisible = visible
+        this.gameLoop?.setBattlefieldCovered(visible)
+      } })
       initSidebarMultiplayer()
       initAiPartySync()
     })
@@ -978,10 +997,11 @@ class Game {
     })
   }
 
-  setupAutoSaveResume() {
+  async setupAutoSaveResume() {
     initLastGameRecovery()
     const resumed = maybeResumeLastPausedGame()
     if (window.__cfbUpdateHandoff && !resumed) throw new Error('The update could not restore the saved game')
+    if (resumed) await waitForSavedGamePreparation()
   }
 
   setupSpeedControl() {
@@ -1040,12 +1060,14 @@ class Game {
   setupMapShuffle() {
     setTopologyRegenerator(async() => {
       const wasStarted = gameState.gameStarted
-      await runWithLoadingScreen(() => this.resetGameWithNewMap(gameState.mapSeed, { preserveCamera: true }), {
-        phase: 'map', detail: 'Generating the map', progress: null
-      })
+      const wasPaused = gameState.gamePaused
+      // The sheet-change lifecycle owns the loading screen and loop suspension.
+      await this.resetGameWithNewMap(gameState.mapSeed, { preserveCamera: true })
       if (!wasStarted) {
         gameState.gameStarted = false
         gameState.gamePaused = true
+      } else {
+        gameState.gamePaused = wasPaused
       }
       refreshSidebarMultiplayer()
     })
@@ -1064,6 +1086,7 @@ class Game {
     const shoreEastCheckbox = document.getElementById('mapShoreEastCheckbox')
     const shoreSouthCheckbox = document.getElementById('mapShoreSouthCheckbox')
     const centerLakeCheckbox = document.getElementById('mapCenterLakeCheckbox')
+    const riverCheckbox = document.getElementById('mapRiverCheckbox')
     const biomeSelect = document.getElementById('integratedSpriteSheetBiomeSelect')
     const biomeRegionCountInput = document.getElementById('mapBiomeRegionCount')
     const biomeDistributionSelect = document.getElementById('mapBiomeDistribution')
@@ -1113,6 +1136,7 @@ class Game {
       const shoreEast = !!shoreEastCheckbox?.checked
       const shoreSouth = !!shoreSouthCheckbox?.checked
       const centerLake = !!centerLakeCheckbox?.checked
+      const river = !!riverCheckbox?.checked
       const biome = ['soil', 'sand', 'grass', 'snow', 'mixed'].includes(biomeSelect?.value) ? biomeSelect.value : 'grass'
       const biomeRegionCount = sanitizeBiomeRegionCount(biomeRegionCountInput?.value, gameState.mapBiomeRegionCount)
       const biomeDistribution = sanitizeBiomeDistribution(biomeDistributionSelect?.value)
@@ -1123,7 +1147,7 @@ class Game {
         sanitizeBiomeWeight(input?.value, gameState.mapBiomeWeights?.[name])
       ]))
       if (!Object.values(biomeWeights).some(weight => weight > 0)) biomeWeights.grass = 100
-      const snowOnPlateaus = !!snowOnPlateausCheckbox?.checked
+      const snowOnPlateaus = snowOnPlateausCheckbox?.checked ?? gameState.mapSnowOnPlateaus
 
       if (mapWidthInput) mapWidthInput.value = widthTiles
       if (mapHeightInput) mapHeightInput.value = heightTiles
@@ -1170,6 +1194,7 @@ class Game {
       gameState.mapShoreEast = shoreEast
       gameState.mapShoreSouth = shoreSouth
       gameState.mapCenterLake = centerLake
+      gameState.mapRiver = river
       gameState.activeSpriteSheetBiomeTag = biome
       gameState.mapBiomeRegionCount = biomeRegionCount
       gameState.mapBiomeDistribution = biomeDistribution
@@ -1192,6 +1217,7 @@ class Game {
       persistSetting(MAP_SHORE_EAST_STORAGE_KEY, shoreEast, 'east shore setting')
       persistSetting(MAP_SHORE_SOUTH_STORAGE_KEY, shoreSouth, 'south shore setting')
       persistSetting(MAP_CENTER_LAKE_STORAGE_KEY, centerLake, 'center lake setting')
+      persistSetting(MAP_RIVER_STORAGE_KEY, river, 'river setting')
       persistSetting(MAP_BIOME_STORAGE_KEY, biome, 'map biome')
       persistSetting(MAP_BIOME_REGION_COUNT_STORAGE_KEY, biomeRegionCount, 'biome region count')
       persistSetting(MAP_BIOME_DISTRIBUTION_STORAGE_KEY, biomeDistribution, 'biome distribution')
@@ -1205,9 +1231,9 @@ class Game {
       gameState.mapTilesY = height
 
       try {
-        await runWithLoadingScreen(() => {
-          this.resetGameWithNewMap(seed, { preserveCamera: true })
-        }, {
+        await runWithLoadingScreen(() => withPreparedRendering(
+          () => this.resetGameWithNewMap(seed, { preserveCamera: true }), this.gameLoop
+        ), {
           phase: 'map',
           kicker: 'MAP CONTROL',
           detail: 'Generating the map',
@@ -1324,7 +1350,7 @@ class Game {
     const mapSettingInputs = [
       seedInput, mapWidthInput, mapHeightInput, oreFieldInput, oreTotalValueInput, startMoneyInput,
       waterPercentInput, rockPercentInput, shoreNorthCheckbox, shoreWestCheckbox, shoreEastCheckbox,
-      shoreSouthCheckbox, centerLakeCheckbox, biomeSelect, biomeRegionCountInput, biomeDistributionSelect,
+      shoreSouthCheckbox, centerLakeCheckbox, riverCheckbox, biomeSelect, biomeRegionCountInput, biomeDistributionSelect,
       shorelineWidthInput, transitionPixelsInput, snowOnPlateausCheckbox, ...Object.values(biomeWeightInputs),
       ...Object.keys(DECORATION_SETTINGS).map(key => document.getElementById(key))
     ]
@@ -1408,6 +1434,7 @@ class Game {
     })
 
     bindSidebarAccordions()
+    bindBuildGridResize()
 
     if (!settingsBtn) return
 
@@ -1526,7 +1553,7 @@ class Game {
     }
   }
 
-  resetGameWithNewMap(seed, options = {}) {
+  async resetGameWithNewMap(seed, options = {}) {
     clearPathCache()
     clearFlowFields()
     const textures = getTextureManager()
@@ -1541,6 +1568,7 @@ class Game {
       y: gameState.scrollOffset?.y || 0
     }
     const normalizedSeed = resolveMapSeed(seed || '1')
+    gameState.fires = []
     resetHarvesterRuntimeState(gameState)
     gameState.buildings.length = 0
     gameState.powerSupply = 0
@@ -1623,7 +1651,7 @@ class Game {
     } finally {
       commitMapMutationTransaction(mapLifecycleTransaction)
     }
-    publishPreparedRuntimeMap(mapGrid)
+    const terrainPreparation = publishPreparedRuntimeMap(mapGrid)
     updatePowerSupply(gameState.buildings, gameState)
 
     units.length = 0
@@ -1649,30 +1677,13 @@ class Game {
     gameState.gameStarted = true
     gameState.gamePaused = false
 
-    if (typeof productionQueue !== 'undefined') {
-      productionQueue.unitItems.length = 0
-      productionQueue.buildingItems.length = 0
-      productionQueue.completedBuildings.length = 0
-      productionQueue.stackedPlacementActive = false
-      productionQueue.refreshReadyBuildingTab()
-      productionQueue.currentUnit = null
-      productionQueue.currentBuilding = null
-      productionQueue.pausedUnit = false
-      productionQueue.pausedBuilding = false
-      productionQueue.unitPaid = 0
-      productionQueue.buildingPaid = 0
-    }
-
-    const pauseBtn = document.getElementById('pauseBtn')
-    const playPauseIcon = pauseBtn.querySelector('.play-pause-icon')
-    if (playPauseIcon) {
-      playPauseIcon.textContent = '⏸'
-    }
-
-    productionQueue.resumeProductionAfterUnpause()
+    this.resetMatchProgression()
 
     gameState.occupancyMap = initializeOccupancyMap(units, mapGrid, getTextureManager())
     updateDangerZoneMaps(gameState)
+    const prepared = await terrainPreparation
+    await prepareSatelliteMinimap(mapGrid)
+    return prepared
   }
 
   async resetGame() {
@@ -1748,10 +1759,6 @@ class Game {
     gameState.radarActive = false
     gameState.targetedOreTiles = {}
     gameState.refineryStatus = {}
-    gameState.availableUnitTypes = new Set([])
-    gameState.availableBuildingTypes = new Set(['constructionYard', 'oreRefinery', 'powerPlant', 'vehicleFactory', 'vehicleWorkshop', 'radarStation', 'hospital', 'helipad', 'gasStation', 'turretGunV1', 'concreteWall'])
-    gameState.newUnitTypes = new Set([])
-    gameState.newBuildingTypes = new Set([])
     gameState.defeatedPlayers = new Set()
     gameState.unitWrecks = []
     gameState.selectedWreckId = null
@@ -1803,7 +1810,7 @@ class Game {
     } finally {
       commitMapMutationTransaction(mapLifecycleTransaction)
     }
-    publishPreparedRuntimeMap(mapGrid)
+    const terrainPreparation = publishPreparedRuntimeMap(mapGrid)
     updatePowerSupply(gameState.buildings, gameState)
 
     units.length = 0
@@ -1814,44 +1821,33 @@ class Game {
     initializeShadowOfWar(gameState, mapGrid)
     updateShadowOfWar(gameState, units, mapGrid, factories)
 
-    if (typeof productionQueue !== 'undefined') {
-      productionQueue.unitItems.length = 0
-      productionQueue.buildingItems.length = 0
-      productionQueue.completedBuildings.length = 0
-      productionQueue.stackedPlacementActive = false
-      productionQueue.refreshReadyBuildingTab()
-      productionQueue.currentUnit = null
-      productionQueue.currentBuilding = null
-      productionQueue.pausedUnit = false
-      productionQueue.pausedBuilding = false
-      productionQueue.unitPaid = 0
-      productionQueue.buildingPaid = 0
-    }
-
-    try {
-      if (milestoneSystem) {
-        milestoneSystem.reset()
-      }
-    } catch (err) {
-      window.logger.warn('Could not reset milestone system:', err)
-    }
-
-    this.updateUIAfterReset()
+    this.resetMatchProgression()
     this.centerOnPlayerFactory()
     this.updateStatsDisplay()
 
-    setTimeout(() => {
-      this.startGameLoop()
-      window.logger('Game reset complete!')
-    }, 100)
+    await terrainPreparation
+    await prepareSatelliteMinimap(mapGrid)
+    this.startGameLoop()
+    window.logger('Game reset complete!')
   }
 
-  updateUIAfterReset() {
-    if (this.productionController) {
-      this.productionController.updateVehicleButtonStates()
-      this.productionController.updateBuildingButtonStates()
-      this.productionController.updateTabStates()
-    }
+  resetMatchProgression() {
+    gameState.diplomacy = createDiplomacy(gameState.diplomacy?.settings)
+    productionQueue.restoreFromSerializableState(null)
+    milestoneSystem.reset()
+    gameState.availableUnitTypes.clear()
+    gameState.availableBuildingTypes = new Set(STARTING_BUILDING_TYPES)
+    gameState.newUnitTypes.clear()
+    gameState.newBuildingTypes.clear()
+
+    document.querySelectorAll('.production-button').forEach(button => {
+      button.classList.toggle('unlocked', gameState.availableBuildingTypes.has(button.dataset.buildingType))
+      const label = button.querySelector('.new-label')
+      if (label) label.style.display = 'none'
+    })
+
+    resetPerkState(getAutomationPerkMode())
+    this.productionController?.syncTechTreeWithBuildings()
 
     const pauseBtn = document.getElementById('pauseBtn')
     if (pauseBtn) {
@@ -1860,22 +1856,6 @@ class Game {
         playPauseIcon.textContent = '⏸'
       }
     }
-
-    document.querySelectorAll('.production-progress').forEach(bar => {
-      bar.style.width = '0%'
-    })
-
-    document.querySelectorAll('.batch-counter').forEach(counter => {
-      counter.style.display = 'none'
-    })
-
-    document.querySelectorAll('.ready-counter').forEach(counter => {
-      counter.style.display = 'none'
-    })
-
-    document.querySelectorAll('.production-button').forEach(button => {
-      button.classList.remove('active', 'paused', 'ready-for-placement')
-    })
   }
 
   updateStatsDisplay() {
@@ -1910,6 +1890,7 @@ class Game {
       document.getElementById('money'),
       document.getElementById('gameTime')
     )
+    this.gameLoop.setBattlefieldCovered(this.releaseNotesVisible === true)
 
     setRenderScheduler(() => this.gameLoop.requestRender())
     setMapEditorRenderScheduler(() => this.gameLoop.requestRender())
@@ -1958,6 +1939,7 @@ function regenerateMapForClient(seed, widthTiles, heightTiles, playerCount, mapO
     gameState.mapShoreEast = !!terrainSettings.mapShoreEast
     gameState.mapShoreSouth = !!terrainSettings.mapShoreSouth
     gameState.mapCenterLake = !!terrainSettings.mapCenterLake
+    gameState.mapRiver = !!terrainSettings.mapRiver
     gameState.activeSpriteSheetBiomeTag = ['soil', 'sand', 'grass', 'snow', 'mixed'].includes(terrainSettings.activeSpriteSheetBiomeTag) ? terrainSettings.activeSpriteSheetBiomeTag : 'grass'
     gameState.mapBiomeRegionCount = sanitizeBiomeRegionCount(terrainSettings.mapBiomeRegionCount, gameState.mapBiomeRegionCount)
     gameState.mapBiomeDistribution = sanitizeBiomeDistribution(terrainSettings.mapBiomeDistribution)
@@ -1981,8 +1963,6 @@ function regenerateMapForClient(seed, widthTiles, heightTiles, playerCount, mapO
   } finally {
     commitMapMutationTransaction(mapLifecycleTransaction)
   }
-  publishPreparedRuntimeMap(mapGrid)
-
   gameState.occupancyMap = []
   for (let y = 0; y < heightTiles; y++) {
     gameState.occupancyMap[y] = []

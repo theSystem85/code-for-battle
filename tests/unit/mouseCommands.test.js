@@ -20,6 +20,22 @@ describe('mouseCommands fallback defense-building targeting', () => {
     gameState.sellMode = false
   })
 
+  it('[U07399] routes Shift-click through pathfinding and keeps the retreat target', () => {
+    const enemy = { id: 'enemy', health: 100 }
+    const tank = { id: 'tank', type: 'tank', owner: 'player1', health: 100, x: 32, y: 32, target: enemy }
+    const handler = { selectionManager: { isCommandableUnit: () => true } }
+    const mapGrid = Array.from({ length: 6 }, () => Array.from({ length: 6 }, () => ({ type: 'grass' })))
+    mapGrid[1][2].type = 'rock'
+    const path = [{ x: 1, y: 2 }, { x: 2, y: 2 }, { x: 3, y: 1 }]
+    const commands = { handleMovementCommand: vi.fn(() => { tank.path = path; tank.target = null }) }
+
+    handleFallbackCommand(handler, 112, 48, [tank], commands, mapGrid, { shiftKey: true })
+
+    expect(commands.handleMovementCommand).toHaveBeenCalledWith([tank], 112, 48, mapGrid)
+    expect(tank).toMatchObject({ isRetreating: true, isMovingBackwards: true, retreatTarget: { x: 3, y: 1 }, target: enemy })
+    expect(tank.path).toBe(path)
+  })
+
   it('[U02987] queues normal-click enemy target for selected defense buildings and promotes clicked target to active', () => {
     const existingQueuedTarget = { id: 'enemy-old', owner: 'enemy', health: 100, x: 0, y: 0 }
     const activeTarget = { id: 'enemy-active', owner: 'enemy', health: 100, x: 0, y: 0 }
@@ -205,5 +221,32 @@ describe('mouseCommands fallback defense-building targeting', () => {
     expect(guarded).toBe(true)
     expect(wing.guardMode).toBe(true)
     expect(wing.guardTarget).toBe(friendly)
+  })
+})
+
+describe('built streets in mouse commands', () => {
+  it.each(['player1', 'enemy'])('[U07306] moves onto a %s street on normal click and ignores force attack', owner => {
+    const street = { type: 'street', owner, x: 0, y: 0, width: 1, height: 1, health: 100 }
+    const unit = { id: 'tank', type: 'tank_v1', owner: 'player1' }
+    const mapGrid = [[{ type: 'street', building: street }]]
+    const buildings = gameState.buildings
+    gameState.buildings = [street]
+    const selectionManager = {
+      isCommandableUnit: () => true,
+      isHumanPlayerBuilding: building => building.owner === 'player1',
+      isHumanPlayerUnit: () => false,
+      clearWreckSelection: vi.fn()
+    }
+    const handler = { selectionManager, gameUnits: [unit], gameFactories: [] }
+    const unitCommands = { handleMovementCommand: vi.fn(), handleAttackCommand: vi.fn() }
+
+    try {
+      handleStandardCommands(handler, 5, 5, [unit], unitCommands, mapGrid)
+      expect(unitCommands.handleMovementCommand).toHaveBeenCalledOnce()
+      expect(handleForceAttackCommand(handler, 5, 5, [unit], [unit], unitCommands, mapGrid, selectionManager)).toBe(false)
+      expect(unitCommands.handleAttackCommand).not.toHaveBeenCalled()
+    } finally {
+      gameState.buildings = buildings
+    }
   })
 })

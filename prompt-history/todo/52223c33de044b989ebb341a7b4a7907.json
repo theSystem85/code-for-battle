@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "52223c33de044b989ebb341a7b4a7907",
+  "at": "2026-11-29T00:34:44.710Z",
+  "text": "Ensure the in game todo list shows an id (for each todo) with a copy button that will copy the id with a prompt on how to implement the todo for an agent that has repo access.",
+  "harness": "Codex",
+  "todoIds": [
+    "IMP-b696d61e495944ba9a4b7586a47a1932"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

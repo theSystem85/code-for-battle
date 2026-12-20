@@ -13,10 +13,10 @@ import { stageGameUpdate, clearUpdateFrame, prepareRunningGameUpdate, UPDATE_QUE
 import { APP_VERSION } from '../version.js'
 import versionInfo from '../version.json' with { type: 'json' }
 import { GAME_STATE_SCHEMA_VERSION } from '../gameStateSchema.js'
-import { UPDATE_RELOAD_GUARD } from './startupUpdate.js'
+import { compareUpdateBuilds, readWorkerBuild, RUNNING_BUILD, UPDATE_RELOAD_GUARD } from './startupUpdate.js'
 import { createLiveSwapScheduler, setActiveLiveSwapScheduler } from './liveSwapScheduler.js'
 import { getLiveModule } from './liveModuleRegistry.js'
-import { createReleaseDigest, getReleaseDelta, releaseEntries } from '../ui/releaseDigest.js'
+import { createReleaseDigest, getReleaseDelta, releaseEntries, RELEASE_CATEGORIES } from '../ui/releaseDigest.js'
 
 export const BUILD_INFO_URL = '/build-info.json'
 export const LIVE_UPDATE_INTERVAL_MS = 20000
@@ -122,7 +122,7 @@ export function updateVersionLabels(doc, info) {
   if (loading) loading.textContent = `v${info.version}`
 }
 
-async function activateWaitingServiceWorker(win, timeoutMs = 8000) {
+async function activateWaitingServiceWorker(win, expected, timeoutMs = 8000) {
   const serviceWorker = win.navigator?.serviceWorker
   if (!serviceWorker?.getRegistration) throw new Error('Service worker unavailable')
   const registration = await serviceWorker.getRegistration()
@@ -148,6 +148,10 @@ async function activateWaitingServiceWorker(win, timeoutMs = 8000) {
   }
   const waiting = registration.waiting
   if (!waiting || !serviceWorker.controller) return
+  const workerBuild = await readWorkerBuild(win, waiting, timeoutMs)
+  if (workerBuild?.commit !== expected.commit || registration.waiting !== waiting) {
+    throw new Error('The update worker does not match the requested build. Try again.')
+  }
   let changed
   try {
     await bounded(new Promise(resolve => {
@@ -214,7 +218,7 @@ export function createUpdateNoticeUi(doc = document) {
     label.className = 'live-update-bubble__text'
     label.textContent = text
     el.appendChild(label)
-    if (digest) {
+    if (digest && RELEASE_CATEGORIES.some(category => digest[category].length)) {
       const changes = doc.createElement('div')
       changes.className = 'live-update-bubble__changes'
       changes.tabIndex = 0
@@ -312,8 +316,8 @@ export function createLiveUpdater({
     win.location.assign(target.href)
   },
   stageUpdate = info => stageGameUpdate(info, { win, fetchImpl, onProgress: progress => ui.showDownloading?.(info, progress) }),
-  activateServiceWorker = () => activateWaitingServiceWorker(win),
-  running = { version: APP_VERSION, commit: versionInfo?.commit || 'unknown', releases: releaseEntries },
+  activateServiceWorker = info => activateWaitingServiceWorker(win, info),
+  running = { ...RUNNING_BUILD, releases: releaseEntries },
   runningSchema = GAME_STATE_SCHEMA_VERSION,
   swapScheduler = createLiveSwapScheduler()
 } = {}) {
@@ -327,8 +331,7 @@ export function createLiveUpdater({
   function digestFor(info, previous = baseline || running) {
     return getReleaseDelta(previous?.releases, info?.releases, {
       fromVersion: previous?.version,
-      toVersion: info?.version,
-      fallback: true
+      toVersion: info?.version
     })
   }
 
@@ -341,7 +344,7 @@ export function createLiveUpdater({
   // Runs only after the player chose "Reload now" / "Load".
   async function applyBreakingUpdate(info = pendingBreaking) {
     if (applying) return 'busy'
-    if (!info) return 'none'
+    if (!info || compareUpdateBuilds(info, baseline || running) < 0) return 'none'
     if (isMultiplayerActive(getGameState())) return 'deferred'
     let attempt = null
     try { attempt = win.sessionStorage?.getItem(LIVE_UPDATE_ATTEMPT_KEY) } catch { /* optional */ }
@@ -358,10 +361,10 @@ export function createLiveUpdater({
       // A peer may have joined while files were downloading.
       if (isMultiplayerActive(getGameState())) {
         doc.getElementById('liveUpdateProgress')?.remove()
-        ui.showDeferred?.(info, 'breaking')
+        ui.showDeferred?.(info, 'breaking', digestFor(info))
         return 'deferred'
       }
-      await activateServiceWorker()
+      await activateServiceWorker(info)
       if (state?.gameStarted && !state.gameOver) state.gamePaused = true
       await prepareReload(info)
 
@@ -371,7 +374,7 @@ export function createLiveUpdater({
           version: info.version,
           commit: info.commit,
           previousVersion: baseline?.version || running.version,
-          previousReleases: baseline?.releases || running.releases || []
+          previousReleases: (baseline || running).releases
         }))
         // The new worker is already active; the startup check must not reload again.
         win.sessionStorage?.setItem(UPDATE_RELOAD_GUARD, '1')
@@ -408,6 +411,7 @@ export function createLiveUpdater({
     try {
       const info = await fetchInfo().catch(() => null)
       if (!info) return 'offline'
+      if (compareUpdateBuilds(info, baseline || running) < 0) return 'none'
       if (!baseline) {
         if (info.commit === running.commit) {
           baseline = info
@@ -465,8 +469,7 @@ export function announceAppliedUpdate({ win = window, ui = null, running = { ver
   if (applied?.commit && applied.commit === running.commit) {
     const digest = getReleaseDelta(applied.previousReleases, running.releases, {
       fromVersion: applied.previousVersion,
-      toVersion: running.version,
-      fallback: true
+      toVersion: running.version
     })
     ui?.showApplied(applied, digest)
     return true

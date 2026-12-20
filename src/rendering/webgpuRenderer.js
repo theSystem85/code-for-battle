@@ -1,3 +1,4 @@
+import { RIVER_VERTEX_WGSL, RIVER_WGSL } from './riverShader.js'
 import { withTimeout
 } from '../utils/assetLoading.js'
 import {
@@ -89,6 +90,7 @@ struct VertexOutput {
   @location(5) waterEdges: vec4f,
   @location(6) clipOrientation: f32,
   @location(7) textureSource: f32,
+  @location(8) river: vec4f,
 }
 @vertex fn vertexMain(input: VertexInput) -> VertexOutput {
   var output: VertexOutput;
@@ -100,12 +102,14 @@ struct VertexOutput {
   output.textureType = input.textureType;
   output.localPos = input.position;
   output.worldPos = (input.translation * uniforms.tile.y + input.position * uniforms.tile.x) * (f32(${TILE_SIZE}) / uniforms.tile.y);
+  ${RIVER_VERTEX_WGSL}
   output.waterEdges = input.waterEdges;
   output.clipOrientation = input.clipOrientation;
   output.textureSource = input.textureSource;
   return output;
 }
 ${OCEAN_WATER_WGSL}
+${RIVER_WGSL}
 ${LEGACY_WATER_WGSL}
 
 fn applySaturation(color: vec3f, saturation: f32) -> vec3f {
@@ -136,6 +140,8 @@ fn applySaturation(color: vec3f, saturation: f32) -> vec3f {
     } else {
       color = legacyWater(wavePos, uniforms.time, uniforms.zoom, uniforms.tone, uniforms.strength);
     }
+    let depth = mix(mix(input.color.x, input.color.y, input.localPos.x), mix(input.color.w, input.color.z, input.localPos.x), input.localPos.y);
+    color = riverWater(color, input.river, depth, uniforms.time, uniforms.strength);
     var edge = 1.0;
     if (input.waterEdges.x > 0.5) { edge = min(edge, input.localPos.y); }
     if (input.waterEdges.y > 0.5) { edge = min(edge, 1.0 - input.localPos.x); }
@@ -144,11 +150,10 @@ fn applySaturation(color: vec3f, saturation: f32) -> vec3f {
     color += vec3f(0.03, 0.05, 0.05) * (1.0 - smoothstep(0.0, 0.18, edge));
     color = applySaturation(color, uniforms.saturation);
     if (uniforms.waterControls.w > 0.5) {
-      let depth = mix(mix(input.color.x, input.color.y, input.localPos.x), mix(input.color.w, input.color.z, input.localPos.x), input.localPos.y);
       let maxDepth = max(uniforms.waterControls.z, 0.001);
       if (depth < maxDepth) {
         let opacity = clamp(depth / maxDepth, 0.0, 1.0);
-        let grainBits = u32(floor(input.worldPos.x)) * 1664525u ^ u32(floor(input.worldPos.y)) * 1013904223u;
+        let grainBits = (u32(floor(input.worldPos.x)) * 1664525u) ^ (u32(floor(input.worldPos.y)) * 1013904223u);
         let grain = f32(grainBits & 255u) / 255.0;
         let sand = vec3f(0.76, 0.67, 0.46) + (grain - 0.5) * 0.045;
         color = mix(sand, color, opacity);
@@ -234,12 +239,13 @@ export class GameWebGPURenderer extends GameWebGLRenderer {
   }
 
   beginInitialize(canvas) {
-    if (this.status !== 'idle') return
+    if (this.status !== 'idle') return this.initializationPromise
     this.status = 'initializing'
-    this.initialize(canvas).catch(error => {
+    this.initializationPromise = this.initialize(canvas).catch(error => {
       this.fail(error?.message || String(error))
       finishBootGpu()
     })
+    return this.initializationPromise
   }
 
   async initialize(canvas) {
@@ -738,7 +744,7 @@ export class GameWebGPURenderer extends GameWebGLRenderer {
         uploadedBytes += sotCount * WATER_INSTANCE_STRIDE
       }
     }
-    if (newAllocation || this.uploadedWaterTopologyVersion < 0) {
+    if (newAllocation || this.uploadedWaterTopologyVersion !== topology.version - 1) {
       for (let index = 0; index < topology.chunkCount; index++) uploadChunk(index)
     } else {
       for (const chunkIndex of topology.dirtyChunks) uploadChunk(chunkIndex)
@@ -962,6 +968,7 @@ export class GameWebGPURenderer extends GameWebGLRenderer {
 
   getStatus() {
     return {
+      hardware: this.hardwareGpuAvailable === true,
       status: this.status,
       failureReason: this.failureReason,
       validationPending: this.validationPending,

@@ -2,11 +2,7 @@ import { expect, test } from '@playwright/test'
 import { waitForLoadingScreenHidden } from './helpers/loadingScreen.js'
 
 async function startGestureTestGame(page) {
-  await page.addInitScript(() => {
-    localStorage.setItem('tutorial-settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
-    localStorage.setItem('tutorial-progress', JSON.stringify({ completed: true, stepIndex: 0 }))
-  })
-  await page.goto('/?seed=11')
+  await page.goto('/?seed=11&tutorial=0')
   await page.waitForFunction(() => Boolean(
     window.gameState?.gameStarted &&
     window.gameInstance?.productionController &&
@@ -25,7 +21,8 @@ async function startGestureTestGame(page) {
     const prerequisites = [
       ['vehicleFactory', 8, 8],
       ['helipad', 12, 8],
-      ['shipyard', 16, 8]
+      ['shipyard', 16, 8],
+      ['planeFactory', 20, 8]
     ]
     prerequisites.forEach(([type, x, y]) => {
       if (!gs.buildings.some(building => building.type === type && building.owner === owner)) {
@@ -58,6 +55,7 @@ test.describe('production button desktop gesture parity', () => {
     await startGestureTestGame(page)
   })
 
+  // TEST-ba88d679370c4bdbbdc705a9899ebc01
   test('[E00093] native building drag reaches the map drop handler', async({ page }) => {
     const button = await exposeButton(page, '.production-button[data-building-type="powerPlant"]')
     const canvas = page.locator('#gameCanvas')
@@ -76,6 +74,7 @@ test.describe('production button desktop gesture parity', () => {
     })
   })
 
+  // TEST-c5414bb2aacc41bf8714e127aeeaa90c
   for (const unitType of ['tank', 'apache', 'destroyer']) {
     test(`[E00094] ${unitType} pauses, decrements, resumes and retains drag rally points`, async({ page }) => {
       const canvas = page.locator('#gameCanvas')
@@ -112,7 +111,13 @@ test.describe('production button desktop gesture parity', () => {
       await expect(button).not.toHaveClass(/paused/)
       await expect(counter).toHaveText('1')
 
-      await button.dragTo(canvas, { targetPosition: { x: 320, y: 260 } })
+      const targetPosition = { x: 324, y: 264 }
+      const expectedRallyPoint = await page.evaluate(async({ x, y }) => {
+        const { TILE_SIZE } = await import('/src/config.js')
+        const offset = window.gameState.scrollOffset
+        return { x: Math.floor((x + offset.x) / TILE_SIZE), y: Math.floor((y + offset.y) / TILE_SIZE) }
+      }, targetPosition)
+      await button.dragTo(canvas, { targetPosition })
       await expect.poll(() => page.evaluate(type => window.__productionGestureDrops.some(drop => (
         drop.kind === 'unit' &&
         drop.type === type &&
@@ -120,6 +125,11 @@ test.describe('production button desktop gesture parity', () => {
         Number.isFinite(drop.clientY)
       )), unitType)).toBe(true)
       await expect(counter).toHaveText('2')
+      const rallyPoints = await page.evaluate(async(type) => {
+        const { productionQueue } = await import('/src/productionQueue.js')
+        return productionQueue.getUnitLane(type).unitItems.filter(item => item.type === type).map(item => item.rallyPoint)
+      }, unitType)
+      expect(rallyPoints).toContainEqual(expectedRallyPoint)
     })
   }
 })
@@ -161,7 +171,9 @@ test('[E00213] pausing multiple building stacks advances to the next unpaused st
     const box = await button.boundingBox()
     await button.click({ position: { x: box.width / 2, y: box.height * 0.6 } })
     await expect(button).toHaveClass(/paused/)
-    await expect(button.locator('.batch-counter')).toHaveText('1')
+    const counter = button.locator('.batch-counter')
+    await expect(counter).toHaveText('1')
+    await expect(counter).toHaveCSS('opacity', '1')
     expect(await button.evaluate(element => window.getComputedStyle(element, '::before').content)).toContain('Ⅱ')
   }
   await expect(buttons[2]).toHaveClass(/active/)

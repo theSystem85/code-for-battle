@@ -1,3 +1,4 @@
+import { areAllied } from '../game/diplomacy.js'
 import { gameState } from '../gameState.js'
 import { TILE_SIZE } from '../config.js'
 
@@ -23,13 +24,13 @@ export function resolvePartyOwner(subject) {
   return null
 }
 
-export function areEnemies(player1, player2) {
+export function areEnemies(player1, player2, state = gameState) {
   const leftOwner = resolvePartyOwner(player1)
   const rightOwner = resolvePartyOwner(player2)
   if (!leftOwner || !rightOwner) {
     return false
   }
-  return leftOwner !== rightOwner
+  return leftOwner !== rightOwner && !areAllied(state, leftOwner, rightOwner)
 }
 
 export function isOwnedByParty(subject, partyId) {
@@ -72,11 +73,11 @@ export function getEnemyPlayers(playerId, state = gameState) {
     return []
   }
 
-  return getAllPartyIds(state).filter(partyId => partyId !== normalizedPlayerId)
+  return getAllPartyIds(state).filter(partyId => areEnemies(partyId, normalizedPlayerId, state))
 }
 
-export function isEnemyTo(unit, currentPlayer) {
-  return areEnemies(unit, currentPlayer)
+export function isEnemyTo(unit, currentPlayer, state = gameState) {
+  return areEnemies(unit, currentPlayer, state)
 }
 
 export function getClosestEnemyFactory(unit, factories, aiPlayerId) {

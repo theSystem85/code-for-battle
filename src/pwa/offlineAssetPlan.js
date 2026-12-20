@@ -201,10 +201,10 @@ export function classifyOfflinePath(relativePath) {
   if (EXCLUDED_EXTENSIONS.has(extension)) return 'exclude'
   if (relative.startsWith('api/') || relative.startsWith('.netlify/')) return 'exclude'
 
+  if (/^audioCatalogue.*\.(?:js|css)$/.test(name)) return 'bulk'
   if (BOOT_EXTENSIONS.has(extension)) return 'boot'
   if (isBootShellImagePath(path) && (extension === 'png' || extension === 'webp' || extension === 'gif')) return 'boot'
-  // Prepared variants and source unit imagery are fetched on demand at the active DPR.
-  if (((relative.startsWith('images/prepared/') || relative.startsWith('images/prepared-map-sprites/')) && extension !== 'json') || relative.startsWith('images/map/units/')) return 'exclude'
+  // Offline play must also cover sprites never viewed during this session.
   if (BULK_EXTENSIONS.has(extension)) return 'bulk'
   return 'exclude'
 }

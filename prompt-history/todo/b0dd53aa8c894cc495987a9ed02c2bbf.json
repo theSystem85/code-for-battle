@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "b0dd53aa8c894cc495987a9ed02c2bbf",
+  "at": "2026-12-04T00:35:28.070Z",
+  "text": "Feature request: the TODO section of the in-game TODO tab needs a Not implemented filter option. Show only TODO items that are not implemented yet. Use the existing status field, and decide how intermediate statuses such as in progress are treated. Match the existing filter control's style and behavior, including persistence when the other filters persist and counts when the other filters show counts. Keep the layout compact. Use only custom tooltips, never a browser title tooltip.",
+  "harness": "Cursor cloud agent using Grok 4.7",
+  "todoIds": [
+    "IMP-2d44ee74421c4c9dbf9faa2127c5b528"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

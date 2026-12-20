@@ -1,4 +1,3 @@
-import { TILE_SIZE } from '../config.js'
 import { getCachedPath } from '../game/pathfinding.js'
 import { getSimulationTime } from '../game/time.js'
 import { findClosestOre } from '../logic.js'
@@ -22,8 +21,9 @@ export function spawnEnemyUnit(spawnBuilding, unitType, units, mapGrid, gameStat
 
   unit.owner = aiPlayerId
   unit.spawnTime = getSimulationTime(gameState)
-  unit.spawnedInFactory = true
-  unit.holdInFactory = true
+  const parkedAircraft = unit.isAirUnit && unit.flightState === 'grounded'
+  unit.spawnedInFactory = !unit.aircraftDelivery && !parkedAircraft
+  unit.holdInFactory = unit.spawnedInFactory
   unit.factoryBuildEndTime = productionStartTime + 5000
   unit.lastPathCalcTime = 0
   unit.lastPositionCheckTime = 0
@@ -33,7 +33,7 @@ export function spawnEnemyUnit(spawnBuilding, unitType, units, mapGrid, gameStat
 
   // Combat units must be allowed to fire — the combat code gates AI firing
   // behind `unit.allowedToAttack === true`. Without this they will aim but never shoot.
-  const nonCombatTypes = new Set(['harvester', 'ambulance', 'tankerTruck', 'recoveryTank', 'mineLayer', 'mineSweeper', 'ammunitionTruck'])
+  const nonCombatTypes = new Set(['fireEngine', 'harvester', 'ambulance', 'tankerTruck', 'recoveryTank', 'mineLayer', 'mineSweeper', 'ammunitionTruck'])
   if (!nonCombatTypes.has(unitType)) {
     unit.allowedToAttack = true
   }
@@ -72,11 +72,9 @@ export function spawnEnemyUnit(spawnBuilding, unitType, units, mapGrid, gameStat
   }
 
   // Keep air units pinned to pad/strip while grounded so they never wander across grass.
-  if ((unitType === 'apache' || unitType === 'f22Raptor') && unit.flightState === 'grounded') {
+  if (!unit.aircraftDelivery && (unitType === 'apache' || unitType === 'f22Raptor') && unit.flightState === 'grounded') {
     unit.path = []
     unit.moveTarget = null
-    unit.x = Math.floor(unit.x / TILE_SIZE) * TILE_SIZE
-    unit.y = Math.floor(unit.y / TILE_SIZE) * TILE_SIZE
   }
 
   if (window.cheatSystem && window.cheatSystem.isGodModeActive()) {

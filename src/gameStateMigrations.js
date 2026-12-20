@@ -78,6 +78,13 @@ migrations[6] = state => ({
     : state.units
 })
 
+migrations[7] = state => ({
+  ...state,
+  fires: Array.isArray(state.fires) ? state.fires.map(fire => ({ ...fire })) : [],
+  gameState: { ...state.gameState, fires: Array.isArray(state.gameState?.fires) ? state.gameState.fires.map(fire => ({ ...fire })) : [] },
+  units: Array.isArray(state.units) ? state.units.map(unit => unit?.type === 'fireEngine' ? { ...unit, water: unit.water ?? 1000, maxWater: unit.maxWater ?? 1000 } : unit) : state.units
+})
+
 function assertSchemaVersion(version, label) {
   if (!Number.isSafeInteger(version) || version < 1) {
     throw new TypeError(`Live state migration ${label} must be a positive integer; received ${String(version)}`)
@@ -101,6 +108,45 @@ export function getMissingMigrationVersions(toVersion = GAME_STATE_SCHEMA_VERSIO
   }
   return missing
 }
+
+migrations[9] = state => {
+  const perks = state.perks || state.gameState?.perks || { automationPerkMode: 'allUnlocked', owners: {} }
+  return { ...state, perks, automationPerkMode: perks.automationPerkMode, gameState: { ...state.gameState, perks } }
+}
+
+migrations[10] = state => ({
+  ...state,
+  units: Array.isArray(state.units) ? state.units.map(unit => unit?.type === 'c5Galaxy' ? {
+    ...unit,
+    embarkedUnitIds: unit.embarkedUnitIds || [],
+    embarkedUnitTypes: unit.embarkedUnitTypes || [],
+    pendingLoadUnitIds: unit.pendingLoadUnitIds || [],
+    dropQueueState: unit.dropQueueState || null,
+    flightState: unit.flightState || 'grounded',
+    altitude: unit.altitude || 0
+  } : unit) : state.units
+})
+
+// Missing spread boosts and burned-fuel flags retain their default values.
+migrations[8] = state => ({ ...state })
+
+// Legacy aircraft already spawned at their destination and have no factory delivery to resume.
+migrations[11] = state => ({ ...state })
+
+// Old saves have no patrol order. Preserve their existing movement and queues.
+migrations[12] = state => ({ ...state, units: Array.isArray(state.units) ? state.units.map(unit => ({ ...unit, patrol: unit.patrol || null })) : state.units })
+
+// Earlier saves have no stance selection or automatic building repair opt-in.
+migrations[13] = state => ({
+  ...state,
+  units: Array.isArray(state.units) ? state.units.map(unit => ({ combatStance: null, stanceTargetId: null, ...unit })) : state.units,
+  ...(state.automationSession && { automationSession: { autoRepairOptIn: [], ...state.automationSession } })
+})
+
+migrations[14] = state => ({ ...state, mapRiver: state.mapRiver ?? false })
+
+// Unmarked tiles in existing maps remain flat or impassable as before.
+migrations[15] = state => ({ ...state })
 
 export function migrateLiveState(state, fromVersion, toVersion) {
   assertSchemaVersion(fromVersion, 'source version')

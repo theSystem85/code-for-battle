@@ -1,4 +1,7 @@
+import { updateBridgeRepair } from './bridgeRepair.js'
+import { serviceUnitDistanceTiles } from '../utils/serviceUnitDistance.js'
 import { TILE_SIZE, SERVICE_DISCOVERY_RANGE, SERVICE_SERVING_RANGE } from '../config.js'
+import { playVisiblePositionalSound } from '../audio/worldSound.js'
 import { playSound } from '../sound.js'
 import { getUnitCost } from '../utils.js'
 import { logPerformance } from '../performanceUtils.js'
@@ -11,9 +14,7 @@ import {
   updateWreckPositionFromTank,
   releaseWreckAssignment
 } from './unitWreckManager.js'
-function normalizeServiceOwner(owner) {
-  return owner === 'player' ? 'player1' : owner
-}
+import { normalizeServiceOwner } from './serviceUnitIndex.js'
 
 function isAirborneServiceTarget(unit) {
   if (!unit) return false
@@ -112,6 +113,7 @@ function handleTowTask(tank, task, wreck, units, gameState) {
       wreck.towedBy = tank.id
       wreck.assignedTankId = tank.id
       task.state = 'towingToWorkshop'
+      playVisiblePositionalSound('recoveryWinchHook', tank.x + TILE_SIZE / 2, tank.y + TILE_SIZE / 2, 0.7, tank.owner)
 
       const path = findPath(
         { x: tank.tileX, y: tank.tileY },
@@ -272,17 +274,22 @@ function handleRecycleTask(tank, task, wreck, gameState, delta) {
   }
 }
 
-export const updateRecoveryTankLogic = logPerformance(function(units, gameState, delta) {
-  const tanks = units.filter(u => !u.factoryExit && u.type === 'recoveryTank')
+export const updateRecoveryTankLogic = logPerformance(function(units, gameState, delta, serviceIndex = null) {
+  const tanks = serviceIndex?.recoveryTanks || units.filter(u => !u.factoryExit && u.type === 'recoveryTank')
   if (tanks.length === 0) return
 
   const unitCommands = getUnitCommandsHandler ? getUnitCommandsHandler() : null
 
   tanks.forEach(tank => {
+    const friendly = serviceIndex?.friendly(tank.owner) || units
     const queueState = tank.utilityQueue
     const now = performance?.now ? performance.now() : Date.now()
     const wasServing = Boolean(tank._alertWasServing)
 
+    if (tank.recoveryTask?.mode === 'bridge') {
+      updateBridgeRepair(tank, gameState, units, delta)
+      return
+    }
     if (tank.recoveryTask) {
       const wreck = getWreckById(gameState, tank.recoveryTask.wreckId)
       if (!wreck) {
@@ -352,7 +359,7 @@ export const updateRecoveryTankLogic = logPerformance(function(units, gameState,
     if (canAutoScan && unitCommands) {
       const nextScan = tank.nextUtilityScanTime || 0
       if (now >= nextScan) {
-        const damagedCandidates = units
+        const damagedCandidates = friendly
           .filter(u =>
             u.id !== tank.id &&
             isEligibleFriendlyGroundServiceTarget(tank, u) &&
@@ -364,7 +371,7 @@ export const updateRecoveryTankLogic = logPerformance(function(units, gameState,
             id: u.id,
             type: 'unit',
             reference: u,
-            distance: Math.hypot(u.tileX - tank.tileX, u.tileY - tank.tileY)
+            distance: serviceUnitDistanceTiles(tank, u)
           }))
           .filter(entry => entry.distance <= SERVICE_DISCOVERY_RANGE)
 
@@ -425,18 +432,18 @@ export const updateRecoveryTankLogic = logPerformance(function(units, gameState,
       if (tank.repairTargetUnit &&
           tank.repairTargetUnit.health > 0 &&
           tank.repairTargetUnit.health < tank.repairTargetUnit.maxHealth &&
-          Math.hypot(tank.repairTargetUnit.tileX - tank.tileX, tank.repairTargetUnit.tileY - tank.tileY) <= SERVICE_SERVING_RANGE &&
+          serviceUnitDistanceTiles(tank, tank.repairTargetUnit) <= SERVICE_SERVING_RANGE &&
           !(tank.repairTargetUnit.movement && tank.repairTargetUnit.movement.isMoving)) {
         target = tank.repairTargetUnit
       } else {
         if (tank.repairTargetUnit && tank.repairTargetUnit.health >= tank.repairTargetUnit.maxHealth) {
           tank.repairTargetUnit = null
         }
-        target = units.find(u =>
+        target = friendly.find(u =>
           isEligibleFriendlyGroundServiceTarget(tank, u) &&
           u !== tank &&
           u.health < u.maxHealth &&
-          Math.hypot(u.tileX - tank.tileX, u.tileY - tank.tileY) <= SERVICE_SERVING_RANGE &&
+          serviceUnitDistanceTiles(tank, u) <= SERVICE_SERVING_RANGE &&
           !(u.movement && u.movement.isMoving)
         )
       }
@@ -464,7 +471,7 @@ export const updateRecoveryTankLogic = logPerformance(function(units, gameState,
       const target = tank.repairTarget
 
       // Check if target is still valid
-      const targetDistance = Math.hypot(target.tileX - tank.tileX, target.tileY - tank.tileY)
+      const targetDistance = serviceUnitDistanceTiles(tank, target)
       if (target.health <= 0 ||
           targetDistance > SERVICE_SERVING_RANGE ||
           (target.movement && target.movement.isMoving)) {

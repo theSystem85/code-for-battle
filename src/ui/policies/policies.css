@@ -1106,3 +1106,18 @@
   fill: #ffe08a;
   font-weight: 700;
 }
+
+.policy-editor__save-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  grid-column: 2;
+}
+.policy-editor__footer {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+}
+.policy-editor__footer > .policy-editor__swipe-launch {
+  justify-self: end;
+  margin: 0;
+}

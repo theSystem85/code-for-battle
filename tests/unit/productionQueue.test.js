@@ -176,6 +176,16 @@ describe('Production Queue System', () => {
     })
   })
 
+  it('[U07173] allows all four department bays including the engine currently in production', () => {
+    gameState.buildings = [
+      { type: 'vehicleFactory', owner: 'player', health: 300 },
+      { type: 'fireDepartment', owner: 'player', health: 300 }
+    ]
+    for (let i = 0; i < 5; i++) productionQueue.addItem('fireEngine', mockButton)
+    expect(productionQueue.currentUnit.type).toBe('fireEngine')
+    expect(productionQueue.unitItems).toHaveLength(4)
+  })
+
   it('[U05425] automatically enters placement on completion and advances through ready types', () => {
     gameState.chainBuildMode = true
     gameState.chainBuildPrimed = true
@@ -837,9 +847,10 @@ describe('Production Queue System', () => {
       expect(multiplier).toBe(0)
     })
 
-    it('[U03534] should speed up F22 production when multiple vehicle factories exist', () => {
+    it('[U03534] builds F-22s three times as fast in a Hangar as on an Airstrip, independently of Vehicle Factories', () => {
       gameState.buildings = [
-        { type: 'airstrip', owner: 'player', health: 1000 },
+        { id: 'hangar', type: 'planeFactory', owner: 'player', health: 1000 },
+        { id: 'strip', type: 'airstrip', owner: 'player', health: 1000 },
         { type: 'vehicleFactory', owner: 'player', health: 100 },
         { type: 'vehicleFactory', owner: 'player', health: 100 }
       ]
@@ -847,7 +858,12 @@ describe('Production Queue System', () => {
       productionQueue.startNextUnitProduction()
 
       expect(productionQueue.currentUnit).not.toBeNull()
-      expect(productionQueue.currentUnit.duration).toBe(24000)
+      expect(productionQueue.currentUnit.factoryId).toBe('hangar')
+      expect(productionQueue.currentUnit.duration).toBe(16000)
+      productionQueue.unitItems[0].factoryId = 'strip'
+      productionQueue.startNextUnitProduction()
+      expect(productionQueue.currentUnit.factoryId).toBe('strip')
+      expect(productionQueue.currentUnit.duration).toBe(48000)
     })
   })
 
@@ -1497,7 +1513,7 @@ describe('Production Queue System', () => {
       gameState.buildings = [
         { type: 'vehicleFactory', owner: 'player', health: 100 },
         { type: 'shipyard', owner: 'player', health: 100 },
-        { type: 'helipad', owner: 'player', health: 100 }
+        { type: 'planeFactory', owner: 'player', health: 100 }
       ]
 
       productionQueue.addItem('tank_v1', mockButton, false)
@@ -1516,7 +1532,7 @@ describe('Production Queue System', () => {
       gameState.money = 100000
       gameState.buildings = [
         { type: 'shipyard', owner: 'player', health: 100 },
-        { type: 'helipad', owner: 'player', health: 100 }
+        { type: 'planeFactory', owner: 'player', health: 100 }
       ]
       const button = {
         ...mockButton,

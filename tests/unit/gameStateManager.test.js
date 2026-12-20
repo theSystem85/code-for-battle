@@ -40,6 +40,7 @@ vi.mock('../../src/game/tankerTruckUtils.js', () => ({ detonateTankerTruck: mock
 vi.mock('../../src/game/ammunitionTruckLogic.js', () => ({
   detonateAmmunitionTruck: mocks.detonateAmmunitionTruck
 }))
+vi.mock('../../src/game/harvesterLogic.js', () => ({ interruptHarvesterAutomation: vi.fn() }))
 vi.mock('../../src/game/mineSystem.js', () => ({ distributeMineLayerPayload: mocks.distributeMineLayerPayload }))
 vi.mock('../../src/utils/smokeUtils.js', () => ({ removeSmokeParticle: mocks.removeSmokeParticle }))
 vi.mock('../../src/utils/gameRandom.js', () => ({ gameRandom: mocks.gameRandom }))
@@ -83,11 +84,13 @@ import {
   INERTIA_STOP_THRESHOLD,
   ORE_SPREAD_INTERVAL,
   TILE_SIZE,
+  UNIT_COSTS,
   WIND_DIRECTION,
   WIND_STRENGTH,
   WIND_SWAY_AMPLITUDE,
   WIND_SWAY_FREQUENCY
 } from '../../src/config.js'
+import { sellUnitAtWorkshop } from '../../src/game/sellUnitAtWorkshop.js'
 import { explosions } from '../../src/logic.js'
 import { isHost as isHostImport } from '../../src/network/gameCommandSync.js'
 
@@ -107,6 +110,28 @@ describe('gameStateManager', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('[U07354] sells only fully repaired owned units within workshop range and refunds them once', () => {
+    const workshop = { type: 'vehicleWorkshop', owner: 'player1', health: 100, x: 3, y: 3, width: 3, height: 3 }
+    const unit = { id: 'truck', type: 'ammunitionTruck', owner: 'player1', x: TILE_SIZE * 15, y: TILE_SIZE * 5, health: 99, maxHealth: 100 }
+    const units = [unit]
+    const state = { humanPlayer: 'player1', money: 50, occupancyMap: [], buildings: [workshop] }
+
+    expect(sellUnitAtWorkshop(unit.id, 'player1', units, state)).toBe(0)
+    unit.x = TILE_SIZE * 6
+    expect(sellUnitAtWorkshop(unit.id, 'player1', units, state)).toBe(0)
+    unit.health = unit.maxHealth
+    expect(sellUnitAtWorkshop(unit.id, 'player2', units, state)).toBe(0)
+
+    const expectedPrice = Math.floor(UNIT_COSTS.ammunitionTruck * 0.66)
+    expect(sellUnitAtWorkshop(unit.id, 'player1', units, state)).toBe(expectedPrice)
+    expect(units).toEqual([])
+    expect(state.money).toBe(50 + expectedPrice)
+    expect(removeUnitOccupancy).toHaveBeenCalledWith(unit, state.occupancyMap)
+    expect(detonateAmmunitionTruck).not.toHaveBeenCalled()
+    expect(sellUnitAtWorkshop(unit.id, 'player1', units, state)).toBe(0)
+    expect(state.money).toBe(50 + expectedPrice)
   })
 
   describe('updateMapScrolling', () => {
@@ -595,7 +620,7 @@ describe('gameStateManager', () => {
         x: 64,
         y: 96,
         direction: 0.5,
-        altitude: TILE_SIZE * 2.4,
+        altitude: TILE_SIZE,
         maxAltitude: TILE_SIZE * 3,
         rotor: { angle: 0.25, speed: 0.35, targetSpeed: 0.35 },
         occupancyRemoved: false
@@ -613,23 +638,33 @@ describe('gameStateManager', () => {
       performanceNow.mockReturnValue(1000)
       cleanupDestroyedUnits(units, gameState)
       expect(units).toHaveLength(1)
-      expect(apache.apacheDestructionInitialAltitude).toBeGreaterThan(0)
-      const initialAltitude = apache.apacheDestructionInitialAltitude
+      expect(apache.altitude).toBe(TILE_SIZE)
+      expect(apache.destructionExplosionSpawned).not.toBe(true)
+      expect(gameState.explosions ?? []).toHaveLength(0)
+      expect(playPositionalSound).not.toHaveBeenCalled()
+      const shadow = apache.shadow
 
       performanceNow.mockReturnValue(2000)
       cleanupDestroyedUnits(units, gameState)
       expect(units).toHaveLength(1)
-      expect(apache.altitude).toBeLessThan(initialAltitude)
+      expect(apache.altitude).toBe(TILE_SIZE / 4)
       expect(apache.apacheDestructionRenderDirection).toBeCloseTo(0.5 + (Math.PI * 0.75), 5)
       expect(apache.rotor.angle).toBeGreaterThan(0.25)
       expect(apache.rotor.speed).toBeCloseTo(0.35 * 0.25, 5)
       expect(apache.shadow?.scale).toBeGreaterThanOrEqual(0.6)
       expect(apache.shadow?.scale).toBeLessThanOrEqual(1)
+      expect(apache.shadow).toBe(shadow)
+      expect(gameState.explosions ?? []).toHaveLength(0)
 
-      performanceNow.mockReturnValue(3001)
+      performanceNow.mockReturnValue(3000)
       cleanupDestroyedUnits(units, gameState)
       expect(units).toHaveLength(0)
+      expect(apache.altitude).toBe(0)
+      expect(apache.direction).toBeCloseTo(0.5 + Math.PI * 1.5)
       expect(apache.rotor.speed).toBe(0)
+      expect(gameState.explosions).toHaveLength(1)
+      expect(gameState.explosions[0]).toMatchObject({ x: 80, y: 112 })
+      expect(playPositionalSound).toHaveBeenCalledTimes(1)
       expect(playPositionalSound).toHaveBeenCalledWith('explosion', 80, 112, 0.5)
     })
   })
@@ -654,10 +689,11 @@ describe('gameStateManager', () => {
       expect(gameState.enemyBuildingsDestroyed).toBe(1)
       expect(playSound).toHaveBeenCalledWith('enemyBuildingDestroyed', 1.0, 0, true)
       expect(playPositionalSound).toHaveBeenCalledWith(
-        'explosion',
+        'buildingCollapse',
         (2 + 3 / 2) * TILE_SIZE,
         (3 + 2 / 2) * TILE_SIZE,
-        0.5
+        0.55,
+        0
       )
       expect(gameState.explosions).toHaveLength(1)
     })

@@ -69,7 +69,7 @@ function resolveBiome(tile, defaultBiome) {
 
 function isDecoratableLand(tile) {
   return Boolean(tile) &&
-    tile.type === 'land' &&
+    tile.type === 'land' && !tile.cliffLevel && !tile.cliffApproach &&
     !tile.airstripStreet &&
     !tile.ore &&
     !tile.seedCrystal &&
@@ -345,7 +345,7 @@ export function getValidDecorationCell(layout, mapGrid, x, y, defaultBiome = 'gr
         if (tile?.type !== 'water' || tile.building || tile.ore || tile.seedCrystal) return null
         continue
       }
-      if (!isDecoratableLand(tile) || resolveBiome(tile, defaultBiome) !== biome) return null
+      if (tile?.burnedFuel || !isDecoratableLand(tile) || resolveBiome(tile, defaultBiome) !== biome) return null
     }
   }
   return cell
@@ -620,7 +620,7 @@ export function createDecorationBag(candidates, salt = 0) {
 
 
 function isCityStreetCandidate(tile) {
-  return Boolean(tile) && (tile.type === 'land' || isCityStreetTile(tile)) &&
+  return Boolean(tile) && !tile.cliffLevel && !tile.cliffApproach && (tile.type === 'land' || isCityStreetTile(tile)) &&
     !tile.building && !tile.airstripStreet && !tile.ore && !tile.seedCrystal
 }
 

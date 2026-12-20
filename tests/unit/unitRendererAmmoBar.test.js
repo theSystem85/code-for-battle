@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../src/config.js', () => ({
+  DETAILED_SELECTION_HUD_ENABLED: true,
   TILE_SIZE: 32,
   HARVESTER_CAPPACITY: 100,
   HARVESTER_UNLOAD_TIME: 1000,
@@ -156,6 +157,18 @@ describe('UnitRenderer ammo HUD consistency', () => {
     expect(destroyerBounds.width).toBeGreaterThan(32 * 2.6)
     expect(destroyerBounds.height).toBe(destroyerBounds.width)
     expect(destroyerBounds.width).toBeGreaterThan(standardBounds.width)
+  })
+
+  it('[U07452] sizes the Galaxy selection HUD to the rendered aircraft, like a ship', () => {
+    const renderer = new UnitRenderer()
+    const tankBounds = renderer.getSelectedHudBounds(100, 100, { type: 'tank_v1' })
+    const galaxyBounds = renderer.getSelectedHudBounds(100, 100, { type: 'c5Galaxy', flightState: 'grounded', altitude: 0 })
+    const flightBounds = renderer.getSelectedHudBounds(100, 100, { type: 'c5Galaxy', flightState: 'airborne', altitude: 144, maxAltitude: 144 })
+
+    expect(galaxyBounds.width).toBe(galaxyBounds.height)
+    expect(galaxyBounds.width).toBeGreaterThan(tankBounds.width * 2)
+    expect(galaxyBounds.width).toBeGreaterThanOrEqual(84)
+    expect(flightBounds.width).toBeGreaterThan(galaxyBounds.width)
   })
 
   it('[U04792] summarizes embarked vehicle types in the transport loading tooltip', () => {
@@ -345,6 +358,7 @@ describe('UnitRenderer ammo HUD consistency', () => {
       beginPath: vi.fn(),
       arc: vi.fn(),
       fill: vi.fn(),
+      translate: vi.fn(),
       createRadialGradient: vi.fn(() => gradient)
     }
 
@@ -356,14 +370,15 @@ describe('UnitRenderer ammo HUD consistency', () => {
 
     expect(ctx.createRadialGradient).toHaveBeenCalledTimes(1)
     const [x0, y0, innerRadius, x1, y1, outerRadius] = ctx.createRadialGradient.mock.calls[0]
-    expect(x0).toBe(100)
-    expect(y0).toBe(80)
-    expect(x1).toBe(100)
-    expect(y1).toBe(80)
+    expect(x0).toBe(0)
+    expect(y0).toBe(0)
+    expect(x1).toBe(0)
+    expect(y1).toBe(0)
     expect(innerRadius).toBeGreaterThan(0)
     expect(innerRadius).toBeLessThan(outerRadius)
-    expect(ctx.arc).toHaveBeenCalledWith(100, 80, outerRadius, 0, Math.PI * 2)
-    expect(ctx.arc).toHaveBeenCalledWith(100, 80, innerRadius, 0, Math.PI * 2, true)
+    expect(ctx.translate).toHaveBeenCalledWith(100, 80)
+    expect(ctx.arc).toHaveBeenCalledWith(0, 0, outerRadius, 0, Math.PI * 2)
+    expect(ctx.arc).toHaveBeenCalledWith(0, 0, innerRadius, 0, Math.PI * 2, true)
     expect(ctx.fill).toHaveBeenCalledWith('evenodd')
 
     const stopColors = gradient.addColorStop.mock.calls.map(call => call[1])
@@ -373,6 +388,9 @@ describe('UnitRenderer ammo HUD consistency', () => {
     expect(Math.max(...alphas)).toBeGreaterThan(alphas[0])
     expect(Math.max(...alphas)).toBeGreaterThan(alphas.at(-1))
     expect(alphas[1]).toBeLessThan(alphas[3])
+    renderer.renderSelection(ctx, { selected: true, owner: 'player2', type: 'tank_v1' }, 120, 90)
+    expect(ctx.translate).toHaveBeenCalledWith(120, 90)
+    expect(ctx.createRadialGradient).toHaveBeenCalledTimes(1)
   })
 
   it('[U04800] does not draw the inward glow unless the circular HUD is selected', () => {
@@ -444,4 +462,24 @@ describe('UnitRenderer policy-control icon', () => {
     expect(second).toBe(first)
     expect(second.x).toBe(96 + 32 - second.width + 2 - scroll.x)
   })
+})
+
+it('[U07236] uses the normal ammo slot for the selected fire engine water reserve', () => {
+  const renderer = new UnitRenderer()
+  const drawBar = vi.spyOn(renderer, 'drawHudEdgeBar').mockImplementation(() => {})
+  const engine = { type: 'fireEngine', selected: true, x: 0, y: 0, health: 60, maxWater: 1800, water: 450 }
+  const scroll = { x: 0, y: 0 }
+
+  expect(renderer.hasHudAmmoBar(engine)).toBe(true)
+  renderer.renderAmmunitionBar({}, engine, scroll)
+  expect(drawBar).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), 'left', 0.25, '#45c9ed')
+  expect(renderer.getHudAbsoluteTooltipText(engine, 'ammo')).toBe('water 450/1800')
+
+  engine.water = 0
+  renderer.renderAmmunitionBar({}, engine, scroll)
+  expect(drawBar).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), 'left', 0, '#45c9ed')
+
+  engine.water = 1800
+  renderer.renderAmmunitionBar({}, engine, scroll)
+  expect(drawBar).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), 'left', 1, '#45c9ed')
 })

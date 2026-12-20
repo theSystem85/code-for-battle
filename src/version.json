@@ -1,4 +1,4 @@
 {
-  "commit": "6520450f",
-  "message": "fix: iPhone street rendering collapse with dedicated GPU atlas"
+  "commit": "22fca975",
+  "message": "fix(ios): recover shoreline rendering and prevent stick selection"
 }

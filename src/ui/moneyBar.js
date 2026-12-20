@@ -254,7 +254,6 @@ export function addMoneyIndicator() {
     window.logger.warn('Money bar container not found!')
     return
   }
-
   // Clear any existing content to prevent duplicates
   moneyBarContainer.innerHTML = ''
 

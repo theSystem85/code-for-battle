@@ -67,6 +67,7 @@ vi.mock('../../src/utils/gameRandom.js', () => ({
   gameRandom: vi.fn(() => 0.5)
 }))
 
+import { MovementCollisionIndex } from '../../src/game/movementCollisionIndex.js'
 import {
   hasFriendlyUnitOnTile,
   initializeUnitMovement,
@@ -86,6 +87,7 @@ import {
 } from '../../src/game/unifiedMovement.js'
 import { getNavalHullSegment } from '../../src/utils/navalUtils.js'
 import { handleStuckUnit } from '../../src/game/movementStuck.js'
+import { setRiverRoute } from '../../src/game/riverFlow.js'
 
 function createMovementLoopHandle() {
   return {
@@ -104,6 +106,101 @@ function createMovementLoopHandle() {
 }
 
 describe('unifiedMovement.js', () => {
+  it('[U07539] moves a reversing ship toward its target and applies river flow to actual speed', () => {
+    const map = Array.from({ length: 40 }, (_, y) => Array.from({ length: 60 }, () => ({ type: y >= 18 && y <= 22 ? 'water' : 'land' })))
+    setRiverRoute(map, { across: true, strips: Array.from({ length: 60 }, () => ({ lo: 18, hi: 22 })) })
+    const makeShip = (direction, targetX, reverse = false) => {
+      const ship = { id: 'ship', type: 'battleship', isNaval: true, owner: 'player1', health: 100,
+        x: 30 * 32, y: 20 * 32, tileX: 30, tileY: 20, direction, navalReverse: reverse,
+        path: [{ x: targetX, y: 20 }], moveTarget: { x: targetX, y: 20 } }
+      initializeUnitMovement(ship)
+      return ship
+    }
+    const downstream = makeShip(0, 40)
+    const upstream = makeShip(Math.PI, 20)
+    const reverse = makeShip(0, 20, true)
+    for (let tick = 0; tick < 100; tick++) {
+      for (const ship of [downstream, upstream, reverse]) {
+        updateUnitPosition(ship, map, null, tick * 16, [ship], { buildings: [], units: [ship], unitWrecks: [] })
+      }
+    }
+    expect(downstream.x - 30 * 32).toBeGreaterThan(30 * 32 - upstream.x)
+    expect(reverse.x).toBeLessThan(30 * 32)
+    expect(reverse.direction).toBe(0)
+  })
+  it.each([
+    ['ambulance', 'healingTarget'],
+    ['tankerTruck', 'refuelTarget'],
+    ['recoveryTank', 'repairTargetUnit'],
+    ['ammunitionTruck', 'ammoResupplyTarget']
+  ])('[U07089] stops %s in physical service range without moving its target', (type, targetField) => {
+    const map = Array.from({ length: 20 }, () => Array.from({ length: 20 }, () => ({ type: 'grass' })))
+    // Tile separation is two, but actual separation is only 1.6 tiles.
+    const target = { id: 'patient', type: 'tank_v1', owner: 'player1', x: 320, y: 320, tileX: 10, tileY: 10 }
+    const unit = {
+      id: 'provider', type, owner: 'player1', x: 320 - 1.6 * 32, y: 320,
+      tileX: 8, tileY: 10, path: [{ x: 10, y: 10 }], moveTarget: { x: 10, y: 10 },
+      [targetField]: target
+    }
+    initializeUnitMovement(unit)
+    unit.movement.velocity.x = 8
+    unit.movement.targetVelocity.x = 8
+    unit.movement.isMoving = true
+    const originalX = unit.x
+    for (let tick = 0; tick < 10; tick++) {
+      updateUnitPosition(unit, map, null, tick * 16, [unit, target], { buildings: [], unitWrecks: [] })
+    }
+    expect(unit.x).toBe(originalX)
+    expect(unit.path).toEqual([])
+    expect(unit.moveTarget).toBeNull()
+    expect(unit.movement.velocity.x).toBe(0)
+    expect(unit.movement.isMoving).toBe(false)
+    expect(unit[targetField]).toBe(target)
+    expect(target.x).toBe(320)
+    expect(target.moveTarget).toBeUndefined()
+  })
+
+  it.each([0, Math.PI / 4])('[U07090] bounds a fast ambulance step before it reaches its patient at angle %s', angle => {
+    const servingDistance = 70
+    const startingDistance = servingDistance + 14
+    const map = Array.from({ length: 20 }, () => Array.from({ length: 20 }, () => ({ type: 'street' })))
+    const target = { id: 'patient', type: 'tank_v1', owner: 'player1', x: 320, y: 320, tileX: 10, tileY: 10 }
+    const unit = {
+      id: 'provider', type: 'ambulance', owner: 'player1', health: 100,
+      x: 320 - startingDistance * Math.cos(angle), y: 320 - startingDistance * Math.sin(angle), tileX: 8, tileY: 10, direction: angle,
+      path: [{ x: 10, y: 10 }], moveTarget: { x: 10, y: 10 }, healingTarget: target
+    }
+    initializeUnitMovement(unit)
+    unit.movement.velocity.x = 40 * Math.cos(angle)
+    unit.movement.velocity.y = 40 * Math.sin(angle)
+    unit.movement.isMoving = true
+    for (let tick = 0; tick < 10; tick++) {
+      updateUnitPosition(unit, map, null, tick * 16, [unit, target], { buildings: [], unitWrecks: [] })
+      expect(Math.hypot(unit.x - target.x, unit.y - target.y)).toBeGreaterThanOrEqual(servingDistance - 0.002)
+      expect(target.x).toBe(320)
+      expect(target.moveTarget).toBeUndefined()
+    }
+    expect(Math.hypot(unit.x - target.x, unit.y - target.y)).toBeLessThanOrEqual(servingDistance)
+    expect(unit.movement.isMoving).toBe(false)
+    expect(unit.moveTarget).toBeNull()
+  })
+
+  it('[U07091] allows a later move away from an unfinished service target', () => {
+    const map = Array.from({ length: 20 }, () => Array.from({ length: 20 }, () => ({ type: 'grass' })))
+    const target = { id: 'patient', type: 'tank_v1', owner: 'player1', x: 320, y: 320, tileX: 10, tileY: 10 }
+    const unit = {
+      id: 'provider', type: 'ambulance', owner: 'player1', health: 100,
+      x: 270, y: 320, tileX: 8, tileY: 10, direction: Math.PI,
+      path: [{ x: 2, y: 10 }], moveTarget: { x: 2, y: 10 }, healingTarget: target
+    }
+    initializeUnitMovement(unit)
+    unit.movement.velocity.x = -1
+    updateUnitPosition(unit, map, null, 1000, [unit, target], { buildings: [], unitWrecks: [] })
+    expect(unit.x).toBeLessThan(270)
+    expect(unit.moveTarget).toEqual({ x: 2, y: 10 })
+    expect(unit.path).toHaveLength(1)
+  })
+
   it('[U05484] stops a carrier when a nearby final target is already between its center and bow', () => {
     const mapGrid = Array.from({ length: 30 }, () =>
       Array.from({ length: 30 }, () => ({ type: 'water' })))
@@ -150,6 +247,31 @@ describe('unifiedMovement.js', () => {
     expect(unit.movement.stuckDetection.stuckTime).toBe(0)
   })
 
+  it('[U07085] keeps one recovery route while a blocked ship turns toward its detour', () => {
+    const grid = Array.from({ length: 30 }, () => Array.from({ length: 30 }, () => ({ type: 'water' })))
+    const route = [{ x: 10, y: 9 }, { x: 20, y: 10 }]
+    const unit = {
+      id: 'recovering-ship', type: 'battleship', isNaval: true, owner: 'player1', health: 100,
+      x: 10 * 32, y: 10 * 32, direction: 0,
+      path: route, moveTarget: { x: 20, y: 10 }, lastPathCalcTime: 1,
+      isDodging: true, localAvoidanceRemainingSteps: 1
+    }
+    initializeUnitMovement(unit)
+    unit.movement.isMoving = true
+    unit.movement.lastStaticCollisionTime = 9900
+    unit.movement.stuckDetection = {
+      lastPosition: { x: unit.x, y: unit.y }, lastMovementCheck: 0,
+      stuckTime: 5000, rotationAttempts: 0, dodgeAttempts: 0,
+      lastDodgeTime: 0, lastStuckHandling: 0, checkInterval: 1
+    }
+    for (const now of [10000, 11000, 12000]) {
+      handleStuckUnit(unit, grid, null, [unit], { humanPlayer: 'player1', simulationTime: now })
+    }
+    expect(unit.path).toBe(route)
+    expect(unit.path).toHaveLength(2)
+    expect(unit.localAvoidanceRemainingSteps).toBe(1)
+  })
+
   it.each(['terrain', 'collision', 'aligned stall'])('[U05486] still recovers a naval route blocked by %s', blocker => {
     const mapGrid = Array.from({ length: 30 }, () =>
       Array.from({ length: 30 }, () => ({ type: 'water' })))
@@ -173,6 +295,7 @@ describe('unifiedMovement.js', () => {
     handleStuckUnit(unit, mapGrid, null, [unit], { humanPlayer: 'player1', simulationTime: 10000 })
 
     expect(unit.isDodging).toBe(true)
+    expect(unit.dodgeEndTime).toBeGreaterThan(12500)
     expect(unit.path.slice(1)).toEqual(route)
   })
 
@@ -314,6 +437,21 @@ describe('unifiedMovement.js', () => {
   })
 
   describe('hasFriendlyUnitOnTile', () => {
+    it('[U07203] uses live center tiles and excludes airborne or hostile occupants', () => {
+      const unit = { owner: 'player1', id: 'mover', x: 320, y: 320, health: 100 }
+      const friend = { owner: 'player', id: 'friend', x: 335, y: 320, tileX: 999, health: 100 }
+      const aircraft = { owner: 'player1', id: 'air', x: 320, y: 320, health: 100, isAirUnit: true }
+      const enemy = { owner: 'player2', id: 'enemy', x: 320, y: 320, health: 100 }
+      const units = [unit, aircraft, enemy, friend]
+      const index = new MovementCollisionIndex()
+      index.rebuild(units, 20)
+      expect(index.aircraft).toEqual([aircraft])
+      expect(hasFriendlyUnitOnTile(unit, 10, 10, units, index)).toBe(true)
+      friend.x = 369
+      index.update(friend)
+      expect(hasFriendlyUnitOnTile(unit, 10, 10, units, index)).toBe(false)
+    })
+
     it('[U04519] should return false if no units on tile', () => {
       const unit = { owner: 1, id: 'u1' }
       const units = []

@@ -1,7 +1,7 @@
 import { TILE_SIZE } from '../config.js'
+import { getNavalHullRotation } from '../utils/navalSpriteGeometry.js'
 import { drawPreparedSpriteCentered, getPreparedSprite } from './prepared/preparedSpritePipeline.js'
 
-const SOUTH_FACING_SOURCE_ANGLE = Math.PI / 2
 let supplyShipImage = null
 const loadCallbacks = []
 let supplyShipLoaded = false
@@ -44,10 +44,9 @@ export function renderSupplyShipWithImage(ctx, unit, centerX, centerY) {
     return false
   }
 
-  const direction = unit.direction || unit.rotation || 0
   ctx.save()
   ctx.translate(centerX, centerY)
-  ctx.rotate(direction - SOUTH_FACING_SOURCE_ANGLE)
+  ctx.rotate(getNavalHullRotation(unit))
   if (prepared) {
     drawPreparedSpriteCentered(ctx, prepared, 0, 0)
   } else {
