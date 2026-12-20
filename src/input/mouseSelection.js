@@ -1,3 +1,5 @@
+import { tryDirectQuadcopterRecovery } from './quadRecoveryClick.js'
+import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { repairableBridgeAt } from '../game/bridgeRoads.js'
 import { orderBridgeRepair } from '../game/bridgeRepair.js'
 import { broadcastBridgeRepair } from '../network/commandBroadcast.js'
@@ -69,7 +71,8 @@ export function tryHandleFriendlyUnitInteraction(
   unitCommands,
   selectionManager
 ) {
-  if (!clickedUnit || !selectionManager.isHumanPlayerUnit(clickedUnit)) return false
+  if (!clickedUnit || !selectionManager.isHumanPlayerUnit(clickedUnit) ||
+      selectedUnits.every(unit => isQuadcopterType(unit.type))) return false
 
   if (tryHandleDirectFleetInteraction(selectedUnits, worldX, worldY, units, mapGrid, selectionManager)) {
     return true
@@ -663,7 +666,7 @@ export function handleLeftMouseUp(handler, e, units, factories, mapGrid, selecte
   const selectedBuilding = gameState.buildings && gameState.buildings.find(building =>
     building.selected &&
     building.owner === gameState.humanPlayer &&
-    (building.type === 'vehicleFactory' || building.type === 'vehicleWorkshop' || building.type === 'shipyard')
+    (building.type === 'vehicleFactory' || building.type === 'vehicleWorkshop' || building.type === 'shipyard' || building.type === 'droneFactory')
   )
   if (selectedBuilding && !handler.wasDragging && !gameState.repairMode) {
     const isShipyardWaterRally = selectedBuilding.type === 'shipyard' &&
@@ -674,7 +677,7 @@ export function handleLeftMouseUp(handler, e, units, factories, mapGrid, selecte
       cursorManager.updateCustomCursor(e, gameState.mapGrid || [], factories, selectedUnits, units)
       return
     }
-    if (!isShipyardWaterRally && isRallyPointTileBlocked(rallyTileX, rallyTileY)) {
+    if (selectedBuilding.type !== 'droneFactory' && !isShipyardWaterRally && isRallyPointTileBlocked(rallyTileX, rallyTileY)) {
       showNotification('Cannot set rally point on occupied tile', 1500)
       cursorManager.updateCustomCursor(e, gameState.mapGrid || [], factories, selectedUnits, units)
       return
@@ -905,6 +908,8 @@ function handleUnitSelection(handler, worldX, worldY, e, units, factories, selec
   const appendToUtilityQueue = e.altKey || gameState.altKeyDown
   if (selectedUnits.length > 0) {
     const commandableUnits = selectedUnits.filter(u => selectionManager.isCommandableUnit(u))
+    if (!e.shiftKey && !isForceAttackModifierActive(e) &&
+      tryDirectQuadcopterRecovery(commandableUnits, units, worldX, worldY, mapGrid)) return
     const landingSpot = findLandingSpotAtWorld(commandableUnits, gameState.buildings, units, worldX, worldY)
     if (landingSpot && unitCommands.handleLandingSpotCommand(commandableUnits, landingSpot, units)) {
       recordHumanUnitCommand(commandableUnits.map(unit => unit.id), {
@@ -1242,7 +1247,8 @@ function handleUnitSelection(handler, worldX, worldY, e, units, factories, selec
   if (clickedBuilding) {
     const overlappingAirUnit = AIR_PAD_BUILDING_TYPES.has(clickedBuilding.type)
       ? findSelectableUnitAt(units, worldX, worldY, selectionManager, isPickableAirUnit)
-      : findSelectableUnitAt(units, worldX, worldY, selectionManager, isStrikeJet)
+      : findSelectableUnitAt(units, worldX, worldY, selectionManager, unit =>
+        isStrikeJet(unit) || (clickedBuilding.type === 'droneFactory' && isQuadcopterType(unit.type)))
 
     if (overlappingAirUnit) {
       if (overlappingAirUnit.type === 'c5Galaxy' &&

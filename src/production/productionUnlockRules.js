@@ -1,4 +1,4 @@
-import { AIRCRAFT_TYPES, HANGAR_PREREQUISITES } from './aircraftProductionRules.js'
+import { PLANE_FACTORY_AIRCRAFT, QUADCOPTER_TYPES, HANGAR_PREREQUISITES } from './aircraftProductionRules.js'
 
 // A requirement is a building type, or a group of alternative building types.
 // These rules drive both gameplay unlocks and the cached build-card summaries.
@@ -16,7 +16,8 @@ export const productionUnlockRules = [
   { requires: [HANGAR_PREREQUISITES], buildings: ['planeFactory'], operational: true },
   { requires: ['helipad'], units: ['apache'], operational: true },
   { requires: ['airstrip'], units: ['apache', 'f22Raptor'], operational: true },
-  { requires: ['planeFactory'], units: AIRCRAFT_TYPES, operational: true },
+  { requires: ['droneFactory'], units: QUADCOPTER_TYPES, operational: true },
+  { requires: ['planeFactory'], units: PLANE_FACTORY_AIRCRAFT, operational: true },
   { requires: ['vehicleFactory'], count: 2, units: ['tank-v3'] },
   { requires: ['shipyard'], units: ['destroyer', 'hovercraft', 'vehicleFerry', 'aircraftCarrier', 'navalMineLayer', 'battleship', 'submarine'] },
   { requires: ['shipyard', ['gasStation', 'hospital', 'ammunitionFactory', 'vehicleWorkshop']], units: ['supplyShip'] },

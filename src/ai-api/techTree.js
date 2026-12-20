@@ -19,6 +19,7 @@ const FULL_BUILDING_TECH_TREE = [
   { type: 'shipyard', req: 'radarStation+vehicleFactory' },
   { type: 'airstrip', req: 'radarStation' },
   { type: 'planeFactory', req: 'helipad|airstrip' },
+  { type: 'droneFactory', req: 'technologyResearchCenter+tc.autonomy' },
   { type: 'gasStation', req: '-' },
   { type: 'turretGunV1', req: '-' },
   { type: 'concreteWall', req: '-' },
@@ -41,6 +42,9 @@ const FULL_UNIT_TECH_TREE = [
   { type: 'recoveryTank', req: 'vehicleFactory+vehicleWorkshop', spawn: 'vehicleFactory' },
   { type: 'mineSweeper', req: 'vehicleFactory+vehicleWorkshop', spawn: 'vehicleFactory' },
   { type: 'mineLayer', req: 'vehicleFactory+vehicleWorkshop+ammunitionFactory', spawn: 'vehicleFactory' },
+  { type: 'scoutQuadcopter', req: 'droneFactory', spawn: 'droneFactory' },
+  { type: 'supplyQuadcopter', req: 'droneFactory', spawn: 'droneFactory' },
+  { type: 'strikeQuadcopter', req: 'droneFactory', spawn: 'droneFactory' },
   { type: 'apache', req: 'planeFactory|helipad|airstrip', spawn: 'planeFactory|helipad|airstrip' },
   { type: 'f22Raptor', req: 'planeFactory|airstrip', spawn: 'planeFactory|airstrip' },
   { type: 'f35', req: 'planeFactory', spawn: 'planeFactory' },
@@ -167,6 +171,9 @@ export function computeAvailableUnitTypes(buildings, factories, owner) {
   return available
 }
 
-export function buildCompactTechTreeCsv() {
-  return FULL_TECH_TREE_CSV
+const BASE_TECH_TREE_CSV = FULL_TECH_TREE_CSV.split('\n').filter(line =>
+  !line.startsWith('B,droneFactory,') && !line.includes('Quadcopter,')).join('\n')
+
+export function buildCompactTechTreeCsv({ includeQuadcopters = true } = {}) {
+  return includeQuadcopters ? FULL_TECH_TREE_CSV : BASE_TECH_TREE_CSV
 }

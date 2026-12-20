@@ -253,6 +253,10 @@ export function handleReceivedCommand(command, sourceId) {
       return
     }
 
+    if (command.commandType === COMMAND_TYPES.MAP_ACTION &&
+        ['recoverQuadcopter', 'deliverQuadcopters'].includes(command.payload?.action) &&
+        !sourceId?.startsWith('remote-' + sourceParty + '-')) return
+
     // Queue the command for processing
     pendingRemoteCommands.push({
       ...command,

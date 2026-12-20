@@ -1,3 +1,5 @@
+import { canQuadcopterFly } from './quadcopterBattery.js'
+import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { TILE_SIZE, TANK_FIRE_RANGE, BUILDING_PROXIMITY_RANGE, SHADOW_OF_WAR_CONFIG, HOWITZER_VISION_RANGE } from '../config.js'
 import { buildingData } from '../data/buildingData.js'
 
@@ -172,7 +174,7 @@ function applyRectVisibility(visibilityMap, visibleCells, startX, startY, width,
 }
 
 export function getUnitVisionRange(unit) {
-  if (!unit) return 0
+  if (!unit || (isQuadcopterType(unit.type) && !canQuadcopterFly(unit))) return 0
   switch (unit.type) {
     case 'rocketTank':
       return Math.ceil(TANK_FIRE_RANGE * rocketRangeMultiplier)
@@ -185,6 +187,11 @@ export function getUnitVisionRange(unit) {
     case 'lightTank':
     case 'recoveryTank':
       return TANK_FIRE_RANGE
+    case 'scoutQuadcopter':
+      return 9
+    case 'supplyQuadcopter':
+    case 'strikeQuadcopter':
+      return defaultNonCombatRange
     case 'harvester':
       return harvesterRange
     case 'ambulance':
@@ -320,6 +327,7 @@ export function updateShadowOfWar(gameState, units = [], mapGrid = gameState?.ma
       const centerX = (unit.x + TILE_SIZE / 2) / TILE_SIZE
       const centerY = (unit.y + TILE_SIZE / 2) / TILE_SIZE
       const range = getUnitVisionRange(unit)
+      if (range <= 0) return
       applyVisibility(visibilityMap, visibleCells, centerX, centerY, range)
     })
   }

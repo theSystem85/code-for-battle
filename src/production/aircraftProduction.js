@@ -1,8 +1,8 @@
 import { claimAirstripParkingSlot } from '../utils/airstripUtils.js'
 import { hasBlockingBuilding } from '../utils/buildingPassability.js'
 
-import { aircraftProductionSites } from './aircraftProductionRules.js'
-export { AIRCRAFT_TYPES, HANGAR_PREREQUISITES } from './aircraftProductionRules.js'
+import { aircraftProductionSites, isQuadcopterType } from './aircraftProductionRules.js'
+export { AIRCRAFT_TYPES, HANGAR_PREREQUISITES, PLANE_FACTORY_AIRCRAFT, QUADCOPTER_TYPES, isQuadcopterType } from './aircraftProductionRules.js'
 
 export function isOperationalPlaneFactory(building, owner) {
   return building.type === 'planeFactory' && building.owner === owner &&
@@ -10,6 +10,7 @@ export function isOperationalPlaneFactory(building, owner) {
 }
 
 export function aircraftProductionRequirement(type) {
+  if (isQuadcopterType(type)) return 'Requires a completed Drone Factory'
   if (type === 'apache') return 'Requires a Plane Factory, Helipad or Airstrip'
   if (type === 'f22Raptor') return 'Requires a Plane Factory or Airstrip'
   return 'Requires a Plane Factory'
@@ -17,7 +18,7 @@ export function aircraftProductionRequirement(type) {
 
 export function isAircraftProducer(building, type, owner) {
   return building?.owner === owner && building.health > 0 && !building.isBeingSold &&
-    !building.destroyed && aircraftProductionSites[type]?.includes(building.type)
+    !building.destroyed && (!isQuadcopterType(type) || building.constructionFinished === true) && aircraftProductionSites[type]?.includes(building.type)
 }
 
 export function findAircraftProducer(buildings, type, owner, factoryId = null) {

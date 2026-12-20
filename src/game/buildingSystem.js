@@ -61,14 +61,16 @@ export const updateBuildings = logPerformance(function updateBuildings(gameState
     for (let i = gameState.buildings.length - 1; i >= 0; i--) {
       const building = gameState.buildings[i]
 
-      if (building.health > 0 && !building.isBeingSold && advanceBuildingConstruction(building, now) &&
-          !building.aiApiCompletionRecorded && gameState.gameStarted && !gameState.mapEditMode) {
-        recordBuildingCompleted({
-          building,
-          tick: gameState.frameCount,
-          timeSeconds: gameState.gameTime
-        })
-        building.aiApiCompletionRecorded = true
+      if (building.health > 0 && !building.isBeingSold && advanceBuildingConstruction(building, now)) {
+        if (building.type === 'droneFactory' && building.owner === gameState.humanPlayer) gameState.pendingButtonUpdate = true
+        if (!building.aiApiCompletionRecorded && gameState.gameStarted && !gameState.mapEditMode) {
+          recordBuildingCompleted({
+            building,
+            tick: gameState.frameCount,
+            timeSeconds: gameState.gameTime
+          })
+          building.aiApiCompletionRecorded = true
+        }
       }
 
       // Handle buildings currently being sold

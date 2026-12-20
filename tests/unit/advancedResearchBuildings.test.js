@@ -1,4 +1,4 @@
-import { AIRCRAFT_TYPES } from '../../src/production/aircraftProduction.js'
+import { PLANE_FACTORY_AIRCRAFT } from '../../src/production/aircraftProduction.js'
 import { computeAvailableUnitTypes } from '../../src/ai-api/techTree.js'
 import { beforeEach, describe, expect, it } from 'vitest'
 import manifest from '../../public/images/prepared/sprite-manifest.json'
@@ -98,10 +98,11 @@ describe('advanced research buildings', () => {
     expect(getAdvancedBuildingRequirement('planeFactory', buildings, owner)).toMatch(/Airstrip/)
     buildings.push(building('airstrip'))
     expect(getAdvancedBuildingRequirement('planeFactory', buildings, owner)).toBe('')
-    expect(AIRCRAFT_TYPES.filter(type => computeAvailableUnitTypes(buildings, [], owner).has(type))).toEqual(['apache', 'f22Raptor'])
+    expect(PLANE_FACTORY_AIRCRAFT.filter(type => computeAvailableUnitTypes(buildings, [], owner).has(type))).toEqual(['apache', 'f22Raptor'])
     buildings.push(building('planeFactory'))
     const available = computeAvailableUnitTypes(buildings, [], owner)
-    for (const type of AIRCRAFT_TYPES) {
+    expect(available.has('scoutQuadcopter')).toBe(false)
+    for (const type of PLANE_FACTORY_AIRCRAFT) {
       expect(available.has(type)).toBe(true)
       expect(getAssemblySpeedMultiplier(type, buildings, owner)).toBe(1)
     }

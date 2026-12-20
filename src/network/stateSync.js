@@ -1,3 +1,4 @@
+import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { getBuildingConstructionElapsed } from '../game/buildingConstruction.js'
 import { bridges } from '../game/bridgeRoads.js'
 import { applyBridgeSnapshot } from '../game/bridgeDamage.js'
@@ -554,6 +555,11 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     isAttacking: unit.isAttacking,
     remainingMines: unit.remainingMines,
     supplyCrew: unit.supplyCrew,
+    ...(isQuadcopterType(unit.type) ? { scoutSupplyOrder: unit.scoutSupplyOrder, quadcopterStrikeOrder: unit.quadcopterStrikeOrder,
+      quadcopterBattery: unit.quadcopterBattery, quadcopterLandingMs: unit.quadcopterLandingMs,
+      quadcopterRechargeOrder: unit.quadcopterRechargeOrder, quadcopterCharging: unit.quadcopterCharging,
+      quadcopterLastGround: unit.quadcopterLastGround, quadcopterDiversion: unit.quadcopterDiversion, quadcopterShoreSearchDone: unit.quadcopterShoreSearchDone, groundedOccupancyApplied: unit.groundedOccupancyApplied,
+      maxSupplyFuel: unit.maxSupplyFuel, maxSupplyAmmo: unit.maxSupplyAmmo } : {}),
     supplyFuel: unit.supplyFuel,
     supplyAmmo: unit.supplyAmmo,
     supplyRepairTools: unit.supplyRepairTools,
@@ -562,6 +568,9 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     isAirUnit: unit.isAirUnit,
     aircraftDelivery: unit.aircraftDelivery ? { blocked: unit.aircraftDelivery.blocked } : null,
     factoryExit: unit.factoryExit ? { ...unit.factoryExit } : null,
+    quadRecoveryCarrierId: unit.quadRecoveryCarrierId ?? null,
+    quadRecoveryCargo: unit.quadRecoveryCargo,
+    quadRecoveryOrder: unit.quadRecoveryOrder ?? null,
     embarkedOnId: unit.embarkedOnId,
     embarkedUnitIds: unit.embarkedUnitIds,
     embarkedUnitTypes: unit.embarkedUnitTypes,
@@ -1223,6 +1232,9 @@ export function applyGameStateSnapshot(snapshot) {
         // Merge snapshot data into existing building to preserve non-synced properties
         // But respect construction animation state from snapshot
         const { muzzleFlashElapsed: _mfe, recoilElapsed: _re, constructionElapsed: _ce, sellElapsed: _se, ...buildingData } = snapshotBuilding
+        if (snapshotBuilding.type === 'droneFactory' && snapshotBuilding.owner === gameState.humanPlayer &&
+            (existing.constructionFinished !== snapshotBuilding.constructionFinished ||
+             existing.isBeingSold !== snapshotBuilding.isBeingSold)) gameState.pendingButtonUpdate = true
         Object.assign(existing, buildingData)
         // Apply converted animation times
         existing.muzzleFlashStartTime = muzzleFlashStartTime

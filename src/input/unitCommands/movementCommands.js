@@ -1,3 +1,5 @@
+import { canOrderQuadcopter } from '../../game/quadcopterBattery.js'
+import { isQuadcopterType } from '../../production/aircraftProductionRules.js'
 import { isWaterPassableTile } from '../../utils/navalUtils.js'
 import { TILE_SIZE } from '../../config.js'
 import { playMoveOrderSound } from '../../audio/unitAcknowledgements.js'
@@ -131,6 +133,15 @@ export function handleMovementCommand(handler, selectedUnits, targetX, targetY, 
     if (unit.type === 'c5Galaxy') {
       if (unit.patrol) startC5Mission(unit, destTile, gameState.frameCount || 0, { mapGrid, buildings: gameState.buildings, drop: false })
       else dispatchC5Command(COMMAND_TYPES.C5_MOVE, { galaxyId: unit.id, target: destTile }, gameState.units, mapGrid)
+      return
+    }
+
+    if (isQuadcopterType(unit.type)) {
+      if (!canOrderQuadcopter(unit)) return
+      unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
+      unit.path = []
+      unit.moveTarget = destTile
+      anyMoved = true
       return
     }
 

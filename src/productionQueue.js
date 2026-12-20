@@ -20,7 +20,7 @@ import { constructPlayerBuilding } from './game/playerBuildingLifecycle.js'
 import { broadcastUnitSpawn, isHost } from './network/gameCommandSync.js'
 import { gameRandom } from './utils/gameRandom.js'
 import { mapBlueprintsToFootprints } from './planning/blueprintPlanning.js'
-import { AIRCRAFT_TYPES, aircraftProductionRequirement, findAircraftProducer, getAircraftSpawnBlock, getAircraftProductionSpeed } from './production/aircraftProduction.js'
+import { AIRCRAFT_TYPES, isQuadcopterType, aircraftProductionRequirement, findAircraftProducer, getAircraftSpawnBlock, getAircraftProductionSpeed } from './production/aircraftProduction.js'
 import { getSimulationTime } from './game/time.js'
 import { isLocalPartyAutomationLocked } from './network/multiplayerStore.js'
 import { isReplayInteractionLocked, isReplayModeActive, recordReplayCommand } from './replaySystem.js'
@@ -707,7 +707,13 @@ export const productionQueue = {
       if (progress >= 1) {
         if (AIRCRAFT_TYPES.includes(item.type)) {
           const factory = this.productionProgressBuilding
-          if (!factory) return
+          if (!factory) {
+            if (isQuadcopterType(item.type)) {
+              this.cancelUnitProduction({ record: false })
+              showNotification('Quadcopter production cancelled: no operational Drone Factory.')
+            }
+            return
+          }
           const block = getAircraftSpawnBlock(factory, item.type, gameState.mapGrid, gameState.occupancyMap)
           if (block) {
             if (!this.currentUnit.aircraftSpawnBlockedNotified) {
@@ -781,6 +787,7 @@ export const productionQueue = {
 
     if (AIRCRAFT_TYPES.includes(unitType)) {
       spawnFactory = this.resolveCurrentUnitSpawnBuilding()
+      if (isQuadcopterType(unitType) && !rallyPointTarget) rallyPointTarget = spawnFactory?.rallyPoint || null
     } else if (navalUnitTypes.includes(unitType)) {
       const shipyards = gameState.buildings.filter(
         b => b.type === 'shipyard' && b.owner === gameState.humanPlayer && b.health > 0

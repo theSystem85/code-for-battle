@@ -44,7 +44,15 @@ export function checkUnitCollision(bullet, unit) {
 
     const dx = unitCenterX - bullet.x
     const dy = unitCenterY - bullet.y
-    const distance = Math.hypot(dx, dy)
+    let distance = Math.hypot(dx, dy)
+    if (bullet.quadCounterRound && bullet.target?.id === unit.id) {
+      // Check the whole frame segment of this tiny arcade target.
+      const vx = bullet.vx || 0
+      const vy = bullet.vy || 0
+      const length = vx * vx + vy * vy
+      const fraction = length ? Math.max(-1, Math.min(0, (dx * vx + dy * vy) / length)) : 0
+      distance = Math.hypot(dx - vx * fraction, dy - vy * fraction)
+    }
 
     // Return true if collision detected (within threshold)
     return distance < (unit.type === 'c5Galaxy' ? TILE_SIZE * 1.5 : 10)

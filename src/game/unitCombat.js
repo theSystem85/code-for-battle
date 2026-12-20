@@ -1,3 +1,4 @@
+import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { clearTankerKamikazeState } from './tankerTruckUtils.js'
 import { areAllied } from './diplomacy.js'
 import { activeCombatStance } from './combatStanceState.js'
@@ -42,7 +43,7 @@ export const updateUnitCombat = logPerformance(function updateUnitCombat(units, 
     if (unit.factoryExit || unit.aircraftDelivery || unit.type === 'c5Galaxy' || unit.c5Drop || unit.c5Boarding || unit.embarkedOnId || unit.carrierOperation || unit.transportTransfer) return
 
     // Skip if unit has no combat capabilities
-    if (unit.type === 'harvester') return
+    if (unit.type === 'harvester' || isQuadcopterType(unit.type)) return
 
     // Handle status effects
     handleTeslaEffects(unit, now)

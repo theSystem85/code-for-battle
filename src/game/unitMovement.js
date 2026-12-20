@@ -1,3 +1,5 @@
+import { updateCarriedQuadcopter } from './quadcopterRecovery.js'
+import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { DESTROYER_AIR_DEFENCE, isAirDefenceTarget } from './unitCombat/destroyerCombat.js'
 import { isHoldingStance, isStanceTarget } from './combatStanceState.js'
 import { getCombatManeuver, prepareCombatManeuvers } from './combatManeuvers.js'
@@ -26,6 +28,7 @@ import { logPerformance } from '../performanceUtils.js'
 import { getEffectiveFireRange } from './unitCombat/combatHelpers.js'
 import { observeUnitCommandSignals, pruneUnitCommandHistory } from './unitCommandHistory.js'
 import { MovementCollisionIndex } from './movementCollisionIndex.js'
+import { updateScoutQuadcopter } from './scoutQuadcopter.js'
 import { getAircraftAltitudeLift } from './aircraftTargeting.js'
 import { navalTurnBlocked } from './navalClearance.js'
 
@@ -57,12 +60,13 @@ function isAiControlledUnit(unit, gameState) {
 /**
  * Updates unit movement, pathfinding, and formation handling
  */
-export const updateUnitMovement = logPerformance(function updateUnitMovement(units, mapGrid, occupancyMap, gameState, now, factories = null, bullets = null) {
+export const updateUnitMovement = logPerformance(function updateUnitMovement(units, mapGrid, occupancyMap, gameState, now, factories = null, bullets = null, deltaMs = 1000 / 60) {
   prepareCombatManeuvers(units, bullets)
   movementCollisionIndex.rebuild(units, mapGrid[0]?.length || 0)
   // Clean up unit selection - prevent null references
   cleanupDestroyedSelectedUnits()
 
+  let quadCargoContext
   for (let i = units.length - 1; i >= 0; i--) {
     const unit = units[i]
 
@@ -75,6 +79,16 @@ export const updateUnitMovement = logPerformance(function updateUnitMovement(uni
           selectedUnits.splice(idx, 1)
         }
       }
+      continue
+    }
+
+    if (unit.quadRecoveryCarrierId) {
+      quadCargoContext ||= { units, mapGrid, occupancyMap }
+      updateCarriedQuadcopter(unit, movementCollisionIndex.unitsById, quadCargoContext)
+      continue
+    } else if (isQuadcopterType(unit.type)) {
+      updateScoutQuadcopter(unit, mapGrid, deltaMs, movementCollisionIndex.unitsById, gameState)
+      movementCollisionIndex.update(unit)
       continue
     }
 
@@ -498,7 +512,10 @@ function updateUnitRotation(unit, now, combatWaypoint, mapGrid) {
       const unitCenterY = unit.y + TILE_SIZE / 2
 
       // Calculate target turret angle
-      if (combatWaypoint && unit.type === 'rocketTank') targetCenterY -= getAircraftAltitudeLift(unit.target)
+      if ((combatWaypoint && unit.type === 'rocketTank') ||
+          (unit.type === 'lightTank' && isQuadcopterType(unit.target.type))) {
+        targetCenterY -= getAircraftAltitudeLift(unit.target)
+      }
       const turretAngle = Math.atan2(targetCenterY - unitCenterY, targetCenterX - unitCenterX)
 
       // Check crew restrictions for turret rotation

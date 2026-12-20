@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "fd8ca8f91b334edba3806ff403c1253a",
+  "at": "2026-12-20T15:34:00.273Z",
+  "text": "Enable a Recovery Tank to pick up up to five of your battery-depleted quadcopters and unload them beside your completed Drone Factory or Vehicle Workshop.",
+  "harness": "ChatGPT Work",
+  "todoIds": [
+    "FEAT-7d7409d693774203b0d356b3e27a9cf7"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

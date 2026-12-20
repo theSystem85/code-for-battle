@@ -95,6 +95,12 @@ function hashUnit(unit) {
   }
 
   // Hash resources
+  if (unit.quadcopterBattery !== undefined) {
+    hash = hashCombine(hash, quantize(unit.quadcopterBattery, POSITION_PRECISION))
+    hash = hashCombine(hash, quantize(unit.quadcopterLandingMs, POSITION_PRECISION))
+    hash = hashCombine(hash, hashString(unit.flightState))
+    if (unit.quadcopterRechargeOrder) hash = hashCombine(hash, hashString(unit.quadcopterRechargeOrder.siteId))
+  }
   if (unit.gas !== undefined) {
     hash = hashCombine(hash, quantize(unit.gas, 1))
   }

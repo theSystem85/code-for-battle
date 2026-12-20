@@ -539,7 +539,7 @@ export function checkUnitCollision(unit, mapGrid, occupancyMap, units, wrecks = 
 
   for (let i = 0, len = nearbyUnits.length; i < len; i++) {
     const otherUnit = nearbyUnits[i]
-    if (otherUnit.health <= 0 || separatedByDeck(unit, otherUnit, mapGrid)) continue
+    if ((otherUnit.quadcopterBattery === 0 || otherUnit.quadcopterLandingMs != null) || otherUnit.health <= 0 || separatedByDeck(unit, otherUnit, mapGrid)) continue
     if (isCarrierAircraftCollisionPair(unit, otherUnit)) continue
 
     const otherAirborne = isAirborneUnit(otherUnit)
@@ -1207,7 +1207,7 @@ export function calculateCollisionAvoidance(unit, units, mapGrid, occupancyMap) 
 
   for (let i = 0, len = nearbyUnits.length; i < len; i++) {
     const otherUnit = nearbyUnits[i]
-    if (otherUnit.health <= 0) continue
+    if ((otherUnit.quadcopterBattery === 0 || otherUnit.quadcopterLandingMs != null) || otherUnit.health <= 0) continue
     if (isCarrierAircraftCollisionPair(unit, otherUnit)) continue
     if (separatedByDeck(unit, otherUnit, mapGrid)) continue
     // A ship's broad query radius must not repel it from its own boarding

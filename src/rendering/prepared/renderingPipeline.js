@@ -130,6 +130,7 @@ async function prepareAndPublishSprites({ density, signal, onProgress }) {
     initialUnitTypes: (gameState.units || []).map(unit => unit.type),
     // Prepare ship masks before the first ship enters view. The Apache fall uses the neutral pose and rotor.
     prioritizeEntry: entry => isWreckSourceEntry(entry) ||
+      entry.id.endsWith('Quadcopter:body') ||
       (entry.category === 'effect' && entry.id.endsWith(':shadow')) ||
       entry.id === 'aircraft:apache:body:90:neutral' || entry.id === 'aircraft:apache:rotor'
   })

@@ -91,6 +91,7 @@ import { triggerExplosion } from '../../src/logic.js'
 import { updateUnitSpeedModifier } from '../../src/utils.js'
 import { selectedUnits } from '../../src/inputHandler.js'
 import { gameRandom } from '../../src/utils/gameRandom.js'
+import { canPlaceBuilding as validateBuildingPlacement } from '../../src/validation/buildingPlacement.js'
 import { executeDefenceCommand, noteDefenceDirectOrder } from '../../src/policies/defenceCommandApi.js'
 
 describe('Building System', () => {
@@ -1305,6 +1306,24 @@ describe('Building System', () => {
       // Should return a boolean result
       expect(typeof result).toBe('boolean')
     })
+    it('[U07948] preserves recorded AI fallback placements without relaxing live placement', () => {
+      const options = { recordedClassicAiPlacement: true }
+      const canPlace = (x, y, factories, placementOptions) => validateBuildingPlacement(
+        'powerPlant', x, y, mapGrid, [], [], factories, 'player1', placementOptions
+      )
+      expect(canPlace(10, 10, [])).toBe(false)
+      expect(canPlace(10, 10, [], options)).toBe(true)
+
+      const factory = createTestFactory(5, 10, 'player1')
+      expect(canPlace(10, 10, [factory])).toBe(true)
+      mapGrid[10][10].noBuild = 1
+      expect(canPlace(10, 10, [factory])).toBe(false)
+      expect(canPlace(10, 10, [factory], options)).toBe(true)
+
+      mapGrid[10][10].type = 'water'
+      expect(canPlace(10, 10, [factory], options)).toBe(false)
+    })
+
   })
 
   describe('cacheBuildingSmokeScales', () => {

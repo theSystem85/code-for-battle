@@ -1,3 +1,4 @@
+import { cancelQuadcopterRecovery } from '../../game/quadcopterRecovery.js'
 import { needsAmmo as targetNeedsAmmo } from '../../utils/ammunition.js'
 import { TILE_SIZE } from '../../config.js'
 import { gameState } from '../../gameState.js'
@@ -19,6 +20,7 @@ export function clearAttackGroupState(unitsToClear) {
 }
 
 export function cancelRecoveryTask(unit) {
+  cancelQuadcopterRecovery(unit)
   if (!unit || unit.type !== 'recoveryTank' || !unit.recoveryTask) {
     return
   }

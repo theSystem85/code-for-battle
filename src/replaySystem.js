@@ -1,3 +1,7 @@
+import { orderQuadcopterRecharge } from './game/quadcopterRecharge.js'
+import { cancelQuadcopterRecovery, orderQuadcopterRecovery } from './game/quadcopterRecovery.js'
+import { isQuadcopterType } from './production/aircraftProductionRules.js'
+import { orderScoutSupply } from './game/scoutQuadcopter.js'
 import { repairableBridgeAt } from './game/bridgeRoads.js'
 import { orderBridgeRepair } from './game/bridgeRepair.js'
 import { applyDiplomacyCommand } from './game/diplomacy.js'
@@ -26,6 +30,7 @@ import { productionQueue } from './productionQueue.js'
 import { CheatSystem } from './input/cheatSystem.js'
 import { UnitCommandsHandler } from './input/unitCommands.js'
 import { createBuilding, canPlaceBuilding, placeBuilding, updatePowerSupply } from './buildings.js'
+import { canPlaceBuilding as validateBuildingPlacement } from './validation/buildingPlacement.js'
 import { spawnUnit } from './units.js'
 import { getBuildingIdentifier } from './utils.js'
 import { getWreckById } from './game/unitWreckManager.js'
@@ -451,7 +456,7 @@ function normalizeReplayWorldPosition(position) {
   return null
 }
 
-function placeReplayBuilding(command) {
+function placeReplayBuilding(command, recordedClassicAiPlacement = false) {
   const tilePosition = normalizeReplayTilePosition(command.tilePosition)
   if (!tilePosition) {
     return false
@@ -467,7 +472,12 @@ function placeReplayBuilding(command) {
   const factories = Array.isArray(gameState.factories) ? gameState.factories : []
   const mapGrid = gameState.mapGrid || []
 
-  if (!canPlaceBuilding(command.buildingType, tilePosition.x, tilePosition.y, mapGrid, units, buildings, factories, command.owner)) {
+  // BUG-5980d8e2b4574fe2ab0b9a4a160c5053: AI fallback can use out-of-range or reserved tiles.
+  // Playback restores the committed choice while still checking physical validity.
+  const allowed = recordedClassicAiPlacement
+    ? validateBuildingPlacement(command.buildingType, tilePosition.x, tilePosition.y, mapGrid, units, buildings, factories, command.owner, { recordedClassicAiPlacement })
+    : canPlaceBuilding(command.buildingType, tilePosition.x, tilePosition.y, mapGrid, units, buildings, factories, command.owner)
+  if (!allowed) {
     return false
   }
 
@@ -567,7 +577,9 @@ function stopReplayUnitsAttacking(selectedUnits) {
       return
     }
 
+    cancelQuadcopterRecovery(unit)
     clearBattleshipFireControl(unit)
+    if (isQuadcopterType(unit.type)) unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
     unit.target = null
     if (unit.isDodging) {
       unit.isDodging = false
@@ -785,6 +797,28 @@ function executeReplayUnitCommand(command) {
     case 'damaged_to_recovery':
       handler.handleDamagedUnitToRecoveryTankCommand(selectedUnits, resolveReplayEntityReference(command.targetRef), mapGrid)
       return true
+    case 'quad_recharge': {
+      const site = resolveReplayEntityReference(command.targetRef)
+      let applied = false
+      for (const unit of selectedUnits) if (orderQuadcopterRecharge(unit, site, mapGrid, gameState.occupancyMap)) applied = true
+      return applied
+    }
+    case 'quad_recovery': {
+      const target = resolveReplayEntityReference(command.targetRef)
+      const mode = command.recoveryType
+      if (!target || !['pickup', 'deliver'].includes(mode)) return false
+      let issued = false
+      for (const unit of selectedUnits) {
+        if (orderQuadcopterRecovery(unit, target, mode, { mapGrid, occupancyMap: gameState.occupancyMap })) issued = true
+      }
+      return issued
+    }
+    case 'scout_supply': {
+      const recipient = resolveReplayEntityReference(command.targetRef)
+      let applied = false
+      for (const unit of selectedUnits) if (orderScoutSupply(unit, recipient, command.service, gameState)) applied = true
+      return applied
+    }
     case 'service_provider_request': {
       const provider = resolveReplayEntityReference(command.providerRef)
       const requesters = (command.requesterRefs || []).map(resolveReplayEntityReference).filter(Boolean)
@@ -976,7 +1010,7 @@ function executeReplayCommand(entry) {
     }
 
     if (command.type === 'build_place' && (metadata?.source === 'classic-ai' || metadata?.source === 'remote-human')) {
-      placeReplayBuilding(command)
+      placeReplayBuilding(command, metadata?.source === 'classic-ai')
       return
     }
 

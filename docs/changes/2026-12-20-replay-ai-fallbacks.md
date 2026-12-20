@@ -1,0 +1,1 @@
+- [x] **Restore recorded AI building placements in replays** — Replay reproduces successful AI fallback placements without reapplying player-only range and reservation rules. TODO: `BUG-5980d8e2b4574fe2ab0b9a4a160c5053`. Spec: [Replay](../../specs/056-replay-feature.md).

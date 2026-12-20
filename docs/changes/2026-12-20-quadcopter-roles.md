@@ -1,0 +1,2 @@
+- [x] **Build Recon, Supply and Strike Quadcopters** — Scout through fog, supply friendly units with fuel or ammo, or issue a single-use strike on an opposing ground unit from three dedicated aircraft. TODO: `FEAT-1cd54ae1f99b4359ab7f2c23bc5641f4`. Spec: [Drone Factory quadcopters](../../specs/quadcopter-roles.md).
+  The map rotors cycle through four render-only blade phases driven by simulation time; pause freezes the current phase.

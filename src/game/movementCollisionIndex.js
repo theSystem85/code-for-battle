@@ -39,6 +39,7 @@ export class MovementCollisionIndex {
   }
 
   update(unit) {
+    if ((unit.quadcopterBattery === 0 || unit.quadcopterLandingMs != null)) return
     const cellX = Math.floor((unit.x + HALF_TILE) / CELL_SIZE)
     const cellY = Math.floor((unit.y + HALF_TILE) / CELL_SIZE)
     const key = cellY * this.stride + cellX

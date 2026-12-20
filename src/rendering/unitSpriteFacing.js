@@ -11,6 +11,9 @@
 export const CANONICAL_UNIT_FACING = 'south'
 
 export const UNIT_SPRITE_FACING = Object.freeze({
+  'scout_quadcopter_map.webp': 'south',
+  'supply_quadcopter_map.webp': 'south',
+  'strike_quadcopter_map.webp': 'south',
   'aircraft_carrier_map.webp': 'south',
   'ambulance.webp': 'south',
   'ammunition_truck_map.webp': 'south',

@@ -1,3 +1,6 @@
+import { isQuadcopterType } from '../../production/aircraftProductionRules.js'
+import { SCOUT_SUPPLY_ACTIONS, canScoutSupply, canQuadcopterStrike, orderScoutSupply } from '../../game/scoutQuadcopter.js'
+import { gameState } from '../../gameState.js'
 import { TILE_SIZE } from '../../config.js'
 import { canCommandPolicy } from '../../policies/policyStore.js'
 import { canSupplyShipServe } from '../../game/shipyardServiceLogic.js'
@@ -13,9 +16,16 @@ export function unitActionOptions(selection, target, owner, _buildings = []) {
   if (!units.length) return []
   const friendly = canCommandPolicy(owner, target.owner)
   if (!friendly && target.type === 'submarine' && target.depthState !== 'surfaced') return []
-  const result = [friendly ? 'forceAttackUnit' : 'attackUnit']
-  if (friendly) result.push('guardUnit', 'serveUnit')
-  result.push('followUnit')
+  const result = []
+  if (units.some(unit => !isQuadcopterType(unit.type))) {
+    result.push(friendly ? 'forceAttackUnit' : 'attackUnit')
+    if (friendly) result.push('guardUnit', 'serveUnit')
+    result.push('followUnit')
+  }
+  if (!friendly && !result.includes('attackUnit') && units.some(unit => canQuadcopterStrike(unit, target, gameState))) result.push('attackUnit')
+  for (const [action, service] of Object.entries(SCOUT_SUPPLY_ACTIONS)) {
+    if (units.some(unit => canScoutSupply(unit, target, service, gameState))) result.push(action)
+  }
   if (friendly && target.type === 'aircraftCarrier' && units.some(unit => AIRCRAFT_SLOT_WEIGHT[unit.type])) result.push('landOnUnit')
   if (friendly && ['vehicleFerry', 'hovercraft'].includes(target.type) &&
     units.some(unit => isTransportableGroundUnit(unit, target.owner, target.id))) result.push('embarkUnit')
@@ -39,6 +49,15 @@ export function applyUnitAction(payload, owner, context) {
     unit.health > 0 && !unit.factoryExit && !unit.embarkedOnId && !unit.transportOperation && !unit.transportTransfer && !unit.transportBoardingLocked && unit.crew?.commander !== false && canCommandPolicy(owner, unit.owner))
   if (!unitActionOptions(selected, target, owner, context.buildings).includes(payload.action)) return false
   const { action } = payload
+  if (Object.hasOwn(SCOUT_SUPPLY_ACTIONS, action)) {
+    const service = SCOUT_SUPPLY_ACTIONS[action]
+    const ordered = selected.filter(unit => orderScoutSupply(unit, target, service, gameState))
+    if (!ordered.length) return false
+    const unitIds = ordered.map(unit => unit.id)
+    recordReplayCommand({ type: 'unit_command', owner, command: 'scout_supply', service, unitIds,
+      unitRefs: createReplayUnitReferences(unitIds), targetRef: createReplayEntityReference(target) }, { source: 'human' })
+    return true
+  }
   if (action === 'serveUnit' && !selected.some(unit => canServeUnit(unit, target, context.buildings, context.commands))) return false
   if (action === 'attackUnit' || action === 'forceAttackUnit') {
     context.commands.handleAttackCommand(selected, target, context.mapGrid, action === 'forceAttackUnit')
@@ -54,6 +73,7 @@ export function applyUnitAction(payload, owner, context) {
   } else {
     const ordered = []
     for (const unit of selected) {
+      if (isQuadcopterType(unit.type)) continue
       if (action === 'serveUnit' && !canSupplyShipServe(unit, target, context.buildings)) {
         if (PROVIDERS.has(unit.type) && context.commands.handleServiceProviderRequest(unit, [target], context.mapGrid)) {
           recordReplayCommand({ type: 'unit_command', owner, unitIds: [unit.id],

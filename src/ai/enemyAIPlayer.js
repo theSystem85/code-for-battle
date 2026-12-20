@@ -1,3 +1,9 @@
+import { assignAIQuadcopterOrders, nextQuadcopterForAI } from './quadcopterStrategy.js'
+import { getAdvancedBuildingRequirement } from '../production/advancedBuildingAccess.js'
+import { hasResearchCenterPrerequisites } from '../production/researchCenterRequirements.js'
+import { applyPerkPurchase } from '../perks/perkState.js'
+import { COMMAND_TYPES } from '../network/commandTypes.js'
+import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { buildingData, createBuilding, canPlaceBuilding, placeBuilding, updatePowerSupply } from '../buildings.js'
 import { isDecorativeBuildBlocker } from '../validation/buildingPlacement.js'
 import { spawnEnemyUnit } from './enemySpawner.js'
@@ -42,6 +48,7 @@ const AI_SELL_PRIORITY = [
   'shipyard',
   'airstrip',
   'planeFactory',
+  'droneFactory',
   'ammunitionFactory',
   'gasStation',
   'hospital',
@@ -484,6 +491,7 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
     aiFactory.currentlyProducingUnit === 'howitzer'
   const harvesterGoalMet = aiHarvesters.length >= OPENING_HARVESTER_COUNT
   const elapsedSinceBuild = now - (gameState[lastBuildingTimeKey] || 0)
+  const livingResearch = aiBuildings.some(b => b.type === 'technologyResearchCenter' && b.constructionFinished === true)
   const canPlanBuilding = allowStrategicDecisions && !aiFactory.currentlyBuilding &&
     elapsedSinceBuild >= OPENING_BUILD_COOLDOWN
   const openingStep = canPlanBuilding && harvesterGoalMet
@@ -501,6 +509,14 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
   if (canPlanBuilding && (!waitingForOpeningUnit || needsInfrastructure) &&
       (openingStep || elapsedSinceBuild >= STANDARD_BUILD_COOLDOWN)) {
     gameState[lastBuildingTimeKey] = now
+    if (livingResearch) {
+      for (const [perkId, cost] of [['tc.foundation', 2], ['tc.autonomy', 3]]) {
+        if (applyPerkPurchase(aiPlayerId, perkId).ok) {
+          recordAiReplayCommand(aiPlayerId, { type: COMMAND_TYPES.PERK_PURCHASE,
+            payload: { actorId: aiPlayerId, perkId, expectedCost: cost } })
+        }
+      }
+    }
     const powerPlants = aiBuildings.filter(b => b.type === 'powerPlant')
     const vehicleFactories = aiBuildings.filter(b => b.type === 'vehicleFactory')
     const oreRefineries = aiBuildings.filter(b => b.type === 'oreRefinery')
@@ -607,6 +623,19 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
     ) {
       buildingType = 'helipad'
       cost = buildingData.helipad.cost
+    } else if (!aiBuildings.some(b => b.type === 'commandCenter') && radarStations.length &&
+      hasCoreBaseDefenses(aiPlayerId, aiBuildings) && aiFactory.budget >= buildingData.commandCenter.cost + buildingData.powerPlant.cost) {
+      buildingType = 'commandCenter'
+      cost = buildingData.commandCenter.cost
+    } else if (!aiBuildings.some(b => b.type === 'technologyResearchCenter') && hasResearchCenterPrerequisites(aiBuildings, aiPlayerId) &&
+      aiFactory.budget >= buildingData.technologyResearchCenter.cost + buildingData.powerPlant.cost) {
+      buildingType = 'technologyResearchCenter'
+      cost = buildingData.technologyResearchCenter.cost
+    } else if (livingResearch && !aiBuildings.some(b => b.type === 'droneFactory') &&
+      !getAdvancedBuildingRequirement('droneFactory', aiBuildings, aiPlayerId) &&
+      aiFactory.budget >= buildingData.droneFactory.cost + buildingData.powerPlant.cost) {
+      buildingType = 'droneFactory'
+      cost = buildingData.droneFactory.cost
     } else if (!planeFactory && ((helipads.length > 0 && completedAiApaches.length > 0) || airstrips.length > 0) && aiFactory.budget >= buildingData.planeFactory.cost) {
       buildingType = 'planeFactory'
       cost = buildingData.planeFactory.cost
@@ -1012,6 +1041,7 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
       const f22Capacity = airstripsForProduction.length * f22PerAirstripTarget
       const needF22 = f22Capacity > 0 && (aiF22s.length + f22CountInProduction) < f22Capacity
       const totalF22Planned = aiF22s.length + f22CountInProduction
+      const nextQuadcopter = nextQuadcopterForAI(aiPlayerId, units, aiBuildings)
       const needF35 = planeFactory && totalF22Planned > 0 && (aiF35s.length + f35CountInProduction) < totalF22Planned
 
       if (aiHarvesters.length < OPENING_HARVESTER_COUNT) {
@@ -1035,6 +1065,8 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
       } else if (hasHospital && aiAmbulances.length === 0) {
         // Always ensure at least one ambulance exists if hospital is available
         unitType = 'ambulance'
+      } else if (nextQuadcopter && aiFactory.budget >= getUnitCost(nextQuadcopter)) {
+        unitType = nextQuadcopter
       } else if (needDestroyer && aiFactory.budget >= getUnitCost('destroyer')) {
         unitType = 'destroyer'
       } else if (needSupplyShip && aiFactory.budget >= getUnitCost('supplyShip')) {
@@ -1149,11 +1181,22 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
     updateGroundAssaultStrategy(aiPlayerId, units, gameState, mapGrid, now, defensesReady ? undefined : HOLD_ASSAULT)
   }
 
+  const quadcopterClock = `${aiPlayerId}QuadcopterDecisionTime`
+  if (now >= (gameState[quadcopterClock] || 0)) {
+    gameState[quadcopterClock] = now + 2500
+    assignAIQuadcopterOrders(aiPlayerId, units, aiBuildings, mapGrid, gameState, (unit, command, target, service) => {
+      recordAiReplayCommand(aiPlayerId, {
+        type: 'unit_command', command, unitIds: [unit.id], unitRefs: [createReplayUnitReference(unit)],
+        ...(command === 'move' ? { targetPos: { space: 'tile', ...target } } : { targetRef: createReplayEntityReference(target) }),
+        ...(service ? { service } : {})
+      })
+    })
+  }
   // --- Update AI Units ---
   beginBaseDefensePass(units, gameState, aiPlayerId)
   try {
     for (const unit of units) {
-      if (unit.owner !== aiPlayerId) continue
+      if (unit.owner !== aiPlayerId || isQuadcopterType(unit.type)) continue
       if (!defensesReady && unit.aiAssault) {
         if (unit.aiAssault.mode === 'attack') {
           unit.target = null

@@ -20,7 +20,7 @@ const MAP_HEIGHT = 100
 const WATER_START_Y = 72
 const PLAYER = 'player1'
 const ENEMY = 'player2'
-const KNOWN_AIR_UNIT_TYPES = new Set(['apache', 'f22Raptor', 'f35', 'c5Galaxy'])
+const KNOWN_AIR_UNIT_TYPES = new Set(['scoutQuadcopter', 'supplyQuadcopter', 'strikeQuadcopter', 'apache', 'f22Raptor', 'f35', 'c5Galaxy'])
 
 const grid = Array.from({ length: MAP_HEIGHT }, (_, y) => (
   Array.from({ length: MAP_WIDTH }, () => (y >= WATER_START_Y ? 'water' : 'land'))
@@ -308,6 +308,13 @@ function placeLandUnit(type) {
 
 landTypes.forEach(placeLandUnit)
 
+const droneFactory = buildings.find(building => building.type === 'droneFactory')
+for (const [index, type] of ['scoutQuadcopter', 'supplyQuadcopter', 'strikeQuadcopter'].entries()) {
+  units.push(createUnit(type, droneFactory.x + index, droneFactory.y + 1, {
+    fields: { flightState: 'airborne', altitude: 35, isAirUnit: true, canFire: false }
+  }))
+}
+
 const helipadLanding = getHelipadLandingTopLeft(helipad)
 const helipadTile = getHelipadLandingTile(helipad)
 if (!helipadLanding || !helipadTile) throw new Error('Helipad has no landing spot')
@@ -352,7 +359,7 @@ function placeParkedAircraft(type, slotIndex) {
 }
 
 placeParkedAircraft('c5Galaxy', C5_LOWER_SLOT_INDICES[1])
-const parkedAirTypes = airTypes.filter(type => type !== 'apache' && type !== 'c5Galaxy')
+const parkedAirTypes = airTypes.filter(type => type !== 'apache' && type !== 'c5Galaxy' && !type.endsWith('Quadcopter'))
 parkedAirTypes.forEach((type, index) => {
   const slotIndex = index + C5_LOWER_SLOT_INDICES.length
   if (slotIndex >= parkingSpots.length) throw new Error(`Not enough airstrip parking for ${type}`)

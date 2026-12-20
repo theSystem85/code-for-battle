@@ -999,10 +999,12 @@ export class CheatSystem {
     }
 
     const tile = mapGrid[y][x]
-    const requiresWater = UNIT_PROPERTIES[unitType]?.isNaval || UNIT_PROPERTIES[unitType]?.movementType === 'water'
-    if (requiresWater ? tile.type !== 'water' : (tile.type !== 'land' && tile.type !== 'street')) return false
-    if (tile.building) return false
-    if (tile.seedCrystal) return false
+    const properties = UNIT_PROPERTIES[unitType]
+    if (properties?.cheatSpawnAirborne !== true) {
+      const requiresWater = properties?.isNaval || properties?.movementType === 'water'
+      if (requiresWater ? tile.type !== 'water' : (tile.type !== 'land' && tile.type !== 'street')) return false
+      if (tile.building || tile.seedCrystal) return false
+    }
 
     const occupied = units.some(
       u => Math.floor((u.x + TILE_SIZE / 2) / TILE_SIZE) === x &&
@@ -1052,7 +1054,9 @@ export class CheatSystem {
       // Avoid double incrementing the spawn tile by letting
       // updateUnitOccupancy handle the addition.
       if (unitType === 'c5Galaxy') changeC5GroundOccupancy(newUnit, gameState.occupancyMap, 1)
-      else updateUnitOccupancy(newUnit, -1, -1, gameState.occupancyMap)
+      else if (UNIT_PROPERTIES[unitType]?.cheatSpawnAirborne !== true) {
+        updateUnitOccupancy(newUnit, -1, -1, gameState.occupancyMap)
+      }
       this.updateNewUnit(newUnit)
 
       // Special initialization for recovery tanks

@@ -1,3 +1,5 @@
+import { tryDirectQuadcopterRecovery } from './quadRecoveryClick.js'
+import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { findPathForOwner } from '../units.js'
 import { needsAmmo as targetNeedsAmmo } from '../utils/ammunition.js'
 import { applyMapAction } from '../ui/mapActions/mapActionCommands.js'
@@ -238,7 +240,7 @@ export function handleGuardTargetCommand(selectedUnits, guardTarget, selectionMa
   if (NAVAL_TRANSPORT_TYPES.has(guardTarget?.type) || guardTarget?.type === 'c5Galaxy') return false
   const commandableUnits = selectedUnits.filter(u =>
     u.id !== guardTarget?.id &&
-    !NAVAL_TRANSPORT_TYPES.has(u.type) && u.type !== 'c5Galaxy' &&
+    !isQuadcopterType(u.type) && !NAVAL_TRANSPORT_TYPES.has(u.type) && u.type !== 'c5Galaxy' &&
     selectionManager.isCommandableUnit(u) &&
     u.isBuilding !== true
   )
@@ -300,6 +302,8 @@ export function handleStandardCommands(handler, worldX, worldY, selectedUnits, u
     orderAirstripWingAttack(handler, airstripWing, wingTarget, mapGrid, unitCommands, altPressed)
     return
   }
+
+  if (tryDirectQuadcopterRecovery(commandableUnits, handler.gameUnits || gameState.units || [], worldX, worldY, mapGrid)) return
 
   let target = null
   let oreTarget = null
@@ -457,7 +461,7 @@ export function handleStandardCommands(handler, worldX, worldY, selectedUnits, u
         worldY < (factory.y + factory.height) * TILE_SIZE
     })
 
-    if (clickedFriendlyBuilding || clickedFriendlyFactory) {
+    if ((clickedFriendlyBuilding || clickedFriendlyFactory) && !commandableUnits.every(unit => isQuadcopterType(unit.type))) {
       const onlyF22Selected = commandableUnits.length > 0 && commandableUnits.every(unit => unit.type === 'f22Raptor' || unit.type === 'f35')
       const onlySupplyUnitsSelected =
         commandableUnits.length > 0 &&
@@ -475,7 +479,7 @@ export function handleStandardCommands(handler, worldX, worldY, selectedUnits, u
 
     target = findEnemyTarget(worldX, worldY, handler.gameFactories || [], handler.gameUnits || [])
 
-    if (target) {
+    if (target && commandableUnits.some(unit => !isQuadcopterType(unit.type) || canUnitTargetEntity(unit, target))) {
       if (altPressed) {
         const carriers = commandableUnits.filter(unit => unit.type === 'aircraftCarrier')
         carriers.forEach(unit => commandCarrierStrike(unit, target, handler.gameUnits || [], true))

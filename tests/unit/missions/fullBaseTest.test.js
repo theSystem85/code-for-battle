@@ -8,7 +8,7 @@ import { builtinMissions, getBuiltinMissionById } from '../../../src/missions/in
 
 const PLAYER = 'player1'
 const ENEMY = 'player2'
-const AIR_UNIT_TYPES = new Set(['apache', 'f22Raptor', 'f35', 'c5Galaxy'])
+const AIR_UNIT_TYPES = new Set(['scoutQuadcopter', 'supplyQuadcopter', 'strikeQuadcopter', 'apache', 'f22Raptor', 'f35', 'c5Galaxy'])
 
 function playerPower(buildings) {
   let supply = 0

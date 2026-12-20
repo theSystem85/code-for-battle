@@ -457,6 +457,11 @@ test.describe('Replay determinism in four-player AI match', () => {
     const overlap = calculateStateOverlap(parsedStateA, parsedStateB)
 
     expect(saveSnapshotA?.state).toBeTruthy()
+    const openingPowerPlants = state => (state.buildings || [])
+      .filter(building => building.type === 'powerPlant')
+      .map(({ owner, x, y }) => [owner, x, y])
+    expect(openingPowerPlants(parsedStateA).length).toBeGreaterThanOrEqual(4)
+    expect(openingPowerPlants(parsedStateB)).toEqual(openingPowerPlants(parsedStateA))
     expect(overlap.percentage, `State overlap ${overlap.percentage.toFixed(2)}% with mismatch branches: ${JSON.stringify(overlap.mismatchBranches)}`).toBeGreaterThanOrEqual(MIN_STATE_OVERLAP_PERCENT)
   })
 })

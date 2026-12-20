@@ -148,6 +148,9 @@ migrations[14] = state => ({ ...state, mapRiver: state.mapRiver ?? false })
 // Unmarked tiles in existing maps remain flat or impassable as before.
 migrations[15] = state => ({ ...state })
 
+// Earlier saves have no quadcopter flights or carried quadcopters.
+migrations[16] = state => ({ ...state })
+
 export function migrateLiveState(state, fromVersion, toVersion) {
   assertSchemaVersion(fromVersion, 'source version')
   assertSchemaVersion(toVersion, 'target version')

@@ -68,6 +68,9 @@ vi.mock('../../src/config.js', () => ({
   UNIT_PROPERTIES: {
     tank_v1: {},
     apache: {},
+    scoutQuadcopter: { cheatSpawnAirborne: true },
+    supplyQuadcopter: { cheatSpawnAirborne: true },
+    strikeQuadcopter: { cheatSpawnAirborne: true },
     recoveryTank: {},
     ammunitionTruck: {},
     destroyer: { isNaval: true, movementType: 'water' }
@@ -409,6 +412,26 @@ describe('CheatSystem', () => {
     expect(units).toHaveLength(2)
     expect(updateUnitOccupancy).toHaveBeenCalledTimes(2)
     expect(showNotification).toHaveBeenCalledWith(expect.stringContaining('Spawned 2 tank_v1s'), 3000)
+  })
+
+  it('[U07918] lists and spawns all three drone types airborne without adding ground occupancy', () => {
+    const system = new CheatSystem()
+    gameState.mapGrid = createGrid(4, 4)
+    gameState.cursorX = 10
+    gameState.cursorY = 10
+    gameState.mapGrid[1][1].type = 'water'
+    createUnit.mockImplementation((owner, type, x, y) => ({
+      id: type, owner: owner.id, type, x: x * 10, y: y * 10, health: 50, maxHealth: 50
+    }))
+
+    for (const unitType of ['scoutQuadcopter', 'supplyQuadcopter', 'strikeQuadcopter']) {
+      const parsed = system.parseSpawnCommand(`${unitType.toUpperCase()} 1 red`)
+      expect(parsed).toEqual({ unitType, count: 1, owner: 'player2' })
+      system.spawnUnitsAroundCursor(parsed.unitType, parsed.count, parsed.owner)
+    }
+    expect(units.map(unit => unit.owner)).toEqual(['player2', 'player2', 'player2'])
+    expect(createUnit).toHaveBeenNthCalledWith(1, { id: 'player2' }, 'scoutQuadcopter', 1, 1)
+    expect(updateUnitOccupancy).not.toHaveBeenCalled()
   })
 
   it('[U00829] spawns buildings near cursor via build cheat command', () => {

@@ -93,7 +93,7 @@ describe('prepared sprite generation and registry', () => {
 
     expect(manifest.webpQuality).toBe(85)
     expect(manifest.densities).toEqual([1, 2, 3])
-    expect(manifest.inventory.entryCount).toBe(322 + navalUnitTypes.length)
+    expect(manifest.inventory.entryCount).toBe(325 + navalUnitTypes.length)
     expect(manifest.entries).toHaveLength(manifest.inventory.entryCount)
     expect(manifest.entries.every(entry =>
       entry.hasAlpha &&

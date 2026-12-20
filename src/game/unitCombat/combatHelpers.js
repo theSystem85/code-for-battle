@@ -1,3 +1,5 @@
+import { canQuadcopterStrike } from '../scoutQuadcopter.js'
+import { isQuadcopterType } from '../../production/aircraftProductionRules.js'
 import { areAllied } from '../diplomacy.js'
 import { isHoldingStance } from '../combatStanceState.js'
 import { combatManeuverActive } from '../combatManeuvers.js'
@@ -13,7 +15,7 @@ import { hasClearShot, angleDiff, findPositionWithClearShot } from '../../logic.
 import { stopUnitMovement } from '../unifiedMovement.js'
 import { gameState } from '../../gameState.js'
 import { isPositionVisibleToPlayer } from '../shadowOfWar.js'
-import { getAircraftAltitudeLift } from '../aircraftTargeting.js'
+import { canEngageAirborneTarget, getAircraftAltitudeLift } from '../aircraftTargeting.js'
 import { gameRandom } from '../../utils/gameRandom.js'
 import { COMBAT_CONFIG } from './combatConfig.js'
 import { canSubmarineTargetEntity } from '../navalTargeting.js'
@@ -44,12 +46,13 @@ export function isHumanControlledParty(owner) {
 
 export function isAirborneCombatTarget(target) {
   if (!target) return false
-  const isAirUnitType = target.type === 'apache' || target.type === 'f22Raptor' || target.type === 'f35'
+  const isAirUnitType = isQuadcopterType(target.type) || target.type === 'apache' || target.type === 'f22Raptor' || target.type === 'f35'
   return isAirUnitType && target.flightState !== 'grounded'
 }
 
 export function canUnitTargetEntity(unit, target) {
-  if (!unit || !target || target.type === 'street') return false
+  if (unit?.type === 'strikeQuadcopter') return canQuadcopterStrike(unit, target, gameState)
+  if (!unit || isQuadcopterType(unit.type) || !target || target.type === 'street') return false
   if (areAllied(gameState, unit.owner, target.owner)) return false
   if (target.factoryExit || target.embarkedOnId) return false
   if (unit.type === 'submarine') {
@@ -60,7 +63,7 @@ export function canUnitTargetEntity(unit, target) {
   }
   if (!isAirborneCombatTarget(target)) return true
 
-  return unit.type === 'rocketTank' || unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'destroyer'
+  return canEngageAirborneTarget(unit, target)
 }
 
 /**
@@ -115,6 +118,8 @@ export function isTurretAimedAtTarget(unit, target) {
     targetCenterX = target.x * TILE_SIZE + (target.width * TILE_SIZE) / 2
     targetCenterY = target.y * TILE_SIZE + (target.height * TILE_SIZE) / 2
   }
+
+  if (unit.type === 'lightTank' && isQuadcopterType(target.type)) targetCenterY -= getAircraftAltitudeLift(target)
 
   // Calculate the angle to target
   const angleToTarget = Math.atan2(targetCenterY - unitCenterY, targetCenterX - unitCenterX)

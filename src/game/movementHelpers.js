@@ -54,7 +54,7 @@ export function isAirborneUnit(unit) {
 
 export function isGroundUnit(unit) {
   if (!unit) return false
-  return !isAirborneUnit(unit)
+  return (unit.quadcopterBattery !== 0 && unit.quadcopterLandingMs == null) && !isAirborneUnit(unit)
 }
 
 export function ownersAreEnemies(ownerA, ownerB) {

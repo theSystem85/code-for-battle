@@ -1,5 +1,6 @@
 import { damageBridges } from './game/bridgeDamage.js'
-import { isAntiAirWeapon } from './game/aircraftTargeting.js'
+import { getQuadcopterDirectHitDamage, isAntiAirWeapon } from './game/aircraftTargeting.js'
+import { isQuadcopterType } from './production/aircraftProductionRules.js'
 import { igniteFromProjectile } from './game/fireSystem.js'
 import { getCityBuildings, applyCityDamage } from './game/cityBuildings.js'
 // logic.js
@@ -137,11 +138,14 @@ export function triggerExplosion(
     const dy = damageCenterY - y
     const distance = Math.hypot(dx, dy)
 
+    const rocketHitQuadcopter = isQuadcopterType(unit.type) && visualProjectile?.projectileType === 'rocket' &&
+      visualProjectile.target?.id === unit.id && distance <= TILE_SIZE / 2
+
     // Skip the shooter if this was their own bullet
     if (isInsideExplosion(distance, explosionRadius, damageRingMultipliers)) {
       if (shooter && unit.id === shooter.id) return
 
-      if (isAirborne && !allowAirborneDamage) {
+      if (isAirborne && !allowAirborneDamage && !rocketHitQuadcopter) {
         return
       }
       let damage = calculateExplosionDamage(
@@ -177,6 +181,7 @@ export function triggerExplosion(
       }
 
       // Check for god mode protection
+      if (rocketHitQuadcopter) damage = getQuadcopterDirectHitDamage(unit, visualProjectile, damage)
       let actualDamage = damage
       if (window.cheatSystem) {
         actualDamage = window.cheatSystem.preventDamage(unit, damage)

@@ -1,3 +1,4 @@
+import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 // Path Finding Module - Handles unit pathfinding and formation management
 import { PATH_CALC_INTERVAL, PATHFINDING_THRESHOLD, TILE_SIZE, MOVE_TARGET_REACHED_THRESHOLD, PATH_CACHE_TTL, MAX_PATHS_PER_CYCLE } from '../config.js'
 import { findPath } from '../units.js'
@@ -77,7 +78,7 @@ function _updateGlobalPathfinding(units, mapGrid, occupancyMap, gameState) {
   // This ensures remote player units get paths right away without waiting for the interval
   const unitsNeedingImmediatePath = units.filter(u =>
     !u.factoryExit &&
-    u.type !== 'f22Raptor' &&
+    u.type !== 'f22Raptor' && !isQuadcopterType(u.type) &&
     u.moveTarget &&
     (!u.path || u.path.length === 0) &&
     !u.lastPathCalcTime && // Only units that haven't had paths calculated yet
@@ -113,7 +114,7 @@ function _updateGlobalPathfinding(units, mapGrid, occupancyMap, gameState) {
 
     // First pass: identify all formation groups and calculate centers
     units.forEach(unit => {
-      if (unit.factoryExit) return
+      if (unit.factoryExit || isQuadcopterType(unit.type)) return
       if (unit.formationActive && unit.groupNumber) {
         if (!formationGroups[unit.groupNumber]) {
           formationGroups[unit.groupNumber] = {
@@ -138,7 +139,7 @@ function _updateGlobalPathfinding(units, mapGrid, occupancyMap, gameState) {
     const unitsNeedingPaths = []
 
     units.forEach(unit => {
-      if (unit.factoryExit) return
+      if (unit.factoryExit || isQuadcopterType(unit.type)) return
       if (unit.type === 'f22Raptor') {
         return
       }

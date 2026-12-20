@@ -1,3 +1,5 @@
+import { findQuadcopterDock } from '../../game/quadcopterRecharge.js'
+import { canPickUpQuadcopter, canDeliverQuadcopters } from '../../game/quadcopterRecovery.js'
 import { canSetCombatStance, canUseCombatStances, COMBAT_STANCES } from '../../game/combatStanceState.js'
 import { findOwnedUnitAtPoint } from '../../input/unitHitTest.js'
 import { patrolUnitAvailable, PATROL_PERK_ID } from '../../game/patrolRoutes.js'
@@ -35,6 +37,9 @@ function perkBuildingAt(point, owner) {
 }
 
 const labels = {
+  rechargeQuadcopterAt: 'Recharge battery',
+  recoverQuadcopter: 'Recover quadcopter', deliverQuadcopters: 'Unload quadcopters',
+  scoutFuelUnit: 'Supply fuel', scoutAmmoUnit: 'Supply ammo',
   attackUnit: 'Attack', forceAttackUnit: 'Force attack', guardUnit: 'Guard', serveUnit: 'Serve', followUnit: 'Follow', landOnUnit: 'Land on', embarkUnit: 'Embark',
   stance: 'Stance', patrol: 'Patrol', retreatTo: 'Retreat to…', retreatToBase: 'Retreat to base', planPath: 'Plan path', callSupply: 'Call supply',
   supplyAmmo: 'Ammo', supplyRepair: 'Repair', supplyGas: 'Gas', supplyCrew: 'Crew',
@@ -92,7 +97,7 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
     } })
   function dispatch(action, point = origin, entityIds = null) {
     if (locked() || !point) return false
-    const payload = { action, ...point, ...((targetUnit || targetBuilding) ? { targetId: (targetUnit || targetBuilding).id } : {}), entityIds: entityIds || commandableSelection(selection, owner()).map(entity => entity.id) }
+    const payload = { action, ...point, ...((targetUnit || targetBuilding) ? { targetId: (action === 'deliverQuadcopters' ? targetBuilding : targetUnit || targetBuilding)?.id } : {}), entityIds: entityIds || commandableSelection(selection, owner()).map(entity => entity.id) }
     if (!payload.entityIds.length || !(entityIds ? [...GROUND_COMMANDS, 'patrol'] : [...optionsForTarget(), ...Object.keys(SUPPLY_TYPES)]).includes(action) ||
       !Number.isFinite(point.x) || !Number.isFinite(point.y) || point.x < 0 || point.y < 0 ||
       point.x >= (gameState.mapGrid?.[0]?.length || 0) * TILE_SIZE || point.y >= (gameState.mapGrid?.length || 0) * TILE_SIZE) return false
@@ -121,11 +126,16 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
     }))
   }
   function optionsForTarget() {
+    const ownTanks = selection.filter(unit => unit.owner === owner() || (owner() === 'player1' && unit.owner === 'player'))
+    const recoveryOptions = []
+    if (targetUnit && ownTanks.some(tank => canPickUpQuadcopter(tank, targetUnit))) recoveryOptions.push('recoverQuadcopter')
+    if (targetBuilding && ownTanks.some(tank => canDeliverQuadcopters(tank, targetBuilding))) recoveryOptions.push('deliverQuadcopters')
     const tileOptions = mapActionOptions(selection, owner())
     const groundOptions = groundSelection(selection, owner()).length ? GROUND_ACTIONS : []
-    if (targetBuilding) return [...buildingActionOptions(selection, targetBuilding, owner()), ...groundOptions, ...tileOptions.filter(action => action === 'patrol')]
+    if (targetBuilding && selection.some(unit => findQuadcopterDock(unit, targetBuilding, gameState.mapGrid, gameState.occupancyMap))) return ['rechargeQuadcopterAt', ...recoveryOptions]
+    if (targetBuilding && !(targetUnit && selection.some(unit => unit.type === 'supplyQuadcopter'))) return [...recoveryOptions, ...buildingActionOptions(selection, targetBuilding, owner()), ...groundOptions, ...tileOptions.filter(action => action === 'patrol')]
     if (!targetUnit) return tileOptions
-    return [...unitActionOptions(selection, targetUnit, owner(), gameState.buildings), ...tileOptions.filter(action => action === 'c5Airdrop' || action === 'patrol' || groundOptions.includes(action))]
+    return [...recoveryOptions, ...unitActionOptions(selection, targetUnit, owner(), gameState.buildings), ...tileOptions.filter(action => action === 'c5Airdrop' || action === 'patrol' || groundOptions.includes(action))]
   }
   function openPerkBuilding(building, anchor) {
     if (locked() || !building) return false

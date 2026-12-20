@@ -1331,6 +1331,9 @@ export const UNIT_COSTS = {
   tankerTruck: 300,
   ammunitionTruck: 800,
   recoveryTank: 3000,
+  scoutQuadcopter: 200,
+  supplyQuadcopter: 200,
+  strikeQuadcopter: 200,
   apache: 3000,
   f22Raptor: 6000,
   c5Galaxy: 4000,
@@ -1467,6 +1470,10 @@ export const UNIT_PROPERTIES = {
     rotationSpeed: TANK_WAGON_ROT,
     turretRotationSpeed: 0
   },
+  // 0.96 map pixels/tick: 6.7% above the ordinary ground cap on open terrain.
+  scoutQuadcopter: { speed: 0.96, health: 12, maxHealth: 12, rotationSpeed: 0.1, weight: 0.1, airliftable: false, cheatSpawnAirborne: true },
+  supplyQuadcopter: { speed: 0.96, health: 16, maxHealth: 16, rotationSpeed: 0.1, weight: 0.1, airliftable: false, cheatSpawnAirborne: true },
+  strikeQuadcopter: { speed: 0.96, health: 10, maxHealth: 10, rotationSpeed: 0.1, weight: 0.1, airliftable: false, cheatSpawnAirborne: true },
   apache: {
     weight: 5.2,
     airliftable: false,
@@ -1780,6 +1787,9 @@ export const UNIT_TYPE_COLORS = {
   tankerTruck: '#FFA500',
   recoveryTank: '#FFD700', // Gold
   howitzer: '#D2691E',    // Chocolate
+  scoutQuadcopter: '#5FC2CC',
+  supplyQuadcopter: '#7AB77A',
+  strikeQuadcopter: '#DE7851',
   apache: '#556B2F',       // Dark olive green
   f22Raptor: '#1E3A5F',   // Dark blue - stealth
   f35: '#4E5C6A',         // Slate gray - stealth strike fighter

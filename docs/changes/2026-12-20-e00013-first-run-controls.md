@@ -1,0 +1,2 @@
+- [x] **Restore E00013 in a fresh browser** (`TEST-f75f41493e194073976483900f3c6d14`). Skip the unrelated first-run tutorial via its supported URL option, follow automatic placement, verify the real cheat-console command changes the displayed balance, and require every construction click to reach the canvas and place the selected building on the exact intended tile.
+  Spec: [Ready production workflow](../../specs/ready-production-workflow.md)

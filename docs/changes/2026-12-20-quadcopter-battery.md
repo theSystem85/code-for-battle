@@ -1,0 +1,1 @@
+- [x] **Give quadcopters finite batteries** — All three $200 units fly slightly faster than an ordinary ground unit and land in place when their 100-tile battery runs out. TODO: `FEAT-1cd54ae1f99b4359ab7f2c23bc5641f4`. Spec: [Flight charge and speed](../../specs/quadcopter-roles.md#flight-charge-and-speed).

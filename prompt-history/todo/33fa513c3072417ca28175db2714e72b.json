@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "33fa513c3072417ca28175db2714e72b",
+  "at": "2026-12-20T15:33:11.127Z",
+  "text": "Add a distance-limited battery to Code for Battle quadcopters, safe return to reachable shore, owned factory/workshop recharging, flat-terrain speeds and a $200 purchase price.",
+  "harness": "ChatGPT Dot / Codex",
+  "todoIds": [
+    "FEAT-1cd54ae1f99b4359ab7f2c23bc5641f4"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

@@ -1,3 +1,4 @@
+import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { areAllied } from '../game/diplomacy.js'
 import { noteDefenceDirectOrder } from '../policies/defenceCommandApi.js'
 import { getSimulationTime } from '../game/time.js'
@@ -34,7 +35,7 @@ export class AttackGroupHandler {
     // Combat units are human-owned, not buildings, and not utility/service or harvesters
     const hasCombatUnits = hasSelectedUnits && selectedUnits.some(unit =>
       unit.owner === gameState.humanPlayer && !unit.isBuilding &&
-      unit.type !== 'harvester' && !TRANSPORT_TYPES.has(unit.type) && !isServiceVehicle(unit)
+      unit.type !== 'harvester' && !isQuadcopterType(unit.type) && !TRANSPORT_TYPES.has(unit.type) && !isServiceVehicle(unit)
     )
     const hasTransports = hasSelectedUnits && selectedUnits.some(unit =>
       unit.owner === gameState.humanPlayer && TRANSPORT_TYPES.has(unit.type)
@@ -133,7 +134,7 @@ export class AttackGroupHandler {
       return
     }
     const combatUnits = selectedUnits.filter(unit =>
-      unit.type !== 'harvester' &&
+      unit.type !== 'harvester' && !isQuadcopterType(unit.type) &&
       !TRANSPORT_TYPES.has(unit.type) &&
       unit.owner === gameState.humanPlayer &&
       !unit.isBuilding
@@ -231,7 +232,7 @@ export class AttackGroupHandler {
     unitCommands.isAttackGroupOperation = true
 
     const combatUnits = selectedUnits.filter(unit =>
-      unit.type !== 'harvester' &&
+      unit.type !== 'harvester' && !isQuadcopterType(unit.type) &&
       !TRANSPORT_TYPES.has(unit.type) &&
       unit.owner === gameState.humanPlayer &&
       !unit.isBuilding

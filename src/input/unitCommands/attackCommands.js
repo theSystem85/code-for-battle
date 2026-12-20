@@ -1,3 +1,5 @@
+import { orderQuadcopterStrike } from '../../game/scoutQuadcopter.js'
+import { isQuadcopterType } from '../../production/aircraftProductionRules.js'
 import { areAllied } from '../../game/diplomacy.js'
 import { TILE_SIZE, TANK_FIRE_RANGE } from '../../config.js'
 import { playAttackOrderSound } from '../../audio/unitAcknowledgements.js'
@@ -18,6 +20,10 @@ function canCommandUnitAttackTarget(unit, target) {
 
 export function handleAttackCommand(handler, selectedUnits, target, mapGrid, isForceAttack = false, skipQueueClear = false) {
   if (target?.type === 'street') return
+  const strikeUnits = selectedUnits.filter(unit => unit.type === 'strikeQuadcopter' && orderQuadcopterStrike(unit, target, gameState))
+  if (strikeUnits.length) broadcastUnitAttack(strikeUnits, target)
+  selectedUnits = selectedUnits.filter(unit => !isQuadcopterType(unit.type))
+  if (selectedUnits.length === 0) return
   if (gameState.diplomacy?.allianceCount) {
     selectedUnits = selectedUnits.filter(unit => !areAllied(gameState, unit.owner, target?.owner))
     if (selectedUnits.length === 0) return

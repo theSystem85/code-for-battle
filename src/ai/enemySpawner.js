@@ -1,3 +1,4 @@
+import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { getCachedPath } from '../game/pathfinding.js'
 import { getSimulationTime } from '../game/time.js'
 import { findClosestOre } from '../logic.js'
@@ -22,7 +23,7 @@ export function spawnEnemyUnit(spawnBuilding, unitType, units, mapGrid, gameStat
   unit.owner = aiPlayerId
   unit.spawnTime = getSimulationTime(gameState)
   const parkedAircraft = unit.isAirUnit && unit.flightState === 'grounded'
-  unit.spawnedInFactory = !unit.aircraftDelivery && !parkedAircraft
+  unit.spawnedInFactory = !unit.aircraftDelivery && !parkedAircraft && !isQuadcopterType(unitType)
   unit.holdInFactory = unit.spawnedInFactory
   unit.factoryBuildEndTime = productionStartTime + 5000
   unit.lastPathCalcTime = 0
@@ -33,8 +34,8 @@ export function spawnEnemyUnit(spawnBuilding, unitType, units, mapGrid, gameStat
 
   // Combat units must be allowed to fire — the combat code gates AI firing
   // behind `unit.allowedToAttack === true`. Without this they will aim but never shoot.
-  const nonCombatTypes = new Set(['fireEngine', 'harvester', 'ambulance', 'tankerTruck', 'recoveryTank', 'mineLayer', 'mineSweeper', 'ammunitionTruck'])
-  if (!nonCombatTypes.has(unitType)) {
+  const nonCombatTypes = new Set(['fireEngine', 'harvester', 'ambulance', 'tankerTruck', 'recoveryTank', 'mineLayer', 'mineSweeper', 'ammunitionTruck', 'scoutQuadcopter'])
+  if (!isQuadcopterType(unitType) && !nonCombatTypes.has(unitType)) {
     unit.allowedToAttack = true
   }
 

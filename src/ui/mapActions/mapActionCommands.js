@@ -1,9 +1,11 @@
+import { orderQuadcopterRecharge } from '../../game/quadcopterRecharge.js'
+import { orderQuadcopterRecovery } from '../../game/quadcopterRecovery.js'
 import { canSetCombatStance, canUseCombatStances } from '../../game/combatStanceState.js'
 import { setCombatStance } from '../../game/combatStances.js'
 import { beginPatrol, patrolUnitAvailable } from '../../game/patrolRoutes.js'
 import { isCommandPerkActive } from '../../perks/perkState.js'
 import { getSimulationTime } from '../../game/time.js'
-import { createReplayUnitReferences, recordReplayCommand } from '../../replaySystem.js'
+import { createReplayEntityReference, createReplayUnitReferences, recordReplayCommand } from '../../replaySystem.js'
 import { isC5CargoAnimating } from '../../game/c5Cargo.js'
 import { applyC5Order } from '../../game/c5GalaxySystem.js'
 import { gameState } from '../../gameState.js'
@@ -50,6 +52,35 @@ export function mapActionOptions(selection, owner) {
 // Called both locally and by the authoritative multiplayer command processor.
 export function applyMapAction(payload, owner, context) {
   const { action, x, y, policyId, entityIds } = payload || {}
+  if (action === 'rechargeQuadcopterAt' && Array.isArray(entityIds)) {
+    const site = context.buildings.find(building => building.id === payload.targetId)
+    const ids = new Set(entityIds)
+    const orderedIds = context.units.filter(unit => ids.has(unit.id) && canCommandPolicy(owner, unit.owner) &&
+      orderQuadcopterRecharge(unit, site, context.mapGrid, context.occupancyMap)).map(unit => unit.id)
+    if (!orderedIds.length) return false
+    recordReplayCommand({ type: 'unit_command', owner, command: 'quad_recharge', unitIds: orderedIds,
+      unitRefs: createReplayUnitReferences(orderedIds), targetRef: createReplayEntityReference(site) }, { source: 'human' })
+    return true
+  }
+  if (action === 'recoverQuadcopter' || action === 'deliverQuadcopters') {
+    if (!Array.isArray(entityIds) || typeof payload.targetId !== 'string' || !owner) return false
+    const type = action === 'recoverQuadcopter' ? 'pickup' : 'deliver'
+    const target = (type === 'pickup' ? context.units : context.buildings || []).find(entity => entity.id === payload.targetId)
+    if (!target) return false
+    const ids = new Set(entityIds)
+    const tanks = context.units.filter(unit => ids.has(unit.id) && unit.type === 'recoveryTank' &&
+      (unit.owner === owner || (owner === 'player1' && unit.owner === 'player')))
+    const ordered = []
+    for (const tank of tanks) {
+      if (!orderQuadcopterRecovery(tank, target, type, context)) continue
+      ordered.push(tank.id)
+      if (type === 'pickup') break
+    }
+    if (!ordered.length) return false
+    recordReplayCommand({ type: 'unit_command', owner, command: 'quad_recovery', recoveryType: type,
+      unitIds: ordered, unitRefs: createReplayUnitReferences(ordered), targetRef: createReplayEntityReference(target) }, { source: 'human' })
+    return true
+  }
   if (action === 'stance') {
     if (!Array.isArray(entityIds) || !canUseCombatStances(owner)) return false
     const ids = new Set(entityIds)

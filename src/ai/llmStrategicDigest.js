@@ -1,4 +1,4 @@
-import { AIRCRAFT_TYPES } from '../production/aircraftProduction.js'
+import { AIRCRAFT_TYPES, isQuadcopterType } from '../production/aircraftProduction.js'
 import { UNIT_COSTS } from '../config.js'
 import { buildingData } from '../data/buildingData.js'
 import { buildCompactTechTreeCsv, computeAvailableBuildingTypes, computeAvailableUnitTypes } from '../ai-api/techTree.js'
@@ -63,6 +63,9 @@ const PRIORITY_TARGET_UNIT_TYPES = new Set([
   'mineLayer'
 ])
 const UNIT_ROLE_LABELS = {
+  scoutQuadcopter: 'recon',
+  supplyQuadcopter: 'supply',
+  strikeQuadcopter: 'single-use-strike',
   tank: 'frontline',
   tank_v1: 'frontline',
   'tank-v2': 'frontline',
@@ -110,6 +113,7 @@ const BUILDING_ROLE_LABELS = {
   hospital: 'healing-support',
   helipad: 'vtol-service',
   planeFactory: 'air-production',
+  droneFactory: 'scout-production',
   shipyard: 'naval-production',
   airstrip: 'aircraft-service',
   gasStation: 'fuel-support',
@@ -396,7 +400,7 @@ function summarizeProductionOptions(buildings, playerId) {
       type,
       cost: Number(UNIT_COSTS[type] || 0),
       role: UNIT_ROLE_LABELS[type] || 'combat',
-      spawnsFrom: AIR_UNIT_TYPES.has(type) ? 'planeFactory' : UNIT_SPAWN_BUILDINGS[type] || 'vehicleFactory'
+      spawnsFrom: isQuadcopterType(type) ? 'droneFactory' : AIR_UNIT_TYPES.has(type) ? 'planeFactory' : UNIT_SPAWN_BUILDINGS[type] || 'vehicleFactory'
     }))
 
   return {
@@ -534,7 +538,8 @@ export function buildCompactStrategicInput(input, options = {}) {
     forceGroups,
     knownEnemyIntel: enemyIntel,
     mapIntel: summarizeMapIntel(input, baseStatus, enemyIntel, options),
-    techTreeCsv: buildCompactTechTreeCsv(),
+    techTreeCsv: buildCompactTechTreeCsv({ includeQuadcopters: buildings.some(building =>
+      building.owner === input.playerId && (building.type === 'technologyResearchCenter' || building.type === 'droneFactory')) }),
     productionOptions: summarizeProductionOptions(buildings, input.playerId),
     queueState: {
       llmQueue: input.snapshot?.llmQueue || { buildings: [], units: [] }

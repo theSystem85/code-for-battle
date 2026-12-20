@@ -1,3 +1,7 @@
+import { canOrderQuadcopter } from './game/quadcopterBattery.js'
+import { tickQuadcopterRecovery, cancelQuadcopterRecovery } from './game/quadcopterRecovery.js'
+import { orderQuadcopterStrike } from './game/scoutQuadcopter.js'
+import { isQuadcopterType } from './production/aircraftProductionRules.js'
 import { repairableBridgeAt } from './game/bridgeRoads.js'
 import { orderBridgeRepair } from './game/bridgeRepair.js'
 import { resolveAiAllianceOffers } from './game/diplomacy.js'
@@ -31,7 +35,7 @@ import { logPerformance } from './performanceUtils.js'
 import { FRAME_PHASE, framePhases } from './performance/framePhases.js'
 
 import { updateEnemyAI } from './enemy.js'
-import { cleanupDestroyedSelectedUnits, getUnitCommandsHandler } from './inputHandler.js'
+import { cleanupDestroyedSelectedUnits, getUnitCommandsHandler, selectedUnits } from './inputHandler.js'
 import './game/stuckClusterNotification.js'
 import { noteVisibleEnemies } from './audio/announcerCues.js'
 import { closeRefuelPumpFrame, openRefuelPumpFrame } from './audio/serviceLoops.js'
@@ -333,9 +337,12 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
             if (unit && !unit.factoryExit) {
               // Verify ownership before applying command
               if (unit.owner === partyId && !unit.transportOperation && !unit.transportTransfer) {
+                if (isQuadcopterType(unit.type) && !canOrderQuadcopter(unit)) return
                 // Set movement target in TILE coordinates - the movement system will handle pathfinding
+                cancelQuadcopterRecovery(unit)
                 if (unit.recoveryTask?.mode === 'bridge') unit.recoveryTask = null
                 unit.moveTarget = { x: tileX, y: tileY }
+                if (isQuadcopterType(unit.type)) unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
                 unit.movePatienceResetRequested = true
                 unit.attackTarget = null
                 unit.guardPosition = null
@@ -375,13 +382,18 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
             findCityBuildingById(gameState.mapGrid, targetId)
           unitIds.forEach(unitId => {
             const unit = mainUnits.find(u => u.id === unitId && u.owner === partyId)
-            if (unit && !unit.factoryExit) {
+            if (unit && !unit.factoryExit && !unit.embarkedOnId) {
+              cancelQuadcopterRecovery(unit)
               // Find the target
               const target = mainUnits.find(u => u.id === targetId) ||
                              gameState.buildings.find(b => b.id === targetId) ||
                              factories.find(f => f.id === targetId) ||
                              findCityBuildingById(gameState.mapGrid, targetId)
               if (target && !target.factoryExit) {
+                if (isQuadcopterType(unit.type)) {
+                  orderQuadcopterStrike(unit, target, gameState)
+                  return
+                }
                 // Combat system uses unit.target, not unit.attackTarget
                 if (unit.type === 'battleship') {
                   unit.selectedTurret = battleshipTurretSelections[unit.id] || null
@@ -442,8 +454,10 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
           unitIds.forEach(unitId => {
             const unit = mainUnits.find(u => u.id === unitId && u.owner === partyId)
             if (unit && !unit.factoryExit) {
+              cancelQuadcopterRecovery(unit)
               unit.path = null
               unit.moveTarget = null
+              if (isQuadcopterType(unit.type)) unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
               unit.attackTarget = null
               unit.guardPosition = null
               unit.mapArrivalAction = null
@@ -624,7 +638,7 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
       updateAircraftDeliveries(units, gameState, mapGrid, occupancyMap, getSimulationTime(gameState), delta)
       updateC5GalaxySystem(units, mapGrid, gameState, gameState.frameCount || 0)
       framePhases.begin(FRAME_PHASE.movement)
-      updateUnitMovement(units, mapGrid, occupancyMap, gameState, now, factories, bullets)
+      updateUnitMovement(units, mapGrid, occupancyMap, gameState, now, factories, bullets, delta)
       updateSpawnExit(units, factories, mapGrid, occupancyMap)
       framePhases.end(FRAME_PHASE.movement)
       framePhases.begin(FRAME_PHASE.combat)
@@ -635,6 +649,12 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
       updateWorkshopLogic(units, gameState.buildings, mapGrid, delta)
 
       serviceUnitIndex.rebuild(units)
+      let quadRecoveryContext
+      for (const tank of serviceUnitIndex.recoveryTanks) {
+        if (!tank.quadRecoveryOrder && !tank.quadRecoveryCargo?.length) continue
+        quadRecoveryContext ||= { units, state: gameState, mapGrid, occupancyMap, selectedUnits }
+        tickQuadcopterRecovery(tank, quadRecoveryContext, serviceUnitIndex.byId)
+      }
       updateRecoveryTankLogic(units, gameState, delta, serviceUnitIndex)
 
       updateSupplyReturns(units, gameState, mapGrid, occupancyMap)

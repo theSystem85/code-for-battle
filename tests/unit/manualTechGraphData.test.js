@@ -14,7 +14,7 @@ const inbound = id => graph.edges.filter(edge => edge.to === id)
 describe('Manual tech graph data', () => {
   it('[U07565] generates one canonical artwork node per production button', () => {
     const entities = graph.nodes.filter(entry => ['building', 'unit'].includes(entry.kind))
-    expect(entities).toHaveLength(54)
+    expect(entities).toHaveLength(buttons.size)
     expect(entities.map(({ id }) => id).sort()).toEqual([...buttons.keys()].sort())
     for (const { id, image } of entities) expect(image).toBe(buttons.get(id).image)
     const page = renderManualTechTree(root)

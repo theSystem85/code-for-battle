@@ -1,3 +1,4 @@
+import { isQuadcopterType } from './production/aircraftProductionRules.js'
 import { bridges, restoreBridges } from './game/bridgeRoads.js'
 import { saveRiverRoute, restoreRiverRoute } from './game/riverFlow.js'
 import { CheckpointMapMirror } from './storage/checkpointMapMirror.js'
@@ -690,6 +691,10 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       pendingHarvesterAction: u.pendingHarvesterAction || null,
       pendingHarvesterActionAt: Number.isFinite(u.pendingHarvesterActionAt) ? u.pendingHarvesterActionAt : null,
       path: u.path || [],
+      ...(isQuadcopterType(u.type) ? { moveTarget: u.moveTarget, scoutSupplyOrder: u.scoutSupplyOrder, quadcopterStrikeOrder: u.quadcopterStrikeOrder,
+        quadcopterBattery: u.quadcopterBattery, quadcopterLandingMs: u.quadcopterLandingMs,
+        quadcopterRechargeOrder: u.quadcopterRechargeOrder, quadcopterCharging: u.quadcopterCharging,
+        quadcopterLastGround: u.quadcopterLastGround, quadcopterDiversion: u.quadcopterDiversion, quadcopterShoreSearchDone: u.quadcopterShoreSearchDone, flightState: u.flightState, altitude: u.altitude } : {}),
       commandQueue: Array.isArray(u.commandQueue) ? u.commandQueue.map(serializeUnitCommand) : [],
       currentCommand: serializeUnitCommand(u.currentCommand),
       combatStance: u.combatStance || null,
@@ -810,6 +815,12 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       serialized.lastTorpedoTime = u.lastTorpedoTime
     }
 
+    if (u.quadRecoveryCarrierId) serialized.quadRecoveryCarrierId = u.quadRecoveryCarrierId
+    if (u.quadRecoveryOrder) {
+      serialized.quadRecoveryOrder = { ...u.quadRecoveryOrder }
+      serialized.moveTarget = u.moveTarget
+    }
+    if (u.quadRecoveryCargo?.length) serialized.quadRecoveryCargo = [...u.quadRecoveryCargo]
     if (u.embarkedOnId) serialized.embarkedOnId = u.embarkedOnId
     if (u.transportTransfer) serialized.transportTransfer = { ...u.transportTransfer }
 

@@ -33,6 +33,7 @@ vi.mock('../../src/buildings.js', () => ({
   placeBuilding: vi.fn(),
   updatePowerSupply: vi.fn()
 }))
+vi.mock('../../src/validation/buildingPlacement.js', () => ({ canPlaceBuilding: vi.fn() }))
 vi.mock('../../src/units.js', () => ({ spawnUnit: vi.fn() }))
 vi.mock('../../src/utils.js', () => ({ getBuildingIdentifier: vi.fn() }))
 vi.mock('../../src/game/sellUnitAtWorkshop.js', () => ({ sellUnitAtWorkshop: vi.fn() }))
@@ -44,7 +45,9 @@ vi.mock('../../src/network/deterministicRandom.js', () => ({ initializeSessionRN
 vi.mock('../../src/sound.js', () => ({ terminateAllSounds: terminateAllSoundsMock }))
 
 import { gameState } from '../../src/gameState.js'
-import { loadReplay, updateReplayPlayback } from '../../src/replaySystem.js'
+import { canPlaceBuilding as livePlacement, createBuilding } from '../../src/buildings.js'
+import { canPlaceBuilding as replayPlacement } from '../../src/validation/buildingPlacement.js'
+import { flushDeferredReplayPlayback, loadReplay, updateReplayPlayback } from '../../src/replaySystem.js'
 
 describe('replaySystem.loadReplay', () => {
   beforeEach(() => {
@@ -107,4 +110,28 @@ it('[U07392] replays a patrol command with its full route and deterministic depa
     updateReplayPlayback()
     expect(units[0].patrol).toMatchObject({ index: 0, startAt: 2000, points: [{ x: 144, y: 144 }, { x: 240, y: 144 }] })
   } finally { window.unitCommandsHandler = previous }
+})
+
+it('[U07949] uses fallback placement validation only for recorded classic AI builds', () => {
+  const commands = ['classic-ai', 'remote-human'].map((source, x) => ({
+    at: 0,
+    metadata: { source },
+    command: { type: 'build_place', buildingType: 'powerPlant', owner: 'player2', tilePosition: { x, y: 1 } }
+  }))
+  Object.assign(gameState, {
+    simulationTime: 50, gamePaused: false, replayMode: true, units: [], buildings: [], factories: [], mapGrid: [],
+    replay: {
+      playbackActive: true, playbackStartedAt: 0, playbackCursor: 0, playbackCommands: commands, deferredPlaybackEntries: []
+    }
+  })
+  replayPlacement.mockReturnValue(false)
+  livePlacement.mockReturnValueOnce(false)
+  createBuilding.mockClear()
+  updateReplayPlayback()
+  flushDeferredReplayPlayback()
+  expect(livePlacement).toHaveBeenLastCalledWith('powerPlant', 1, 1, [], [], [], [], 'player2')
+  expect(replayPlacement).toHaveBeenCalledExactlyOnceWith(
+    'powerPlant', 0, 1, [], [], [], [], 'player2', { recordedClassicAiPlacement: true }
+  )
+  expect(createBuilding).not.toHaveBeenCalled()
 })

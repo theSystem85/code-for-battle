@@ -1,4 +1,6 @@
-import { AIRCRAFT_TYPES, findGalaxySpawnTile, isGroundAircraftDelivery } from './production/aircraftProduction.js'
+import { QUADCOPTER_BATTERY_DISTANCE, QUADCOPTER_FLIGHT_ALTITUDE } from './game/quadcopterBattery.js'
+import { PLANE_FACTORY_AIRCRAFT, findGalaxySpawnTile, isAircraftProducer, isQuadcopterType, isGroundAircraftDelivery } from './production/aircraftProduction.js'
+import { SCOUT_FUEL_CAPACITY, SCOUT_AMMO_CAPACITY } from './game/scoutQuadcopter.js'
 import { changeC5GroundOccupancy } from './game/c5Cargo.js'
 import { beginFactoryExit } from './game/factoryExit.js'
 // units.js
@@ -151,7 +153,7 @@ export function buildOccupancyMap(units, mapGrid, textureManager = null) {
       if (unit.health > 0 && (unit.flightState === 'grounded' || unit.c5GroundOccupancy)) changeC5GroundOccupancy(unit, occupancy, 1)
       return
     }
-    if (unit.factoryExit || unit.embarkedOnId || unit.c5Drop || unit.c5Boarding?.loading ||
+    if ((unit.quadcopterBattery === 0 || unit.quadcopterLandingMs != null) || unit.factoryExit || unit.embarkedOnId || unit.c5Drop || unit.c5Boarding?.loading ||
       (unit.isAirUnit && unit.flightState !== 'grounded') || unit.isNaval) {
       return
     }
@@ -236,7 +238,7 @@ export const updateUnitOccupancy = logPerformance(function updateUnitOccupancy(u
 }, false)
 
 export function removeUnitOccupancy(unit, occupancyMap, options = {}) {
-  if (!occupancyMap || unit.factoryExit || unit.isNaval) return
+  if (!occupancyMap || (unit.quadcopterBattery === 0 || unit.quadcopterLandingMs != null) || unit.factoryExit || unit.isNaval) return
   const { ignoreFlightState = false } = options
   if (!ignoreFlightState && unit.isAirUnit && unit.flightState !== 'grounded') {
     return
@@ -870,12 +872,22 @@ export function spawnUnit(factory, type, units, mapGrid, rallyPointTarget = null
 
   let spawnPosition = null
   let worldPositionOverride = null
-  const isPlaneFactory = factory.type === 'planeFactory' && AIRCRAFT_TYPES.includes(type)
+  const isPlaneFactory = factory.type === 'planeFactory' && PLANE_FACTORY_AIRCRAFT.includes(type)
   const isGalaxyAtFactory = isPlaneFactory && type === 'c5Galaxy'
   const isHelipadApache = factory.type === 'helipad' && type === 'apache'
   const isHelipadF35 = factory.type === 'helipad' && type === 'f35'
-  const isAirstripAircraft = factory.type === 'airstrip' && AIRCRAFT_TYPES.includes(type)
+  const isAirstripAircraft = factory.type === 'airstrip' && PLANE_FACTORY_AIRCRAFT.includes(type)
   const isShipyardNavalUnit = factory.type === 'shipyard' && isNavalUnitType(type)
+
+  if (isQuadcopterType(type)) {
+    if (!isAircraftProducer(factory, type, factory.owner)) return null
+    const x = factory.x + Math.floor(factory.width / 2)
+    const y = factory.y + Math.floor(factory.height / 2)
+    if (!mapGrid?.[y]?.[x]) return null
+    const scout = createUnit(factory, type, x, y, options)
+    scout.moveTarget = rallyPointTarget || factory.rallyPoint || null
+    return scout
+  }
 
   if (isGalaxyAtFactory) {
     spawnPosition = findGalaxySpawnTile(factory, mapGrid, occupancyMap)
@@ -1207,6 +1219,18 @@ export function createUnit(factory, unitType, x, y, options = {}) {
   }
   unit.weight = unitProps.weight
   unit.airliftable = unitProps.airliftable === true
+  if (isQuadcopterType(actualType)) {
+    unit.isAirUnit = true
+    unit.flightState = 'airborne'
+    unit.altitude = QUADCOPTER_FLIGHT_ALTITUDE
+    unit.quadcopterBattery = QUADCOPTER_BATTERY_DISTANCE
+    unit.groundedOccupancyApplied = false
+    unit.canFire = false
+  }
+  if (actualType === 'supplyQuadcopter') {
+    unit.supplyFuel = unit.maxSupplyFuel = SCOUT_FUEL_CAPACITY
+    unit.supplyAmmo = unit.maxSupplyAmmo = SCOUT_AMMO_CAPACITY
+  }
 
   const utilityUnitTypes = ['ambulance', 'fireEngine', 'tankerTruck', 'ammunitionTruck', 'recoveryTank']
   unit.isUtilityUnit = utilityUnitTypes.includes(actualType)
@@ -1245,7 +1269,7 @@ export function createUnit(factory, unitType, x, y, options = {}) {
   const loaderUnits = ['fireEngine', 'mineLayer', 'tankerTruck', 'ammunitionTruck', 'ambulance', 'recoveryTank', 'harvester', 'rocketTank', 'hovercraft', 'vehicleFerry', 'navalMineLayer']
 
   // Apache helicopters and F22 Raptors don't have the crew system
-  if (actualType !== 'apache' && actualType !== 'f22Raptor' && actualType !== 'f35' && actualType !== 'c5Galaxy') {
+  if (!isQuadcopterType(actualType) && actualType !== 'apache' && actualType !== 'f22Raptor' && actualType !== 'f35' && actualType !== 'c5Galaxy') {
     unit.crew = { driver: true, commander: true }
 
     if (fullCrewTanks.includes(actualType)) {
@@ -1594,7 +1618,7 @@ function isPositionValid(x, y, mapGrid, units) {
 
   // Check if tile is occupied by another unit
   const isOccupied = units.some(unit =>
-    Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE) === x &&
+    (unit.quadcopterBattery !== 0 && unit.quadcopterLandingMs == null) && Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE) === x &&
     Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE) === y
   )
 
@@ -1605,7 +1629,7 @@ function isPositionValid(x, y, mapGrid, units) {
 export function moveBlockingUnits(targetX, targetY, units, mapGrid) {
   // Find any unit blocking the target position
   const blockingUnit = units.find(unit =>
-    Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE) === targetX &&
+    (unit.quadcopterBattery !== 0 && unit.quadcopterLandingMs == null) && Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE) === targetX &&
     Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE) === targetY
   )
 
@@ -1663,7 +1687,7 @@ export function resolveUnitCollisions(units, mapGrid) {
 
   for (let i = 0, len = units.length; i < len; i++) {
     const unit1 = units[i]
-    if (!unit1 || unit1.type === 'c5Galaxy' || isGroundAircraftDelivery(unit1) || unit1.factoryExit || unit1.health <= 0 || unit1.embarkedOnId || unit1.c5Drop || unit1.c5Boarding?.loading) continue
+    if (!unit1 || (unit1.quadcopterBattery === 0 || unit1.quadcopterLandingMs != null) || unit1.type === 'c5Galaxy' || isGroundAircraftDelivery(unit1) || unit1.factoryExit || unit1.health <= 0 || unit1.embarkedOnId || unit1.c5Drop || unit1.c5Boarding?.loading) continue
     if (unit1.isAirUnit && unit1.flightState !== 'grounded') continue // Skip airborne units (e.g. F22 in flight)
     if (unit1.path && unit1.path.length > 0) continue // Skip moving units
 
@@ -1680,7 +1704,7 @@ export function resolveUnitCollisions(units, mapGrid) {
 
     for (let j = 0, jlen = nearbyUnits.length; j < jlen; j++) {
       const unit2 = nearbyUnits[j]
-      if (unit2.factoryExit || unit2.type === 'c5Galaxy' || isGroundAircraftDelivery(unit2) || unit2.c5Drop || unit2.c5Boarding?.loading) continue
+      if ((unit2.quadcopterBattery === 0 || unit2.quadcopterLandingMs != null) || unit2.factoryExit || unit2.type === 'c5Galaxy' || isGroundAircraftDelivery(unit2) || unit2.c5Drop || unit2.c5Boarding?.loading) continue
       if (unit2.path && unit2.path.length > 0) continue // Skip moving units
 
       // Create a consistent pair key to avoid processing the same pair twice

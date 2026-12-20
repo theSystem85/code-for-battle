@@ -281,6 +281,7 @@ export const updateRecoveryTankLogic = logPerformance(function(units, gameState,
   const unitCommands = getUnitCommandsHandler ? getUnitCommandsHandler() : null
 
   tanks.forEach(tank => {
+    if (tank.quadRecoveryOrder) return
     const friendly = serviceIndex?.friendly(tank.owner) || units
     const queueState = tank.utilityQueue
     const now = performance?.now ? performance.now() : Date.now()

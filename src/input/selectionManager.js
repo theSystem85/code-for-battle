@@ -1,3 +1,4 @@
+import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 // selectionManager.js
 import { TILE_SIZE, ENABLE_ENEMY_SELECTION, ENABLE_ENEMY_CONTROL } from '../config.js'
 import { isC5CargoAnimating } from '../game/c5Cargo.js'
@@ -14,7 +15,7 @@ export function getUnitSelectionCenter(unit) {
   const centerX = unit.x + TILE_SIZE / 2
   let centerY = unit.y + TILE_SIZE / 2
 
-  if (unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35') {
+  if (isQuadcopterType(unit.type) || unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35') {
     const altitudeLift = (unit.altitude || 0) * 0.4
     centerY -= altitudeLift
   }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "assetVersion": "b72b51b2d3677674",
+  "assetVersion": "5cb9adde7c369b54",
   "generatedBy": "scripts/build-prepared-sprites.mjs",
   "webpQuality": 85,
   "unitWebpQuality": 95,
@@ -10,10 +10,10 @@
     3
   ],
   "inventory": {
-    "entryCount": 330,
-    "sourceCount": 75,
-    "generatedVariantCount": 990,
-    "decodedVariantBytes": 62661608
+    "entryCount": 333,
+    "sourceCount": 78,
+    "generatedVariantCount": 999,
+    "decodedVariantBytes": 62672360
   },
   "entries": [
     {
@@ -15236,6 +15236,138 @@
           "backingWidth": 95,
           "backingHeight": 95,
           "decodedBytes": 36100
+        }
+      ]
+    },
+    {
+      "id": "aircraft:scoutQuadcopter:body",
+      "category": "aircraft",
+      "source": "/images/map/units/scout_quadcopter_map.webp",
+      "sourceWidth": 256,
+      "sourceHeight": 256,
+      "logicalWidth": 8,
+      "logicalHeight": 8,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "center": {
+          "x": 4,
+          "y": 4
+        }
+      },
+      "states": [
+        "airborne"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/aircraft/scoutQuadcopter/body@1x.webp",
+          "backingWidth": 8,
+          "backingHeight": 8,
+          "decodedBytes": 256
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/aircraft/scoutQuadcopter/body@2x.webp",
+          "backingWidth": 16,
+          "backingHeight": 16,
+          "decodedBytes": 1024
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/aircraft/scoutQuadcopter/body@3x.webp",
+          "backingWidth": 24,
+          "backingHeight": 24,
+          "decodedBytes": 2304
+        }
+      ]
+    },
+    {
+      "id": "aircraft:strikeQuadcopter:body",
+      "category": "aircraft",
+      "source": "/images/map/units/strike_quadcopter_map.webp",
+      "sourceWidth": 256,
+      "sourceHeight": 256,
+      "logicalWidth": 8,
+      "logicalHeight": 8,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "center": {
+          "x": 4,
+          "y": 4
+        }
+      },
+      "states": [
+        "airborne"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/aircraft/strikeQuadcopter/body@1x.webp",
+          "backingWidth": 8,
+          "backingHeight": 8,
+          "decodedBytes": 256
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/aircraft/strikeQuadcopter/body@2x.webp",
+          "backingWidth": 16,
+          "backingHeight": 16,
+          "decodedBytes": 1024
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/aircraft/strikeQuadcopter/body@3x.webp",
+          "backingWidth": 24,
+          "backingHeight": 24,
+          "decodedBytes": 2304
+        }
+      ]
+    },
+    {
+      "id": "aircraft:supplyQuadcopter:body",
+      "category": "aircraft",
+      "source": "/images/map/units/supply_quadcopter_map.webp",
+      "sourceWidth": 256,
+      "sourceHeight": 256,
+      "logicalWidth": 8,
+      "logicalHeight": 8,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "center": {
+          "x": 4,
+          "y": 4
+        }
+      },
+      "states": [
+        "airborne"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/aircraft/supplyQuadcopter/body@1x.webp",
+          "backingWidth": 8,
+          "backingHeight": 8,
+          "decodedBytes": 256
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/aircraft/supplyQuadcopter/body@2x.webp",
+          "backingWidth": 16,
+          "backingHeight": 16,
+          "decodedBytes": 1024
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/aircraft/supplyQuadcopter/body@3x.webp",
+          "backingWidth": 24,
+          "backingHeight": 24,
+          "decodedBytes": 2304
         }
       ]
     },

@@ -1,3 +1,6 @@
+import { canOrderQuadcopter } from '../game/quadcopterBattery.js'
+import { isQuadcopterType } from '../production/aircraftProductionRules.js'
+import { canQuadcopterStrike } from '../game/scoutQuadcopter.js'
 import { repairableBridgeAt } from '../game/bridgeRoads.js'
 import { evaluateC5Load } from '../game/c5Cargo.js'
 import { needsAmmo as targetNeedsAmmo, getAmmoCapacityKey, getAmmoCurrentKey } from '../utils/ammunition.js'
@@ -1091,6 +1094,14 @@ export class CursorManager {
 
       // CHECK FOR AGF MODE CAPABILITY FIRST - but allow recovery tank interactions to override
       const hasSelectedUnits = selectedUnits.length > 0
+      if (hasSelectedUnits && selectedUnits.every(unit => isQuadcopterType(unit.type))) {
+        if (gameState.isRightDragging) setGrabbingCursor()
+        else if (!selectedUnits.some(canOrderQuadcopter)) setMoveBlockedCursor()
+        else if (hoveredUnit && selectedUnits.some(unit => canQuadcopterStrike(unit, hoveredUnit, gameState))) setAttackCursor()
+        else setMoveCursor()
+        return
+      }
+
       const hasCombatUnits = hasSelectedUnits && selectedUnits.some(unit =>
         unit.type !== 'harvester' && unit.owner === gameState.humanPlayer && !unit.isBuilding
       )
@@ -1185,13 +1196,14 @@ export class CursorManager {
 
       if (!hasNonBuildingSelected) {
         const singleBuilding = selectedBuildings.length === 1 ? selectedBuildings[0] : null
-        const isVehicleFactory = singleBuilding && singleBuilding.type === 'vehicleFactory'
+        const isDroneFactory = singleBuilding?.type === 'droneFactory'
+        const isVehicleFactory = singleBuilding?.type === 'vehicleFactory'
         const hasSelectedDefenseBuilding = selectedBuildings.some(b =>
           b && (b.type === 'rocketTurret' || b.type === 'artilleryTurret' || b.type === 'teslaCoil' || b.type?.startsWith('turretGun'))
         )
 
-        if (isVehicleFactory) {
-          if (this.isOverBlockedTerrain) {
+        if (isVehicleFactory || isDroneFactory) {
+          if (this.isOverBlockedTerrain && !isDroneFactory) {
             setMoveBlockedCursor()
           } else if (!gameState.isRightDragging) {
             setMoveCursor()

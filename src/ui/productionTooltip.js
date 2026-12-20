@@ -1,3 +1,5 @@
+import { isQuadcopterType } from '../production/aircraftProductionRules.js'
+import { canQuadcopterFly, getQuadcopterBatteryPercent } from '../game/quadcopterBattery.js'
 import { gameState } from '../gameState.js'
 import { selectedUnits } from '../inputHandler.js'
 import { TILE_SIZE, LONG_PRESS_MS } from '../config.js'
@@ -25,6 +27,9 @@ const unitDisplayNames = {
   tankerTruck: 'Tanker Truck',
   ammunitionTruck: 'Ammunition Truck',
   recoveryTank: 'Recovery Tank',
+  scoutQuadcopter: 'Recon Quadcopter',
+  supplyQuadcopter: 'Supply Quadcopter',
+  strikeQuadcopter: 'Strike Quadcopter',
   apache: 'Apache',
   f22Raptor: 'F22 Raptor',
   c5Galaxy: 'C-5 Galaxy',
@@ -44,7 +49,7 @@ const buildingDescriptions = {
   constructionYard: 'Constructs new buildings and expands your base footprint.',
   radarStation: 'Extends battlefield intel and enables advanced tech.',
   technologyResearchCenter: 'Spend veterancy stars to unlock advanced blueprints.',
-  droneFactory: 'Accelerates support vehicle production by 25%.',
+  droneFactory: 'Builds Recon, Supply and Strike Quadcopters and accelerates support vehicle production by 25%.',
   aiCenter: 'Awards one extra star per combat veterancy level-up event.',
   rocketLaunchBase: 'Provides reconnaissance within 14 tiles.',
   spaceshipFactory: 'Accelerates building construction by 20%.',
@@ -140,6 +145,13 @@ export function getUnitLabel(unitType) {
 }
 
 function getUnitStatus(unit) {
+  if (unit.quadcopterDiversion) return 'low battery: returning to land'
+  if (unit.quadcopterCharging) return 'charging battery'
+  if (unit.quadcopterRechargeOrder) return 'returning to recharge'
+  if (isQuadcopterType(unit.type) && !canQuadcopterFly(unit)) return unit.flightState === 'landing' ? 'landing: battery empty' : 'grounded: battery empty'
+  if (unit.quadcopterStrikeOrder) return 'executing strike'
+  if (unit.scoutSupplyOrder) return `delivering ${unit.scoutSupplyOrder.service === 'fuel' ? 'fuel' : 'ammo'}`
+  if (unit.type === 'scoutQuadcopter' && !unit.moveTarget) return 'hovering'
   if (unit.repairingAtWorkshop) return 'being repaired'
   if (unit.isBeingAttacked) return 'being attacked'
   if (unit.target && unit.target.health > 0) {
@@ -152,6 +164,7 @@ function getUnitStatus(unit) {
 }
 
 export function getFuelDisplay(unit) {
+  if (unit.type === 'supplyQuadcopter') return `${Math.floor(unit.supplyFuel)}/${unit.maxSupplyFuel} stock`
   if (typeof unit.maxGas === 'number') {
     const percent = Math.max(0, Math.min(100, Math.round((unit.gas / unit.maxGas) * 100)))
     return `${percent}%`
@@ -160,6 +173,7 @@ export function getFuelDisplay(unit) {
 }
 
 export function getAmmoDisplay(unit) {
+  if (unit.type === 'supplyQuadcopter') return `${Math.floor(unit.supplyAmmo)}/${unit.maxSupplyAmmo} stock`
   if (typeof unit.maxAmmunition === 'number') {
     return `${Math.max(0, Math.round(unit.ammunition || 0))}/${unit.maxAmmunition}`
   }
@@ -217,7 +231,8 @@ function renderUnitTooltipContent(unitType) {
           <span class="production-tooltip__status">${status}</span>
           <span class="money-tooltip__meta production-tooltip__stats">
             <span class="money-tooltip__chip">❤️ ${healthDisplay}</span>
-            <span class="money-tooltip__chip">⛽ ${getFuelDisplay(unit)}</span>
+            ${isQuadcopterType(unit.type) ? `<span class="money-tooltip__chip">🔋 ${getQuadcopterBatteryPercent(unit)}%</span>` : ''}
+            ${!isQuadcopterType(unit.type) || unit.type === 'supplyQuadcopter' ? `<span class="money-tooltip__chip">⛽ ${getFuelDisplay(unit)}</span>` : ''}
             <span class="money-tooltip__chip">🔫 ${getAmmoDisplay(unit)}</span>
             <span class="money-tooltip__chip">👥 ${getCrewDisplay(unit)}</span>
             <span class="money-tooltip__chip">⭐ ${unit.level || 0}</span>

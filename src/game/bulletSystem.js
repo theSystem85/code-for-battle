@@ -34,7 +34,7 @@ import { recordDamageValue } from '../utils/combatStats.js'
 import { recordDamage } from '../ai-api/transitionCollector.js'
 import { getSimulationTime } from './time.js'
 import { setWorldDecal } from './tileDecals.js'
-import { getAircraftAltitudeLift, isAirborneCombatTarget } from './aircraftTargeting.js'
+import { getAircraftAltitudeLift, getQuadcopterDirectHitDamage, isAirborneCombatTarget } from './aircraftTargeting.js'
 import { isIndirectShooter, recordUnitHit } from './hitRecord.js'
 
 const APACHE_REMOTE_DAMAGE = 10
@@ -503,7 +503,7 @@ export const updateBullets = logPerformance(function updateBullets(bullets, unit
           })()
 
           if (airborneTargetStillNearImpact && bullet.originType !== 'f35Bomb') {
-            let directDamage = Math.round(baseDamage)
+            let directDamage = getQuadcopterDirectHitDamage(apacheTargetUnit, bullet, Math.round(baseDamage))
 
             if (window.cheatSystem) {
               directDamage = window.cheatSystem.preventDamage(apacheTargetUnit, directDamage)
@@ -771,7 +771,7 @@ export const updateBullets = logPerformance(function updateBullets(bullets, unit
               damageMultiplier = 0.1
             }
 
-            let actualDamage = Math.round(bullet.baseDamage * damageMultiplier * hitZoneResult.multiplier)
+            let actualDamage = getQuadcopterDirectHitDamage(unit, bullet, Math.round(bullet.baseDamage * damageMultiplier * hitZoneResult.multiplier))
 
             // Check for god mode protection
             if (window.cheatSystem) {

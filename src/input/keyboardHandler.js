@@ -1,3 +1,4 @@
+import { cancelQuadcopterRecovery } from '../game/quadcopterRecovery.js'
 import { cancelStackedPlacement } from '../ui/productionPlacementBridge.js'
 import { getSimulationTime } from '../game/time.js'
 import { noteDefenceDirectOrder } from '../policies/defenceCommandApi.js'
@@ -1239,7 +1240,9 @@ export class KeyboardHandler {
         unit.originalTarget = null
       }
 
+      if (cancelQuadcopterRecovery(unit)) stoppedCount++
       // Stop ongoing movement but allow natural deceleration
+      if (unit.scoutSupplyOrder || unit.quadcopterStrikeOrder || (unit.isAirUnit && unit.moveTarget)) stoppedCount++
       cancelUnitMovement(unit)
 
       // Clear attack queue if it exists

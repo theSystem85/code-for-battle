@@ -118,6 +118,16 @@ describe('live game-state migrations', () => {
     expect(result.perks).toEqual(result.gameState.perks)
   })
 
+  it('[U07950] keeps legacy recovery tanks unchanged when migrating to the quadcopter schema', () => {
+    const recoveryTank = Object.freeze({ id: 'legacy-recovery', type: 'recoveryTank', x: 64, y: 96 })
+    const original = Object.freeze({ schemaVersion: 15, gameState: {}, units: Object.freeze([recoveryTank]) })
+    const migrated = migrateLiveState(original, 15, 16)
+    expect(migrated).toEqual({ schemaVersion: 16, gameState: {}, units: [recoveryTank] })
+    expect(migrated.units[0]).not.toHaveProperty('quadRecoveryCargo')
+    expect(original.schemaVersion).toBe(15)
+    expect(getMissingMigrationVersions()).not.toContain(16)
+  })
+
   it('[U07441] initializes the automatic repair opt-in without touching existing policies', () => {
     const automationSession = Object.freeze({ enabled: ['existing-policy'] })
     const original = Object.freeze({ schemaVersion: 12, gameState: { money: 25 }, automationSession })

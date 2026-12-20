@@ -1,3 +1,4 @@
+import { isQuadcopterType } from '../../production/aircraftProductionRules.js'
 import { areAllied } from '../diplomacy.js'
 import { gameState } from '../../gameState.js'
 import { TILE_SIZE } from '../../config.js'
@@ -19,7 +20,7 @@ const lastLaunch = new WeakMap()
 
 export function isAirDefenceTarget(target) {
   return Boolean(target && target.health > 0 &&
-    (target.type === 'apache' || target.type === 'f22Raptor' || target.type === 'f35') &&
+    (isQuadcopterType(target.type) || target.type === 'apache' || target.type === 'f22Raptor' || target.type === 'f35') &&
     target.flightState !== 'grounded' && !target.factoryExit &&
     !target.embarkedOnId && !target.carrierOperation)
 }

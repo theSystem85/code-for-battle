@@ -1,3 +1,7 @@
+import { canOrderQuadcopter } from '../game/quadcopterBattery.js'
+import { cancelQuadcopterRecovery } from '../game/quadcopterRecovery.js'
+import { orderQuadcopterStrike } from '../game/scoutQuadcopter.js'
+import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { findCityBuildingById } from '../game/cityBuildings.js'
 /**
  * Lockstep Synchronization Module
@@ -399,7 +403,10 @@ function applyMoveInput(input) {
   for (const unitId of unitIds) {
     const unit = mainUnits.find(u => u.id === unitId)
     if (unit && !unit.factoryExit) {
+      if (isQuadcopterType(unit.type) && !canOrderQuadcopter(unit)) continue
       unit.moveTarget = { x: targetX, y: targetY }
+      cancelQuadcopterRecovery(unit)
+      if (isQuadcopterType(unit.type)) unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
       unit.movePatienceResetRequested = true
       unit.attackTarget = null
       unit.path = null
@@ -431,6 +438,10 @@ function applyAttackInput(input) {
   for (const unitId of unitIds) {
     const unit = mainUnits.find(u => u.id === unitId)
     if (unit && !unit.factoryExit) {
+      if (isQuadcopterType(unit.type)) {
+        orderQuadcopterStrike(unit, target, gameState)
+        continue
+      }
       unit.attackTarget = target
       unit.moveTarget = null
     }
@@ -452,6 +463,8 @@ function applyStopInput(input) {
     const unit = mainUnits.find(u => u.id === unitId)
     if (unit && !unit.factoryExit) {
       clearBattleshipFireControl(unit)
+      cancelQuadcopterRecovery(unit)
+      if (isQuadcopterType(unit.type)) unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
       unit.moveTarget = null
       unit.attackTarget = null
       unit.path = null

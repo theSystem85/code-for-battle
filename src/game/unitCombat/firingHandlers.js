@@ -24,7 +24,8 @@ import {
   isTurretAimedAtTarget
 } from './combatHelpers.js'
 import { canF35ReleaseWeapons, computeF35BombReleasePoint } from '../f35Behavior.js'
-import { getAircraftAltitudeLift, isAirborneCombatTarget, isAntiAirWeapon } from '../aircraftTargeting.js'
+import { canEngageAirborneTarget, getAircraftAltitudeLift, isAirborneCombatTarget } from '../aircraftTargeting.js'
+import { isQuadcopterType } from '../../production/aircraftProductionRules.js'
 
 /**
  * Common firing logic helper - handles bullet creation
@@ -67,7 +68,7 @@ export function handleTankFiring(unit, target, bullets, now, fireRate, targetCen
       : (clearShotOverride ?? hasClearShot(unit, target, units, mapGrid))
     const turretAimed = (unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35') ? true : isTurretAimedAtTarget(unit, target)
     if (unit.canFire !== false && clearShot && turretAimed) {
-      if (target?.embarkedOnId || (isAirborneCombatTarget(target) && !isAntiAirWeapon(unit))) {
+      if (target?.embarkedOnId || (isAirborneCombatTarget(target) && !canEngageAirborneTarget(unit, target))) {
         return false
       }
       // Calculate aim position (with predictive aiming if enabled)
@@ -157,6 +158,12 @@ export function handleTankFiring(unit, target, bullets, now, fireRate, targetCen
         targetPosition: { x: finalTarget.x, y: finalTarget.y },
         startTime: now,
         projectileType
+      }
+
+      if (isLightTankRound && isQuadcopterType(target?.type)) {
+        bullet.quadCounterRound = true
+        bullet.target = target
+        bullet.strictTarget = true
       }
 
       if (isNoSplashShooterType(unit.type) && projectileType === 'bullet') {

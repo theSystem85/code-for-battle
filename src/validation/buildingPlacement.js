@@ -210,6 +210,7 @@ export function isBuildingFootprintInBuildRange(type, tileX, tileY, buildings, f
  * @param {string} owner - Owner identifier
  * @param {Object} options - Optional configuration
  * @param {boolean} options.mapEditMode - Whether map edit mode is active (skips range check)
+ * @param {boolean} options.recordedClassicAiPlacement - Reapply an AI fallback decision, ignoring player range and reservations
  * @returns {boolean} - Whether the building can be placed
  */
 export function canPlaceBuilding(type, tileX, tileY, mapGrid, units, buildings, factories, owner = 'player', options = {}) {
@@ -243,7 +244,7 @@ export function canPlaceBuilding(type, tileX, tileY, mapGrid, units, buildings, 
   }
 
   // Any one footprint tile inside base range is enough. Edit mode skips range.
-  if (!isBuildingFootprintInBuildRange(type, tileX, tileY, buildings, factories, owner, options)) {
+  if (!options.recordedClassicAiPlacement && !isBuildingFootprintInBuildRange(type, tileX, tileY, buildings, factories, owner, options)) {
     return false
   }
 
@@ -258,7 +259,7 @@ export function canPlaceBuilding(type, tileX, tileY, mapGrid, units, buildings, 
           mapGrid[y][x].building ||
           mapGrid[y][x].buildOnlyOccupied ||
           (isStreet ? blocksPaving(units, mapGrid, x, y) : hasMovablePlacementBlocker(mapGrid, x, y)) ||
-          (!isFactoryOrRefinery && mapGrid[y][x].noBuild) ||
+          (!options.recordedClassicAiPlacement && !isFactoryOrRefinery && mapGrid[y][x].noBuild) ||
           (!isShipyard && isDecorativeBuildBlocker(mapGrid, x, y))) {
         return false
       }

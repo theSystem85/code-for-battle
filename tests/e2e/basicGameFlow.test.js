@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { waitForLoadingScreenHidden } from './helpers/loadingScreen.js'
 
 /**
  * E2E Test: Basic Game Flow
@@ -48,23 +49,12 @@ test.describe('Basic Game Flow', () => {
   // TEST-f75f41493e194073976483900f3c6d14
   test('[E00013] should build a base and produce units without errors', { tag: ['@slow'] }, async({ page }) => {
     test.setTimeout(600000)
-    // =======================
-    // 0. DISABLE TUTORIAL BEFORE PAGE LOAD
-    // =======================
-
-    // Disable tutorial to prevent it from blocking UI interaction
-    await page.addInitScript(() => {
-      localStorage.setItem('tutorial-settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
-      localStorage.setItem('tutorial-progress', JSON.stringify({ completed: true, stepIndex: 0 }))
-    })
-
-    // =======================
-    // 1. LOAD GAME WITH SEED 11 VIA URL PARAMETER
-    // =======================
-
-    // Navigate to the game with seed parameter to avoid UI manipulation
+    // This scenario covers desktop gameplay, not the first-run controls tutorial.
+    // Use the supported URL option so the input-method chooser cannot intercept map clicks.
     console.log('Loading game with seed 11 via URL parameter...')
-    await page.goto('/?seed=11')
+    await page.goto('/?seed=11&tutorial=0')
+    await waitForLoadingScreenHidden(page)
+    const canvas = page.locator('#gameCanvas')
 
     // Wait for game to fully load (canvas should be visible)
     await page.waitForSelector('#gameCanvas', { state: 'visible', timeout: 30000 })
@@ -111,17 +101,6 @@ test.describe('Basic Game Flow', () => {
     console.log('Map seed from URL parameter:', actualSeed)
     expect(actualSeed).toBe('11')
 
-    // Dismiss any blocking overlays (tutorial/benchmark) before interacting with UI
-    const tutorialSkip = page.getByRole('button', { name: 'Skip tutorial' })
-    if (await tutorialSkip.isVisible()) {
-      await tutorialSkip.click()
-    }
-
-    const tutorialMinimize = page.locator('[data-tutorial-action="minimize"]')
-    if (await tutorialMinimize.isVisible()) {
-      await tutorialMinimize.click()
-    }
-
     // Close benchmark modal via JavaScript to bypass canvas pointer interception
     await page.evaluate(() => {
       const btn = document.getElementById('benchmarkModalCloseBtn') ||
@@ -149,6 +128,11 @@ test.describe('Basic Game Flow', () => {
       const button = page.locator(`button.production-button[data-building-type="${buildingType}"]`)
       // Wait for the button to have 'ready-for-placement' class
       await expect(button).toHaveClass(/ready-for-placement/, { timeout })
+      // The default production workflow puts a completed building at the cursor.
+      await expect.poll(() => page.evaluate(() => {
+        const gs = window.gameState
+        return gs?.buildingPlacementMode ? gs.currentBuildingType : null
+      })).toBe(buildingType)
       console.log(`${buildingType} is ready for placement`)
     }
 
@@ -164,7 +148,7 @@ test.describe('Basic Game Flow', () => {
 
     // Find a genuinely valid tile for the current building and bring it into view.
     async function findPlacementPositionForBuilding() {
-      const point = await page.evaluate(async() => {
+      return page.evaluate(async() => {
         const { canPlaceBuilding } = await import('/src/buildings.js')
         const gs = window.gameState
         for (let y = 1; y < gs.mapGrid.length - 4; y++) {
@@ -177,18 +161,14 @@ test.describe('Basic Game Flow', () => {
         }
         throw new Error(`No valid placement tile for ${gs.currentBuildingType}`)
       })
-      const box = await page.locator('#gameCanvas').boundingBox()
-      return { ...point, x: box.x + point.x, y: box.y + point.y }
     }
 
     async function placeAt(point) {
-      await page.mouse.click(point.x, point.y)
+      await canvas.click({ position: { x: point.x, y: point.y } })
       await expect.poll(() => page.evaluate(({ tileX, tileY, type }) =>
         window.gameState.buildings.some(building => building.type === type && building.x === tileX && building.y === tileY && building.owner === window.gameState.humanPlayer), point
       )).toBe(true)
     }
-
-    const findRefinerPlacementPosition = findPlacementPositionForBuilding
 
     let currentMoney = await getMoney()
     console.log('Initial money:', currentMoney)
@@ -232,24 +212,8 @@ test.describe('Basic Game Flow', () => {
     // Take screenshot when ready
     await page.screenshot({ path: 'test-results/04-powerplant-ready.png' })
 
-    // Click the button again to enter placement mode
-    await powerPlantBtn.click()
-    console.log('Clicked Power Plant button (second time - enter placement mode)')
-    await page.waitForTimeout(300)
-
-    // Click the button again to enter placement mode
-    await powerPlantBtn.click()
-    console.log('Clicked Power Plant button (second time - enter placement mode)')
-    await page.waitForTimeout(300)
-
     // Take screenshot in placement mode
     await page.screenshot({ path: 'test-results/05-powerplant-placement-mode.png' })
-
-    // Verify placement mode is active
-    const isInPlacementMode = await page.evaluate(() => {
-      return window.gameState?.buildingPlacementMode === true
-    })
-    console.log('In placement mode:', isInPlacementMode)
 
     // Find a valid position and place the power plant
     const pos1 = await findPlacementPositionForBuilding()
@@ -284,13 +248,8 @@ test.describe('Basic Game Flow', () => {
     // Wait for refinery to be ready
     await waitForBuildingReady('oreRefinery')
 
-    // Enter placement mode
-    await refineryBtn.click()
-    console.log('Clicked Refinery button (second time - enter placement mode)')
-    await page.waitForTimeout(300)
-
     // Place the refinery on a valid tile
-    const pos2 = await findRefinerPlacementPosition()
+    const pos2 = await findPlacementPositionForBuilding()
     console.log(`Placing Refinery at (${pos2.x}, ${pos2.y})`)
     await placeAt(pos2)
 
@@ -316,11 +275,6 @@ test.describe('Basic Game Flow', () => {
 
     // Wait for factory to be ready
     await waitForBuildingReady('vehicleFactory')
-
-    // Enter placement mode
-    await factoryBtn.click()
-    console.log('Clicked Vehicle Factory button (second time - enter placement mode)')
-    await page.waitForTimeout(300)
 
     // Place the factory on a valid tile
     const pos3 = await findPlacementPositionForBuilding()
@@ -424,75 +378,32 @@ test.describe('Basic Game Flow', () => {
     // ========================================
     console.log('=== Step 7: Applying cheat to get money for remaining steps ===')
 
-    // Open cheat console by pressing 'c' key
-    console.log('Attempting to open cheat console with c key...')
     await page.keyboard.press('KeyC')
-    console.log('Pressed c key to open cheat console')
-    await page.waitForTimeout(1000)
-
+    const cheatInput = page.locator('#cheat-input')
+    await expect(cheatInput).toBeVisible()
     await page.screenshot({ path: 'test-results/14-cheat-console-opened.png' })
 
-    // Wait for cheat input to become visible
-    const cheatInput = page.locator('#cheat-input')
-    console.log('Looking for cheat input element with id #cheat-input...')
-
-    try {
-      await expect(cheatInput).toBeVisible({ timeout: 5000 })
-      console.log('✓ Cheat input found and visible')
-    } catch {
-      console.error('❌ Cheat input not visible after 5 seconds')
-      await page.screenshot({ path: 'test-results/14b-cheat-console-not-visible.png' })
-      throw new Error('Cheat console input not found')
-    }
-
-    // Type the cheat command
-    console.log('Focusing cheat input and typing command...')
-    await cheatInput.focus()
-    await page.keyboard.type('give 999999')
-    console.log('Typed "give 999999" into cheat console')
-    await page.waitForTimeout(300)
-
-    // Press Enter to execute cheat
-    await page.keyboard.press('Enter')
-    console.log('Pressed Enter to execute cheat')
-    await page.waitForTimeout(500)
-
+    // Submit through the actual dialog controls and wait for the displayed result before closing.
+    await cheatInput.fill('give 999999')
+    await expect(cheatInput).toHaveValue('give 999999')
+    await page.locator('#cheat-submit').click()
+    await expect(cheatInput).toHaveValue('')
+    await expect(page.getByText('Added $999,999', { exact: false })).toBeVisible()
     await page.screenshot({ path: 'test-results/15-cheat-executed.png' })
 
-    // Close cheat console by pressing Escape
-    await page.keyboard.press('Escape')
-    console.log('Closed cheat console')
-    await page.waitForTimeout(300)
-
-    // ========================================
-    // Step 8: Verify cheat money was added and notification shown
-    // ========================================
-    console.log('=== Step 8: Verifying cheat money and notification ===')
+    await page.locator('#cheat-close-secondary').click()
+    await expect(cheatInput).toBeHidden()
+    // The HUD is refreshed by the game loop, not synchronously with a successful command.
+    await expect.poll(getMoney).toBeGreaterThanOrEqual(900000)
 
     const moneyAfterCheat = await getMoney()
     console.log('Money after cheat:', moneyAfterCheat)
-
-    // Check if cheat was applied successfully - money should be very high
-    // (>= 900000 to ensure the "give 999999" was applied)
-    if (moneyAfterCheat >= 900000) {
-      console.log('✓ Cheat successfully added money - current balance:', moneyAfterCheat)
-      expect(moneyAfterCheat).toBeGreaterThanOrEqual(900000)
-    } else {
-      console.error('❌ ERROR: Cheat did not add expected amount. Current:', moneyAfterCheat)
-      expect(moneyAfterCheat).toBeGreaterThanOrEqual(900000)
-    }
-
-    // Look for cheat success notification
-    const cheatNotification = page.locator('[class*="notification"]', { has: page.locator('text=/[Cc]heat|success/i') })
-    const isNotificationVisible = await cheatNotification.isVisible().catch(() => false)
-    console.log('Cheat success notification visible:', isNotificationVisible)
 
     await page.screenshot({ path: 'test-results/16-cheat-verified.png' })
 
     currentMoney = moneyAfterCheat
 
     // Get canvas reference for later use in Steps 12-13
-    const canvas = page.locator('#gameCanvas')
     const canvasBox = await canvas.boundingBox()
     if (!canvasBox) throw new Error('Canvas not found')
 
@@ -516,11 +427,6 @@ test.describe('Basic Game Flow', () => {
 
     // Wait for radar to be ready
     await waitForBuildingReady('radarStation')
-
-    // Enter placement mode
-    await radarBtn.click()
-    console.log('Clicked Radar Station button (second time - enter placement mode)')
-    await page.waitForTimeout(300)
 
     // Find placement position and place
     const radarPos = await findPlacementPositionForBuilding()
@@ -561,11 +467,6 @@ test.describe('Basic Game Flow', () => {
 
     // Wait for gas station to be ready
     await waitForBuildingReady('gasStation')
-
-    // Enter placement mode
-    await gasStationBtn.click()
-    console.log('Clicked Gas Station button (second time - enter placement mode)')
-    await page.waitForTimeout(300)
 
     // Find placement position and place
     const gasPos = await findPlacementPositionForBuilding()

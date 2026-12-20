@@ -140,7 +140,7 @@ export class UIRenderer {
         if (building.rallyPoint &&
             building.owner === gameState.humanPlayer &&
             building.selected &&
-            (building.type === 'vehicleFactory' || building.type === 'vehicleWorkshop' || building.type === 'shipyard')) {
+            (building.type === 'vehicleFactory' || building.type === 'vehicleWorkshop' || building.type === 'shipyard' || building.type === 'droneFactory')) {
           this.drawRallyPointFlag(ctx, building.rallyPoint, scrollOffset)
         }
       })

@@ -1,3 +1,4 @@
+import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import {
   TILE_SIZE,
   SERVICE_SERVING_RANGE,
@@ -998,6 +999,7 @@ export function stopUnitMovement(unit) {
 }
 
 export function cancelUnitMovement(unit) {
+  if (isQuadcopterType(unit.type)) unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
   initializeUnitMovement(unit)
 
   if (unit.path?.length > 0) {

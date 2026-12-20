@@ -18,7 +18,7 @@ const UNIT_WEBP_QUALITY = 95
 const UNIT_SPRITE_PREFIXES = Object.freeze(['unit:', 'naval:', 'aircraft:'])
 
 export function webpOptionsForSprite(id) {
-  const unitSprite = UNIT_SPRITE_PREFIXES.some(prefix => id.startsWith(prefix))
+  const unitSprite = !id.endsWith('Quadcopter:body') && UNIT_SPRITE_PREFIXES.some(prefix => id.startsWith(prefix))
   const quality = unitSprite ? UNIT_WEBP_QUALITY : WEBP_QUALITY
   return { quality, alphaQuality: quality, effort: 6, smartSubsample: unitSprite }
 }
@@ -138,6 +138,17 @@ const definitions = [
     anchors: { center: [0.5, 0.5], muzzle: [0.5, 0.96] },
     states: ['base', 'recoil']
   },
+  ...[
+    ['scoutQuadcopter', 'scout_quadcopter_map.webp'],
+    ['supplyQuadcopter', 'supply_quadcopter_map.webp'],
+    ['strikeQuadcopter', 'strike_quadcopter_map.webp']
+  ].map(([type, filename]) => ({
+    id: `aircraft:${type}:body`,
+    source: unitSource(filename),
+    target: { width: TILE_SIZE / 4, preserveAspect: true },
+    anchors: { center: [0.5, 0.5] },
+    states: ['airborne']
+  })),
   {
     id: 'aircraft:apache:rotor',
     source: unitSource('apache_rotor_map.webp'),

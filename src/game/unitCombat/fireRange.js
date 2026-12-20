@@ -1,4 +1,5 @@
 import { TILE_SIZE, TANK_FIRE_RANGE, HOWITZER_FIRE_RANGE, ROCKET_TANK_RANGE_MULTIPLIER, APACHE_RANGE_REDUCTION, BATTLESHIP_FIRE_RANGE } from '../../config.js'
+import { isQuadcopterType } from '../../production/aircraftProductionRules.js'
 
 // FEAT-625588329f874b449e6f4cd0bd7c24c4
 // One game tile represents 10 m. Each terrace rises 5 m, ramps halfway.
@@ -15,6 +16,9 @@ function levelAt(entity, grid) {
 
 export function getEffectiveFireRange(unit, target, grid) {
   const base = baseFireRange(unit)
+  if (unit.type === 'lightTank' && isQuadcopterType(target?.type) && target.flightState !== 'grounded') {
+    return Math.min(base, 5.5 * TILE_SIZE)
+  }
   if (!grid || unit.flightState || target?.flightState || unit.isAirUnit || target?.isAirUnit) return base
   if (!groundUnits.has(unit.type)) return base
   const difference = levelAt(unit, grid) - levelAt(target, grid)

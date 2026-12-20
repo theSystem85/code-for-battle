@@ -1,4 +1,4 @@
-import { AIRCRAFT_TYPES } from '../../production/aircraftProduction.js'
+import { PLANE_FACTORY_AIRCRAFT, QUADCOPTER_TYPES } from '../../production/aircraftProduction.js'
 
 export const CONDENSED_SIDEBAR_BUTTON_PX = 96
 export const RADIAL_BUTTON_SCALE = 0.5
@@ -34,6 +34,7 @@ export const PRODUCTION_BUILDING_TYPES = Object.freeze([
   'constructionYard',
   'vehicleFactory',
   'planeFactory',
+  'droneFactory',
   'helipad',
   'airstrip',
   'shipyard'
@@ -58,7 +59,8 @@ export function catalogForBuilding(type) {
   if (type === 'vehicleFactory') return { kind: 'unit', types: VEHICLE_FACTORY_UNITS }
   if (type === 'helipad') return { kind: 'unit', types: ['apache'] }
   if (type === 'airstrip') return { kind: 'unit', types: ['apache', 'f22Raptor'] }
-  if (type === 'planeFactory') return { kind: 'unit', types: AIRCRAFT_TYPES }
+  if (type === 'droneFactory') return { kind: 'unit', types: QUADCOPTER_TYPES }
+  if (type === 'planeFactory') return { kind: 'unit', types: PLANE_FACTORY_AIRCRAFT }
   if (type === 'shipyard') return { kind: 'unit', types: SHIPYARD_UNITS }
   return null
 }
