@@ -1,0 +1,430 @@
+{
+  "version": "0.120.166",
+  "features": [
+    "Production buildings now show a blue map progress bar while producing their next unit.",
+    "Import, export, group, and enable automations from the left sidebar with shareable .cfbl files.",
+    "Crystals now cast animated color-matched ground glows with rare sparkles.",
+    "Three new tracks join the normal playlist: Iron Veil, Marching Orders, and Heavy Barrage.",
+    "AI opponents attack in squads, breach the weakest defence, then tear the base down in order.",
+    "The danger-zone view can show each party's moving-unit danger, and it stays off until you turn it on.",
+    "New weapon, building, UI, ambience, announcer, and unit acknowledgement sounds.",
+    "Building your first Vehicle Factory now plays a milestone video with built-in sound.",
+    "The radar station on the map now looks like the white radome tower on its build button.",
+    "Building your first Radar Station now plays a milestone video with built-in sound.",
+    "Fight spreading building and woodland fires with water-carrying fire engines and four-engine fire departments.",
+    "Unlocking the harvester now plays a milestone video with built-in sound.",
+    "Unlocking the heavy tank now plays a milestone video with built-in sound.",
+    "Unlocking the recovery tank now plays a milestone video with built-in sound.",
+    "Reaching ten buildings now plays a milestone video with built-in sound.",
+    "Settings has an Audio catalogue for every sound, track and voice line.",
+    "Run the Graphics Tuner to compare visual settings on your device and apply a measured 60 FPS recommendation.",
+    "Nearby fires and hoses are audible, and a finished fire engine reports ready.",
+    "CFBL can react to burning units and defences, or count burning buildings by type.",
+    "Run a fire benchmark from Settings to measure scrolling through an active fire scenario.",
+    "Switch the expanded minimap to a satellite view of the battlefield.",
+    "Three new tracks join the normal playlist: Nightforge, Chrome Legion, and Obsidian Pulse.",
+    "Hold the Units tab to browse your units and release to focus one on the map.",
+    "Adds a C-5 Galaxy heavy airlifter with weight-based vehicle airdrops.",
+    "Adds the Radar-gated Command Center, a 35-perk automation catalog, shared star ledger, and perk-aware automation activation.",
+    "Explore and purchase Command Center automation perks in a pannable star-powered tree.",
+    "Units now carry XP across promotions, earn bonuses from veteran kills, and unlocked turrets gain visible veterancy.",
+    "The AI Center awards one additional star per combat veterancy level-up event.",
+    "Build the Drone Factory after purchasing Autonomous Systems to assemble support vehicles 25% faster.",
+    "Hover ore for its level and value, or a seed crystal for the connected field total.",
+    "The Plane Factory unlocks with Aerospace Engineering and assembles F-22s and F-35s 25% faster.",
+    "The Rocket Launch Base unlocks with Orbital Engineering and provides 14 tiles of local reconnaissance.",
+    "The Spaceship Factory unlocks with Orbital Engineering and speeds building construction by 20%.",
+    "Build the Technology Research Center after Radar Station and Command Center and spend veterancy stars on advanced blueprint research.",
+    "Build all aircraft at the Plane Factory, then taxi or fly them to parking.",
+    "Ground unit menus now offer reverse retreat, base retreat, route planning, supply calls and building services.",
+    "Unlock Patrol Routes for 2 stars: loop routes, engage enemies, stagger shared patrols or move formations together, from circle menus or CFBL.",
+    "Sell fully repaired units near a Vehicle Workshop for 66% of their new price.",
+    "Browse the development backlog and manual playtest plans from the Release notes TODO tab.",
+    "Use perks unlock in the Cheat Console to unlock perks for your party.",
+    "Experiment with Swipe to Code in both automation editors.",
+    "Ships cast rotating hull shadows with independent offset, opacity and visibility settings.",
+    "Set one of six persistent combat stances for a single unit or a selected group from the circle menu.",
+    "Command Centers unlock automatic building repair, CFBL building sales and repairs, and ground-unit evasive driving and strafing.",
+    "Build Apaches on a Helipad or Airstrip and F-22s on an Airstrip, or use a Hangar for triple production speed.",
+    "A local IndexedDB report shows recent browser errors and can be copied from the bottom of the sidebar.",
+    "Hangar placement previews the F-22 taxi connection and offers to queue the street or leave it to the player.",
+    "Click a cheat template, then pick a value for each [placeholder].",
+    "Tilt your device for air and smoke parallax, or double tap the right stick for configurable gyro unit control.",
+    "Find unfinished TODOs by number, answer questions, approve work, and record playtests from the game.",
+    "Build trust through combat and offer alliances to rival parties.",
+    "Ground units can climb open cliff edges on newly generated maps. Each relative terrace adds one tile of downhill range or removes one tile uphill. Selected units show the additional range in a yellow ring.",
+    "Cross rivers and the central lake on multi-section bridges. Ships can pass between piers, individual sections can collapse, and recovery tanks can rebuild them.",
+    "Map settings now offer winding rivers with road crossings for ground units. Ships cannot pass the crossings.",
+    "Units now have subtle ground shadows with live Graphics controls for visibility, length, and direction."
+  ],
+  "todoIds": {
+    "features": {
+      "38": [
+        "FEAT-77361c9a334540aebba139bd2302efb5"
+      ],
+      "41": [
+        "FEAT-b11da14071e242fbadc7ae7be1ff8723"
+      ],
+      "42": [
+        "FEAT-be65cfdb9069419b815d92076238a293"
+      ],
+      "43": [
+        "FEAT-0f2b9118d06849818c7b817a77f6c720"
+      ],
+      "44": [
+        "FEAT-4bf584a2341b80cf57d44d426138b599"
+      ],
+      "45": [
+        "FEAT-64a941a2ce224e7b8b02544551ff87ec"
+      ],
+      "46": [
+        "FEAT-bd8ce229e5bf43beaeba97224230a839"
+      ],
+      "47": [
+        "FEAT-b673fb5d0044424a8b42902bd9cdb979"
+      ],
+      "48": [
+        "FEAT-39692b58d2f24ed5ada00a055a4de608"
+      ],
+      "49": [
+        "FEAT-688373f6582848aa8c1a41f88a94f29e"
+      ],
+      "50": [
+        "FEAT-bd5942cbe3ef6aff47fcd5a338d098b1"
+      ],
+      "51": [
+        "FEAT-625588329f874b449e6f4cd0bd7c24c4"
+      ],
+      "52": [
+        "FEAT-a9fb1efbbe2b453daed726b690d3ec0c"
+      ],
+      "53": [
+        "FEAT-d9ea68bcf1fe49e989fe0f510bbc79f2"
+      ]
+    },
+    "improvements": {
+      "56": [
+        "IMP-b696d61e495944ba9a4b7586a47a1932"
+      ],
+      "57": [
+        "IMP-b696d61e495944ba9a4b7586a47a1932"
+      ],
+      "58": [
+        "IMP-227f750a648f4a6f80223083785c937e"
+      ],
+      "59": [
+        "IMP-3615a36f89cc4002b05823a3ef2f4252"
+      ],
+      "60": [
+        "IMP-38742fb963cc4ad7b48ecf8f51274e98"
+      ],
+      "61": [
+        "IMP-38742fb963cc4ad7b48ecf8f51274e98"
+      ],
+      "62": [
+        "IMP-38742fb963cc4ad7b48ecf8f51274e98"
+      ],
+      "63": [
+        "IMP-eaab16dc029948799de15b959100d415"
+      ],
+      "64": [
+        "IMP-ce38a88ea8564f479e9d077611eae70d"
+      ],
+      "65": [
+        "IMP-eaab16dc029948799de15b959100d415"
+      ],
+      "66": [
+        "IMP-ce38a88ea8564f479e9d077611eae70d",
+        "IMP-38742fb963cc4ad7b48ecf8f51274e98",
+        "BUG-b4affa28c0d74aa1b043103cf9f3e4eb"
+      ],
+      "67": [
+        "IMP-d696109c78d142f1a15a7b5c23a8f295"
+      ],
+      "68": [
+        "TEST-fe7e7646a7764942b85cf2bba9f0f8e6"
+      ],
+      "70": [
+        "IMP-2d44ee74421c4c9dbf9faa2127c5b528"
+      ],
+      "72": [
+        "IMP-2d44ee74421c4c9dbf9faa2127c5b528"
+      ],
+      "73": [
+        "IMP-18cc3a34151f4a6b8861ccb947089972"
+      ],
+      "74": [
+        "PERF-a34bca27775f4d589354ab2168a28843"
+      ],
+      "75": [
+        "IMP-04f1d4e991c04ec08229cd048ac9665e"
+      ],
+      "76": [
+        "TEST-8ac6ddbd4a4c438e91581db78c78dff7",
+        "TEST-2f5fbecf055d4f87baab6e41dd4ecae6",
+        "TEST-44c2c402a81e4b76805734d8a093faf4",
+        "IMP-1aa9c0d25ade41f6993ae9f5cc45f379"
+      ],
+      "77": [
+        "PERF-c0414d27fdd1413eb5c2ef826e85dea9"
+      ],
+      "78": [
+        "BUG-f8ff056b24c1711351a5fbc815299934"
+      ],
+      "79": [
+        "IMP-aeb90c4a93a9482991b6a66e2a857cf5"
+      ],
+      "80": [
+        "IMP-b7a1f6115ad143b2b0d0dc155b319b2c"
+      ],
+      "81": [
+        "IMP-5251b068f84348fc9bd684299c141d00"
+      ],
+      "82": [
+        "FEAT-366f99f2b5ce4ea1835dddf38daba3cf"
+      ],
+      "83": [
+        "IMP-027cac2c840949d78fd217a73e208ee2",
+        "TEST-4e4a06ea930a4759b0888bb50716b31d",
+        "IMP-18cc3a34151f4a6b8861ccb947089972",
+        "FEAT-a9fb1efbbe2b453daed726b690d3ec0c"
+      ],
+      "84": [
+        "IMP-e4bb4bd188af45a6bcf46e104bb52804"
+      ]
+    },
+    "bugfixes": {
+      "52": [
+        "BUG-ac28a12bf055480299e1106408a86e2a"
+      ],
+      "53": [
+        "BUG-fd1b1fff6e614f6686711ab875adace1"
+      ],
+      "54": [
+        "BUG-fd1b1fff6e614f6686711ab875adace1"
+      ],
+      "55": [
+        "BUG-80e927190a094298a3b4d4eeeda2f756"
+      ],
+      "56": [
+        "BUG-b4affa28c0d74aa1b043103cf9f3e4eb"
+      ],
+      "59": [
+        "BUG-832946a26a444e8fb263b178872e98a5"
+      ],
+      "60": [
+        "BUG-61a3c475fd1547af8994e680fa15de08"
+      ],
+      "61": [
+        "BUG-f729e9219dea4947bf6deac068290212"
+      ],
+      "62": [
+        "BUG-bdc607ec5f014511a17a80451619b1dd"
+      ],
+      "63": [
+        "BUG-a70ce3ab484c41819436ec63953bee27"
+      ],
+      "65": [
+        "BUG-011e3f5970464f37a9a2c5864ffae348"
+      ],
+      "66": [
+        "BUG-a770eb70a6534b51a73db92a7eb41827"
+      ],
+      "68": [
+        "BUG-d658867ba79a41839b3d80f052377e4f"
+      ],
+      "73": [
+        "TEST-8c8ccd970e6349d5a15baa4288fece14"
+      ],
+      "74": [
+        "BUG-c6ebf897db664e56b9905f5f3ea9df9c"
+      ],
+      "75": [
+        "BUG-9a60c2ef2e3d447abdd37df6f28f9dd6"
+      ],
+      "76": [
+        "BUG-d82e921ccfc643a6ad06f903f9ae1c6b"
+      ],
+      "77": [
+        "FEAT-a9fb1efbbe2b453daed726b690d3ec0c"
+      ],
+      "78": [
+        "BUG-da071d657337a561dbd42af597f03459"
+      ],
+      "79": [
+        "BUG-fd1b1fff6e614f6686711ab875adace1",
+        "BUG-da071d657337a561dbd42af597f03459"
+      ]
+    }
+  },
+  "improvements": [
+    "Unit shadows now use adjustable, softly cast unit silhouettes with an in-settings tank preview.",
+    "Fuel and ammo building blasts use the full visual radius; tank shell impacts use half, with a Graphics Effects slider.",
+    "Unit shadows use softer, longer default cast settings in Graphics.",
+    "Crystal fields now cast a clearer color-matched animated glow across the ground.",
+    "Milestone videos are smaller HEVC files. Safari plays them; some Chrome builds may not.",
+    "Ground shadows now reuse one baked image per unit type for smoother large battles.",
+    "Reuse prepared decoration settings instead of rebuilding them during rendering.",
+    "The occupancy overlay shows navigable water in yellow and unit-occupied tiles in orange.",
+    "Retreating AI squads keep firing, and they plan around both turrets and enemy vehicles.",
+    "Reduce repeated sprite selection work in battlefields with many visible decals.",
+    "On a phone in portrait with the condensed sidebar, milestone videos use half the screen width.",
+    "On a phone in portrait, milestone videos sit on the radar at the bottom right and lock on with a short signal glitch.",
+    "Choose high-detail fire with wind, smoke and sparks or classic translucent flames; fires grow through five severity levels and Apache rockets can ignite terrain.",
+    "Enemy AI builds road-facing defence clusters and concrete perimeters, relocating fortifications as its base expands.",
+    "Reduced CPU work when crowded units push past each other.",
+    "Spread AI assault planning across simulation ticks to reduce large frame stalls.",
+    "Moved Apache sprite atlas preparation off the main thread.",
+    "Reduced overlapping drawing for rocket and shell impact flashes.",
+    "Reduce unnecessary collision search work during large battles.",
+    "Removed unnecessary WebGL work while WebGPU renders the game.",
+    "Reduced waypoint and aircraft avoidance CPU work in large armies.",
+    "Reduce selection HUD drawing work for large groups of units.",
+    "Reduced ambulance, tanker, and recovery vehicle target-search CPU work.",
+    "Draw unit shadows beneath units and buildings with updated default settings.",
+    "Reduced CPU work when refreshing fog of war on large maps.",
+    "Reduce rendering work for unit shadows in crowded battles.",
+    "Reduced WebGPU terrain submission work while the camera is stationary or scrolling.",
+    "Prepared wreck sprites in advance to reduce first-appearance rendering stalls.",
+    "Build versions now reflect each unreleased change.",
+    "Fire engines fight building fires more effectively, with improved animated flames and firelight.",
+    "The fire engine's water reserve appears in the usual ammo slot of its HUD.",
+    "Fires consume vegetation, grow through spread, harm nearby units, and show a map link when your building ignites.",
+    "The minimap view toggle now has a transparent background.",
+    "The minimap view toggle now uses icons for the available view.",
+    "Reduce repeated target checks when rendering unit selection overlays.",
+    "Keep large unit selections smooth by compositing ground shadows before entity rendering.",
+    "Regenerate 51 weapon, naval, building, UI, ambience and fire sound effects with ElevenLabs Sound Effects v3.",
+    "Recreate the older jet, helicopter, explosion, tank, missile, Tesla coil and economy sound effects with ElevenLabs Sound Effects v3.",
+    "In condensed portrait mode, milestone videos slide in from the top left below the safe area before the signal glitch and playback start.",
+    "Sound effects default to their previous takes, with a New checkbox and a downloadable choice in the Audio catalogue.",
+    "Command Center perks now clearly lock automation choices and controls, enforce structure limits, and surface stars and perk purchases in battle.",
+    "Perk browsing now has faster momentum panning, touch tooltips, compact star totals, and reliable purchase confirmation.",
+    "The Command Center no longer emits chimney smoke.",
+    "New maps have fewer decorative lakes and more trees and woods.",
+    "The M2 now moves 30% faster than the standard tank.",
+    "Open research and automation perks from their buildings, show researched blueprint cards only after purchase, and center perk badges.",
+    "Added a soft shadow to the radar station on the map.",
+    "The star balance now sits beside the sidebar’s Online pill.",
+    "Use stars 3 or stars -3 to adjust your account balance or selected units.",
+    "Ambulances, tanker trucks, ammo trucks and recovery tanks serve units 25% farther away.",
+    "Enemy AI builds a stronger base defense before launching its first attack.",
+    "Hold a perk for two seconds to unlock it as the badge ring fills.",
+    "Open available perk menus from the sidebar stars counter.",
+    "Faster tactical radial menus with a new look and supply submenus you can select in one continuous gesture.",
+    "Rocket tanks have 20% more firing range.",
+    "See notification banners above open dialogs.",
+    "See each TODO ID and copy a ready-to-paste implementation prompt from the backlog.",
+    "Preview TODO prompts by hovering or holding the copy icon, and see an example of how to add to the backlog.",
+    "Scroll the extended sidebar build grid to reach additional buttons. The scrollbar stays hidden.",
+    "Build a Vehicle Factory to unlock the Fire Department immediately.",
+    "Swipe to Code softly blurs the editor behind the picker and keeps choices free of hover tooltips.",
+    "Swipe to Code opens at State 1, takes fewer steps, and adds a mobile navigation stick.",
+    "Swipe to Code has a one-handed picker, editable automation sentences, and fewer steps.",
+    "Drag the bar under the build list to change how many rows it shows. The height is remembered.",
+    "The phone Swipe to Code stick moves a fingertip cursor across the lists.",
+    "The build-list resize control is a thin divider with a small grip knob.",
+    "Tap or swipe the full-size Swipe to Code lists on phones, or use the adjustable thumb-sized copies below.",
+    "Browser error reports now include the error message, build, and game context.",
+    "The full browser suite runs nightly. Site builds no longer repeat the smoke check.",
+    "Swipe to Code finishes on thumb release and suggests names, with compact footer controls.",
+    "Filter the in-game TODO list to items that are not implemented yet.",
+    "The installed game now requests fullscreen on supported browsers.",
+    "Show only one Not implemented label in the in-game TODO view filter and summary.",
+    "Tall cliffs retain their original rock faces. Plateau details vary across the map and snow is optional on new maps.",
+    "Try ?renderFirst=1 to reserve drawing time during single-player catch-up.",
+    "Ripples follow river bends, slow near the banks and fade into open water on WebGPU and WebGL.",
+    "Benchmarks run silently and can measure display-paced WebGPU callbacks separately from uncapped throughput.",
+    "Units reuse unchanged path details while tracking commands, reducing repeated work in large battles.",
+    "Pack map sheets more tightly. The custom artwork appears only when enabled and retains its scale.",
+    "The game starts while offline files install on a first visit and downloads game code during update checks.",
+    "New maps start with snow on plateau tops. You can turn it off in Map Settings.",
+    "The landing gallery now shows a river battle with a C-5 tank drop and firefighting.",
+    "Ships leave curved bow waves and a foamy trail that disappears under bridges. Bridge Pillar Waves in Graphics controls ripples around exposed supports and defaults to on.",
+    "Bridge approaches and coastal roads now blend into nearby terrain. Mixed beaches carry the local ground texture to the water.",
+    "Updates check cached hashes once and download changed startup files in parallel.",
+    "The Manual Tech Tree shows each building and unit once in a connected graph, with scrollable top-down branches on phones and highlighted prerequisites on selection."
+  ],
+  "bugfixes": [
+    "Restored dev deployments after adding configurable unit ground shadows.",
+    "Air units no longer receive an extra ground-level mask shadow.",
+    "The light tank's autocannon now shows a clearly visible flash at its barrel muzzle.",
+    "Seamless live updates keep the running match on screen when the battlefield snapshot is too large for session storage.",
+    "Keep prepared terrain active when custom sprite sheets change.",
+    "Avoid repeated terrain baking, inland water cache resets and blocking periodic autosaves.",
+    "Restore source alpha coverage in the generated soil terrain atlas.",
+    "Prepare high-DPI scrolling terrain before play and recycle bounded raster caches.",
+    "Restore WebGPU startup and automatic device recovery.",
+    "Ships keep hull-sized clearance from shore and avoid accumulating recovery detours.",
+    "Service vehicles stop at a safer distance without pushing the unit they are serving.",
+    "Decorations return completely after scrolling away and back, including images spanning map pages.",
+    "Mine layers now have a loader and can reload mines at ammunition factories or trucks, with service cursors and clicks in either selection direction.",
+    "Ferries and hovercraft hold at the shore while vehicles board in order, leaving excess selections idle.",
+    "A move order on an empty fuel tank now says the unit is out of fuel.",
+    "Soil decorations use the repaired source atlas on the dev site.",
+    "Destroyed support vehicles now show their proper wreck images.",
+    "Keep the saved label and date in compact save download filenames.",
+    "Show newly deployed features, improvements and bugfixes during loading even when the version has not changed.",
+    "Restore exact source-alpha silhouettes in the soil woodland sprite atlas.",
+    "Recover interrupted map drawing and canvas restoration without freezing the game.",
+    "Saved battles finish preparing the map before gameplay resumes.",
+    "Destroyed Apaches now spin and fall with slowing rotors before exploding on impact.",
+    "Radar snow, lightning and fire-repair timing no longer disturb replayed matches.",
+    "Built streets no longer take damage or explode in combat.",
+    "iPhone games keep their shorelines and stay up: canvas memory is capped, and decoded sound effects are no longer kept without a limit.",
+    "Fix black map areas and misplaced buildings after iPhone canvas resets.",
+    "Ammunition service plays a single reload clunk when the magazine is full.",
+    "Fixed stray asphalt triangles where streets meet the coast.",
+    "Units in guard mode ignore streets when looking for enemies.",
+    "Multiplayer presence waits longer after repeated rate-limit responses.",
+    "Loading a save restores production availability before updating research unlocks.",
+    "All parties can route and steer across streets built by other parties.",
+    "Built streets behave like terrain when you hover or issue attack orders.",
+    "Command Center perk purchases now unlock the matching creation options in the Automation menu.",
+    "Keep the stars perk flyout visible beside the sidebar.",
+    "Restarting a battle resets build buttons, production queues, stars, and purchased perks.",
+    "Paused build stacks keep their count visible.",
+    "Harvesters can unload a partial load when ordered to a refinery.",
+    "Airstrip and carrier landing markers return when aircraft release their slots.",
+    "In-game update messages only show changes added since your installed build.",
+    "Both perk trees open centred and show all prerequisite connections.",
+    "Build the Plane Factory after the Airstrip without spending research stars.",
+    "The Plane Factory uses the jet-free hangar artwork even when older map sprites are cached.",
+    "Building repair start and pause announcements each play at most once every 30 seconds.",
+    "Shift-click retreats follow a reverse path, and the circle menu retreats immediately to its opening point.",
+    "Rocket tanks pursue attack targets until they enter firing range, then stop to fire.",
+    "Right-click finishes paths and patrols, with shared blue waypoints and patrol direction arrows.",
+    "Shipyard previews only turn fully green where the shipyard can be built.",
+    "Empty supply units automatically return to a friendly service building to restock.",
+    "Cancel sell or repair mode with a right-click or two-finger tap.",
+    "Purchased perks continue to unlock automation commands after loading.",
+    "Stop drawing the covered battlefield while the Release notes or TODO modal is open.",
+    "iPhone maps keep smooth shores under memory pressure: shoreline caches stay bounded, missing rasters fall back to direct blends, and stale terrain pages are skipped.",
+    "Retry shoreline masks and terrain pages when Safari temporarily refuses a canvas context.",
+    "Swipe past the end of the expanded build list to reach the rest of the sidebar.",
+    "Keep Safari text selection and touch callouts from interrupting the Swipe to Code stick.",
+    "Airdropped vehicles fall from the Galaxy's tail under larger parachutes and cannot be selected until they land.",
+    "Parachute lines sit under the canopies and only show between the fabric and the cargo.",
+    "Mouse hover highlights the option under the pointer and list arrows stay inside Swipe to Code.",
+    "Swipe to Code focuses its launch button and avoids full-editor backdrop filtering on touch devices.",
+    "The service worker and live updater compare build identity before offering an update or reloading.",
+    "An Apache that is already landing stays on the helipad when its fuel is empty, so the pad can rearm and refuel it.",
+    "A destroyed F-22 finishes its crash glide on the simulation clock instead of hanging in the air.",
+    "A milestone clip the browser cannot decode is reported as unsupported when the file was served, and a missing clip stays an error.",
+    "Milestone videos load from /video, and clips that are not generated yet are not requested.",
+    "A move that waits until done finishes when the unit stops on the destination tile.",
+    "Offline sync now includes unit sprites and lazy audio files for complete offline play.",
+    "Handle cancelled background sprite requests when camera demand changes.",
+    "Return from legal pages and docs; PWA documents open fullscreen and pause the game without leaving the match.",
+    "Installed Chrome apps on macOS can enter fullscreen without a title bar.",
+    "Fixed interrupted mobile map gestures that could cause unintended panning and block unit selection or attacks.",
+    "Keep saved TODO access visible and masked in settings after reload.",
+    "Zero-field URL settings work, and blocked spread ore fields move to passable ground.",
+    "Tutorials stay hidden during benchmarks without changing your saved progress.",
+    "Fixed a missed graphics update that could leave newly generated lake water black or missing.",
+    "Ships can navigate rivers, reverse in narrow channels, and move with the current.",
+    "Recover bridge decks. Bridge decks appear immediately in both cases.",
+    "Restore crystal artwork. Ore and seed crystals are visible before and after reload.",
+    "Recover interrupted grass and crystal downloads and retry incomplete terrain transitions on iPhone."
+  ]
+}

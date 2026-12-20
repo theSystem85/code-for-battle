@@ -1,3 +1,0 @@
-{
-  "description": "A milestone clip the browser cannot decode is reported as unsupported when the file was served, and a missing clip stays an error."
-}
