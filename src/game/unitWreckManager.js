@@ -5,6 +5,7 @@ import {
   DEFAULT_MAP_TILES_X,
   DEFAULT_MAP_TILES_Y
 } from '../config.js'
+import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { getUnitCost } from '../utils.js'
 import { UNIT_COLLISION_MIN_DISTANCE } from './unifiedMovement.js'
 import { gameRandom } from '../utils/gameRandom.js'
@@ -79,7 +80,7 @@ function estimateBuildDuration(unitType, existingDuration = null) {
 }
 
 export function registerUnitWreck(unit, gameState) {
-  if (!unit) return null
+  if (!unit || isQuadcopterType(unit.type)) return null
   if (!gameState.unitWrecks) {
     gameState.unitWrecks = []
   }

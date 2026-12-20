@@ -1,3 +1,5 @@
+import { isQuadcopterType } from '../production/aircraftProductionRules.js'
+import { getQuadcopterDisplayCenter, QUADCOPTER_DISPLAY_GAP } from '../rendering/quadcopterDisplaySpacing.js'
 import { BATTLESHIP_TURRET_NAMES, getBattleshipTurretLocalPoint } from '../game/battleshipTurrets.js'
 import { BATTLESHIP_TURRET_RENDER_SCALE, BATTLESHIP_BARREL_LATERAL_OFFSET, BATTLESHIP_BARREL_ROOT_Y } from '../utils/navalSpriteGeometry.js'
 import { getRecoilOffset } from '../rendering/turretFiringEffects.js'
@@ -13,6 +15,10 @@ import { getNavalRenderLengthTiles, hasNativeNavalSprite, NAVAL_SPRITE_NATIVE_DE
 export function unitContainsPoint(unit, worldX, worldY, radius = TILE_SIZE / 2) {
   const ownsAnimatingCargo = unit?.c5Boarding || (unit?.c5Drop && (unit.owner === gameState.humanPlayer || (gameState.humanPlayer === 'player1' && unit.owner === 'player')))
   if (!unit || unit.health <= 0 || unit.factoryExit || unit.embarkedOnId || unit.transportTransfer || ownsAnimatingCargo) return false
+  if (isQuadcopterType(unit.type) && unit.flightState !== 'grounded') {
+    const center = getQuadcopterDisplayCenter(unit)
+    return Math.hypot(worldX - center.x, worldY - center.y) < Math.min(radius, QUADCOPTER_DISPLAY_GAP / 2)
+  }
   const dx = worldX - unit.x - TILE_SIZE / 2
   let dy = worldY - unit.y - TILE_SIZE / 2
   if (unit.type === 'c5Galaxy') return Math.hypot(dx, dy + (unit.altitude || 0) * 0.4) < getC5GalaxyRenderedSize(unit) / 2
@@ -76,7 +82,8 @@ export function findOwnedUnitAtPoint(units, worldX, worldY, owner) {
   for (const unit of units || []) {
     if (!unit || normalizeServiceOwner(unit.owner) !== normalizedOwner ||
         !unitContainsPoint(unit, worldX, worldY, TILE_SIZE * 0.8)) continue
-    const distance = Math.hypot(worldX - unit.x - TILE_SIZE / 2, worldY - unit.y - TILE_SIZE / 2)
+    const center = isQuadcopterType(unit.type) ? getQuadcopterDisplayCenter(unit) : { x: unit.x + TILE_SIZE / 2, y: unit.y + TILE_SIZE / 2 }
+    const distance = Math.hypot(worldX - center.x, worldY - center.y)
     if (distance < closestDistance) {
       closest = unit
       closestDistance = distance

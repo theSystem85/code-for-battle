@@ -11,6 +11,7 @@ import { TextureManager } from './textureManager.js'
 import { performanceMonitor } from '../performance/performanceMonitor.js'
 import { MapRenderer } from './mapRenderer.js'
 import { BuildingRenderer } from './buildingRenderer.js'
+import { prepareQuadcopterDisplaySpacing } from './quadcopterDisplaySpacing.js'
 import { UnitRenderer } from './unitRenderer.js'
 import { EffectsRenderer } from './effectsRenderer.js'
 import { MovementTargetRenderer } from './movementTargetRenderer.js'
@@ -718,6 +719,7 @@ export class Renderer {
     this.unitRenderer.collectVisibleUnits(gameCtx, groundedUnits, scrollOffset, visibleGroundedUnits)
     this.unitRenderer.collectVisibleUnits(gameCtx, airborneUnits, scrollOffset, visibleAirborneUnits)
     this.unitRenderer.collectVisibleUnits(gameCtx, descendingUnits, scrollOffset, visibleDescendingUnits)
+    prepareQuadcopterDisplaySpacing(visibleAirborneUnits, visibleDescendingUnits, visibleGroundedUnits)
     this.buildingRenderer.collectVisibleBuildings(gameCtx, buildings, scrollOffset, visibleBuildings)
     this.buildingRenderer.collectVisibleBuildings(gameCtx, factories, scrollOffset, visibleFactories)
 

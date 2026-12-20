@@ -1,0 +1,1 @@
+- [x] **Polish quadcopter interaction** — Match cursors to eligible targets, keep neighboring airborne sprites distinct, and prevent drone wrecks. TODO: `IMP-831fbaa8321d409392f6d236ba543849`. Spec: [Quadcopters](../../specs/quadcopter-roles.md).

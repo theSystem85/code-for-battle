@@ -71,6 +71,17 @@ describe('unitWreckManager.js', () => {
       expect(result).toBe(null)
     })
 
+    it('[U07980] never registers quadcopter wrecks or reserves their tile', () => {
+      const existing = { id: 'existing-tank-wreck', sourceUnitId: 'earlier-tank', unitType: 'tank_v1' }
+      gameState.unitWrecks.push(existing)
+      for (const [index, type] of ['scoutQuadcopter', 'supplyQuadcopter', 'strikeQuadcopter'].entries()) {
+        const unit = { id: `quad-${index}`, type, x: 100, y: 100, health: 0, owner: 'player1' }
+        expect(registerUnitWreck(unit, gameState)).toBeNull()
+      }
+      expect(gameState.unitWrecks).toEqual([existing])
+      expect(movableOccupancyCount(gameState.occupancyMap[3][3])).toBe(0)
+    })
+
     it('[U04809] should initialize unitWrecks array if not present', () => {
       delete gameState.unitWrecks
       const unit = { id: 'unit-1', type: 'tank', x: 100, y: 100, health: 100, maxHealth: 100, owner: 1 }

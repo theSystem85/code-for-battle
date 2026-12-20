@@ -414,6 +414,43 @@ describe('CursorManager', () => {
     expect(canvas.classList.contains('move-into-mode')).toBe(false)
   })
 
+  it('[U07975] shows attack only for a strike drone over an eligible visible enemy', () => {
+    const manager = new CursorManager()
+    const canvas = createCanvas({ left: 0, top: 0, right: 400, bottom: 400 })
+    const mapGrid = createTestMapGrid(12, 12)
+    const drone = { id: 'drone', type: 'strikeQuadcopter', owner: 'player1', flightState: 'airborne', health: 10 }
+    const target = { id: 'enemy', owner: 'player2', health: 100, x: 160, y: 160, tileX: 5, tileY: 5 }
+    const hover = () => manager.updateCustomCursor(createMouseEvent(176, 176), mapGrid, [], [drone], [target])
+    hover()
+    expect(canvas.classList.contains('attack-mode')).toBe(true)
+    drone.type = 'scoutQuadcopter'
+    hover()
+    expect(canvas.classList.contains('move-mode')).toBe(true)
+    drone.type = 'strikeQuadcopter'
+    target.owner = 'player1'
+    hover()
+    expect(canvas.classList.contains('attack-mode')).toBe(false)
+  })
+
+  it('[U07976] shows move-into only for an available supply action on a friendly unit', () => {
+    const manager = new CursorManager()
+    const canvas = createCanvas({ left: 0, top: 0, right: 400, bottom: 400 })
+    const mapGrid = createTestMapGrid(12, 12)
+    const drone = { id: 'supply', type: 'supplyQuadcopter', owner: 'player1', flightState: 'airborne',
+      health: 10, supplyFuel: 30, supplyAmmo: 0 }
+    const target = { id: 'ally', owner: 'player1', health: 100, x: 160, y: 160, tileX: 5, tileY: 5, gas: 50, maxGas: 100 }
+    const hover = () => manager.updateCustomCursor(createMouseEvent(176, 176), mapGrid, [], [drone], [target])
+    hover()
+    expect(canvas.classList.contains('move-into-mode')).toBe(true)
+    target.gas = 100
+    hover()
+    expect(canvas.classList.contains('move-mode')).toBe(true)
+    target.gas = 50
+    drone.flightState = 'grounded'
+    hover()
+    expect(canvas.classList.contains('move-blocked-mode')).toBe(true)
+  })
+
   it('[U01125] uses move-into cursor when hovering a recoverable wreck', () => {
     const manager = new CursorManager()
     const canvas = createCanvas()

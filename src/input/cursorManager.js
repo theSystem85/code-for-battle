@@ -1,6 +1,7 @@
 import { canOrderQuadcopter } from '../game/quadcopterBattery.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
-import { canQuadcopterStrike } from '../game/scoutQuadcopter.js'
+import { canQuadcopterStrike, canScoutSupply } from '../game/scoutQuadcopter.js'
+import { isPositionVisibleToPlayer } from '../game/shadowOfWar.js'
 import { getCrewlessOrder } from '../game/crewlessRetrofits.js'
 import { repairableBridgeAt } from '../game/bridgeRoads.js'
 import { evaluateC5Load } from '../game/c5Cargo.js'
@@ -503,8 +504,8 @@ export class CursorManager {
     const hoveredUnits = (units || [])
       .filter(unit => unit && unit.health > 0 && !unit.factoryExit && !unit.embarkedOnId && isFriendlyOwner(unit.owner))
       .map(unit => {
-        const centerX = unit.x + TILE_SIZE / 2
-        const centerY = unit.y + TILE_SIZE / 2
+        const { centerX, centerY } = isQuadcopterType(unit.type) ? getUnitSelectionCenter(unit) :
+          { centerX: unit.x + TILE_SIZE / 2, centerY: unit.y + TILE_SIZE / 2 }
         const radius = unit.type === 'c5Galaxy' ? TILE_SIZE * 1.5 : unit.isNaval
           ? TILE_SIZE * Math.max(0.8, getNavalRenderLengthTiles(unit.type) / 2)
           : TILE_SIZE * 0.8
@@ -1098,7 +1099,12 @@ export class CursorManager {
       if (hasSelectedUnits && selectedUnits.every(unit => isQuadcopterType(unit.type))) {
         if (gameState.isRightDragging) setGrabbingCursor()
         else if (!selectedUnits.some(canOrderQuadcopter)) setMoveBlockedCursor()
-        else if (hoveredUnit && selectedUnits.some(unit => canQuadcopterStrike(unit, hoveredUnit, gameState))) setAttackCursor()
+        else if (selectedUnits.some(unit => unit.type === 'strikeQuadcopter' && canOrderQuadcopter(unit)) &&
+          (units || []).some(target => unitContainsPoint(target, worldX, worldY, TILE_SIZE * 0.8) &&
+            selectedUnits.some(unit => canQuadcopterStrike(unit, target, gameState)) &&
+            isPositionVisibleToPlayer(gameState, mapGrid, target.x + TILE_SIZE / 2, target.y + TILE_SIZE / 2))) setAttackCursor()
+        else if (hoveredUnits.some(target => selectedUnits.some(unit =>
+          canScoutSupply(unit, target, 'fuel', gameState) || canScoutSupply(unit, target, 'ammo', gameState)))) setMoveIntoCursor()
         else setMoveCursor()
         return
       }

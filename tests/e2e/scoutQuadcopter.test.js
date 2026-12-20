@@ -85,6 +85,7 @@ test('[E00325] produces three quadcopters and uses recon, resupply and the singl
   const canvasBox = await canvas.boundingBox()
   async function chooseSupply(action) {
     await page.mouse.move(canvasBox.x + recipient.x, canvasBox.y + recipient.y)
+    await expect(canvas).toHaveClass(/move-into-mode/)
     await page.mouse.down()
     const menu = page.locator('[data-map-action-menu="true"]')
     const item = menu.locator(`[data-id="${action}"]`)
@@ -118,6 +119,8 @@ test('[E00325] produces three quadcopters and uses recon, resupply and the singl
     window.gameInstance.units.push(enemy)
   })
   const enemy = await select('strikeQuadcopter', { x: 31, y: 18 })
+  await page.mouse.move(canvasBox.x + enemy.x, canvasBox.y + enemy.y)
+  await expect(canvas).toHaveClass(/attack-mode/)
   await canvas.click({ position: enemy })
   await expect.poll(() => page.evaluate(() => {
     const state = window.gameState

@@ -1,3 +1,4 @@
+import { getQuadcopterDisplayOffset } from './quadcopterDisplaySpacing.js'
 import { getQuadcopterBattery, getQuadcopterBatteryPercent, QUADCOPTER_BATTERY_DISTANCE } from '../game/quadcopterBattery.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { drawQuadcopterRotors, getQuadcopterRenderScale } from './quadcopterRotor.js'
@@ -1944,8 +1945,9 @@ export class UnitRenderer {
 
   renderUnitShadow(ctx, unit, scrollOffset) {
     if (!UNIT_SHADOWS_ENABLED) return
-    const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
-    const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y
+    const offset = getQuadcopterDisplayOffset(unit)
+    const centerX = offset.x + unit.x + TILE_SIZE / 2 - scrollOffset.x
+    const centerY = offset.y + unit.y + TILE_SIZE / 2 - scrollOffset.y
     if (!usesUnitGroundShadow(unit)) {
       renderNavalUnitShadow(ctx, unit, centerX, centerY)
       return
@@ -1964,8 +1966,9 @@ export class UnitRenderer {
     if (!alreadyVisible && !this.shouldRenderUnit(unit, scrollOffset, viewportWidth, viewportHeight)) return
 
     const parallax = gyroSettings.air && unit.altitude > 0
-    const centerX = (parallax ? tiltOffset.x : 0) + unit.x + TILE_SIZE / 2 - scrollOffset.x
-    let centerY = (parallax ? tiltOffset.y : 0) + unit.y + TILE_SIZE / 2 - scrollOffset.y
+    const offset = getQuadcopterDisplayOffset(unit)
+    const centerX = offset.x + (parallax ? tiltOffset.x : 0) + unit.x + TILE_SIZE / 2 - scrollOffset.x
+    let centerY = offset.y + (parallax ? tiltOffset.y : 0) + unit.y + TILE_SIZE / 2 - scrollOffset.y
     if (unit.c5Drop) centerY -= (unit.altitude || 0) * 0.4
 
     this.renderElevationBonus(ctx, unit, centerX, centerY)
@@ -2186,6 +2189,12 @@ export class UnitRenderer {
   renderUnitOverlay(ctx, unit, scrollOffset, viewportWidth, viewportHeight, alreadyVisible = false, entityIndex = null) {
     if (!alreadyVisible && !this.shouldRenderUnit(unit, scrollOffset, viewportWidth, viewportHeight)) return
 
+    if (isQuadcopterType(unit.type)) {
+      const offset = getQuadcopterDisplayOffset(unit)
+      const parallax = gyroSettings.air && unit.altitude > 0
+      scrollOffset = { x: scrollOffset.x - offset.x - (parallax ? tiltOffset.x : 0),
+        y: scrollOffset.y - offset.y - (parallax ? tiltOffset.y : 0) }
+    }
     const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
     const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y
 
