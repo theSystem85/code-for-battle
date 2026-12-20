@@ -1,0 +1,46 @@
+.tech-graph__viewport {
+  position: relative; overflow: auto; overscroll-behavior: contain;
+  border: 1px solid #264160; border-radius: 12px; max-height: 74vh;
+  background: radial-gradient(circle at 50% 0, #142646 0, #091323 68%);
+  scrollbar-color: #42638a #101a33;
+}
+.tech-graph__viewport:focus-visible { outline: 2px solid #5dc2ff; outline-offset: 3px; }
+.tech-graph__canvas { position: relative; min-width: 100%; padding: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+.tech-graph__edges { display: none; }
+.tech-graph__viewport.is-connected .tech-graph__canvas { display: block; padding: 0; }
+.tech-graph__viewport.is-connected .tech-graph__edges { display: block; position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.tech-graph__edge { stroke: #769ac1; stroke-width: 1.6; fill: none; opacity: .73; }
+.tech-graph__edge[data-kind="alternative"] { stroke: #ddb06c; stroke-dasharray: 6 4; }
+.tech-graph__edge[data-kind="feedback"] { stroke: #bc9be0; stroke-dasharray: 3 5; }
+.tech-graph__edge.is-active { stroke: #69dbff; opacity: 1; stroke-width: 2.8; }
+.tech-graph__edge.is-dim { opacity: .16; }
+.tech-graph__node {
+  color: #ebf3ff; font-family: inherit;
+  font-size: 14px; font-weight: 700; line-height: 1.15; text-align: left;
+  background: linear-gradient(160deg, #193251, #11223b); border: 1px solid #41688e;
+  border-radius: 9px; padding: 6px; min-height: 44px;
+  display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere;
+}
+.tech-graph__node img { width: 30px; height: 30px; object-fit: contain; flex: 0 0 30px; }
+.tech-graph__node[data-tech-unit] { border-color: #4b826d; background: linear-gradient(160deg, #193831, #112823); }
+.tech-graph__node[data-node-kind="gate"] {
+  border-style: dashed; border-color: #ad8d65; background: #2d2430; color: #ffe2a6;
+  justify-content: center; text-align: center;
+}
+.tech-graph__viewport.is-connected .tech-graph__node { position: absolute; cursor: pointer; }
+.tech-graph__node:focus-visible, .tech-graph__node[aria-pressed="true"], .tech-graph__node:target {
+  outline: 2px solid #69dbff; outline-offset: 2px; z-index: 1;
+}
+.tech-graph__readout, .tech-graph__legend {
+  margin: 8px 0; color: #b6cce6; line-height: 1.4; font-size: .94rem;
+}
+.tech-graph__readout { min-height: 3em; padding: .5rem .75rem; background: #101a33; border-radius: 8px; }
+.tech-graph__legend span { display: inline-block; margin-right: 1.1em; }
+.tech-graph__legend span::before { content: ''; width: 1.7em; display: inline-block; vertical-align: middle; border-top: 2px solid #769ac1; margin-right: .4em; }
+.tech-graph__legend span:nth-child(2)::before { border-top: 2px dashed #ddb06c; }
+.tech-graph__legend span:nth-child(3)::before { border-top: 2px dotted #bc9be0; }
+@media (max-width: 600px) {
+  .tech-graph__viewport { max-height: 66vh; }
+  .tech-graph__node { font-size: 13px; }
+  .tech-graph__node img { width: 24px; height: 24px; flex-basis: 24px; }
+}
