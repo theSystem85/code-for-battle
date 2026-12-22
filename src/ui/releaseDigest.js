@@ -1,3 +1,4 @@
+import devReleaseHistory from 'virtual:dev-release-history'
 import { APP_VERSION } from '../version.js'
 import {
   buildUnreleasedRelease, compareVersions, getReleaseDigest as buildReleaseDigest,
@@ -14,6 +15,9 @@ const unreleasedFiles = import.meta.glob('../../features/unreleased/*/*.json', {
 // into features/<version>.json.
 const releases = mergeReleaseEntries(releasedFiles, buildUnreleasedRelease(unreleasedFiles, APP_VERSION))
 export const releaseEntries = releases
+export const releaseHistoryEntries = devReleaseHistory !== null
+  ? devReleaseHistory
+  : releasedFiles
 export const LAST_VERSION_KEY = 'cfb-last-loaded-version'
 export const LAST_DURATION_KEY = 'cfb-last-boot-duration-ms'
 export const DURATION_HISTORY_KEY = 'cfb-boot-duration-history-ms'
@@ -66,6 +70,10 @@ export function getBootReleaseDigest(entries = releases, version = APP_VERSION) 
 }
 
 export function getManualReleaseDigest() {
+  if (devReleaseHistory?.length) {
+    const latest = devReleaseHistory[0]
+    return { ...latest, fromVersion: latest.previousVersion, toVersion: latest.version }
+  }
   return getBootReleaseDigest() || readJson(PREVIOUS_DIGEST_KEY) || getReleaseDigest(readBootStorage(PREVIOUS_VERSION_KEY))
 }
 
@@ -103,6 +111,12 @@ export function createReleaseDigest(digest, { compact = false, headingText = '' 
   const heading = document.createElement('h3')
   heading.textContent = headingText || (digest.fromVersion ? `Update v${digest.fromVersion} → v${digest.toVersion}` : `What’s new through v${digest.toVersion}`)
   root.appendChild(heading)
+  if (digest.historyUnavailable) {
+    const message = document.createElement('p')
+    message.textContent = 'Previous Dev deployment details unavailable.'
+    root.appendChild(message)
+    return { root, update() {} }
+  }
   const summary = document.createElement('p')
   summary.textContent = `${digest.features.length} new features · ${digest.improvements.length} improvements · ${digest.bugfixes.length} bugfixes`
   root.appendChild(summary)

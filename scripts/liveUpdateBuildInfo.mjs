@@ -140,7 +140,7 @@ export function isLiveUpdateBuild(env = process.env) {
   return env.CONTEXT === 'branch-deploy' && env.BRANCH === 'dev'
 }
 
-export function liveUpdateBuildInfoPlugin({ root, version, enabled, stateSchemaVersion }) {
+export function liveUpdateBuildInfoPlugin({ root, version, enabled, stateSchemaVersion, devReleaseHistory = null }) {
   return {
     name: 'cfb-live-update-build-info',
     apply: 'build',
@@ -174,6 +174,7 @@ export function liveUpdateBuildInfoPlugin({ root, version, enabled, stateSchemaV
         stateSchemaVersion,
         update: readUpdateDecision(readHeadCommitBody(root)),
         releases: readReleaseEntries(root, version),
+        ...(devReleaseHistory ? { devReleaseHistory } : {}),
         jsSignature: computeJsSignature(bundle, { version, root }),
         coreJsSignature: computeJsSignature(bundle, { version, root, excludeModules: Object.values(LIVE_MODULES) }),
         modules: collectLiveModules(bundle, root),

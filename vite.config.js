@@ -11,16 +11,23 @@ import {
   PRECACHE_MAX_FILE_BYTES
 } from './src/pwa/precachePolicy.js'
 import { computeAppVersion, versionDefines } from './scripts/versioning.mjs'
-import { isLiveUpdateBuild, liveUpdateBuildInfoPlugin } from './scripts/liveUpdateBuildInfo.mjs'
+import { isLiveUpdateBuild, liveUpdateBuildInfoPlugin, readReleaseEntries } from './scripts/liveUpdateBuildInfo.mjs'
 import { todoBuildRevisions, todoDevPlugin } from './scripts/todo-vite.mjs'
 import { GAME_STATE_SCHEMA_VERSION } from './src/gameStateSchema.js'
 
+import { devReleaseHistoryPlugin, prepareDevReleaseHistory } from './scripts/dev-release-history.mjs'
 import { manualTechTreePlugin } from './scripts/manual-tech-tree.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 // Live updates (src/pwa/liveUpdate.js) run only on the dev branch deploy or
 // with CFB_LIVE_UPDATE=1. Production and deploy previews never enable them.
 const LIVE_UPDATE = isLiveUpdateBuild()
+const RELEASE_VERSION = computeAppVersion(__dirname).version
+const DEV_RELEASE_HISTORY = await prepareDevReleaseHistory({
+  version: RELEASE_VERSION,
+  commit: process.env.COMMIT_REF || 'unknown',
+  releases: readReleaseEntries(__dirname, RELEASE_VERSION)
+}, process.env, fetch, __dirname)
 const LEGAL_ENTRY_DIR = resolve(__dirname, 'src/legal')
 const LEGAL_OUTPUT_FILES = [
   'impressum.html',
@@ -116,6 +123,7 @@ export default defineConfig({
     __TODO_REVISIONS__: JSON.stringify(todoBuildRevisions(__dirname, LIVE_UPDATE))
   },
   plugins: [
+    devReleaseHistoryPlugin(DEV_RELEASE_HISTORY),
     {
       name: 'preload-game-entry',
       apply: 'build',
@@ -131,7 +139,7 @@ export default defineConfig({
     legalRoutePlugin,
     manualTechTreePlugin(),
     todoDevPlugin(__dirname),
-    liveUpdateBuildInfoPlugin({ root: __dirname, version: computeAppVersion(__dirname).version, enabled: LIVE_UPDATE, stateSchemaVersion: GAME_STATE_SCHEMA_VERSION }),
+    liveUpdateBuildInfoPlugin({ root: __dirname, version: RELEASE_VERSION, devReleaseHistory: DEV_RELEASE_HISTORY, enabled: LIVE_UPDATE, stateSchemaVersion: GAME_STATE_SCHEMA_VERSION }),
     offlineAssetManifestPlugin(),
     VitePWA({
       strategies: 'injectManifest',

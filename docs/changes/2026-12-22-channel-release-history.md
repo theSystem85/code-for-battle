@@ -1,0 +1,4 @@
+- [x] **Improvement: deployment-specific release history**
+  Dev Index and Releases show only incremental changes from the preceding published Dev build, identified by commit even when versions match. The build reuses the already-published Dev manifest; existing live-update snapshots remain cumulative for skipped-update detection. Production reads only its own archived release files. When the previous manifest cannot be retrieved, only a cached commit or direct parent matching the final verified migration deployment may be reconstructed from Git; otherwise the comparison is marked unavailable. Historical Dev data starts at the verified 0.123.169 boundary; missing predecessors are clearly marked rather than fabricated. Netlify confirmed Dev deployments for 0.123.169 through 0.123.172.
+  TODO: `IMP-ca2df82a374d45358b1eef6a0c852ceb`
+  Spec: none

@@ -1,4 +1,4 @@
-import { compareVersions, createReleaseDigest, releaseEntries, RELEASE_CATEGORIES } from './releaseDigest.js'
+import { compareVersions, createReleaseDigest, releaseHistoryEntries, RELEASE_CATEGORIES } from './releaseDigest.js'
 
 const TODO_ENABLED = import.meta.env.DEV || (typeof __LIVE_UPDATE__ !== 'undefined' && __LIVE_UPDATE__)
 
@@ -16,25 +16,40 @@ export function releaseEntryAnchor(version, category, index) {
   return `${releaseAnchor(version)}-${category}-${index + 1}`
 }
 
-export function orderedReleaseEntries(entries = releaseEntries) {
-  return [...entries].sort((a, b) => compareVersions(b.version, a.version))
+export function orderedReleaseEntries(entries = releaseHistoryEntries) {
+  // Deployment history already arrives in publish order (even across rollbacks).
+  return entries[0]?.commit ? [...entries] : [...entries].sort((a, b) => compareVersions(b.version, a.version))
 }
 
-export function createReleaseArchive(entries = releaseEntries) {
+function releaseIdentity(release) {
+  return release.commit ? `${release.version}-${release.commit}` : release.version
+}
+
+function releaseTitle(release) {
+  const name = `Version v${release.version}`
+  if (!release.commit) return name
+  const hash = release.commit.slice(0, 8)
+  return release.previousVersion && release.previousCommit
+    ? `${name} (${hash}) · from v${release.previousVersion} (${release.previousCommit.slice(0, 8)})`
+    : `${name} (${hash})`
+}
+
+export function createReleaseArchive(entries = releaseHistoryEntries) {
   const fragment = document.createDocumentFragment()
   for (const release of orderedReleaseEntries(entries)) {
     const article = document.createElement('article')
-    article.id = releaseAnchor(release.version)
+    article.id = releaseAnchor(releaseIdentity(release))
     article.className = 'release-notes__release'
     const component = createReleaseDigest({
-      fromVersion: null,
+      fromVersion: release.previousVersion || null,
       toVersion: release.version,
+      historyUnavailable: release.historyUnavailable,
       ...Object.fromEntries(RELEASE_CATEGORIES.map(category => [category, release[category] || []]))
-    }, { headingText: `Version v${release.version}` })
-    for (const [categoryIndex, category] of RELEASE_CATEGORIES.entries()) {
+    }, { headingText: releaseTitle(release) })
+    for (const [categoryIndex, category] of (release.historyUnavailable ? [] : RELEASE_CATEGORIES).entries()) {
       const list = component.root.querySelectorAll('ul')[categoryIndex]
       ;[...list.children].forEach((item, index) => {
-        if (release[category]?.[index]) item.id = releaseEntryAnchor(release.version, category, index)
+        if (release[category]?.[index]) item.id = releaseEntryAnchor(releaseIdentity(release), category, index)
         const ids = release.todoIds?.[category]?.[index] ?? []
         for (const id of ids) {
           const reference = document.createElement(TODO_ENABLED ? 'button' : 'small')
@@ -54,28 +69,32 @@ export function createReleaseArchive(entries = releaseEntries) {
   return fragment
 }
 
-export function createReleaseIndex(entries = releaseEntries) {
+export function createReleaseIndex(entries = releaseHistoryEntries) {
   const list = document.createElement('ol')
   list.className = 'release-notes__index-list'
   for (const release of orderedReleaseEntries(entries)) {
     const item = document.createElement('li')
     const releaseLink = document.createElement('a')
-    releaseLink.href = `#${releaseAnchor(release.version)}`
-    releaseLink.textContent = `Version v${release.version}`
+    releaseLink.href = `#${releaseAnchor(releaseIdentity(release))}`
+    releaseLink.textContent = releaseTitle(release)
     item.appendChild(releaseLink)
     const entryList = document.createElement('ul')
     for (const category of RELEASE_CATEGORIES) {
       for (const [index, description] of (release[category] || []).entries()) {
         const entryItem = document.createElement('li')
         const link = document.createElement('a')
-        link.href = `#${releaseEntryAnchor(release.version, category, index)}`
+        link.href = `#${releaseEntryAnchor(releaseIdentity(release), category, index)}`
         link.textContent = description
         link.dataset.category = CATEGORY_LABELS[category]
         entryItem.appendChild(link)
         entryList.appendChild(entryItem)
       }
     }
-    item.appendChild(entryList)
+    if (release.historyUnavailable) {
+      const message = document.createElement('p')
+      message.textContent = 'Previous Dev deployment details unavailable.'
+      item.appendChild(message)
+    } else item.appendChild(entryList)
     list.appendChild(item)
   }
   return list
