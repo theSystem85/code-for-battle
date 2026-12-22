@@ -96,10 +96,12 @@ export class GameLoop {
   }
 
   setAssetsLoaded(loaded) {
+    if (!loaded) this.fpsDisplay.breakMicrostutterContinuity()
     this.allAssetsLoaded = loaded
   }
 
   start() {
+    this.fpsDisplay.resetMicrostutters()
     this.running = true
     this.lastFrameTime = null
     this.forceRender = true
@@ -107,6 +109,7 @@ export class GameLoop {
   }
 
   stop() {
+    this.fpsDisplay.breakMicrostutterContinuity()
     this.running = false
     this.cancelScheduledFrame()
   }
@@ -128,6 +131,7 @@ export class GameLoop {
   setBattlefieldCovered(covered) {
     if (this.battlefieldCovered === covered) return
     this.battlefieldCovered = covered
+    this.fpsDisplay.breakMicrostutterContinuity()
     if (!covered) {
       this.lastMinimapRenderTime = -Infinity
       this.requestRender()
@@ -148,6 +152,7 @@ export class GameLoop {
       return
     }
 
+    this.fpsDisplay.breakMicrostutterContinuity()
     this.forceRender = true
     this.lastFrameTime = null
     this.scheduleNextFrame()
@@ -378,7 +383,8 @@ export class GameLoop {
     const gameGpuCanvas = this.canvasManager.getGameGpuCanvas?.()
 
     // Always update FPS tracking
-    this.fpsDisplay.updateFPS(now)
+    this.fpsDisplay.updateFPS(now, this.allAssetsLoaded && this.bootFrameEnded === true &&
+      gameState.gameStarted && !gameState.gamePaused && !gameState.gameOver && !this.battlefieldCovered)
 
     pollGamepads(now)
     const pauseStateChanged = gameState.gamePaused !== this.wasPaused
@@ -638,7 +644,8 @@ export class GameLoop {
     }
 
     // Update FPS tracking in legacy loop too
-    this.fpsDisplay.updateFPS(timestamp || performance.now())
+    this.fpsDisplay.updateFPS(timestamp || performance.now(), this.allAssetsLoaded && this.gameInitialized &&
+      gameState.gameStarted && !gameState.gamePaused && !gameState.gameOver && !this.battlefieldCovered)
 
     if (!this.gameInitialized) {
       // Wait for assets to be loaded before initializing and starting the game loop

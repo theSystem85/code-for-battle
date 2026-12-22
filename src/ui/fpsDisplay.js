@@ -7,6 +7,30 @@ import { formatVramInUse, formatVramLabel, VRAM_LIMIT_TITLE } from '../rendering
 import { formatRendererOverlayBackend, getRendererFrameReport } from '../rendering/rendererBackendSelection.js'
 import { framePhases } from '../performance/framePhases.js'
 import { resolveUiLocale } from './uiText.js'
+import { MicrostutterCounter } from '../performance/microstutterCounter.js'
+import { LOADING_SCREEN_DIAGNOSTIC_EVENT } from '../pwa/sessionErrors.js'
+
+// These lifecycle transitions may happen while RAF is suspended, so observing
+// only the next callback's visibility would incorrectly count the hidden gap.
+let activityEpoch = 0
+let loadingScreenActive = typeof document !== 'undefined' && (document.body?.classList.contains('game-loading') ?? true)
+let pageVisible = typeof document === 'undefined' || !document.hidden
+if (typeof document !== 'undefined') {
+  const syncVisibility = () => {
+    pageVisible = !document.hidden
+    activityEpoch++
+  }
+  document.addEventListener('visibilitychange', syncVisibility)
+  window.addEventListener('pagehide', () => {
+    pageVisible = false
+    activityEpoch++
+  })
+  window.addEventListener('pageshow', syncVisibility)
+  window.addEventListener(LOADING_SCREEN_DIAGNOSTIC_EVENT, event => {
+    loadingScreenActive = event.detail?.action !== 'hidden'
+    activityEpoch++
+  })
+}
 
 export class FPSDisplay {
   constructor() {
@@ -27,6 +51,8 @@ export class FPSDisplay {
     this.minFrameTime = 0
     this.maxFrameTime = 0
     this.lastDomUpdate = performance.now()
+    this.microstutterCounter = new MicrostutterCounter()
+    this.microstutterActivityEpoch = activityEpoch
 
     // Network stats tracking
     this.lastNetworkUpdate = performance.now()
@@ -43,6 +69,7 @@ export class FPSDisplay {
     this.frameTimeEl = document.getElementById('frameTimeValue')
     this.frameTimeMinEl = document.getElementById('frameTimeMin')
     this.frameTimeMaxEl = document.getElementById('frameTimeMax')
+    this.frameMicrostuttersEl = document.getElementById('frameMicrostutters')
     this.fpsLlmTokensEl = document.getElementById('fpsLlmTokens')
     this.fpsLlmSpendEl = document.getElementById('fpsLlmSpend')
     this.frameBottleneckEl = document.getElementById('frameBottleneck')
@@ -83,7 +110,20 @@ export class FPSDisplay {
     this.lockstepDesyncEl = document.getElementById('lockstepDesync')
   }
 
-  updateFPS(currentTime) {
+  resetMicrostutters() {
+    this.microstutterCounter.reset()
+  }
+
+  breakMicrostutterContinuity() {
+    this.microstutterCounter.interrupt()
+  }
+
+  updateFPS(currentTime, activeGameplay = false) {
+    if (this.microstutterActivityEpoch !== activityEpoch) {
+      this.breakMicrostutterContinuity()
+      this.microstutterActivityEpoch = activityEpoch
+    }
+    this.microstutterCounter.record(currentTime, activeGameplay && !loadingScreenActive && pageVisible)
     this.frameCount++
 
     // Add current frame time to array
@@ -272,6 +312,9 @@ export class FPSDisplay {
       }
       if (this.frameTimeMaxEl) {
         this.frameTimeMaxEl.textContent = `Max: ${this.maxFrameTime.toFixed(1)} ms`
+      }
+      if (this.frameMicrostuttersEl) {
+        this.frameMicrostuttersEl.textContent = `Microstutters (10s): ${this.microstutterCounter.count(currentTime)}`
       }
 
       const updateAvg = this.getAverage(this.updatePhaseSamples)

@@ -51,6 +51,8 @@ vi.mock('../../src/ui/fpsDisplay.js', () => ({
   FPSDisplay: class FPSDisplay {
     constructor() {
       this.updateFPS = vi.fn()
+      this.resetMicrostutters = vi.fn()
+      this.breakMicrostutterContinuity = vi.fn()
       this.render = vi.fn()
       this.reportFrameBreakdown = vi.fn()
     }
@@ -412,6 +414,30 @@ describe('GameLoop', () => {
     expect(loop.fpsDisplay.render).toHaveBeenCalled()
     expect(requestAnimationFrame).toHaveBeenCalled()
     expect(updateGameMock).not.toHaveBeenCalled()
+  })
+
+  it('[U08956] marks only active visible gameplay frames eligible for microstutters', () => {
+    const loop = createLoop()
+    loop.running = true
+    loop.allAssetsLoaded = true
+    loop.bootFrameEnded = true
+    gameState.gameStarted = true
+    gameState.gamePaused = false
+    gameState.gameOver = false
+    loop.animate(1000)
+    expect(loop.fpsDisplay.updateFPS).toHaveBeenLastCalledWith(1000, true)
+    gameState.gamePaused = true
+    loop.animate(1040)
+    expect(loop.fpsDisplay.updateFPS).toHaveBeenLastCalledWith(1040, false)
+    gameState.gamePaused = false
+    loop.setBattlefieldCovered(true)
+    loop.animate(1080)
+    expect(loop.fpsDisplay.updateFPS).toHaveBeenLastCalledWith(1080, false)
+    loop.setBattlefieldCovered(false)
+    loop.setAssetsLoaded(false)
+    loop.animate(1120)
+    expect(loop.fpsDisplay.updateFPS).toHaveBeenLastCalledWith(1120, false)
+    expect(loop.fpsDisplay.breakMicrostutterContinuity).toHaveBeenCalled()
   })
 
   it('[U01653] pauses and resumes audio when pause state changes', () => {
