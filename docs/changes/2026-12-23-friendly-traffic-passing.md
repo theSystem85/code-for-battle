@@ -1,0 +1,4 @@
+- [x] **Local passing for ordinary friendly ground traffic** (IMP-ab7df47fa02b4fc39c3aed71722df959)
+  - Use the existing local collision force pass to gently separate nearby moving same-owner ordinary vehicles before contact, retaining route records and the existing static/collision fallback.
+  - Spec: [Friendly ordinary traffic](../../specs/friendly-ordinary-traffic.md)
+  - Tests: U09273–U09276 and Dev normal-save scenario E09276.

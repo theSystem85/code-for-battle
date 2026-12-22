@@ -1,0 +1,5 @@
+# Friendly ordinary ground traffic
+
+IMP-ab7df47fa02b4fc39c3aed71722df959. Ordinary moving ground traffic may use the existing bounded local collision force pass to steer apart when nearby same-owner moving vehicles converge. The strongest nearby reciprocal local suggestion is used, with deterministic tie-breaking, nominal speed-normalized steering and a static side probe. Parallel, stationary, differently owned and special movement retain existing behavior. The two-tile broadphase is reused, not a global scan. No route replacement, pathfinder call, order changes or state-schema changes are introduced. Existing radial forces and exact collision response remain as fallback, including narrow passages.
+
+Synthetic neutral service-vehicle tests cover head-on passing, parallel, crossing, stationary, different-owner, blocked side lanes, deterministic results and intact route records. The actual E09276 shared normal save shows two own fire engines on opposing pre-existing routes. Use the existing game loading flow and observe ordinary local passing; no additional action is required.

@@ -58,5 +58,13 @@
       "BUG-154e30e0172e4450832eb831e827e59c"
     ],
     "fixture": "E09236.json.gz"
+  },
+  {
+    "id": "E09276",
+    "title": "Friendly ordinary traffic: two passing fire engines",
+    "todoIds": [
+      "IMP-ab7df47fa02b4fc39c3aed71722df959"
+    ],
+    "fixture": "E09276.json.gz"
   }
 ]

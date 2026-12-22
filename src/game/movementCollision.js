@@ -1188,6 +1188,18 @@ export function calculateAirCollisionAvoidance(unit, units) {
   return { x: avoidanceX, y: avoidanceY }
 }
 
+// IMP-ab7df47fa02b4fc39c3aed71722df959
+// Local ordinary traffic only. No path edits, new orders or special movement controls.
+const FRIENDLY_PASS_RADIUS = TILE_SIZE * 2
+const FRIENDLY_PASS_MAX_SIDE_FRACTION = 0.8
+const FRIENDLY_PASS_CLEARANCE = MOVEMENT_CONFIG.FORCE_FIELD_RADIUS
+
+function isOrdinaryMovingTraffic(unit) {
+  return Boolean(unit?.owner && unit.health > 0 && unit.movement?.isMoving &&
+    !unit.isNaval && !unit.isAirUnit && !unit.flightState && !unit.pendingTransportId &&
+    !unit.embarkedOnId && !unit.factoryExit && !unit.remoteControlActive)
+}
+
 export function calculateCollisionAvoidance(unit, units, mapGrid, occupancyMap) {
   if (!unit) return { x: 0, y: 0 }
 
@@ -1195,12 +1207,19 @@ export function calculateCollisionAvoidance(unit, units, mapGrid, occupancyMap) 
   const unitCenterY = unit._cy ?? (unit.y + TILE_SIZE / 2)
   let avoidanceX = 0
   let avoidanceY = 0
+  let trafficStrength = 0
+  let trafficSign = 0
+  let trafficId = null
+  const trafficEligible = isOrdinaryMovingTraffic(unit)
+  const trafficVX = trafficEligible ? (unit.movement.targetVelocity?.x ?? unit.movement.velocity?.x ?? 0) : 0
+  const trafficVY = trafficEligible ? (unit.movement.targetVelocity?.y ?? unit.movement.velocity?.y ?? 0) : 0
+  const trafficSpeed = Math.hypot(trafficVX, trafficVY)
 
   const spatialTree = getSpatialQuadtree()
   const ownHull = unit.isNaval ? getNavalHullSegment(unit) : null
   const forceRadius = unit.isNaval
     ? ownHull.boundingRadius + MAX_NAVAL_HULL_BOUNDING_RADIUS + TILE_SIZE * 0.5
-    : MOVEMENT_CONFIG.FORCE_FIELD_RADIUS
+    : trafficSpeed > MOVEMENT_CONFIG.MIN_SPEED ? FRIENDLY_PASS_RADIUS : MOVEMENT_CONFIG.FORCE_FIELD_RADIUS
   const nearbyUnits = spatialTree
     ? spatialTree.queryNearbyGround(unitCenterX, unitCenterY, forceRadius, unit.id)
     : []
@@ -1227,6 +1246,32 @@ export function calculateCollisionAvoidance(unit, units, mapGrid, occupancyMap) 
     if (distSq < 1) continue
 
     const centerDistance = Math.sqrt(distSq)
+    if (trafficSpeed > MOVEMENT_CONFIG.MIN_SPEED && centerDistance < FRIENDLY_PASS_RADIUS &&
+        unit.owner === otherUnit.owner && isOrdinaryMovingTraffic(otherUnit)) {
+      const otherVX = otherUnit.movement.targetVelocity?.x ?? otherUnit.movement.velocity?.x ?? 0
+      const otherVY = otherUnit.movement.targetVelocity?.y ?? otherUnit.movement.velocity?.y ?? 0
+      const relX = trafficVX - otherVX
+      const relY = trafficVY - otherVY
+      const relativeSpeedSquared = relX * relX + relY * relY
+      const closing = dx * relX + dy * relY
+      // Parallel or already separating traffic keeps its existing radial behaviour.
+      if (otherVX * otherVX + otherVY * otherVY > MOVEMENT_CONFIG.MIN_SPEED ** 2 &&
+          relativeSpeedSquared > 0.0001 && closing < 0) {
+        const cross = relX * dy - relY * dx
+        const predictedSideDistance = Math.abs(cross) / Math.sqrt(relativeSpeedSquared)
+        if (predictedSideDistance < FRIENDLY_PASS_CLEARANCE) {
+          const strength = (1 - predictedSideDistance / FRIENDLY_PASS_CLEARANCE) *
+            (0.6 + 0.4 * (1 - centerDistance / FRIENDLY_PASS_RADIUS))
+          if (strength > trafficStrength || (strength === trafficStrength && String(otherUnit.id) < String(trafficId))) {
+            trafficStrength = strength
+            trafficId = otherUnit.id
+            // Reciprocal relative direction gives opposite sides for a pair.
+            // Exact symmetry has a stable clockwise convention, not a random choice.
+            trafficSign = (cross >= 0 ? 1 : -1) * (trafficVX * relX + trafficVY * relY >= 0 ? 1 : -1)
+          }
+        }
+      }
+    }
     const bothNaval = unit.isNaval && otherUnit.isNaval
     const otherHull = bothNaval ? getNavalHullSegment(otherUnit) : null
     const hullClearance = bothNaval ? navalHullDistance(ownHull, otherHull) - ownHull.radius - otherHull.radius : centerDistance
@@ -1242,6 +1287,24 @@ export function calculateCollisionAvoidance(unit, units, mapGrid, occupancyMap) 
       const invDist = 1 / centerDistance
       avoidanceX += dx * invDist * forceMagnitude
       avoidanceY += dy * invDist * forceMagnitude
+    }
+  }
+
+  if (trafficStrength > 0 && mapGrid) {
+    const dirX = trafficVX / trafficSpeed
+    const dirY = trafficVY / trafficSpeed
+    const sideX = -dirY * trafficSign
+    const sideY = dirX * trafficSign
+    // Probe the chosen side ahead using only the existing static blocker and
+    // fixed-occupancy checks. In a narrow lane, leave legacy collision response in charge.
+    const probeX = Math.floor((unitCenterX + dirX * TILE_SIZE * 0.5 + sideX * TILE_SIZE * 0.65) / TILE_SIZE)
+    const probeY = Math.floor((unitCenterY + dirY * TILE_SIZE * 0.5 + sideY * TILE_SIZE * 0.65) / TILE_SIZE)
+    if (!isTileBlockedForCollision(mapGrid, probeX, probeY, unit) &&
+        fixedOccupancyCount(occupancyMap?.[probeY]?.[probeX] || 0) === 0) {
+      const sideSpeed = trafficSpeed * FRIENDLY_PASS_MAX_SIDE_FRACTION * trafficStrength
+      const forwardDelta = Math.sqrt(Math.max(0, trafficSpeed * trafficSpeed - sideSpeed * sideSpeed)) - trafficSpeed
+      avoidanceX += sideX * sideSpeed + dirX * forwardDelta
+      avoidanceY += sideY * sideSpeed + dirY * forwardDelta
     }
   }
 

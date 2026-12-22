@@ -603,3 +603,74 @@ describe('naval image-footprint collision', () => {
     expect(calculateCollisionAvoidance(carrier, [carrier, f35], mapGrid, [])).toEqual({ x: 0, y: 0 })
   })
 })
+
+describe('ordinary friendly traffic local passing', () => {
+  const traffic = (id, x, y, vx, vy, owner = 'player1', moving = true) => ({
+    id, type: 'harvester', x, y, owner, health: 100,
+    movement: { isMoving: moving, targetVelocity: { x: vx, y: vy }, velocity: { x: vx, y: vy }, currentSpeed: Math.hypot(vx, vy) },
+    path: [{ x: 16, y: 8 }], moveTarget: { x: 16, y: 8 }
+  })
+  const forces = (units, grid = createMapGrid(20, 20)) => {
+    initSpatialQuadtree(640, 640)
+    rebuildSpatialQuadtree(units)
+    const occupancy = createOccupancyMap(20, 20)
+    return units.map(unit => calculateCollisionAvoidance(unit, units, grid, occupancy))
+  }
+  it('[U09273] starts reciprocal passing before contact, leaves route records untouched, and is deterministic', () => {
+    const a = traffic('a', 100, 160, 1, 0), b = traffic('b', 150, 160, -1, 0)
+    const path = JSON.stringify([a.path, b.path, a.moveTarget, b.moveTarget])
+    const result = forces([a, b])
+    expect(result[0].y).toBeGreaterThan(0)
+    expect(result[1].y).toBeLessThan(0)
+    expect(result[0].y).toBeCloseTo(-result[1].y)
+    expect(Math.hypot(1 + result[0].x, result[0].y)).toBeCloseTo(1)
+    expect(forces([a, b])).toEqual(result)
+    expect(JSON.stringify([a.path, b.path, a.moveTarget, b.moveTarget])).toBe(path)
+  })
+  it('[U09276] lets two synthetic ordinary vehicles pass without oscillating or editing routes', () => {
+    const a = traffic('a', 100, 160, 1, 0), b = traffic('b', 162, 160, -1, 0)
+    let minGap = Infinity
+    let signFlips = 0
+    let previousSign = 0
+    const grid = createMapGrid(20, 20)
+    const occupancy = createOccupancyMap(20, 20)
+    initSpatialQuadtree(640, 640)
+    const path = JSON.stringify([a.path, b.path, a.moveTarget, b.moveTarget])
+    for (let frame = 0; frame < 60; frame++) {
+      rebuildSpatialQuadtree([a, b])
+      const sample = [a, b].map(unit => calculateCollisionAvoidance(unit, [a, b], grid, occupancy))
+      for (let i = 0; i < 2; i++) {
+        const unit = [a, b][i]
+        const velocity = unit.movement.velocity
+        velocity.x += (unit.movement.targetVelocity.x + sample[i].x - velocity.x) * 0.15
+        velocity.y += (unit.movement.targetVelocity.y + sample[i].y - velocity.y) * 0.15
+        unit.x += velocity.x
+        unit.y += velocity.y
+      }
+      minGap = Math.min(minGap, Math.hypot(a.x - b.x, a.y - b.y))
+      const sign = Math.abs(a.movement.velocity.y) > 0.01 ? Math.sign(a.movement.velocity.y) : 0
+      if (sign && previousSign && sign !== previousSign) signFlips++
+      if (sign) previousSign = sign
+    }
+    expect(a.x).toBeGreaterThan(b.x)
+    expect(minGap).toBeGreaterThanOrEqual(24)
+    expect(signFlips).toBe(0)
+    expect(JSON.stringify([a.path, b.path, a.moveTarget, b.moveTarget])).toBe(path)
+  })
+  it('[U09274] leaves parallel, stationary and different-owner traffic unchanged outside old repulsion range', () => {
+    const a = traffic('a', 100, 160, 1, 0)
+    for (const b of [traffic('parallel', 150, 160, 1, 0), traffic('stationary', 150, 160, 0, 0, 'player1', false), traffic('other', 150, 160, -1, 0, 'player2')]) {
+      expect(forces([a, b])).toEqual([{ x: 0, y: 0 }, { x: 0, y: 0 }])
+    }
+  })
+  it('[U09275] nudges crossing ordinary traffic and does not steer a vehicle into a blocked side lane', () => {
+    const a = traffic('a', 96, 160, 1, 0), b = traffic('b', 132, 124, 0, 1)
+    const crossing = forces([a, b])
+    expect(Math.abs(crossing[0].y)).toBeGreaterThan(0)
+    expect(Math.abs(crossing[1].x)).toBeGreaterThan(0)
+    const narrow = createMapGrid(20, 20)
+    for (let x = 0; x < 20; x++) { narrow[4][x].type = 'rock'; narrow[6][x].type = 'rock' }
+    const left = traffic('left', 96, 160, 1, 0), right = traffic('right', 146, 160, -1, 0)
+    expect(forces([left, right], narrow)).toEqual([{ x: 0, y: 0 }, { x: 0, y: 0 }])
+  })
+})

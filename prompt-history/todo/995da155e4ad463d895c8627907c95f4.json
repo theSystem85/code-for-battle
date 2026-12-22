@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "995da155e4ad463d895c8627907c95f4",
+  "at": "2026-12-22T23:19:26.587Z",
+  "text": "Enable generic ordinary friendly ground traffic to locally steer aside in advance of nearby converging vehicles, without global route replanning and preserving static/collision fallback.",
+  "harness": "ChatGPT Dot",
+  "todoIds": [
+    "IMP-ab7df47fa02b4fc39c3aed71722df959"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}
