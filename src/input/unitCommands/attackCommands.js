@@ -22,7 +22,7 @@ export function handleAttackCommand(handler, selectedUnits, target, mapGrid, isF
   if (target?.type === 'street') return
   const strikeUnits = selectedUnits.filter(unit => unit.type === 'strikeQuadcopter' && orderQuadcopterStrike(unit, target, gameState))
   if (strikeUnits.length) broadcastUnitAttack(strikeUnits, target)
-  selectedUnits = selectedUnits.filter(unit => !isQuadcopterType(unit.type))
+  selectedUnits = selectedUnits.filter(unit => !isQuadcopterType(unit.type) && unit.type !== 'rescueHelicopter')
   if (selectedUnits.length === 0) return
   if (gameState.diplomacy?.allianceCount) {
     selectedUnits = selectedUnits.filter(unit => !areAllied(gameState, unit.owner, target?.owner))

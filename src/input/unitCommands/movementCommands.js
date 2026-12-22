@@ -1,3 +1,4 @@
+import { RESCUE_HELICOPTER, setRescueMove } from '../../game/rescueSupport.js'
 import { canOrderQuadcopter } from '../../game/quadcopterBattery.js'
 import { isQuadcopterType } from '../../production/aircraftProductionRules.js'
 import { isWaterPassableTile } from '../../utils/navalUtils.js'
@@ -129,6 +130,12 @@ export function handleMovementCommand(handler, selectedUnits, targetX, targetY, 
           break
         }
       }
+    }
+
+    if (unit.type === RESCUE_HELICOPTER) {
+      setRescueMove(unit, destTile)
+      anyMoved = true
+      return
     }
 
     if (unit.type === 'c5Galaxy') {

@@ -28,8 +28,8 @@ export class AttackGroupHandler {
 
     // Treat utility/service vehicles as non-combat for AGF: they should not trigger AGF on drag
     const isServiceVehicle = (u) => (
-      u.type === 'ambulance' || u.type === 'tankerTruck' || u.type === 'recoveryTank' ||
-      u.type === 'mineSweeper' || u.type === 'mineLayer'
+      u.isUtilityUnit === true || u.type === 'rescueHelicopter' || u.type === 'ambulance' || u.type === 'tankerTruck' || u.type === 'recoveryTank' ||
+      u.type === 'ammunitionTruck' || u.type === 'fireEngine' || u.type === 'mineSweeper' || u.type === 'mineLayer'
     )
 
     // Combat units are human-owned, not buildings, and not utility/service or harvesters

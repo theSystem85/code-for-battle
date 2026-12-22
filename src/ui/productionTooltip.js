@@ -31,6 +31,7 @@ const unitDisplayNames = {
   supplyQuadcopter: 'Supply Quadcopter',
   strikeQuadcopter: 'Strike Quadcopter',
   apache: 'Apache',
+  rescueHelicopter: 'Rescue Helicopter',
   f22Raptor: 'F22 Raptor',
   c5Galaxy: 'C-5 Galaxy',
   f35: 'F35',

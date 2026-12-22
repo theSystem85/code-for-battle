@@ -17,7 +17,7 @@ export function unitActionOptions(selection, target, owner, _buildings = []) {
   const friendly = canCommandPolicy(owner, target.owner)
   if (!friendly && target.type === 'submarine' && target.depthState !== 'surfaced') return []
   const result = []
-  if (units.some(unit => !isQuadcopterType(unit.type))) {
+  if (units.some(unit => !isQuadcopterType(unit.type) && unit.type !== 'rescueHelicopter')) {
     result.push(friendly ? 'forceAttackUnit' : 'attackUnit')
     if (friendly) result.push('guardUnit', 'serveUnit')
     result.push('followUnit')

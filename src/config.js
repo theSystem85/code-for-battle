@@ -1327,6 +1327,7 @@ export const UNIT_COSTS = {
   'tank-v3': 3000,
   lightTank: 700,
   ambulance: 500,
+  rescueHelicopter: 1200,
   fireEngine: 900,
   tankerTruck: 300,
   ammunitionTruck: 800,
@@ -1439,6 +1440,7 @@ export const UNIT_PROPERTIES = {
     turretRotationSpeed: TANK_TURRET_ROT,
     armor: 3
   },
+  rescueHelicopter: { weight: 1, cheatSpawnAirborne: true, isAirUnit: true, health: 40, maxHealth: 40, speed: 2.5, rotationSpeed: 0.18, airliftable: false },
   ambulance: {
     weight: 4,
     airliftable: true,
@@ -1783,6 +1785,7 @@ export const UNIT_TYPE_COLORS = {
   lightTank: '#C8A46A',   // Desert sand
   harvester: '#9400D3',   // Purple
   rocketTank: '#800000',
+  rescueHelicopter: '#A8B49B',
   ambulance: '#00FFFF',   // Dark red
   tankerTruck: '#FFA500',
   recoveryTank: '#FFD700', // Gold

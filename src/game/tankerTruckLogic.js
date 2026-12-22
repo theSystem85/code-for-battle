@@ -194,6 +194,11 @@ export const updateTankerTruckLogic = logPerformance(function(units, gameState, 
       const target = lookupServiceUnit(serviceIndex, units, tanker.refuelTarget.id)
 
       const distanceToTarget = target ? serviceUnitDistanceTiles(tanker, target) : Infinity
+      // A manually queued resource recipient remains assigned during the
+      // existing movement approach; being out of service range is not completion.
+      if (queueActive && target?.health > 0 && isEligibleFriendlyGroundServiceTarget(tanker, target) &&
+          target.gas < target.maxGas && tanker.supplyGas > 0 && distanceToTarget > SERVICE_SERVING_RANGE &&
+          (tanker.path?.length > 0 || tanker.moveTarget)) return
       if (!target ||
           target.health <= 0 ||
           !isEligibleFriendlyGroundServiceTarget(tanker, target) ||

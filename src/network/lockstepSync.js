@@ -1,3 +1,4 @@
+import { cancelRescueSupport, RESCUE_HELICOPTER, setRescueMove } from '../game/rescueSupport.js'
 import { canOrderQuadcopter } from '../game/quadcopterBattery.js'
 import { cancelQuadcopterRecovery } from '../game/quadcopterRecovery.js'
 import { orderQuadcopterStrike } from '../game/scoutQuadcopter.js'
@@ -406,6 +407,7 @@ function applyMoveInput(input) {
       if (isQuadcopterType(unit.type) && !canOrderQuadcopter(unit)) continue
       unit.moveTarget = { x: targetX, y: targetY }
       cancelQuadcopterRecovery(unit)
+      if (unit.type === RESCUE_HELICOPTER) setRescueMove(unit, { x: targetX, y: targetY })
       if (isQuadcopterType(unit.type)) unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
       unit.movePatienceResetRequested = true
       unit.attackTarget = null
@@ -464,6 +466,7 @@ function applyStopInput(input) {
     if (unit && !unit.factoryExit) {
       clearBattleshipFireControl(unit)
       cancelQuadcopterRecovery(unit)
+      cancelRescueSupport(unit)
       if (isQuadcopterType(unit.type)) unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
       unit.moveTarget = null
       unit.attackTarget = null

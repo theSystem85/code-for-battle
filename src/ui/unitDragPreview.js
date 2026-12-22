@@ -12,7 +12,7 @@ export const unitDragSprites = {
   tankerTruck: ['tanker_truck'], ammunitionTruck: ['ammunition_truck_map'],
   recoveryTank: ['recovery_tank'], ambulance: ['ambulance'],
   mineLayer: ['mine_layer_map'], mineSweeper: ['minesweeper_map'],
-  apache: ['apache_map'], f22Raptor: ['f22_raptor_map'], f35: ['f35_map'],
+  rescueHelicopter: ['rescue_helicopter_body_map'], apache: ['apache_map'], f22Raptor: ['f22_raptor_map'], f35: ['f35_map'],
   destroyer: ['destroyer_map'], hovercraft: ['hovercraft_map'],
   vehicleFerry: ['vehicle_ferry_map'], aircraftCarrier: ['aircraft_carrier_map'],
   navalMineLayer: ['naval_mine_layer_map'], battleship: ['battleship_map'],

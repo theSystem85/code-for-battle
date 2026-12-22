@@ -1,3 +1,4 @@
+import { RESCUE_HELICOPTER, updateRescueSupport } from './rescueSupport.js'
 import { updateCarriedQuadcopter } from './quadcopterRecovery.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { DESTROYER_AIR_DEFENCE, isAirDefenceTarget } from './unitCombat/destroyerCombat.js'
@@ -35,6 +36,7 @@ import { navalTurnBlocked } from './navalClearance.js'
 const REMOTE_ATTACK_CHASE_SUPPRESSION_MS = 5000
 const ROCKET_CHASE_RETRY_MS = 500
 const movementCollisionIndex = new MovementCollisionIndex()
+const rescueHospitalsById = new Map()
 
 function signedAngleDelta(currentAngle, targetAngle) {
   let difference = (targetAngle - currentAngle) % (Math.PI * 2)
@@ -67,6 +69,7 @@ export const updateUnitMovement = logPerformance(function updateUnitMovement(uni
   cleanupDestroyedSelectedUnits()
 
   let quadCargoContext
+  let indexedRescueHospitals = false
   for (let i = units.length - 1; i >= 0; i--) {
     const unit = units[i]
 
@@ -79,6 +82,20 @@ export const updateUnitMovement = logPerformance(function updateUnitMovement(uni
           selectedUnits.splice(idx, 1)
         }
       }
+      continue
+    }
+
+    if (unit.type === RESCUE_HELICOPTER) {
+      if (!indexedRescueHospitals && unit.rescueSupport?.allotment === 0) {
+        rescueHospitalsById.clear()
+        for (const building of gameState.buildings || []) {
+          if (building.type === 'hospital') rescueHospitalsById.set(building.id, building)
+        }
+        indexedRescueHospitals = true
+      }
+      updateRescueSupport(unit, movementCollisionIndex.unitsById, gameState, mapGrid, occupancyMap, deltaMs, now,
+        indexedRescueHospitals ? rescueHospitalsById : null)
+      movementCollisionIndex.update(unit)
       continue
     }
 

@@ -524,7 +524,7 @@ export function cleanupDestroyedUnits(units, gameState) {
           ? unit.turretDirection
           : (Number.isFinite(unit.direction) ? unit.direction : 0)
         // Keep the Apache visible until the fall reaches the ground.
-        if (!isApache && !unit.destructionExplosionSpawned) {
+        if (!isApache && unit.type !== 'rescueHelicopter' && !unit.destructionExplosionSpawned) {
           const unitCenterX = unit.x + TILE_SIZE / 2
           const unitCenterY = unit.y + TILE_SIZE / 2
           playPositionalSound('explosion', unitCenterX, unitCenterY, unit.isNaval ? 0.65 : 0.5)

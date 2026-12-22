@@ -80,7 +80,7 @@ function estimateBuildDuration(unitType, existingDuration = null) {
 }
 
 export function registerUnitWreck(unit, gameState) {
-  if (!unit || isQuadcopterType(unit.type)) return null
+  if (!unit || unit.type === 'rescueHelicopter' || isQuadcopterType(unit.type)) return null
   if (!gameState.unitWrecks) {
     gameState.unitWrecks = []
   }

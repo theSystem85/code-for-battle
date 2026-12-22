@@ -1,0 +1,232 @@
+// TODO: FEAT-a01662e901494939b64e1253646f4d20 — fictional crew-resource support.
+import { planServiceAssignments } from './serviceTaskAllocation.js'
+import { TILE_SIZE } from '../config.js'
+import { isCommandPerkActive } from '../perks/perkState.js'
+import { addMovableOccupancy, hasFixedOccupancy, hasMovableOccupancy } from './occupancyTags.js'
+import { hasBlockingBuilding } from '../utils/buildingPassability.js'
+
+export const RESCUE_HELICOPTER = 'rescueHelicopter'
+export const RESCUE_AUTO_PERK = 'cc.unit.do.service'
+export const RESCUE_SERVICE_MS = 1000
+const FLIGHT_LIFT = 32
+const AUTO_SCAN_MS = 1000
+const NEIGHBORS = [[0,-1],[-1,0],[1,0],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]]
+const sameOwner = (a, b) => (a === 'player' ? 'player1' : a) === (b === 'player' ? 'player1' : b)
+
+export function createRescueSupportState() {
+  return { allotment: 1, queue: [], auto: false, phase: 'idle', targetId: null, hospitalId: null, serviceMs: 0, nextScanAt: 0 }
+}
+
+export function readRescueSupportState(unit) {
+  const data = unit?.rescueSupport
+  const defaults = createRescueSupportState()
+  if (!data) return defaults
+  return { ...defaults, queue: Array.isArray(data.queue) ? data.queue.filter(id => typeof id === 'string').slice(0, 256) : [],
+    allotment: data.allotment === 0 ? 0 : 1, auto: data.auto === true,
+    phase: ['idle', 'service', 'return'].includes(data.phase) ? data.phase : 'idle',
+    targetId: typeof data.targetId === 'string' ? data.targetId : null, hospitalId: typeof data.hospitalId === 'string' ? data.hospitalId : null,
+    serviceMs: Number.isFinite(data.serviceMs) ? Math.max(0, data.serviceMs) : 0,
+    nextScanAt: Number.isFinite(data.nextScanAt) ? Math.max(0, data.nextScanAt) : 0 }
+}
+
+export function canRescueCrew(provider, recipient) {
+  return provider?.type === RESCUE_HELICOPTER && provider.health > 0 && recipient?.health > 0 &&
+    provider.id !== recipient.id && sameOwner(provider.owner, recipient.owner) && !recipient.isAirUnit && !recipient.isNaval &&
+    !recipient.isBuilding && !recipient.factoryExit && !recipient.embarkedOnId && !recipient.transportOperation && !recipient.crewlessInstalled && !recipient.crewlessRetrofit &&
+    recipient.crew && Object.values(recipient.crew).some(value => value === false)
+}
+
+export function isRescueHospital(building, owner) {
+  return building?.type === 'hospital' && sameOwner(building.owner, owner) && building.health > 0 &&
+    !building.isBeingSold && !building.destroyed && building.constructionFinished !== false && building.powered !== false && building.isPowered !== false && !building.lowPower
+}
+
+export function setRescueAuto(unit, enabled) {
+  if (unit?.type !== RESCUE_HELICOPTER || unit.health <= 0 || (enabled && !isCommandPerkActive(unit.owner, RESCUE_AUTO_PERK))) return false
+  unit.rescueSupport ||= createRescueSupportState()
+  unit.rescueSupport.auto = enabled === true
+  unit.rescueSupport.nextScanAt = 0
+  unit.alertMode = unit.rescueSupport.auto
+  return true
+}
+
+export function orderRescueGroup(providers, recipients) {
+  const { assignments: plans } = planServiceAssignments(providers, recipients, (provider, target, position) => {
+    if (!canRescueCrew(provider, target)) return null
+    const from = position || { x: provider.tileX, y: provider.tileY }
+    return { cost: Math.hypot(target.tileX - from.x, target.tileY - from.y), destinationTile: { x: target.tileX, y: target.tileY } }
+  })
+  const assignments = []
+  for (const { unit: provider, targets } of plans) {
+    const state = provider.rescueSupport ||= createRescueSupportState()
+    state.queue = targets.map(target => target.id)
+    state.targetId = null
+    state.phase = state.allotment ? 'idle' : 'return'
+    state.serviceMs = 0
+    provider.moveTarget = null
+    provider.path = []
+    provider.target = null
+    assignments.push({ provider, targets })
+  }
+  return assignments
+}
+
+export function cancelRescueSupport(unit) {
+  if (unit?.type !== RESCUE_HELICOPTER) return false
+  setRescueMove(unit, null)
+  setRescueAuto(unit, false)
+  return true
+}
+
+export function setRescueMove(unit, tile) {
+  if (unit.type !== RESCUE_HELICOPTER) return false
+  const state = unit.rescueSupport ||= createRescueSupportState()
+  state.queue = []
+  state.targetId = null
+  state.hospitalId = null
+  state.phase = 'idle'
+  state.serviceMs = 0
+  unit.moveTarget = tile
+  unit.path = []
+  unit.target = null
+  return true
+}
+
+function legalTile(unit, mapGrid, occupancy, x, y) {
+  const tile = mapGrid?.[y]?.[x]
+  if (!tile || (tile.type === 'water' || tile.type === 'rock') || tile.seedCrystal || hasBlockingBuilding(tile) || tile.impassable) return false
+  const occupied = occupancy?.[y]?.[x]
+  return !hasFixedOccupancy(occupied) && (!hasMovableOccupancy(occupied) ||
+    (unit.groundedOccupancyApplied && unit.tileX === x && unit.tileY === y))
+}
+
+function adjacentTile(unit, target, mapGrid, occupancy) {
+  let best = null, bestDistance = Infinity
+  const x = target.tileX ?? target.x, y = target.tileY ?? target.y
+  const width = target.tileX !== undefined ? 1 : target.width || 1
+  const height = target.tileY !== undefined ? 1 : target.height || 1
+  const consider = (tx, ty) => {
+    if (!legalTile(unit, mapGrid, occupancy, tx, ty)) return
+    const distance = (unit.tileX - tx) ** 2 + (unit.tileY - ty) ** 2
+    if (distance < bestDistance) { bestDistance = distance; best = { x: tx, y: ty } }
+  }
+  if (width === 1 && height === 1) {
+    for (const [dx, dy] of NEIGHBORS) consider(x + dx, y + dy)
+  } else {
+    for (let tx = x - 1; tx <= x + width; tx++) { consider(tx, y - 1); consider(tx, y + height) }
+    for (let ty = y; ty < y + height; ty++) { consider(x - 1, ty); consider(x + width, ty) }
+  }
+  return best
+}
+
+function setGrounded(unit, grounded, occupancy) {
+  const row = occupancy?.[unit.tileY]
+  if (row && unit.tileX >= 0 && unit.tileX < row.length) {
+    if (grounded && !unit.groundedOccupancyApplied) row[unit.tileX] = addMovableOccupancy(row[unit.tileX], 1)
+    if (!grounded && unit.groundedOccupancyApplied) row[unit.tileX] = addMovableOccupancy(row[unit.tileX], -1)
+  }
+  unit.groundedOccupancyApplied = grounded
+  unit.flightState = grounded ? 'grounded' : 'airborne'
+  unit.altitude = grounded ? 0 : FLIGHT_LIFT
+}
+
+function flyToTile(unit, tile, occupancy, deltaMs) {
+  if (!tile) return false
+  const dx = tile.x * TILE_SIZE - unit.x, dy = tile.y * TILE_SIZE - unit.y
+  const distance = Math.hypot(dx, dy)
+  if (distance > 0.001) {
+    setGrounded(unit, false, occupancy)
+    unit.direction = Math.atan2(dy, dx)
+    const step = Math.min(distance, (unit.speed || 2.5) * deltaMs / (1000 / 60))
+    unit.x += dx / distance * step
+    unit.y += dy / distance * step
+    unit.tileX = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
+    unit.tileY = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
+    if (step < distance) return false
+  }
+  unit.x = tile.x * TILE_SIZE
+  unit.y = tile.y * TILE_SIZE
+  unit.tileX = tile.x
+  unit.tileY = tile.y
+  setGrounded(unit, true, occupancy)
+  return true
+}
+
+export function updateRescueSupport(unit, unitsById, state, mapGrid, occupancy, deltaMs, now, hospitalsById = null) {
+  if (unit.health <= 0 || deltaMs <= 0) return
+  const service = unit.rescueSupport ||= createRescueSupportState()
+  unit.target = null
+  unit.canFire = false
+  if (service.auto && !isCommandPerkActive(unit.owner, RESCUE_AUTO_PERK)) {
+    service.auto = false
+    unit.alertMode = false
+  }
+  if (!service.allotment) {
+    service.phase = 'return'
+    let hospital = service.hospitalId && (hospitalsById ? hospitalsById.get(service.hospitalId) : state.buildings?.find(b => b.id === service.hospitalId))
+    if (!isRescueHospital(hospital, unit.owner)) hospital = null
+    if (!hospital) {
+      service.serviceMs = 0
+      let distance = Infinity
+      for (const building of hospitalsById ? hospitalsById.values() : state.buildings || []) {
+        if (!isRescueHospital(building, unit.owner)) continue
+        const d = (building.x - unit.tileX) ** 2 + (building.y - unit.tileY) ** 2
+        if (d < distance) { distance = d; hospital = building }
+      }
+      service.hospitalId = hospital?.id || null
+    }
+    const landing = hospital && adjacentTile(unit, hospital, mapGrid, occupancy)
+    if (landing && flyToTile(unit, landing, occupancy, deltaMs)) {
+      service.serviceMs += deltaMs
+      if (service.serviceMs >= RESCUE_SERVICE_MS) {
+        service.allotment = 1
+        service.serviceMs = 0
+        service.hospitalId = null
+        service.phase = 'idle'
+      }
+    } else service.serviceMs = 0
+    return
+  }
+  while (service.queue.length && !canRescueCrew(unit, unitsById.get(service.queue[0]))) service.queue.shift()
+  if (!service.queue.length && !unit.moveTarget && service.auto && now >= service.nextScanAt) {
+    service.nextScanAt = now + AUTO_SCAN_MS
+    let nearest = null, distance = Infinity
+    const reserved = new Set()
+    for (const provider of unitsById.values()) if (provider !== unit && provider.health > 0) {
+      if (provider.type === RESCUE_HELICOPTER) {
+        for (const item of provider.rescueSupport?.queue || []) reserved.add(item)
+      } else if (provider.type === 'ambulance' && provider.utilityQueue?.mode === 'heal') {
+        if (provider.utilityQueue.currentTargetId) reserved.add(provider.utilityQueue.currentTargetId)
+        for (const item of provider.utilityQueue.targets || []) reserved.add(typeof item === 'string' ? item : item.id)
+      }
+    }
+    for (const target of unitsById.values()) {
+      if (reserved.has(target.id) || !canRescueCrew(unit, target)) continue
+      const d = (target.tileX - unit.tileX) ** 2 + (target.tileY - unit.tileY) ** 2
+      if (d < distance) { distance = d; nearest = target }
+    }
+    if (nearest) service.queue.push(nearest.id)
+  }
+  const target = unitsById.get(service.queue[0])
+  if (!target) {
+    service.phase = 'idle'
+    service.targetId = null
+    service.serviceMs = 0
+    if (unit.moveTarget && legalTile(unit, mapGrid, occupancy, unit.moveTarget.x, unit.moveTarget.y) &&
+      flyToTile(unit, unit.moveTarget, occupancy, deltaMs)) unit.moveTarget = null
+    return
+  }
+  if (service.targetId !== target.id) service.serviceMs = 0
+  service.targetId = target.id
+  service.phase = 'service'
+  const landing = adjacentTile(unit, target, mapGrid, occupancy)
+  if (!landing || !flyToTile(unit, landing, occupancy, deltaMs)) { service.serviceMs = 0; return }
+  service.serviceMs += deltaMs
+  if (service.serviceMs < RESCUE_SERVICE_MS) return
+  for (const key of Object.keys(target.crew)) if (target.crew[key] === false) target.crew[key] = true
+  service.queue.shift()
+  service.allotment = 0
+  service.targetId = null
+  service.serviceMs = 0
+  service.phase = 'return'
+}

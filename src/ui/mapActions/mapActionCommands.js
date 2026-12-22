@@ -1,3 +1,4 @@
+import { orderRescueGroup, setRescueAuto, RESCUE_HELICOPTER } from '../../game/rescueSupport.js'
 import { orderQuadcopterRecharge } from '../../game/quadcopterRecharge.js'
 import { orderQuadcopterRecovery, orderQuadcopterRecoveryGroup } from '../../game/quadcopterRecovery.js'
 import { canSetCombatStance, canUseCombatStances } from '../../game/combatStanceState.js'
@@ -52,6 +53,60 @@ export function mapActionOptions(selection, owner) {
 // Called both locally and by the authoritative multiplayer command processor.
 export function applyMapAction(payload, owner, context) {
   const { action, x, y, policyId, entityIds } = payload || {}
+  if (action === 'utilityServiceQueue') {
+    const commands = context.commands
+    const modes = { ambulance: 'heal', tankerTruck: 'refuel', recoveryTank: 'repair', ammunitionTruck: 'ammoResupply' }
+    if (!commands || !owner || !Array.isArray(entityIds) || entityIds.length !== 1 ||
+      !Array.isArray(payload.targets) || !payload.targets.length || payload.targets.length > 256) return false
+    const provider = context.units.find(unit => unit.id === entityIds[0] && unit.health > 0 && canCommandPolicy(owner, unit.owner))
+    if (!provider || modes[provider.type] !== payload.mode) return false
+    const eligible = provider.type === 'ambulance' ? commands.canAmbulanceProvideCrew(provider) :
+      provider.type === 'tankerTruck' ? commands.canTankerProvideFuel(provider) :
+        provider.type === 'recoveryTank' ? commands.canRecoveryTankRepair(provider) : commands.canAmmunitionTruckProvideAmmo(provider)
+    if (!eligible) return false
+    const byId = new Map(context.units.map(unit => [unit.id, unit]))
+    const wrecks = new Map((gameState.unitWrecks || []).map(wreck => [wreck.id, wreck]))
+    const targets = []
+    const seen = new Set()
+    for (const reference of payload.targets) {
+      if (!reference || typeof reference.id !== 'string' || !['unit', 'wreck'].includes(reference.kind)) return false
+      const key = reference.kind + ':' + reference.id
+      if (seen.has(key)) continue
+      seen.add(key)
+      const wreck = reference.kind === 'wreck' ? wrecks.get(reference.id) : null
+      const target = reference.kind === 'unit' ? byId.get(reference.id) : wreck && { ...wreck, isWreckTarget: true, queueAction: 'tow' }
+      if (target && commands.isUtilityTargetValid(payload.mode, provider, target)) targets.push(target)
+    }
+    if (!targets.length) return false
+    const result = commands.setUtilityQueue(provider, targets, payload.mode, context.mapGrid, { suppressNotifications: true, deferStart: true })
+    if (!result.addedTargets.length && !result.started) return false
+    recordReplayCommand({ type: 'unit_command', owner, command: 'utility_service_queue', mode: payload.mode,
+      unitIds: [provider.id], unitRefs: createReplayUnitReferences([provider.id]), targetRefs: targets.map(createReplayEntityReference) }, { source: 'human' })
+    return true
+  }
+
+  if (action === 'rescueCrewGroup' || action === 'rescueAutoOn' || action === 'rescueAutoOff') {
+    if (!Array.isArray(entityIds) || entityIds.length > 256 || !owner) return false
+    const ids = new Set(entityIds)
+    const providers = context.units.filter(unit => ids.has(unit.id) && unit.type === RESCUE_HELICOPTER && canCommandPolicy(owner, unit.owner))
+    if (action === 'rescueCrewGroup') {
+      if (!Array.isArray(payload.targetIds) || payload.targetIds.length > 256 || !payload.targetIds.every(id => typeof id === 'string')) return false
+      const byId = new Map(context.units.map(unit => [unit.id, unit]))
+      const targets = payload.targetIds.map(id => byId.get(id)).filter(Boolean)
+      const assignments = orderRescueGroup(providers, targets)
+      for (const { provider, targets: assigned } of assignments) recordReplayCommand({ type: 'unit_command', owner,
+        command: 'rescue_crew_group', unitIds: [provider.id], unitRefs: createReplayUnitReferences([provider.id]),
+        targetRefs: assigned.map(createReplayEntityReference) }, { source: 'human' })
+      return assignments.length > 0
+    }
+    const enabled = action === 'rescueAutoOn'
+    const applied = providers.filter(unit => setRescueAuto(unit, enabled)).map(unit => unit.id)
+    if (!applied.length) return false
+    recordReplayCommand({ type: 'unit_command', owner, command: 'rescue_auto', enabled, unitIds: applied,
+      unitRefs: createReplayUnitReferences(applied) }, { source: 'human' })
+    return true
+  }
+
   if (action === 'rechargeQuadcopterAt' && Array.isArray(entityIds)) {
     const site = context.buildings.find(building => building.id === payload.targetId)
     const ids = new Set(entityIds)

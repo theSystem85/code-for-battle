@@ -36,7 +36,7 @@ export function isRallyPointTileBlocked(tileX, tileY) {
 export function isUtilityUnit(unit) {
   if (!unit) return false
   if (unit.isUtilityUnit) return true
-  return unit.type === 'ambulance' || unit.type === 'tankerTruck' || unit.type === 'recoveryTank' || unit.type === 'ammunitionTruck'
+  return unit.type === 'rescueHelicopter' || unit.type === 'ambulance' || unit.type === 'tankerTruck' || unit.type === 'recoveryTank' || unit.type === 'ammunitionTruck'
 }
 
 export function shouldStartUtilityQueueMode(selectedUnits) {

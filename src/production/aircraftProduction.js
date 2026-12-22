@@ -11,6 +11,7 @@ export function isOperationalPlaneFactory(building, owner) {
 
 export function aircraftProductionRequirement(type) {
   if (isQuadcopterType(type)) return 'Requires a completed Drone Factory'
+  if (type === 'rescueHelicopter') return 'Requires an operational Helipad and Hospital'
   if (type === 'apache') return 'Requires a Plane Factory, Helipad or Airstrip'
   if (type === 'f22Raptor') return 'Requires a Plane Factory or Airstrip'
   return 'Requires a Plane Factory'
@@ -18,11 +19,12 @@ export function aircraftProductionRequirement(type) {
 
 export function isAircraftProducer(building, type, owner) {
   return building?.owner === owner && building.health > 0 && !building.isBeingSold &&
-    !building.destroyed && (!isQuadcopterType(type) || building.constructionFinished === true) && aircraftProductionSites[type]?.includes(building.type)
+    !building.destroyed && (type !== 'rescueHelicopter' || (building.constructionFinished !== false && building.powered !== false && building.isPowered !== false)) && (!isQuadcopterType(type) || building.constructionFinished === true) && aircraftProductionSites[type]?.includes(building.type)
 }
 
 export function findAircraftProducer(buildings, type, owner, factoryId = null) {
   const sites = aircraftProductionSites[type]
+  if (type === 'rescueHelicopter' && !buildings.some(b => b.type === 'hospital' && b.owner === owner && b.health > 0 && b.constructionFinished !== false && !b.isBeingSold && !b.destroyed && b.powered !== false && b.isPowered !== false && !b.lowPower)) return null
   let best = null
   let priority = Infinity
   for (const building of buildings) {

@@ -15,6 +15,7 @@ export const productionUnlockRules = [
   { requires: ['vehicleFactory', 'vehicleWorkshop', 'ammunitionFactory'], units: ['mineLayer'] },
   { requires: [HANGAR_PREREQUISITES], buildings: ['planeFactory'], operational: true },
   { requires: ['helipad'], units: ['apache'], operational: true },
+  { requires: ['helipad', 'hospital'], units: ['rescueHelicopter'], operational: true },
   { requires: ['airstrip'], units: ['apache', 'f22Raptor'], operational: true },
   { requires: ['droneFactory'], units: QUADCOPTER_TYPES, operational: true },
   { requires: ['planeFactory'], units: PLANE_FACTORY_AIRCRAFT, operational: true },

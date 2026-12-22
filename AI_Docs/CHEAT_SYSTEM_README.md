@@ -45,6 +45,7 @@ A comprehensive cheat system has been implemented for the RTS game that allows f
   - `tank_v1 9` spawns nine tanks for the player
   - `tank_v3` spawns one tank for the player
   - `tank_v2 3 red` spawns three tanks for the red party
+  - `rescueHelicopter` spawns an unarmed rescue helicopter with one virtual crew-service allotment.
   - `scoutQuadcopter` spawns an airborne recon quadcopter for your party.
   - `supplyQuadcopter 2 red` spawns two supply quadcopters for Red; each runs only one fuel or ammunition delivery order at a time.
   - `strikeQuadcopter` spawns the distinct single-use arcade quadcopter. All freshly spawned quadcopters start with a full battery; the Supply unit carries fuel for other units, not itself.

@@ -1,3 +1,4 @@
+import { cancelRescueSupport, orderRescueGroup, setRescueAuto } from './game/rescueSupport.js'
 import { orderQuadcopterRecharge } from './game/quadcopterRecharge.js'
 import { cancelQuadcopterRecovery, orderQuadcopterRecovery, orderQuadcopterRecoveryGroup } from './game/quadcopterRecovery.js'
 import { isQuadcopterType } from './production/aircraftProductionRules.js'
@@ -579,6 +580,7 @@ function stopReplayUnitsAttacking(selectedUnits) {
     }
 
     cancelQuadcopterRecovery(unit)
+    cancelRescueSupport(unit)
     clearBattleshipFireControl(unit)
     if (isQuadcopterType(unit.type)) unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
     unit.target = null
@@ -804,6 +806,24 @@ function executeReplayUnitCommand(command) {
       for (const unit of selectedUnits) if (orderQuadcopterRecharge(unit, site, mapGrid, gameState.occupancyMap)) applied = true
       return applied
     }
+    case 'utility_service_queue': {
+      const targets = (command.targetRefs || []).map(reference => {
+        const target = resolveReplayEntityReference(reference)
+        return target && reference.kind === 'wreck' ? { ...target, isWreckTarget: true, queueAction: 'tow' } : target
+      }).filter(Boolean)
+      let applied = false
+      for (const unit of selectedUnits) {
+        const result = handler.setUtilityQueue(unit, targets, command.mode, mapGrid, { suppressNotifications: true, deferStart: true })
+        if (result.addedTargets.length || result.started) applied = true
+      }
+      return applied
+    }
+    case 'rescue_crew_group': {
+      const targets = (command.targetRefs || []).map(resolveReplayEntityReference).filter(Boolean)
+      return orderRescueGroup(selectedUnits, targets).length > 0
+    }
+    case 'rescue_auto':
+      return selectedUnits.map(unit => setRescueAuto(unit, command.enabled === true)).some(Boolean)
     case 'quad_recovery_group': {
       const targets = (Array.isArray(command.targetRefs) ? command.targetRefs : [])
         .map(resolveReplayEntityReference).filter(Boolean)

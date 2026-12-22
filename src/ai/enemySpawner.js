@@ -34,7 +34,7 @@ export function spawnEnemyUnit(spawnBuilding, unitType, units, mapGrid, gameStat
 
   // Combat units must be allowed to fire — the combat code gates AI firing
   // behind `unit.allowedToAttack === true`. Without this they will aim but never shoot.
-  const nonCombatTypes = new Set(['fireEngine', 'harvester', 'ambulance', 'tankerTruck', 'recoveryTank', 'mineLayer', 'mineSweeper', 'ammunitionTruck', 'scoutQuadcopter'])
+  const nonCombatTypes = new Set(['rescueHelicopter', 'fireEngine', 'harvester', 'ambulance', 'tankerTruck', 'recoveryTank', 'mineLayer', 'mineSweeper', 'ammunitionTruck', 'scoutQuadcopter'])
   if (!isQuadcopterType(unitType) && !nonCombatTypes.has(unitType)) {
     unit.allowedToAttack = true
   }

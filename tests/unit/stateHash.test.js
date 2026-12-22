@@ -58,6 +58,16 @@ describe('stateHash', () => {
     expect(compareHashes(hash, differentHash)).toBe(false)
   })
 
+  it('[U08984] distinguishes per-helper game service queue assignments and their order', () => {
+    const unit = { id: 'helper', type: 'ambulance', owner: 'player1', health: 100, maxHealth: 100, x: 0, y: 0,
+      utilityQueue: { mode: 'heal', currentTargetId: 'first', currentTargetType: 'unit', targets: [{ id: 'next', type: 'unit' }, { id: 'last', type: 'unit' }] } }
+    const state = { units: [unit], buildings: [], bullets: [], mines: [], money: 100 }
+    const baseline = computeStateHash(state, 12)
+    expect(computeStateHash(globalThis.structuredClone(state), 12)).toBe(baseline)
+    unit.utilityQueue.targets.reverse()
+    expect(computeStateHash(state, 12)).not.toBe(baseline)
+  })
+
   it('[U04214] computes quick hash based on counts and totals', () => {
     const gameState = {
       units: [{ health: 50 }, { health: 25 }],

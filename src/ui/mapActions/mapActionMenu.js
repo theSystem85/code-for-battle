@@ -1,3 +1,4 @@
+import { RESCUE_HELICOPTER, RESCUE_AUTO_PERK, canRescueCrew } from '../../game/rescueSupport.js'
 import { findQuadcopterDock } from '../../game/quadcopterRecharge.js'
 import { canPickUpQuadcopter, canDeliverQuadcopters } from '../../game/quadcopterRecovery.js'
 import { getCrewlessOrder, getCrewlessRoster, isCrewlessActive } from '../../game/crewlessRetrofits.js'
@@ -40,6 +41,7 @@ function perkBuildingAt(point, owner) {
 }
 
 const labels = {
+  rescueCrewGroup: 'Rescue crew', rescueAutoOn: 'Auto rescue on', rescueAutoOff: 'Auto rescue off',
   rechargeQuadcopterAt: 'Recharge battery',
   recoverQuadcopter: 'Recover quadcopter', deliverQuadcopters: 'Unload quadcopters',
   scoutFuelUnit: 'Supply fuel', scoutAmmoUnit: 'Supply ammo',
@@ -115,6 +117,11 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
     if (!canUseCombatStances(owner())) return null
     const unit = findOwnedUnitAtPoint(units, point.x, point.y, owner())
     return canSetCombatStance(unit) ? unit : null
+  }
+  function rescueUnitAt(point) {
+    if (!isCommandPerkActive(owner(), RESCUE_AUTO_PERK)) return null
+    const unit = findOwnedUnitAtPoint(units, point.x, point.y, owner())
+    return unit?.type === RESCUE_HELICOPTER ? unit : null
   }
   function stanceItems() {
     return Object.entries(COMBAT_STANCES).map(([stance, label]) => ({
@@ -211,6 +218,13 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
       ? (selection.includes(stanceUnit) ? commandableSelection(selection, owner()).filter(canSetCombatStance) : [stanceUnit])
       : []
     const options = optionsForTarget()
+    const clickedRescue = rescueUnitAt(point)
+    const selectedRescues = clickedRescue && !selection.includes(clickedRescue) ? [clickedRescue] :
+      commandableSelection(selection, owner()).filter(unit => unit.type === RESCUE_HELICOPTER)
+    if (targetUnit && selectedRescues.some(unit => canRescueCrew(unit, targetUnit))) options.unshift('rescueCrewGroup')
+    if (selectedRescues.length && isCommandPerkActive(owner(), RESCUE_AUTO_PERK)) {
+      options.unshift(selectedRescues.every(unit => unit.rescueSupport?.auto) ? 'rescueAutoOff' : 'rescueAutoOn')
+    }
     if (stanceUnits.length) options.push('stance')
     if (targetBuilding?.type === 'droneFactory' && commandableSelection(selection, owner()).some(unit =>
       getCrewlessOrder(unit, targetBuilding, units, gameState.buildings).ok)) options.unshift('crewlessRetrofit')
@@ -230,7 +244,11 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
         onSelect() { if (!dispatch(action)) showOrderFailure(); close() }
       })) : undefined,
       onSelect() {
-        if (id === 'crewlessRetrofit') {
+        if (['rescueCrewGroup', 'rescueAutoOn', 'rescueAutoOff'].includes(id)) {
+          const payload = { action: id, entityIds: selectedRescues.map(unit => unit.id), ...(id === 'rescueCrewGroup' ? { targetIds: [targetUnit.id] } : {}) }
+          if (!locked() && !dispatchMapAction(payload, { units, buildings: gameState.buildings || [], commands, mapGrid: gameState.mapGrid, occupancyMap: gameState.occupancyMap })) showOrderFailure()
+          close()
+        } else if (id === 'crewlessRetrofit') {
           if (!locked() && !requestCrewlessRetrofit(commandableSelection(selection, owner()), targetBuilding)) showOrderFailure()
           close()
         } else if (id === 'planPath' || id === 'patrol') {
@@ -279,7 +297,7 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
     const anchor = { x: event.clientX, y: event.clientY }
     const point = world(anchor)
     const building = perkBuildingAt(point, owner())
-    const unit = !building && stanceUnitAt(point)
+    const unit = !building && (stanceUnitAt(point) || rescueUnitAt(point))
     if (building || unit) rightDown = { ...anchor, building, unit }
   }, true)
   window.addEventListener('mouseup', event => {
@@ -290,7 +308,7 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
     const anchor = { x: event.clientX, y: event.clientY }
     const point = world(anchor)
     if (down.building ? perkBuildingAt(point, owner()) === down.building && openPerkBuilding(down.building, anchor)
-      : stanceUnitAt(point) === down.unit && open(point)) {
+      : (stanceUnitAt(point) || rescueUnitAt(point)) === down.unit && open(point)) {
       gameState.suppressRightClickDeselect = true
     }
   }, true)
@@ -308,7 +326,7 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
     if (event.target !== canvas || (event.pointerType !== 'touch' && event.button !== 0) || event.shiftKey || event.altKey || locked()) return
     if (!mapActionOptions(selection, owner()).length) {
       const point = world({ x: event.clientX, y: event.clientY })
-      if (!perkBuildingAt(point, owner()) && !stanceUnitAt(point)) return
+      if (!perkBuildingAt(point, owner()) && !stanceUnitAt(point) && !rescueUnitAt(point)) return
     }
     heldPointer = event.pointerId
     pressCamera = { ...gameState.scrollOffset }

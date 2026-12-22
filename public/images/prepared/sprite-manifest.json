@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "assetVersion": "1f5ab74c47fabad5",
+  "assetVersion": "93b54870906c7095",
   "generatedBy": "scripts/build-prepared-sprites.mjs",
   "webpQuality": 85,
   "unitWebpQuality": 95,
@@ -10,10 +10,10 @@
     3
   ],
   "inventory": {
-    "entryCount": 333,
-    "sourceCount": 78,
-    "generatedVariantCount": 999,
-    "decodedVariantBytes": 62704616
+    "entryCount": 335,
+    "sourceCount": 80,
+    "generatedVariantCount": 1005,
+    "decodedVariantBytes": 62932424
   },
   "entries": [
     {
@@ -15236,6 +15236,94 @@
           "backingWidth": 95,
           "backingHeight": 95,
           "decodedBytes": 36100
+        }
+      ]
+    },
+    {
+      "id": "aircraft:rescueHelicopter:body",
+      "category": "aircraft",
+      "source": "/images/map/units/rescue_helicopter_body_map.webp",
+      "sourceWidth": 512,
+      "sourceHeight": 512,
+      "logicalWidth": 48,
+      "logicalHeight": 48,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "center": {
+          "x": 24,
+          "y": 24
+        }
+      },
+      "states": [
+        "base"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/aircraft/rescueHelicopter/body@1x.webp",
+          "backingWidth": 48,
+          "backingHeight": 48,
+          "decodedBytes": 9216
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/aircraft/rescueHelicopter/body@2x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/aircraft/rescueHelicopter/body@3x.webp",
+          "backingWidth": 144,
+          "backingHeight": 144,
+          "decodedBytes": 82944
+        }
+      ]
+    },
+    {
+      "id": "aircraft:rescueHelicopter:rotor",
+      "category": "aircraft",
+      "source": "/images/map/units/rescue_helicopter_rotor_map.webp",
+      "sourceWidth": 512,
+      "sourceHeight": 512,
+      "logicalWidth": 42,
+      "logicalHeight": 42,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "center": {
+          "x": 21,
+          "y": 21
+        }
+      },
+      "states": [
+        "rotating"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/aircraft/rescueHelicopter/rotor@1x.webp",
+          "backingWidth": 42,
+          "backingHeight": 42,
+          "decodedBytes": 7056
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/aircraft/rescueHelicopter/rotor@2x.webp",
+          "backingWidth": 84,
+          "backingHeight": 84,
+          "decodedBytes": 28224
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/aircraft/rescueHelicopter/rotor@3x.webp",
+          "backingWidth": 126,
+          "backingHeight": 126,
+          "decodedBytes": 63504
         }
       ]
     },

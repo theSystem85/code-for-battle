@@ -275,19 +275,22 @@ describe('MouseHandler', () => {
       [selectedUnits[0]],
       [targetUnit],
       'heal',
-      mapGrid
+      mapGrid,
+      expect.any(Function)
     )
     expect(unitCommands.queueUtilityTargets).toHaveBeenCalledWith(
       [selectedUnits[1]],
       [targetUnit],
       'refuel',
-      mapGrid
+      mapGrid,
+      expect.any(Function)
     )
     expect(unitCommands.queueUtilityTargets).toHaveBeenCalledWith(
       [selectedUnits[2]],
       [targetUnit],
       'ammoResupply',
-      mapGrid
+      mapGrid,
+      expect.any(Function)
     )
     expect(unitCommands.queueUtilityTargets).toHaveBeenCalledWith(
       [selectedUnits[3]],
@@ -300,7 +303,8 @@ describe('MouseHandler', () => {
         })
       ]),
       'repair',
-      mapGrid
+      mapGrid,
+      expect.any(Function)
     )
   })
 

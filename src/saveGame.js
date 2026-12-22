@@ -1,3 +1,5 @@
+import { snapshotServiceQueue } from './game/serviceTaskAllocation.js'
+import { readRescueSupportState, RESCUE_HELICOPTER } from './game/rescueSupport.js'
 import { isQuadcopterType } from './production/aircraftProductionRules.js'
 import { readCrewlessRetrofitState } from './game/crewlessRetrofitState.js'
 import { bridges, restoreBridges } from './game/bridgeRoads.js'
@@ -692,6 +694,9 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       pendingHarvesterAction: u.pendingHarvesterAction || null,
       pendingHarvesterActionAt: Number.isFinite(u.pendingHarvesterActionAt) ? u.pendingHarvesterActionAt : null,
       path: u.path || [],
+      utilityQueue: snapshotServiceQueue(u, true),
+      medics: u.medics, maxMedics: u.maxMedics,
+      ...(u.type === RESCUE_HELICOPTER ? { rescueSupport: readRescueSupportState(u), moveTarget: u.moveTarget, flightState: u.flightState, altitude: u.altitude, groundedOccupancyApplied: u.groundedOccupancyApplied } : {}),
       ...(isQuadcopterType(u.type) ? { moveTarget: u.moveTarget, scoutSupplyOrder: u.scoutSupplyOrder, quadcopterStrikeOrder: u.quadcopterStrikeOrder,
         quadcopterBattery: u.quadcopterBattery, quadcopterLandingMs: u.quadcopterLandingMs,
         quadcopterRechargeOrder: u.quadcopterRechargeOrder, quadcopterCharging: u.quadcopterCharging,
@@ -1585,6 +1590,15 @@ function loadGameFromSaveObject(saveObj, key) {
       const defaultReplaySpawnOrdinal = hydrated.replaySpawnOrdinal
       // Copy over all saved properties (health, id, etc.)
       Object.assign(hydrated, u)
+      if (u.type === RESCUE_HELICOPTER) {
+        hydrated.rescueSupport = readRescueSupportState(u)
+        hydrated.alertMode = hydrated.rescueSupport.auto
+        hydrated.moveTarget = u.moveTarget || null
+        hydrated.flightState = u.flightState || 'airborne'
+        hydrated.altitude = Number.isFinite(u.altitude) ? u.altitude : 32
+        hydrated.groundedOccupancyApplied = u.groundedOccupancyApplied === true
+        hydrated.canFire = false
+      }
       hydrated.unitCreatedAt = u.unitCreatedAt ?? null
       // Ensure maxHealth is valid (fix for older save games that may not have saved maxHealth)
       if (!Number.isFinite(hydrated.maxHealth) || hydrated.maxHealth <= 0) {

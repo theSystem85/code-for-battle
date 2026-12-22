@@ -150,6 +150,20 @@ const definitions = [
     states: ['airborne']
   })),
   {
+    id: 'aircraft:rescueHelicopter:body',
+    source: unitSource('rescue_helicopter_body_map.webp'),
+    target: { width: TILE_SIZE * 1.5, preserveAspect: true },
+    anchors: { center: [0.5, 0.5] },
+    states: ['base']
+  },
+  {
+    id: 'aircraft:rescueHelicopter:rotor',
+    source: unitSource('rescue_helicopter_rotor_map.webp'),
+    target: { width: 42, preserveAspect: true },
+    anchors: { center: [0.5, 0.5] },
+    states: ['rotating']
+  },
+  {
     id: 'aircraft:apache:rotor',
     source: unitSource('apache_rotor_map.webp'),
     target: { width: TILE_SIZE * 1.5, preserveAspect: true },

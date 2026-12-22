@@ -1,3 +1,4 @@
+import { cancelRescueSupport, RESCUE_HELICOPTER, setRescueMove } from './game/rescueSupport.js'
 import { canOrderQuadcopter } from './game/quadcopterBattery.js'
 import { tickQuadcopterRecovery, cancelQuadcopterRecovery } from './game/quadcopterRecovery.js'
 import { orderQuadcopterStrike } from './game/scoutQuadcopter.js'
@@ -345,7 +346,8 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
                 // Set movement target in TILE coordinates - the movement system will handle pathfinding
                 cancelQuadcopterRecovery(unit)
                 if (unit.recoveryTask?.mode === 'bridge') unit.recoveryTask = null
-                unit.moveTarget = { x: tileX, y: tileY }
+                if (unit.type === RESCUE_HELICOPTER) setRescueMove(unit, { x: tileX, y: tileY })
+                else unit.moveTarget = { x: tileX, y: tileY }
                 if (isQuadcopterType(unit.type)) unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
                 unit.movePatienceResetRequested = true
                 unit.attackTarget = null
@@ -459,6 +461,7 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
             const unit = mainUnits.find(u => u.id === unitId && u.owner === partyId)
             if (unit && !unit.factoryExit) {
               cancelQuadcopterRecovery(unit)
+              cancelRescueSupport(unit)
               unit.path = null
               unit.moveTarget = null
               if (isQuadcopterType(unit.type)) unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null

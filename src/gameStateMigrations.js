@@ -169,6 +169,9 @@ migrations[18] = state => ({
       : unit) : state.units
 })
 
+// Previous worlds have no rescue helicopter service state.
+migrations[19] = state => ({ ...state })
+
 export function migrateLiveState(state, fromVersion, toVersion) {
   assertSchemaVersion(fromVersion, 'source version')
   assertSchemaVersion(toVersion, 'target version')

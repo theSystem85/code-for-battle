@@ -1,3 +1,5 @@
+import { canRescueCrew, RESCUE_HELICOPTER } from '../game/rescueSupport.js'
+import { dispatchMapAction } from '../ui/mapActions/mapActionDispatch.js'
 import { tryDirectQuadcopterRecovery, tryGroupQuadcopterRecovery } from './quadRecoveryClick.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { requestCrewlessRally, requestCrewlessRetrofit } from '../network/gameCommandSync.js'
@@ -74,6 +76,10 @@ export function tryHandleFriendlyUnitInteraction(
 ) {
   if (!clickedUnit || !selectionManager.isHumanPlayerUnit(clickedUnit) ||
       selectedUnits.every(unit => isQuadcopterType(unit.type))) return false
+
+  const rescues = selectedUnits.filter(unit => canRescueCrew(unit, clickedUnit))
+  if (rescues.length && dispatchMapAction({ action: 'rescueCrewGroup', entityIds: rescues.map(unit => unit.id), targetIds: [clickedUnit.id] },
+    { units, buildings: gameState.buildings || [], mapGrid, occupancyMap: gameState.occupancyMap })) return true
 
   if (tryHandleDirectFleetInteraction(selectedUnits, worldX, worldY, units, mapGrid, selectionManager)) {
     return true
@@ -176,24 +182,40 @@ export function processUtilityQueueSelection(handler, units, mapGrid, selectedUn
     wreckTargets.push({ ...wreck, isWreckTarget: true, queueAction: 'tow' })
   })
 
+  const dispatchUtilityAssignment = (provider, targets, mode) => dispatchMapAction({
+    action: 'utilityServiceQueue', entityIds: [provider.id], mode,
+    targets: targets.slice(0, 256).map(target => ({ id: target.id, kind: target.isWreckTarget ? 'wreck' : 'unit' }))
+  }, { units, buildings: gameState.buildings || [], mapGrid, occupancyMap: gameState.occupancyMap, commands: unitCommands })
   let anyQueued = false
+  const rescues = selectedUnits.filter(unit => unit.type === RESCUE_HELICOPTER)
   const ambulances = selectedUnits.filter(unit => unit.type === 'ambulance')
-  if (ambulances.length > 0 && healTargets.length > 0) {
-    if (unitCommands.queueUtilityTargets(ambulances, healTargets, 'heal', mapGrid)) {
-      anyQueued = true
+  const rescueTargets = healTargets.filter(target => rescues.some(unit => canRescueCrew(unit, target)))
+  if (rescues.length && ambulances.length && healTargets.length) {
+    const capable = ambulances.filter(unit => unitCommands.canAmbulanceProvideCrew(unit))
+    const { assignments } = unitCommands.planUtilityAssignments([...rescues, ...capable], healTargets, 'heal', mapGrid)
+    // The same crew-resource job must never be queued for both land and air helpers.
+    for (const { unit, targets } of assignments) {
+      if (unit.type === RESCUE_HELICOPTER) {
+        if (dispatchMapAction({ action: 'rescueCrewGroup', entityIds: [unit.id], targetIds: targets.map(target => target.id).slice(0, 256) },
+          { units, buildings: gameState.buildings || [], mapGrid, occupancyMap: gameState.occupancyMap })) anyQueued = true
+      } else if (dispatchUtilityAssignment(unit, targets, 'heal')) anyQueued = true
     }
+  } else {
+    if (rescues.length && rescueTargets.length && dispatchMapAction({ action: 'rescueCrewGroup', entityIds: rescues.map(unit => unit.id).slice(0, 256),
+      targetIds: rescueTargets.map(unit => unit.id).slice(0, 256) }, { units, buildings: gameState.buildings || [], mapGrid, occupancyMap: gameState.occupancyMap })) anyQueued = true
+    if (ambulances.length > 0 && healTargets.length > 0 && unitCommands.queueUtilityTargets(ambulances, healTargets, 'heal', mapGrid, dispatchUtilityAssignment)) anyQueued = true
   }
 
   const tankers = selectedUnits.filter(unit => unit.type === 'tankerTruck')
   if (tankers.length > 0 && refuelTargets.length > 0) {
-    if (unitCommands.queueUtilityTargets(tankers, refuelTargets, 'refuel', mapGrid)) {
+    if (unitCommands.queueUtilityTargets(tankers, refuelTargets, 'refuel', mapGrid, dispatchUtilityAssignment)) {
       anyQueued = true
     }
   }
 
   const ammoTrucks = selectedUnits.filter(unit => unit.type === 'ammunitionTruck')
   if (ammoTrucks.length > 0 && ammoTargets.length > 0) {
-    if (unitCommands.queueUtilityTargets(ammoTrucks, ammoTargets, 'ammoResupply', mapGrid)) {
+    if (unitCommands.queueUtilityTargets(ammoTrucks, ammoTargets, 'ammoResupply', mapGrid, dispatchUtilityAssignment)) {
       anyQueued = true
     }
   }
@@ -203,7 +225,7 @@ export function processUtilityQueueSelection(handler, units, mapGrid, selectedUn
     anyQueued = true
   } else if (recoveryTanks.length > 0) {
     const combinedRepairTargets = [...repairTargets, ...wreckTargets]
-    if (combinedRepairTargets.length > 0 && unitCommands.queueUtilityTargets(recoveryTanks, combinedRepairTargets, 'repair', mapGrid)) {
+    if (combinedRepairTargets.length > 0 && unitCommands.queueUtilityTargets(recoveryTanks, combinedRepairTargets, 'repair', mapGrid, dispatchUtilityAssignment)) {
       anyQueued = true
     }
   }

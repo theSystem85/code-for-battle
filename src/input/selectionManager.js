@@ -1,3 +1,5 @@
+import { getRescueHelicopterVisual } from '../rendering/rescueHelicopterVisual.js'
+import { getSimulationTime as getRescueSelectionTime } from '../game/time.js'
 import { getQuadcopterDisplayCenter } from '../rendering/quadcopterDisplaySpacing.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 // selectionManager.js
@@ -20,7 +22,8 @@ export function getUnitSelectionCenter(unit) {
   const centerX = unit.x + TILE_SIZE / 2
   let centerY = unit.y + TILE_SIZE / 2
 
-  if (unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35') {
+  if (unit.type === 'rescueHelicopter') centerY -= getRescueHelicopterVisual(unit, getRescueSelectionTime(gameState)).altitudeLift
+  else if (unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35') {
     const altitudeLift = (unit.altitude || 0) * 0.4
     centerY -= altitudeLift
   }

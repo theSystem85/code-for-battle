@@ -172,7 +172,7 @@ function _updateGlobalPathfinding(units, mapGrid, occupancyMap, gameState) {
   // This ensures remote player units get paths right away without waiting for the interval
   const unitsNeedingImmediatePath = units.filter(u =>
     u.moveTarget && !isOrdinaryNavigation(u) && !u.factoryExit &&
-    u.type !== 'f22Raptor' && !isQuadcopterType(u.type) &&
+    u.type !== 'rescueHelicopter' && u.type !== 'f22Raptor' && !isQuadcopterType(u.type) &&
     (!u.path || u.path.length === 0) &&
     !u.lastPathCalcTime && // Only units that haven't had paths calculated yet
     !(u.crew && typeof u.crew === 'object' && !u.crew.driver) // Skip units without driver
@@ -233,7 +233,7 @@ function _updateGlobalPathfinding(units, mapGrid, occupancyMap, gameState) {
 
     units.forEach(unit => {
       if (isOrdinaryNavigation(unit) || unit.factoryExit || isQuadcopterType(unit.type)) return
-      if (unit.type === 'f22Raptor') {
+      if (unit.type === 'f22Raptor' || unit.type === 'rescueHelicopter') {
         return
       }
 

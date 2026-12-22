@@ -1,3 +1,4 @@
+import { RESCUE_HELICOPTER, createRescueSupportState, isRescueHospital } from './game/rescueSupport.js'
 import { QUADCOPTER_BATTERY_DISTANCE, QUADCOPTER_FLIGHT_ALTITUDE } from './game/quadcopterBattery.js'
 import { PLANE_FACTORY_AIRCRAFT, findGalaxySpawnTile, isAircraftProducer, isQuadcopterType, isGroundAircraftDelivery } from './production/aircraftProduction.js'
 import { SCOUT_FUEL_CAPACITY, SCOUT_AMMO_CAPACITY } from './game/scoutQuadcopter.js'
@@ -879,6 +880,16 @@ export function spawnUnit(factory, type, units, mapGrid, rallyPointTarget = null
   const isAirstripAircraft = factory.type === 'airstrip' && PLANE_FACTORY_AIRCRAFT.includes(type)
   const isShipyardNavalUnit = factory.type === 'shipyard' && isNavalUnitType(type)
 
+  if (type === RESCUE_HELICOPTER) {
+    if (!isAircraftProducer(factory, type, factory.owner) || !(gameState.buildings || []).some(b => isRescueHospital(b, factory.owner))) return null
+    const x = factory.x + Math.floor(factory.width / 2), y = factory.y + Math.floor(factory.height / 2)
+    if (!mapGrid?.[y]?.[x]) return null
+    const rescue = createUnit(factory, type, x, y, options)
+    rescue.flightState = 'airborne'
+    rescue.altitude = 32
+    return rescue
+  }
+
   if (isQuadcopterType(type)) {
     if (!isAircraftProducer(factory, type, factory.owner)) return null
     const x = factory.x + Math.floor(factory.width / 2)
@@ -1232,7 +1243,16 @@ export function createUnit(factory, unitType, x, y, options = {}) {
     unit.supplyAmmo = unit.maxSupplyAmmo = SCOUT_AMMO_CAPACITY
   }
 
-  const utilityUnitTypes = ['ambulance', 'fireEngine', 'tankerTruck', 'ammunitionTruck', 'recoveryTank']
+  if (actualType === RESCUE_HELICOPTER) {
+    unit.isAirUnit = true
+    unit.flightState = 'airborne'
+    unit.altitude = 32
+    unit.groundedOccupancyApplied = false
+    unit.canFire = false
+    unit.rescueSupport = createRescueSupportState()
+  }
+
+  const utilityUnitTypes = [RESCUE_HELICOPTER, 'ambulance', 'fireEngine', 'tankerTruck', 'ammunitionTruck', 'recoveryTank']
   unit.isUtilityUnit = utilityUnitTypes.includes(actualType)
 
   if (unit.isUtilityUnit) {
@@ -1269,7 +1289,7 @@ export function createUnit(factory, unitType, x, y, options = {}) {
   const loaderUnits = ['fireEngine', 'mineLayer', 'tankerTruck', 'ammunitionTruck', 'ambulance', 'recoveryTank', 'harvester', 'rocketTank', 'hovercraft', 'vehicleFerry', 'navalMineLayer']
 
   // Apache helicopters and F22 Raptors don't have the crew system
-  if (!isQuadcopterType(actualType) && actualType !== 'apache' && actualType !== 'f22Raptor' && actualType !== 'f35' && actualType !== 'c5Galaxy') {
+  if (!isQuadcopterType(actualType) && actualType !== RESCUE_HELICOPTER && actualType !== 'apache' && actualType !== 'f22Raptor' && actualType !== 'f35' && actualType !== 'c5Galaxy') {
     unit.crew = { driver: true, commander: true }
 
     if (fullCrewTanks.includes(actualType)) {

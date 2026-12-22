@@ -105,6 +105,29 @@ function hashUnit(unit) {
   }
 
   // Hash resources
+  if (unit.utilityQueue?.mode) {
+    const queue = unit.utilityQueue
+    hash = hashCombine(hash, hashString(queue.mode))
+    hash = hashCombine(hash, hashString(queue.currentTargetId || ''))
+    hash = hashCombine(hash, hashString(queue.currentTargetType || ''))
+    hash = hashCombine(hash, hashString(queue.currentTargetAction || ''))
+    for (const entry of queue.targets || []) {
+      hash = hashCombine(hash, hashString(typeof entry === 'string' ? entry : entry.id))
+      hash = hashCombine(hash, hashString(typeof entry === 'string' ? 'unit' : (entry.type || 'unit')))
+      hash = hashCombine(hash, hashString(typeof entry === 'string' ? '' : (entry.action || '')))
+    }
+  }
+  if (unit.rescueSupport) {
+    const rescue = unit.rescueSupport
+    hash = hashCombine(hash, rescue.allotment || 0)
+    hash = hashCombine(hash, rescue.auto ? 1 : 0)
+    hash = hashCombine(hash, hashString(rescue.phase || ''))
+    hash = hashCombine(hash, hashString(rescue.targetId || ''))
+    hash = hashCombine(hash, hashString(rescue.hospitalId || ''))
+    hash = hashCombine(hash, quantize(rescue.serviceMs, 1000))
+    hash = hashCombine(hash, quantize(rescue.nextScanAt, 1000))
+    for (const id of rescue.queue || []) hash = hashCombine(hash, hashString(id))
+  }
   if (unit.quadcopterBattery !== undefined) {
     hash = hashCombine(hash, quantize(unit.quadcopterBattery, POSITION_PRECISION))
     hash = hashCombine(hash, quantize(unit.quadcopterLandingMs, POSITION_PRECISION))

@@ -1,0 +1,2 @@
+# Rescue helicopter
+Add an unarmed airborne support unit for virtual crew replenishment in the game. One target per hospital allotment, automatic ordered group service, and optional autonomous service after the Command Center perk. Use separate decorative rotor art, smooth takeoff/landing and generic visual fall, with no wreck. Approved local image candidates Body C, Rotor D and Button C. Include a future aircraft visual checklist. Keep this feature distinct from other Dev work.

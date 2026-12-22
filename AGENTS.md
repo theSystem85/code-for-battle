@@ -213,3 +213,7 @@ After being asked “May I push this commit to `dev`?”, Patrick replied: “Al
 ## Dev pushes and GPU checks (2026-12-16)
 
 Patrick reaffirmed that completed work goes directly to `dev` without another permission request when the applicable tests pass. GPU-dependent tests, benchmarks, and the qualifying-hardware performance acceptance do not block a push to `dev` when verified hardware is unavailable. Do not run them on a software renderer; record them as pending and proceed after the applicable non-GPU checks. This does not waive non-GPU test failures or platform approval controls.
+
+## Aircraft visual checklist
+
+For new game aircraft, check the map sprite and distinct build-button appearance against existing artwork. Include a separate render-only rotor animation where applicable, a smooth landed-to-airborne scale/lift transition and a generic visual fall/removal animation; verify that tail and rotor are not cropped or misplaced at each prepared sprite density. Respect the unit's wreck policy. Test actual game-size appearance, paused simulation behavior, selection alignment and frame pacing. Keep visual state separate from authoritative game state and avoid per-frame image generation or filtering.

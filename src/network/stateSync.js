@@ -1,3 +1,5 @@
+import { snapshotServiceQueue } from '../game/serviceTaskAllocation.js'
+import { readRescueSupportState, RESCUE_HELICOPTER } from '../game/rescueSupport.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { notifyCrewlessCapacity } from '../audio/crewlessCapacityCue.js'
 import { readCrewlessRetrofitState } from '../game/crewlessRetrofitState.js'
@@ -558,6 +560,9 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     isAttacking: unit.isAttacking,
     remainingMines: unit.remainingMines,
     supplyCrew: unit.supplyCrew,
+    utilityQueue: snapshotServiceQueue(unit),
+    medics: unit.medics, maxMedics: unit.maxMedics,
+    ...(unit.type === RESCUE_HELICOPTER ? { rescueSupport: readRescueSupportState(unit), groundedOccupancyApplied: unit.groundedOccupancyApplied, alertMode: unit.rescueSupport?.auto === true } : {}),
     ...(isQuadcopterType(unit.type) ? { scoutSupplyOrder: unit.scoutSupplyOrder, quadcopterStrikeOrder: unit.quadcopterStrikeOrder,
       quadcopterBattery: unit.quadcopterBattery, quadcopterLandingMs: unit.quadcopterLandingMs,
       quadcopterRechargeOrder: unit.quadcopterRechargeOrder, quadcopterCharging: unit.quadcopterCharging,

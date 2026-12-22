@@ -57,7 +57,7 @@ export function radialProductionButtonSize() {
 export function catalogForBuilding(type) {
   if (type === 'constructionYard') return { kind: 'building', types: null }
   if (type === 'vehicleFactory') return { kind: 'unit', types: VEHICLE_FACTORY_UNITS }
-  if (type === 'helipad') return { kind: 'unit', types: ['apache'] }
+  if (type === 'helipad') return { kind: 'unit', types: ['apache', 'rescueHelicopter'] }
   if (type === 'airstrip') return { kind: 'unit', types: ['apache', 'f22Raptor'] }
   if (type === 'droneFactory') return { kind: 'unit', types: QUADCOPTER_TYPES }
   if (type === 'planeFactory') return { kind: 'unit', types: PLANE_FACTORY_AIRCRAFT }

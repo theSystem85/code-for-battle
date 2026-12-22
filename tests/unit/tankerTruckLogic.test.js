@@ -300,6 +300,18 @@ describe('tankerTruckLogic.js', () => {
       expect(tanker.refuelTimer).toBe(0)
     })
 
+    it('[U08983] retains the active queued resource recipient while the helper is still approaching', () => {
+      const target = { id: 'resource', type: 'ambulance', owner: 1, health: 100, tileX: 20, tileY: 10, gas: 50, maxGas: 100 }
+      const tanker = { id: 'helper', type: 'tankerTruck', owner: 1, health: 100, tileX: 10, tileY: 10,
+        supplyGas: 100, maxSupplyGas: 100, refuelTarget: target, path: [{ x: 11, y: 10 }],
+        moveTarget: { x: 19, y: 10 }, utilityQueue: { mode: 'refuel', currentTargetId: target.id, currentTargetType: 'unit', targets: [{ id: 'later', type: 'unit' }] } }
+      updateTankerTruckLogic([tanker, target], gameState, 16)
+      expect(tanker.refuelTarget).toBe(target)
+      expect(tanker.utilityQueue.currentTargetId).toBe(target.id)
+      expect(tanker.utilityQueue.targets).toEqual([{ id: 'later', type: 'unit' }])
+      expect(target.gas).toBe(50)
+    })
+
     it('[U04388] should clear refuel target if target dies', () => {
       const target = {
         id: 'u1',

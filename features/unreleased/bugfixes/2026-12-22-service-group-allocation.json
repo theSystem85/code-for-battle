@@ -1,0 +1,1 @@
+{"description":"AGF drag-box requests distribute each resource job once across compatible service units, including mixed ambulance and rescue helicopter selections. Each provider keeps its own ordered service queue, including after save/load and in replays.","todoIds":["BUG-1541cb0fc75d4c9e972d7038e38d58bb"]}

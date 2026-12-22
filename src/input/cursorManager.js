@@ -1,3 +1,4 @@
+import { canRescueCrew, RESCUE_HELICOPTER } from '../game/rescueSupport.js'
 import { canOrderQuadcopter } from '../game/quadcopterBattery.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { canQuadcopterStrike, canScoutSupply } from '../game/scoutQuadcopter.js'
@@ -1096,6 +1097,12 @@ export class CursorManager {
 
       // CHECK FOR AGF MODE CAPABILITY FIRST - but allow recovery tank interactions to override
       const hasSelectedUnits = selectedUnits.length > 0
+      if (hasSelectedUnits && selectedUnits.every(unit => unit.type === RESCUE_HELICOPTER)) {
+        if (gameState.isRightDragging) setGrabbingCursor()
+        else if (hoveredUnits.some(target => selectedUnits.some(unit => canRescueCrew(unit, target)))) setMoveIntoCursor()
+        else setMoveCursor()
+        return
+      }
       if (hasSelectedUnits && selectedUnits.every(unit => isQuadcopterType(unit.type))) {
         if (gameState.isRightDragging) setGrabbingCursor()
         else if (!selectedUnits.some(canOrderQuadcopter)) setMoveBlockedCursor()

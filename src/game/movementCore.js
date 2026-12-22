@@ -1,3 +1,4 @@
+import { cancelRescueSupport } from './rescueSupport.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { isCrewlessOffline, isCrewlessUpgrading } from './crewlessRetrofits.js'
 import {
@@ -1007,6 +1008,7 @@ export function stopUnitMovement(unit) {
 }
 
 export function cancelUnitMovement(unit) {
+  cancelRescueSupport(unit)
   if (isQuadcopterType(unit.type)) unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
   initializeUnitMovement(unit)
 

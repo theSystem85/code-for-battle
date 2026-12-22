@@ -39,6 +39,7 @@ const FULL_UNIT_TECH_TREE = [
   { type: 'tankerTruck', req: 'vehicleFactory+gasStation', spawn: 'vehicleFactory' },
   { type: 'ammunitionTruck', req: 'vehicleFactory+ammunitionFactory', spawn: 'vehicleFactory' },
   { type: 'ambulance', req: 'hospital', spawn: 'vehicleFactory' },
+  { type: 'rescueHelicopter', req: 'helipad+hospital', spawn: 'helipad' },
   { type: 'recoveryTank', req: 'vehicleFactory+vehicleWorkshop', spawn: 'vehicleFactory' },
   { type: 'mineSweeper', req: 'vehicleFactory+vehicleWorkshop', spawn: 'vehicleFactory' },
   { type: 'mineLayer', req: 'vehicleFactory+vehicleWorkshop+ammunitionFactory', spawn: 'vehicleFactory' },
@@ -174,6 +175,7 @@ export function computeAvailableUnitTypes(buildings, factories, owner) {
 const BASE_TECH_TREE_CSV = FULL_TECH_TREE_CSV.split('\n').filter(line =>
   !line.startsWith('B,droneFactory,') && !line.includes('Quadcopter,')).join('\n')
 
-export function buildCompactTechTreeCsv({ includeQuadcopters = true } = {}) {
-  return includeQuadcopters ? FULL_TECH_TREE_CSV : BASE_TECH_TREE_CSV
+export function buildCompactTechTreeCsv({ includeQuadcopters = true, includeRescueSupport = true } = {}) {
+  const csv = includeQuadcopters ? FULL_TECH_TREE_CSV : BASE_TECH_TREE_CSV
+  return includeRescueSupport ? csv : csv.split('\n').filter(line => !line.startsWith('U,rescueHelicopter,')).join('\n')
 }

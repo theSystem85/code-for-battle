@@ -116,6 +116,12 @@ describe('AttackGroupHandler', () => {
   })
 
   describe('shouldStartAttackGroupMode()', () => {
+    it('[U08982] does not redirect a mixed selection of game service providers to the combat selection mode', () => {
+      const helpers = ['rescueHelicopter', 'ambulance', 'tankerTruck', 'recoveryTank', 'ammunitionTruck', 'fireEngine']
+        .map((type, i) => ({ id: 'service-' + i, owner: gameState.humanPlayer, type }))
+      expect(handler.shouldStartAttackGroupMode(helpers)).toBe(false)
+    })
+
     it('[U00207] should return true for selected combat units', () => {
       const result = handler.shouldStartAttackGroupMode(selectedUnits)
 

@@ -1,3 +1,4 @@
+import { getRescueHelicopterVisual } from '../rendering/rescueHelicopterVisual.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { getQuadcopterDisplayCenter, QUADCOPTER_DISPLAY_GAP } from '../rendering/quadcopterDisplaySpacing.js'
 import { BATTLESHIP_TURRET_NAMES, getBattleshipTurretLocalPoint } from '../game/battleshipTurrets.js'
@@ -21,6 +22,7 @@ export function unitContainsPoint(unit, worldX, worldY, radius = TILE_SIZE / 2) 
   }
   const dx = worldX - unit.x - TILE_SIZE / 2
   let dy = worldY - unit.y - TILE_SIZE / 2
+  if (unit.type === 'rescueHelicopter') return Math.hypot(dx, dy + getRescueHelicopterVisual(unit, getSimulationTime(gameState)).altitudeLift) < radius
   if (unit.type === 'c5Galaxy') return Math.hypot(dx, dy + (unit.altitude || 0) * 0.4) < getC5GalaxyRenderedSize(unit) / 2
   const mask = masks[unit.type]
   if (!mask) {

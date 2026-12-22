@@ -1,3 +1,5 @@
+import { planServiceAssignments } from '../../game/serviceTaskAllocation.js'
+import { canRescueCrew, RESCUE_HELICOPTER } from '../../game/rescueSupport.js'
 import { cancelQuadcopterRecovery } from '../../game/quadcopterRecovery.js'
 import { needsAmmo as targetNeedsAmmo } from '../../utils/ammunition.js'
 import { TILE_SIZE } from '../../config.js'
@@ -629,7 +631,7 @@ export function startNextUtilityTask(handler, unit, mapGrid, suppressNotificatio
   return false
 }
 
-export function setUtilityQueue(handler, unit, targets, mode, mapGrid, { append = false, suppressNotifications = false, priority = false, source = 'user' } = {}) {
+export function setUtilityQueue(handler, unit, targets, mode, mapGrid, { append = false, suppressNotifications = false, priority = false, source = 'user', deferStart = false } = {}) {
   if (!unit) {
     return { addedTargets: [], started: false }
   }
@@ -689,7 +691,7 @@ export function setUtilityQueue(handler, unit, targets, mode, mapGrid, { append 
   })
 
   let started = false
-  if (!queue.currentTargetId) {
+  if (!queue.currentTargetId && !deferStart) {
     started = startNextUtilityTask(handler, unit, mapGrid, suppressNotifications)
   }
 
@@ -741,32 +743,19 @@ export function findBestUtilityAssignment(serviceUnits, target, mode, mapGrid, s
 }
 
 export function planUtilityAssignments(serviceUnits, targets, mode, mapGrid) {
-  const assignmentsMap = new Map()
-  const simulatedPositions = new Map()
-  const skippedTargets = []
-
-  targets.forEach(target => {
-    const best = findBestUtilityAssignment(serviceUnits, target, mode, mapGrid, simulatedPositions)
-    if (!best) {
-      skippedTargets.push(target)
-      return
+  return planServiceAssignments(serviceUnits, targets, (unit, target, start) => {
+    if (mode === UTILITY_QUEUE_MODES.HEAL && unit.type === RESCUE_HELICOPTER) {
+      if (!canRescueCrew(unit, target)) return null
+      const from = start || getUnitTilePosition(unit), to = getUnitTilePosition(target)
+      return from && to ? { cost: Math.hypot(to.x - from.x, to.y - from.y), destinationTile: to } : null
     }
-
-    const { unit, plan } = best
-    if (!assignmentsMap.has(unit.id)) {
-      assignmentsMap.set(unit.id, { unit, targets: [] })
-    }
-    assignmentsMap.get(unit.id).targets.push(target)
-    simulatedPositions.set(unit.id, { x: plan.destinationTile.x, y: plan.destinationTile.y })
+    if (!isUtilityTargetValid(mode, unit, target)) return null
+    return computeUtilityApproachPath(unit, target, mode, mapGrid, start || getUnitTilePosition(unit))
   })
 
-  return {
-    assignments: Array.from(assignmentsMap.values()),
-    skippedTargets
-  }
 }
 
-export function queueUtilityTargets(handler, serviceUnits, targets, mode, mapGrid) {
+export function queueUtilityTargets(handler, serviceUnits, targets, mode, mapGrid, applyAssignment = null) {
   if (!serviceUnits || serviceUnits.length === 0 || !targets || targets.length === 0) {
     return false
   }
@@ -806,10 +795,13 @@ export function queueUtilityTargets(handler, serviceUnits, targets, mode, mapGri
     if (!entry || !entry.unit || !entry.targets || entry.targets.length === 0) {
       return
     }
-    const result = setUtilityQueue(handler, entry.unit, entry.targets, mode, mapGrid, { suppressNotifications: true })
-    if (result.addedTargets.length > 0 || result.started) {
-      anyQueued = true
+    if (applyAssignment) {
+      if (applyAssignment(entry.unit, entry.targets, mode)) anyQueued = true
+    } else {
+      const result = setUtilityQueue(handler, entry.unit, entry.targets, mode, mapGrid, { suppressNotifications: true })
+      if (result.addedTargets.length || result.started) anyQueued = true
     }
+
   })
 
   if (anyQueued) {

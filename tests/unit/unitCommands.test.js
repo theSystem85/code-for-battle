@@ -1106,7 +1106,23 @@ describe('UnitCommandsHandler attack group and movement', () => {
       mapGrid
     )
 
-    expect(result.assignments.length).toBeGreaterThan(0)
+    expect(result.assignments).toHaveLength(2)
+    expect(result.assignments.flatMap(assignment => assignment.targets.map(target => target.id)).sort()).toEqual(['t1', 't2'])
+  })
+
+  it('[U08981] queues an explicit service batch without starting or discarding jobs during replay initialization', () => {
+    const helper = { id: 'helper', owner: 'player', type: 'ambulance', health: 10, medics: 2 }
+    const recipient = { id: 'recipient', owner: 'player', type: 'ambulance', health: 10, crew: { driver: false } }
+    vi.spyOn(handler, 'isUtilityTargetValid').mockReturnValue(true)
+    const start = vi.spyOn(handler, 'startUtilityTaskForMode').mockReturnValue(true)
+    vi.spyOn(handler, 'findUnitById').mockReturnValue(recipient)
+    const result = handler.setUtilityQueue(helper, [recipient, recipient], 'heal', mapGrid, { deferStart: true })
+    expect(result.addedTargets).toEqual([recipient])
+    expect(result.started).toBe(false)
+    expect(start).not.toHaveBeenCalled()
+    expect(helper.utilityQueue.targets).toEqual([{ id: recipient.id, type: 'unit' }])
+    expect(handler.advanceUtilityQueue(helper, mapGrid, true)).toBe(true)
+    expect(helper.utilityQueue.currentTargetId).toBe(recipient.id)
   })
 
   it('[U04728] queueUtilityTargets returns false when no capable units', () => {

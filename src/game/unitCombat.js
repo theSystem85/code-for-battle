@@ -44,7 +44,7 @@ export const updateUnitCombat = logPerformance(function updateUnitCombat(units, 
     if (unit.factoryExit || unit.aircraftDelivery || unit.type === 'c5Galaxy' || unit.c5Drop || unit.c5Boarding || unit.embarkedOnId || unit.carrierOperation || unit.transportTransfer) return
 
     // Skip if unit has no combat capabilities
-    if (unit.type === 'harvester' || isQuadcopterType(unit.type)) return
+    if (unit.type === 'harvester' || unit.type === 'rescueHelicopter' || isQuadcopterType(unit.type)) return
 
     // Handle status effects
     handleTeslaEffects(unit, now)

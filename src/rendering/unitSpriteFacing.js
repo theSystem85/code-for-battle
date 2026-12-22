@@ -19,6 +19,8 @@ export const UNIT_SPRITE_FACING = Object.freeze({
   'ammunition_truck_map.webp': 'south',
   'apache_body_map.webp': 'south',
   'apache_map.webp': 'north',
+  'rescue_helicopter_body_map.webp': 'south',
+  'rescue_helicopter_rotor_map.webp': 'symmetric',
   'apache_rotor_map.webp': 'symmetric',
   'battleship_barrel.webp': 'south',
   'battleship_map.webp': 'south',

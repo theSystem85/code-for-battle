@@ -1,3 +1,4 @@
+import { getRescueHelicopterVisual } from './rescueHelicopterVisual.js'
 import { getQuadcopterDisplayOffset } from './quadcopterDisplaySpacing.js'
 import { getQuadcopterBattery, getQuadcopterBatteryPercent, QUADCOPTER_BATTERY_DISTANCE } from '../game/quadcopterBattery.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
@@ -111,7 +112,37 @@ export class UnitRenderer {
     this.renderSelection(ctx, unit, centerX, center)
   }
 
+  renderRescueHelicopter(ctx, unit, centerX, centerY) {
+    const pose = getRescueHelicopterVisual(unit, getSimulationTime(gameState))
+    const liftedY = centerY - pose.altitudeLift
+    const body = getPreparedSprite('aircraft:rescueHelicopter:body')
+    const rotor = getPreparedSprite('aircraft:rescueHelicopter:rotor')
+    const scale = pose.scale
+    ctx.save()
+    ctx.translate(centerX, liftedY)
+    ctx.rotate(unit.direction - Math.PI / 2 + pose.fallRotation)
+    if (body) drawPreparedSpriteCentered(ctx, body, 0, 0, scale)
+    else {
+      // Neutral local fallback until prepared assets are available.
+      ctx.fillStyle = '#A8B49B'
+      ctx.fillRect(-8, -14, 16, 28)
+    }
+    if (rotor) {
+      ctx.translate(0, 0.02 * (body?.logicalHeight || TILE_SIZE * 1.5) * scale)
+      ctx.rotate(pose.spin)
+      drawPreparedSpriteCentered(ctx, rotor, 0, 0.01 * rotor.logicalHeight * scale, scale)
+    }
+    ctx.restore()
+    this.renderSelection(ctx, unit, centerX, liftedY)
+    this.renderAlertMode(ctx, unit, centerX, liftedY)
+    if (unit.selected) {
+      ctx.fillStyle = unit.rescueSupport?.allotment ? '#63DCA0' : '#E5B15C'
+      ctx.fillRect(centerX - 8, liftedY + 18, 16, 3)
+    }
+  }
+
   renderUnitBody(ctx, unit, centerX, centerY) {
+    if (unit.type === 'rescueHelicopter') { this.renderRescueHelicopter(ctx, unit, centerX, centerY); return }
     if (isQuadcopterType(unit.type)) {
       this.renderScoutQuadcopter(ctx, unit, centerX, centerY)
       return
@@ -189,7 +220,7 @@ export class UnitRenderer {
   }
 
   renderTurret(ctx, unit, centerX, centerY) {
-    if (isQuadcopterType(unit.type) || unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') {
+    if (isQuadcopterType(unit.type) || unit.type === 'rescueHelicopter' || unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') {
       return
     }
     // Harvesters use image rendering. Show mining bar only if image not loaded
@@ -411,7 +442,7 @@ export class UnitRenderer {
   }
 
   getHudCenter(unit, scrollOffset) {
-    const altitudeLift = isQuadcopterType(unit.type) ? getAircraftAltitudeLift(unit) : ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
+    const altitudeLift = unit.type === 'rescueHelicopter' ? getRescueHelicopterVisual(unit, getSimulationTime(gameState)).altitudeLift : isQuadcopterType(unit.type) ? getAircraftAltitudeLift(unit) : ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
     const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
     const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y - altitudeLift
     return { centerX, centerY, altitudeLift }
@@ -714,7 +745,7 @@ export class UnitRenderer {
   getHudHoverLabelForUnit(unit, scrollOffset, mouseScreenX, mouseScreenY) {
     if (!unit?.selected || unit.health <= 0) return null
 
-    const altitudeLift = isQuadcopterType(unit.type) ? getAircraftAltitudeLift(unit) : ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
+    const altitudeLift = unit.type === 'rescueHelicopter' ? getRescueHelicopterVisual(unit, getSimulationTime(gameState)).altitudeLift : isQuadcopterType(unit.type) ? getAircraftAltitudeLift(unit) : ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
     const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
     const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y - altitudeLift
     const hudBounds = this.getSelectedHudBounds(centerX, centerY, unit)
@@ -1108,7 +1139,7 @@ export class UnitRenderer {
     }
 
     // Apply altitude adjustment for Apache helicopters to align with selection markers
-    const altitudeLift = isQuadcopterType(unit.type) ? getAircraftAltitudeLift(unit) : ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
+    const altitudeLift = unit.type === 'rescueHelicopter' ? getRescueHelicopterVisual(unit, getSimulationTime(gameState)).altitudeLift : isQuadcopterType(unit.type) ? getAircraftAltitudeLift(unit) : ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
 
     // Draw health bar with party colors for owner distinction
     const unitHealthRatio = unit.health / unit.maxHealth
@@ -1232,7 +1263,7 @@ export class UnitRenderer {
 
     if (shouldShowBar) {
       if (unit.selected && !this.isLegacySelectionHud()) {
-        const altitudeLift = isQuadcopterType(unit.type) ? getAircraftAltitudeLift(unit) : ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
+        const altitudeLift = unit.type === 'rescueHelicopter' ? getRescueHelicopterVisual(unit, getSimulationTime(gameState)).altitudeLift : isQuadcopterType(unit.type) ? getAircraftAltitudeLift(unit) : ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
         const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
         const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y - altitudeLift
         const hudBounds = this.getSelectedHudBounds(centerX, centerY, unit)
@@ -1246,7 +1277,7 @@ export class UnitRenderer {
       }
 
       // Apply altitude adjustment for Apache helicopters to align with health bar
-      const altitudeLift = isQuadcopterType(unit.type) ? getAircraftAltitudeLift(unit) : ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
+      const altitudeLift = unit.type === 'rescueHelicopter' ? getRescueHelicopterVisual(unit, getSimulationTime(gameState)).altitudeLift : isQuadcopterType(unit.type) ? getAircraftAltitudeLift(unit) : ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
 
       const progressBarWidth = TILE_SIZE * 0.8
       const progressBarHeight = unit.selected ? this.getSelectionHudBarThickness() : 3
@@ -1332,7 +1363,7 @@ export class UnitRenderer {
     const color = battery ? '#A997F9' : '#4A90E2'
 
     // Apply altitude adjustment for Apache helicopters to align with selection
-    const altitudeLift = isQuadcopterType(unit.type) ? getAircraftAltitudeLift(unit) : ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
+    const altitudeLift = unit.type === 'rescueHelicopter' ? getRescueHelicopterVisual(unit, getSimulationTime(gameState)).altitudeLift : isQuadcopterType(unit.type) ? getAircraftAltitudeLift(unit) : ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
 
     const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
     const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y - altitudeLift
@@ -1425,7 +1456,7 @@ export class UnitRenderer {
     if (!hasAmmo) return
 
     // Apply altitude adjustment for Apache helicopters to align with selection
-    const altitudeLift = isQuadcopterType(unit.type) ? getAircraftAltitudeLift(unit) : ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
+    const altitudeLift = unit.type === 'rescueHelicopter' ? getRescueHelicopterVisual(unit, getSimulationTime(gameState)).altitudeLift : isQuadcopterType(unit.type) ? getAircraftAltitudeLift(unit) : ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
     const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
     const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y - altitudeLift
 
@@ -1506,7 +1537,7 @@ export class UnitRenderer {
 
   getPolicyIconRect(unit, scrollOffset) {
     const rect = this.policyIconRect
-    const lift = isQuadcopterType(unit.type) ? getAircraftAltitudeLift(unit) : ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
+    const lift = unit.type === 'rescueHelicopter' ? getRescueHelicopterVisual(unit, getSimulationTime(gameState)).altitudeLift : isQuadcopterType(unit.type) ? getAircraftAltitudeLift(unit) : ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
     rect.width = POLICY_ICON_SIZE
     rect.height = POLICY_ICON_SIZE
     rect.x = unit.x + TILE_SIZE - POLICY_ICON_SIZE + 2 - scrollOffset.x
@@ -1929,7 +1960,7 @@ export class UnitRenderer {
       initializeUnitLeveling(unit)
     }
 
-    const altitudeLift = isQuadcopterType(unit.type) ? getAircraftAltitudeLift(unit) : ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
+    const altitudeLift = unit.type === 'rescueHelicopter' ? getRescueHelicopterVisual(unit, getSimulationTime(gameState)).altitudeLift : isQuadcopterType(unit.type) ? getAircraftAltitudeLift(unit) : ((unit.type === 'apache' || unit.type === 'f22Raptor' || unit.type === 'f35' || unit.type === 'c5Galaxy') && unit.altitude) ? unit.altitude * 0.4 : 0
     const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
     const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y - altitudeLift
     const hudBounds = this.getSelectedHudBounds(centerX, centerY, unit)
@@ -2129,6 +2160,8 @@ export class UnitRenderer {
       this.renderScoutQuadcopter(ctx, unit, centerX, centerY)
       return
     }
+
+    if (unit.type === 'rescueHelicopter') { this.renderRescueHelicopter(ctx, unit, centerX, centerY); return }
 
     // Handle Apache helicopter (always uses image rendering when available)
     if (unit.type === 'apache') {
