@@ -2564,6 +2564,11 @@ body.sidebar-condensed #minimapSatelliteToggle,
   transition: opacity 220ms ease, visibility 220ms ease;
 }
 
+/* The player's explicit update click must not wait for a fade-in. */
+.loading-screen[data-phase="update-reload"]:not(.loading-screen--hidden) {
+  transition: none;
+}
+
 .loading-screen__backdrop {
   position: absolute;
   /* Keep the existing blur outside the viewport throughout the flyover. */

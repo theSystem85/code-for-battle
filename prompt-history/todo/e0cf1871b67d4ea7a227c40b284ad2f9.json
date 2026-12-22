@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "e0cf1871b67d4ea7a227c40b284ad2f9",
+  "at": "2026-12-22T09:39:49.249Z",
+  "text": "When I click the orange Reload now or Load button on Dev, show the loading screen immediately rather than waiting silently for the update checkpoint.",
+  "harness": "ChatGPT Dot",
+  "todoIds": [
+    "BUG-8b95cda726f24643b71c37ff5507bc36"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

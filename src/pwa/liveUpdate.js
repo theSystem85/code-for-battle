@@ -1,4 +1,5 @@
 import { isSeamlessUpdateEnabled } from './seamlessUpdateSettings.js'
+import { showLoadingScreen, hideLoadingScreen, waitForLoadingPaint } from '../ui/loadingScreen.js'
 // Live updates for the dev branch deploy (and `npm run dev`).
 //
 // The page polls /build-info.json (written by scripts/liveUpdateBuildInfo.mjs).
@@ -275,6 +276,12 @@ export function createUpdateNoticeUi(doc = document) {
       ], { kind: 'breaking', digest })
       sidebarStatus(`Update ${info.commit} ready, needs a reload `, makeButton(doc, 'Load', onReload, 'live-update-status__button'))
     },
+    showReloading() {
+      return showLoadingScreen({ phase: 'update-reload', detail: 'Saving game and preparing update', progress: null })
+    },
+    hideReloading(session) {
+      hideLoadingScreen(session)
+    },
     showDownloading(info, progress = {}) {
       if (bubble) bubble.hidden = true
       clearTimeout(hideTimer)
@@ -353,18 +360,30 @@ export function createLiveUpdater({
     applying = true
     const state = getGameState()
     const wasPaused = state?.gamePaused
+    let loadingSession = null
     try {
       if (seamlessEnabled()) {
         ui.showDownloading?.(info)
         await stageUpdate(info)
+      } else if (ui.showReloading) {
+        // BUG-8b95cda726f24643b71c37ff5507bc36: acknowledge the click and paint before any slow worker/save work.
+        loadingSession = ui.showReloading()
+        await waitForLoadingPaint()
       }
-      // A peer may have joined while files were downloading.
+      // A peer may have joined while files were downloading or the overlay painted.
       if (isMultiplayerActive(getGameState())) {
         doc.getElementById('liveUpdateProgress')?.remove()
+        if (loadingSession != null) ui.hideReloading?.(loadingSession)
         ui.showDeferred?.(info, 'breaking', digestFor(info))
         return 'deferred'
       }
       await activateServiceWorker(info)
+      if (isMultiplayerActive(getGameState())) {
+        doc.getElementById('liveUpdateProgress')?.remove()
+        if (loadingSession != null) ui.hideReloading?.(loadingSession)
+        ui.showDeferred?.(info, 'breaking', digestFor(info))
+        return 'deferred'
+      }
       if (state?.gameStarted && !state.gameOver) state.gamePaused = true
       await prepareReload(info)
 
@@ -383,6 +402,7 @@ export function createLiveUpdater({
       return 'reload'
     } catch (error) {
       if (state) state.gamePaused = wasPaused
+      if (loadingSession != null) ui.hideReloading?.(loadingSession)
       clearUpdateFrame({ win, doc })
       ui.showError?.(info, error, () => { void applyBreakingUpdate(info) })
       return 'failed'
