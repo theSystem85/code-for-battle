@@ -183,13 +183,15 @@ function sink(ctx, span, cached, age) {
   ctx.restore()
 }
 
-// FEAT-366f99f2b5ce4ea1835dddf38daba3cf
+// FEAT-366f99f2b5ce4ea1835dddf38daba3cf / BUG-154e30e0172e4450832eb831e827e59c
 // Keep the same projected support coordinates as bake(). Draw only the
 // exposed, outward half of each ripple, after static terrain compositing.
 export function renderPierWaves(ctx, grid, scroll, width, height, now) {
   if (!BRIDGE_PILLAR_WAVES) return
+  const variants = art.get(grid)
+  if (!variants) return
   for (const span of bridges(grid)) {
-    if (!art.has(span)) continue
+    if (!variants.has(variantKey(span))) continue
     const left = span.joinStart ? 0 : 20
     const length = span.length * 32 + left + (span.joinEnd ? 0 : 20)
     const across = span.vertical ? 68 : 85

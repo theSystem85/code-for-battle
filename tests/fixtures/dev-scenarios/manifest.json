@@ -50,5 +50,13 @@
       "BUG-1e3cb14ffc744804ae0d27478c462790"
     ],
     "fixture": "E09226.json.gz"
+  },
+  {
+    "id": "E09236",
+    "title": "Bridge pier waves: river crossing",
+    "todoIds": [
+      "BUG-154e30e0172e4450832eb831e827e59c"
+    ],
+    "fixture": "E09236.json.gz"
   }
 ]

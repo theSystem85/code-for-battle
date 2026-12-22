@@ -1,0 +1,4 @@
+- [x] **Restore bridge pier ripples** (BUG-154e30e0172e4450832eb831e827e59c)
+  - Use the prepared grid/geometry cache when drawing existing wet support foam so animated ripples appear after an atlas compaction or a normal save restore.
+  - Spec: [Ship waves](../../specs/ship-waves.md)
+  - Real M5 Ultra ANGLE Metal A/B/B/A verified: 60 FPS display cap, no frames over 33.4 ms, and distinct visible ripple pixels (baseline 0; candidate 1128/1178). E09236 shared normal Dev save validates the restored visual and toggle.
