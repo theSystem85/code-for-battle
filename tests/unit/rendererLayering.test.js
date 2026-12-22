@@ -59,6 +59,8 @@ vi.mock('../../src/rendering/effectsRenderer.js', () => ({
 
 vi.mock('../../src/rendering/movementTargetRenderer.js', () => ({
   MovementTargetRenderer: createSimpleRendererClass({
+    refreshLandingSpots: vi.fn(),
+    renderLandingSpots: vi.fn(),
     render: vi.fn()
   })
 }))
@@ -295,6 +297,9 @@ describe('Renderer airborne layering', () => {
     renderer.buildingRenderer.renderBases.mockImplementation((_ctx, entities) => {
       callOrder.push(`building-bases:${entities.length}`)
     })
+    renderer.movementTargetRenderer.refreshLandingSpots.mockImplementation(() => callOrder.push('landing-refresh'))
+    renderer.movementTargetRenderer.renderLandingSpots.mockImplementation(() => callOrder.push('land-markers'))
+    renderer.movementTargetRenderer.render.mockImplementation(() => callOrder.push('deck-markers-and-movement'))
     renderer.wreckRenderer.render.mockImplementation(() => callOrder.push('wrecks'))
     renderer.unitRenderer.renderUnitShadow = vi.fn((_ctx, unit) => callOrder.push(`shadow:${unit.id}`))
     renderer.unitRenderer.renderBases.mockImplementation((_ctx, entities) => {
@@ -336,6 +341,11 @@ describe('Renderer airborne layering', () => {
     expect(callOrder.indexOf('shadow:ground-1')).toBeLessThan(callOrder.indexOf('unit-bases:exiting'))
     expect(callOrder.indexOf('unit-bases:exiting')).toBeLessThan(callOrder.indexOf('building-bases:1'))
     expect(callOrder).not.toContain('unit-overlays:exiting')
+    expect(callOrder.indexOf('building-bases:1')).toBeLessThan(callOrder.indexOf('land-markers'))
+    expect(callOrder.indexOf('landing-refresh')).toBeLessThan(callOrder.indexOf('land-markers'))
+    expect(callOrder.indexOf('land-markers')).toBeLessThan(callOrder.indexOf('unit-bases:ground-1,carrier-1'))
+    expect(callOrder.indexOf('unit-bases:ground-1,carrier-1')).toBeLessThan(callOrder.indexOf('deck-markers-and-movement'))
+    expect(callOrder.indexOf('deck-markers-and-movement')).toBeLessThan(callOrder.indexOf('unit-bases:air-1,deck-1'))
     expect(callOrder).toContain('unit-bases:ground-1,carrier-1')
     expect(callOrder).toContain('unit-bases:air-1,deck-1')
     expect(callOrder).toContain('unit-overlays:ground-1,carrier-1')

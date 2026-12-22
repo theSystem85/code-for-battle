@@ -726,6 +726,7 @@ export class Renderer {
     framePhases.begin(FRAME_PHASE.entities)
     const entityBasesSpan = renderProfiler.startSpan(PROFILER_SPAN_IDS.ENTITY_BASES)
     gameCtx.save()
+    const landingMarkerAlpha = gameCtx.globalAlpha
     gameCtx.globalAlpha *= entityImageAlpha
     const exitRegistry = this.buildingRenderer.preparedSpriteRegistry
     if (UNIT_SHADOWS_ENABLED && entityImageAlpha > 0 && (visibleGroundedUnits.length || visibleExitingUnits.length)) {
@@ -774,6 +775,10 @@ export class Renderer {
     this.buildingRenderer.renderBases(gameCtx, visibleBuildings, mapGrid, scrollOffset, true)
     // Render initial construction yards using the same renderer
     this.buildingRenderer.renderBases(gameCtx, visibleFactories, mapGrid, scrollOffset, true)
+    // BUG-afc6d88f387a4cc2b68d289e38006fd8: airfield markers belong above buildings but below unit artwork.
+    // Carrier markers remain in the HUD pass above the deck, below its aircraft.
+    this.movementTargetRenderer.refreshLandingSpots(units)
+    this.movementTargetRenderer.renderLandingSpots(gameCtx, scrollOffset, false, landingMarkerAlpha)
     // Redraw exiting units over the factory's dirt apron, still hidden behind its walls.
     for (const unit of visibleExitingUnits) {
       gameCtx.save()
