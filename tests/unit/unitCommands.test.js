@@ -874,7 +874,7 @@ describe('UnitCommandsHandler attack group and movement', () => {
 
     expect(findPathForOwner).toHaveBeenCalledWith(
       expect.any(Object), expect.any(Object), mapGrid, gameState.occupancyMap, 'player',
-      expect.objectContaining({ includeMovableOccupancy: true })
+      expect.objectContaining({ includeMovableOccupancy: false })
     )
     expect(showNotification).not.toHaveBeenCalled() // At least one commandable unit exists
   })

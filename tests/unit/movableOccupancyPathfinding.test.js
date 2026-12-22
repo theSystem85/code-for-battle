@@ -21,6 +21,7 @@ import { createTestMapGrid } from '../testUtils.js'
 import { createCommandPathOptions } from '../../src/input/unitCommands/commandPathOptions.js'
 import { updateGlobalPathfinding } from '../../src/game/pathfinding.js'
 import { pathCache } from '../../src/game/pathCache.js'
+import { noteNavigationCollision } from '../../src/game/ordinaryNavigation.js'
 
 function landGrid(width, height) {
   const mapGrid = createTestMapGrid(width, height)
@@ -46,7 +47,7 @@ describe('movable occupancy pathfinding', () => {
     pathCache.clear()
   })
 
-  it.each(['land', 'water', 'amphibious'])('[U07020] avoids movable occupants only for the initial %s order', movementType => {
+  it.each(['land', 'water', 'amphibious'])('[U07020] initial ordinary ground orders ignore movable occupants; other initial %s orders retain their rules', movementType => {
     const mapGrid = landGrid(12, 9)
     if (movementType === 'water') {
       for (const row of mapGrid) for (const tile of row) tile.type = 'water'
@@ -58,10 +59,11 @@ describe('movable occupancy pathfinding', () => {
     const occupancy = buildOccupancyMap([unit, ...blockers], mapGrid)
     const start = { x: 1, y: 4 }
     const end = { x: 9, y: 4 }
-    const options = { ...createCommandPathOptions([unit, ...blockers], mapGrid), movementType }
+    const options = movementType === 'land' ? { includeMovableOccupancy: false, movementType } :
+      { ...createCommandPathOptions([unit, ...blockers], mapGrid), movementType }
     const initialPath = findPath(start, end, mapGrid, occupancy, undefined, options)
     expect(initialPath.at(-1)).toEqual(end)
-    expect(initialPath.some(tile => tile.y !== 4)).toBe(true)
+    expect(initialPath.some(tile => tile.y !== 4)).toBe(movementType !== 'land')
 
     // Exhaust the path to force the actual automatic recovery path request.
     unit.moveTarget = end
@@ -73,8 +75,29 @@ describe('movable occupancy pathfinding', () => {
     expect(unit.path.at(-1)).toEqual(end)
     expect(unit.path.every(tile => tile.y === 4)).toBe(true)
 
-    // A fresh order takes a fresh snapshot and avoids occupants again.
+    // A fresh ordinary ground order still ignores movable occupants.
     expect(findPath(start, end, mapGrid, occupancy, undefined, options)).toEqual(initialPath)
+  })
+
+  it('[U08944] ordinary courier retries a real route around movable occupants only after sustained blockage', () => {
+    const mapGrid = landGrid(12, 9)
+    const unit = { ...unitAt(1, 4), tileX: 1, tileY: 4, owner: 'player1', type: 'ambulance',
+      moveTarget: { x: 9, y: 4 }, path: [], movement: { isMoving: true } }
+    const blockers = [3, 4, 5, 6].map(x => unitAt(x, 4))
+    const occupancy = buildOccupancyMap([unit, ...blockers], mapGrid)
+    const state = { humanPlayer: unit.owner, simulationTime: 1000 }
+    updateGlobalPathfinding([unit], mapGrid, occupancy, state)
+    expect(unit.path.at(-1)).toEqual(unit.moveTarget)
+    expect(unit.path.every(tile => tile.y === 4)).toBe(true)
+    const initial = unit.path
+    noteNavigationCollision(unit, true, unit.x, unit.y, unit.x + 1, unit.y, 1000)
+    state.simulationTime = 5999
+    updateGlobalPathfinding([unit], mapGrid, occupancy, state)
+    expect(unit.path).toBe(initial)
+    state.simulationTime = 6000
+    updateGlobalPathfinding([unit], mapGrid, occupancy, state)
+    expect(unit.path.at(-1)).toEqual(unit.moveTarget)
+    expect(unit.path.some(tile => tile.y !== 4)).toBe(true)
   })
 
   it('[U07019] does not let own movable occupancy block a diagonal departure', () => {

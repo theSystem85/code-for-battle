@@ -16,6 +16,7 @@ import { updateUnitOccupancy } from '../units.js'
 import { playPositionalSound, playSound, audioContext, getMasterVolume } from '../sound.js'
 import { gameState as globalGameState } from '../gameState.js'
 import { smoothRotateTowardsAngle } from '../logic.js'
+import { noteNavigationCollision } from './ordinaryNavigation.js'
 import { MOVEMENT_CONFIG } from './movementConstants.js'
 import {
   calculatePositionalAudio,
@@ -854,6 +855,8 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
       trySlideMovement(unit, movement, mapGrid, occupancyMap, units, wrecks)
     }
   }
+
+  noteNavigationCollision(unit, collisionResult.collided, prevX, prevY, attemptedX, attemptedY, now)
 
   addShipWake(unit, gameState, now)
 

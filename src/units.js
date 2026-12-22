@@ -672,8 +672,8 @@ function isTilePassableForMode(mapGrid, x, y, options = {}) {
 
 function isTileBlockedForUnit(occupancyMap, x, y, options = {}) {
   // Fixed occupancy (buildings, water, rock, impassable tags) blocks land paths.
-  // Movable occupancy is consulted only by explicit new-order path requests.
-  // Automatic movement/recovery paths keep using contact physics instead.
+  // Ordinary ground navigation initially uses static occupancy only; dynamic
+  // occupancy is opt-in for sustained local blockage recovery and other callers.
   // Naval and amphibious paths ignore this layer because it also marks water.
   if (
     options.movementType !== 'water' &&

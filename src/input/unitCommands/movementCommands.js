@@ -1,6 +1,7 @@
 import { canOrderQuadcopter } from '../../game/quadcopterBattery.js'
 import { isQuadcopterType } from '../../production/aircraftProductionRules.js'
 import { isWaterPassableTile } from '../../utils/navalUtils.js'
+import { isGroundUnit } from '../../utils/groundUnit.js'
 import { TILE_SIZE } from '../../config.js'
 import { playMoveOrderSound } from '../../audio/unitAcknowledgements.js'
 import { playPositionalSound } from '../../sound.js'
@@ -62,7 +63,7 @@ export function handleMovementCommand(handler, selectedUnits, targetX, targetY, 
   let unreachableHumanCount = 0
   const mapHeight = mapGrid.length
   const mapWidth = mapGrid[0]?.length || 0
-  const commandPathOptions = createCommandPathOptions(gameState.units, mapGrid)
+  let commandPathOptions
   unitsToCommand.forEach((unit, index) => {
     unit.guardTarget = null
     unit.guardTargets = null
@@ -268,7 +269,7 @@ export function handleMovementCommand(handler, selectedUnits, targetX, targetY, 
           gameState.occupancyMap,
           unit.owner,
           {
-            ...commandPathOptions,
+            ...(isGroundUnit(unit) ? { includeMovableOccupancy: false } : (commandPathOptions ||= createCommandPathOptions(gameState.units, mapGrid))),
             strictDestination: true,
             allowNavalDestinationAdjustment: unit.isNaval,
             movementType: unit.type === 'hovercraft' ? 'amphibious' : unit.isNaval ? 'water' : undefined

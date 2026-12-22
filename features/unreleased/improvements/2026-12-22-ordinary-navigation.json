@@ -1,0 +1,1 @@
+{"description":"Ordinary ground routes retain valid paths and spread failed path requests across simulation ticks; sustained blockage triggers bounded retry.","todoIds":["PERF-13843f8c851e48f28e95debe837c1bd0","PERF-41dc77aabcfe4c108485872819631483"]}

@@ -7,14 +7,15 @@ import { logPerformance } from '../performanceUtils.js'
 import { getSimulationTime } from './time.js'
 
 // Simple in-memory cache for sharing A* paths between units
-import { pathCache } from './pathCache.js'
+import { pathCache, getPathCacheRevision } from './pathCache.js'
+import { getNavigationState, isOrdinaryNavigation, navigationState, NAVIGATION_BLOCK_GRACE_MS } from './ordinaryNavigation.js'
 
 /**
  * Retrieve a cached path or reuse a path to the same end coordinate
  * from another unit if available. If a cached path doesn't exist,
  * calculate a new one and store it.
  */
-function getCachedPath(start, end, mapGrid, occupancyMap, options = null) {
+function getCachedPath(start, end, mapGrid, occupancyMap, options = null, simulationTime = null) {
   const contextOptions = pathOptionsIgnoringOwnMines(start, options || {})
   const derivedOwner = contextOptions.unitOwner ?? start.owner ?? start.ownerId ?? start.playerId ?? null
   const ownerKey = derivedOwner || 'any'
@@ -23,13 +24,13 @@ function getCachedPath(start, end, mapGrid, occupancyMap, options = null) {
   const movementKey = contextOptions.movementType === 'water'
     ? `water-${contextOptions.navalUnitType || start.type || ''}-${Boolean(contextOptions.strictDestination)}-${Boolean(contextOptions.allowNavalDestinationAdjustment)}`
     : contextOptions.movementType || 'land'
-  const endKey = `${end.x},${end.y}-${occupancyMap ? 1 : 0}-${ownerKey}-${ignoreKey}-${movementKey}`
-  const now = performance.now()
+  const endKey = `${simulationTime === null ? '' : 'sim-'}${end.x},${end.y}-${occupancyMap ? 1 : 0}-${ownerKey}-${ignoreKey}-${movementKey}`
+  const now = simulationTime ?? performance.now()
   let entries = pathCache.get(endKey)
 
   // Remove stale entries
   if (entries) {
-    entries = entries.filter(e => now - e.time < PATH_CACHE_TTL)
+    entries = entries.filter(e => now >= e.time && now - e.time < PATH_CACHE_TTL)
     if (entries.length > 0) {
       pathCache.set(endKey, entries)
     } else {
@@ -63,6 +64,98 @@ function getCachedPath(start, end, mapGrid, occupancyMap, options = null) {
   return path
 }
 
+// PERF-13843f8c851e48f28e95debe837c1bd0 / PERF-41dc77aabcfe4c108485872819631483
+// Ordinary ground move requests share a bounded per-simulation-tick budget.
+// A valid route receives no periodic refresh. Only the existing movement collision
+// result, after sustained failure to advance, can request a replacement route.
+function updateOrdinaryNavigation(units, mapGrid, occupancyMap, gameState, now) {
+  const budget = Math.max(1, MAX_PATHS_PER_CYCLE)
+  const candidates = []
+  const revision = getPathCacheRevision()
+  for (const unit of units) {
+    if (!unit.moveTarget || unit.health <= 0 || !isOrdinaryNavigation(unit)) continue
+    const target = unit.moveTarget
+    const state = getNavigationState(unit)
+    const hasPath = unit.path?.length > 0
+    const blocked = hasPath && !unit.isDodging && state?.blockedPath === unit.path &&
+      state.blockedSince !== null && now - state.blockedSince >= NAVIGATION_BLOCK_GRACE_MS
+    if (hasPath && !blocked) {
+      if (state) state.queuedAt = null
+      continue
+    }
+    const distance = Math.hypot(target.x - unit.tileX, target.y - unit.tileY)
+    if (!hasPath && (distance === 0 || (unit.lastPathCalcTime && distance < MOVE_TARGET_REACHED_THRESHOLD))) {
+      unit.moveTarget = null
+      if (state) state.queuedAt = null
+      continue
+    }
+    const sameRequest = state && state.targetX === target.x && state.targetY === target.y &&
+      state.startX === unit.tileX && state.startY === unit.tileY && state.revision === revision && now >= state.lastAttempt
+    // Failed attempts cannot consume the immediate budget on every frame. A new
+    // destination, changed start tile or explicit map invalidation is eligible now.
+    if (sameRequest && (state.failed || blocked) && now - state.lastAttempt < PATH_CALC_INTERVAL) continue
+    if (!blocked && !state && unit.lastPathCalcTime && now - unit.lastPathCalcTime < 100) continue
+    if (!blocked && unit.lastPathCalcTime && unit.owner !== gameState.humanPlayer && unit.lastTargetChangeTime && now - unit.lastTargetChangeTime < 2000) continue
+    const waiting = state || navigationState(unit)
+    if (!Number.isFinite(waiting.queuedAt) || waiting.queuedAt > now) waiting.queuedAt = now
+    const queuedAt = waiting.queuedAt
+    // Keep at most one frame's budget of candidates instead of sorting every
+    // waiting unit. Equal priorities retain the stable input order.
+    let index = candidates.length
+    while (index > 0) {
+      const previous = candidates[index - 1]
+      if (previous.queuedAt < queuedAt || (previous.queuedAt === queuedAt && previous.distance <= distance)) break
+      index--
+    }
+    if (index >= budget) continue
+    candidates.splice(index, 0, { unit, target, distance, blocked, queuedAt })
+    if (candidates.length > budget) candidates.pop()
+  }
+  // Oldest eligible request first. Distance and original entity order break ties.
+  // A single eligible fresh order is handled in this very tick.
+  if (!candidates.length) return
+  let formationReferences
+  for (let i = 0; i < Math.min(candidates.length, budget); i++) {
+    const { unit, target, blocked } = candidates[i]
+    const state = navigationState(unit)
+    state.lastAttempt = now
+    state.queuedAt = null
+    state.targetX = target.x
+    state.targetY = target.y
+    state.startX = unit.tileX
+    state.startY = unit.tileY
+    state.revision = revision
+    let adjusted = target
+    if (unit.formationActive && unit.formationOffset && unit.groupNumber) {
+      if (!formationReferences) {
+        formationReferences = new Map()
+        for (const member of units) {
+          if (!member.factoryExit && member.formationActive && member.groupNumber && member.moveTarget && !formationReferences.has(member.groupNumber)) {
+            formationReferences.set(member.groupNumber, member)
+          }
+        }
+      }
+      if (formationReferences.get(unit.groupNumber) !== unit) {
+        adjusted = { x: Math.floor((target.x * TILE_SIZE + unit.formationOffset.x) / TILE_SIZE),
+          y: Math.floor((target.y * TILE_SIZE + unit.formationOffset.y) / TILE_SIZE) }
+      }
+    }
+    const useOccupancy = Boolean(occupancyMap)
+    const start = { x: unit.tileX, y: unit.tileY, owner: unit.owner, type: unit.type }
+    const options = pathOptionsIgnoringOwnMines(start, { unitOwner: unit.owner, includeMovableOccupancy: blocked })
+    // A collision-confirmed retry must not reuse the route that just failed.
+    const newPath = blocked ? findPath(start, adjusted, mapGrid, occupancyMap, undefined, options) :
+      getCachedPath(start, adjusted, mapGrid, useOccupancy ? occupancyMap : null, options, now)
+    state.failed = !(newPath?.length > 1)
+    if (!state.failed) {
+      unit.path = newPath.slice(1)
+      unit.lastPathCalcTime = now
+      unit.pathComputedWithOccupancy = useOccupancy
+      state.blockedSince = null
+    }
+  }
+}
+
 /**
  * Updates unit pathfinding with formation support and throttling
  * @param {Array} units - Array of unit objects
@@ -73,13 +166,13 @@ function getCachedPath(start, end, mapGrid, occupancyMap, options = null) {
 export const updateGlobalPathfinding = logPerformance(_updateGlobalPathfinding, false)
 function _updateGlobalPathfinding(units, mapGrid, occupancyMap, gameState) {
   const now = getSimulationTime(gameState)
+  updateOrdinaryNavigation(units, mapGrid, occupancyMap, gameState, now)
 
   // IMMEDIATE path calculation for units with moveTarget but no path
   // This ensures remote player units get paths right away without waiting for the interval
   const unitsNeedingImmediatePath = units.filter(u =>
-    !u.factoryExit &&
+    u.moveTarget && !isOrdinaryNavigation(u) && !u.factoryExit &&
     u.type !== 'f22Raptor' && !isQuadcopterType(u.type) &&
-    u.moveTarget &&
     (!u.path || u.path.length === 0) &&
     !u.lastPathCalcTime && // Only units that haven't had paths calculated yet
     !(u.crew && typeof u.crew === 'object' && !u.crew.driver) // Skip units without driver
@@ -139,7 +232,7 @@ function _updateGlobalPathfinding(units, mapGrid, occupancyMap, gameState) {
     const unitsNeedingPaths = []
 
     units.forEach(unit => {
-      if (unit.factoryExit || isQuadcopterType(unit.type)) return
+      if (isOrdinaryNavigation(unit) || unit.factoryExit || isQuadcopterType(unit.type)) return
       if (unit.type === 'f22Raptor') {
         return
       }
