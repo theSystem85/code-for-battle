@@ -1,0 +1,1 @@
+- [x] **Selected-only map unit bars** — unit HP, cargo/capacity, fuel, ammo, service and progress bars disappear while unselected, including damaged units. Spec: [In-world status bars](../../specs/094-in-world-status-bar-gradient.md). TODO: IMP-2811b3ab24b940bbadbb394a85d000c4.

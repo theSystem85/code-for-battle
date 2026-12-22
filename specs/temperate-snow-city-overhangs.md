@@ -14,7 +14,7 @@ Extend the [desert city footprint and rendering contract](desert-city-overhangs.
 
 ## Runtime behavior
 
-Reuse existing city-overhang preparation, placement, HUD, selection, attack lookup and destruction. Do not add another drawing layer or restore the reverted zoom feature. Reserve physical ground rectangles in one biome and favor towers near city centers. Full images project north over otherwise walkable terrain and draw after ground unit bodies, before HUDs. Existing aircraft ordering stays above them. Underlying terrain or objects may independently block projected cells. Hidden healthy units retain a visible health bar and actual click/drag selection. Destruction removes imagery and occlusion and frees ground occupancy.
+Reuse existing city-overhang preparation, placement, HUD, selection, attack lookup and destruction. Do not add another drawing layer or restore the reverted zoom feature. Reserve physical ground rectangles in one biome and favor towers near city centers. Full images project north over otherwise walkable terrain and draw after ground unit bodies, before HUDs. Existing aircraft ordering stays above them. Underlying terrain or objects may independently block projected cells. Hidden units retain actual click/drag selection; their health bar is visible only while selected. Destruction removes imagery and occlusion and frees ground occupancy.
 
 ## Preparation and frame work
 

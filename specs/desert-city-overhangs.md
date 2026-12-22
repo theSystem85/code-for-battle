@@ -14,7 +14,7 @@ Place and reserve only physical bases within one biome, maintaining existing roa
 
 Prepare one complete image per group at final canvas density during sheet configuration and controlled DPR changes. Budget 64 MiB; publish prepared images only after all are built. Skip these sprites in Canvas/WebGL/WebGPU terrain paths. Draw complete images once per visible living building after grounded unit bases and before HUDs, ordered by the southern edge of their bases. Aircraft remain above. Cull offscreen imagery and apply existing city/base visibility rules. Ground footprints own shared neutral HP and attack lookup; projected upper cells are not building attack targets. Destruction frees only physical occupancy and makes the visual and its occlusion disappear. Save data retains only persistent building state, never image/canvas handles.
 
-Prepare a per-map linked occlusion index outside render loops. HUD lookup uses unit centers, constant-time tile access and only overlapping entries. Occluded healthy units receive a visible health bar; selected units also have their selection marker drawn above the image. Existing click and drag hit testing uses unit coordinates and therefore remains available behind the image. Occupancy updates retain center-based coordinates and self-exclusion.
+Prepare a per-map linked occlusion index outside render loops. HUD lookup uses unit centers, constant-time tile access and only overlapping entries. Only selected occluded units receive visible health bars and selection markers above the image. Existing click and drag hit testing uses unit coordinates and therefore remains available behind the image. Occupancy updates retain center-based coordinates and self-exclusion.
 
 ## Render work audit
 

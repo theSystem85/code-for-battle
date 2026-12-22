@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "139fdc56b91d4b5b8c4ac03ed9c00c0c",
+  "at": "2026-12-22T15:07:32.053Z",
+  "text": "Show all unit map status bars only when a unit is selected, including ordinary health and service cargo. Hide them again when deselected, including damaged units.",
+  "harness": "Dot",
+  "todoIds": [
+    "IMP-2811b3ab24b940bbadbb394a85d000c4"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

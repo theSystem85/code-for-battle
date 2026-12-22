@@ -150,9 +150,9 @@ for (const [biome, sheet, source] of [
       ctx.fillRect(unit.x + 6, unit.y + 6, 20, 20)
       renderCityOverhangs(ctx, map, { x: 0, y: 0 }, 640, 480, gameState)
       const covered = pixel()
-      const beforeHud = ctx.getImageData(centerX - 14, unit.y - 10, 28, 4).data
+      const beforeHud = ctx.getImageData(centerX - 35, centerY - 35, 70, 70).data
       unitRenderer.renderUnitOverlay(ctx, unit, { x: 0, y: 0 }, 640, 480, true)
-      const afterHud = ctx.getImageData(centerX - 14, unit.y - 10, 28, 4).data
+      const afterHud = ctx.getImageData(centerX - 35, centerY - 35, 70, 70).data
       let hudPixels = 0
       for (let i = 0; i < beforeHud.length; i += 4) if (Math.abs(beforeHud[i] - afterHud[i]) + Math.abs(beforeHud[i + 1] - afterHud[i + 1]) + Math.abs(beforeHud[i + 2] - afterHud[i + 2]) > 50) hudPixels++
       const handler = new MouseHandler(), selection = new SelectionManager(), selected = []
@@ -162,7 +162,15 @@ for (const [biome, sheet, source] of [
       canvas.addEventListener('mousedown', event => { const p = coordinates(event); handleLeftMouseDown(handler, event, p.x, p.y, canvas, selected, cursor) })
       canvas.addEventListener('mousemove', event => { if (event.buttons === 1) { const p = coordinates(event); updateSelectionRectangle(handler, p.x, p.y, cursor) } })
       canvas.addEventListener('mouseup', event => { handleLeftMouseUp(handler, event, [unit], [], map, selected, selection, {}, cursor); redraw() })
-      window.tallCityFixture = { unit, selected, redraw, clearSelection() { unit.selected = false; selected.length = 0; selection.lastClickedUnit = null; redraw() }, destroy() { const building = getCityBuildings(map)[0]; applyCityDamage(building, building.maxHealth, map, gameState); redraw(); return { pixel: pixel(), occluded: isUnitUnderCityOverhang(map, unit) } } }
+      const hudDifference = () => {
+        const pixels = ctx.getImageData(centerX - 35, centerY - 35, 70, 70).data
+        let differences = 0
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (Math.abs(beforeHud[i] - pixels[i]) + Math.abs(beforeHud[i + 1] - pixels[i + 1]) + Math.abs(beforeHud[i + 2] - pixels[i + 2]) > 50) differences++
+        }
+        return differences
+      }
+      window.tallCityFixture = { unit, selected, redraw, hudDifference, clearSelection() { unit.selected = false; selected.length = 0; selection.lastClickedUnit = null; redraw() }, destroy() { const building = getCityBuildings(map)[0]; applyCityDamage(building, building.maxHealth, map, gameState); redraw(); return { pixel: pixel(), occluded: isUnitUnderCityOverhang(map, unit) } } }
       return { centerX, centerY, baseline, covered, roofAlpha, hudPixels, traversed, path: path.length,
         overheadWalkable: !hasFixedOccupancy(occupancy[hiddenPoint.y][hiddenPoint.x]),
         overheadOccupants: movableOccupancyCount(occupancy[hiddenPoint.y][hiddenPoint.x]),
@@ -177,7 +185,7 @@ for (const [biome, sheet, source] of [
     expect(setup.baseBlocked).toBe(true)
     expect(setup.roofIsNotAttackTarget).toBe(true)
     expect(setup.occluded).toBe(true)
-    expect(setup.hudPixels).toBeGreaterThan(30)
+    expect(setup.hudPixels).toBe(0)
     // Medium source art has slightly translucent roof pixels. Verify the
     // actual alpha composite rather than assuming the retired tower's alpha.
     expect(setup.roofAlpha).toBeGreaterThan(240 / 255)
@@ -186,7 +194,9 @@ for (const [biome, sheet, source] of [
     expect(Math.max(...expected.map((value, i) => Math.abs(value - setup.covered[i])))).toBeLessThan(3)
     await page.mouse.click(setup.centerX, setup.centerY)
     expect(await page.evaluate(() => window.tallCityFixture.selected.map(unit => unit.id))).toEqual(['behind-tower'])
+    expect(await page.evaluate(() => window.tallCityFixture.hudDifference())).toBeGreaterThan(30)
     await page.evaluate(() => window.tallCityFixture.clearSelection())
+    expect(await page.evaluate(() => window.tallCityFixture.hudDifference())).toBe(0)
     await page.mouse.move(setup.centerX - 24, setup.centerY - 24)
     await page.mouse.down()
     await page.mouse.move(setup.centerX + 24, setup.centerY + 24, { steps: 8 })

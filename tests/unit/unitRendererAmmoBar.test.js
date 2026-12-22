@@ -483,3 +483,46 @@ it('[U07236] uses the normal ammo slot for the selected fire engine water reserv
   renderer.renderAmmunitionBar({}, engine, scroll)
   expect(drawBar).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), 'left', 1, '#45c9ed')
 })
+
+it('[U09240] gates all unit overlay bars on selection regardless of health, cargo or service progress', () => {
+  const renderer = new UnitRenderer()
+  const bars = ['renderHealthBar', 'renderGasBar', 'renderAmmunitionBar', 'renderCrewStatus', 'renderHarvesterProgress', 'renderRecoveryProgressBar']
+  const indicators = ['renderLevelStars', 'renderGroupNumber', 'renderPolicyActiveIcon', 'renderAttackTargetIndicator', 'renderUtilityServiceIndicator', 'renderWorkshopRepairIndicator']
+  for (const name of [...bars, ...indicators]) vi.spyOn(renderer, name).mockImplementation(() => {})
+  const ctx = { save: vi.fn(), restore: vi.fn(), fillRect: vi.fn() }
+  const scroll = { x: 0, y: 0 }
+  for (const type of ['tank', 'ambulance', 'tankerTruck', 'supplyShip', 'vehicleFerry', 'harvester', 'rescueHelicopter', 'c5Galaxy', 'recoveryTank']) {
+    const unit = { type, selected: false, health: 25, maxHealth: 100, x: 100, y: 100,
+      supplyGas: 50, maxSupplyGas: 100, crewlessRetrofit: { progressMs: 200 }, recoveryTask: { state: 'repairing' }, recoveryProgress: 0.5 }
+    for (const name of bars) renderer[name].mockClear()
+    ctx.fillRect.mockClear()
+    renderer.renderUnitOverlay(ctx, unit, scroll, 800, 600, true)
+    unit.health = 100
+    renderer.renderUnitOverlay(ctx, unit, scroll, 800, 600, true)
+    for (const name of bars) expect(renderer[name]).not.toHaveBeenCalled()
+    expect(ctx.fillRect).not.toHaveBeenCalled()
+
+    unit.selected = true
+    renderer.renderUnitOverlay(ctx, unit, scroll, 800, 600, true)
+    for (const name of bars) expect(renderer[name]).toHaveBeenCalledTimes(1)
+    expect(ctx.fillRect).toHaveBeenCalledTimes(2)
+    unit.selected = false
+    renderer.renderUnitOverlay(ctx, unit, scroll, 800, 600, true)
+    for (const name of bars) expect(renderer[name]).toHaveBeenCalledTimes(1)
+  }
+})
+
+it('[U09241] does not draw unselected health or service cargo even when individual renderer helpers are invoked', () => {
+  const renderer = new UnitRenderer()
+  const drawBar = vi.spyOn(renderer, 'drawHudEdgeBar').mockImplementation(() => {})
+  const unit = { type: 'tankerTruck', selected: false, health: 30, maxHealth: 100, x: 50, y: 50, supplyGas: 50, maxSupplyGas: 100, owner: 'player1' }
+  const scroll = { x: 0, y: 0 }
+  renderer.renderHealthBar({}, unit, scroll)
+  renderer.renderHarvesterProgress({}, unit, scroll)
+  expect(drawBar).not.toHaveBeenCalled()
+  unit.selected = true
+  renderer.renderHealthBar({}, unit, scroll)
+  renderer.renderHarvesterProgress({}, unit, scroll)
+  expect(drawBar).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'top', 0.3, '#00f')
+  expect(drawBar).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'bottom', 0.5, '#4A90E2')
+})

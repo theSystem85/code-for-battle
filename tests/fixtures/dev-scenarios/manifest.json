@@ -34,5 +34,13 @@
       "FEAT-d822be2e2a5d416fbb84a10dfc8a9aaa"
     ],
     "fixture": "E08952.json.gz"
+  },
+  {
+    "id": "E09227",
+    "title": "Unit status bars: healthy unit and damaged loaded service vehicle",
+    "todoIds": [
+      "IMP-2811b3ab24b940bbadbb394a85d000c4"
+    ],
+    "fixture": "E09227.json.gz"
   }
 ]

@@ -18,7 +18,7 @@ In-world status bars keep their current base color and lighten slightly toward w
 
 Rectangular fills use `fillStatusBar`. Donut sweeps use `strokeStatusArc`.
 
-- Unit HP (unselected, legacy selected, and the modern edge/donut HUD, because those share `drawHudEdgeBar` or the same health fill).
+- Unit HP (legacy selected and modern edge/donut HUD, because those share `drawHudEdgeBar` or the same health fill).
 - Unit ammo and fuel, including legacy vertical bars and the donut HUD.
 - Harvester/experience/crew-load progress, supply-ship segments, and recovery progress.
 - Building HP, helipad/airstrip fuel and ammo, turret ammo.
@@ -31,7 +31,7 @@ The harvester mining slug is a moving marker, not a fill, and stays flat.
 
 WebGL and WebGPU rasterize terrain. Unit, building, and wreck bars are drawn on the 2D overlay in every backend, so one canvas helper covers WebGL, WebGPU, and the CPU terrain path. There is no per-bar GPU draw.
 
-Rectangular fills draw a cached 64px ramp sprite plus a cached gloss sprite. Rails draw a cached height sprite (or a top pixel plus a body pixel when the bar is taller than 8px) and one hairline stroke. Later frames do not call `createLinearGradient` and do not allocate a gradient, pattern, or color string. Donut arcs stroke eight cached color steps inside the rail. That arc work runs only for selected HUD arcs, not for the many unselected HP bars in a battle.
+Rectangular fills draw a cached 64px ramp sprite plus a cached gloss sprite. Rails draw a cached height sprite (or a top pixel plus a body pixel when the bar is taller than 8px) and one hairline stroke. Later frames do not call `createLinearGradient` and do not allocate a gradient, pattern, or color string. Donut arcs stroke eight cached color steps inside the rail. That arc work runs only for selected HUD arcs, and unselected units have no map status bars.
 
 ## Performance
 
@@ -48,3 +48,10 @@ Tutorial completion was set before capture. WebGPU was requested in settings and
 - Desktop energy bar, healthy green, computed `linear-gradient(90deg, rgb(63, 143, 68), rgb(124, 226, 132))`. Left of the fill about rgb(65, 145, 70); right edge about rgb(121, 222, 129).
 - Portrait condensed `#mobileEnergyBar` (touch, `mobile-portrait sidebar-condensed`, 80% height, same CSS gradient left to right). Left about rgb(64, 144, 69); right about rgb(121, 221, 129).
 - A later pass darkens the fill start by 22% and reaches 40% white at the growing edge. On a captured green HP bar the body runs from about rgb(15, 208, 15) to rgb(95, 252, 95), with a brighter gloss row above it, a black hairline, and the empty track left dark. Yellow, red, orange ammo, and blue fuel bars use the same ramp.
+
+## Selected unit visibility
+TODO: IMP-2811b3ab24b940bbadbb394a85d000c4
+
+All map status bars for units render only during selection, regardless of health, cargo, movement mode or service progress. Legacy and modern selected layouts keep their original values and colors. City-overhang units remain selectable, but no longer show an unselected health bar. Buildings, wrecks, construction controls and non-bar indicators retain existing rules. The shared per-visible-unit gate avoids all unselected bar draw calls; hardware frame-rate acceptance remains pending.
+
+Dev QA scenario E09227 uses the same normal synthetic save as its browser regression, available from Release Notes. It includes a healthy ambulance, a damaged half-loaded tanker, an airborne carrier and supply ship. The compressed fixture is 182,260 bytes (SHA-256 `ce337eeeb29b88af6cc46e6295b6aa04aa1efba3ec01b51d06fe3c8ce61236fb`), loaded on demand through the Dev-only scenario system.

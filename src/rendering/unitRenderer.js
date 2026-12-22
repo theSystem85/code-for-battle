@@ -302,7 +302,7 @@ export class UnitRenderer {
 
   renderHarvesterMiningBar(ctx, unit, centerX, centerY) {
     // Only show mining bar when harvesting
-    if (!unit.harvesting) return
+    if (!unit.selected || !unit.harvesting) return
 
     const now = getSimulationTime(gameState)
     const miningProgress = unit.harvestTimer ?
@@ -1125,16 +1125,8 @@ export class UnitRenderer {
     ctx.stroke()
   }
 
-  renderHealthBar(ctx, unit, scrollOffset, forceVisible = false) {
-    if (this.isPendingDestructionFreeze(unit)) {
-      return
-    }
-
-    // Only show health bar if unit is damaged or selected
-    const isDamaged = unit.health < unit.maxHealth
-    const isSelected = unit.selected
-
-    if (!isDamaged && !isSelected && !forceVisible) {
+  renderHealthBar(ctx, unit, scrollOffset) {
+    if (!unit.selected || this.isPendingDestructionFreeze(unit)) {
       return
     }
 
@@ -1180,6 +1172,7 @@ export class UnitRenderer {
   }
 
   renderHarvesterProgress(ctx, unit, scrollOffset) {
+    if (!unit.selected) return
     // Handle harvester progress, ambulance crew, and experience progress for combat units
     let progress = 0
     let barColor = '#FFD700' // Default gold
@@ -2231,35 +2224,40 @@ export class UnitRenderer {
     const centerX = unit.x + TILE_SIZE / 2 - scrollOffset.x
     const centerY = unit.y + TILE_SIZE / 2 - scrollOffset.y
 
-    const cityOccluded = isCityOccludedAtTile(gameState.mapGrid, Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE), Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE))
-    if (cityOccluded) {
-      if (unit.selected) this.renderSelection(ctx, unit, centerX, centerY)
-      this.renderHealthBar(ctx, unit, scrollOffset, true)
-    } else this.renderHealthBar(ctx, unit, scrollOffset)
-    if (DETAILED_SELECTION_HUD_ENABLED) {
-      this.renderGasBar(ctx, unit, scrollOffset)
-      this.renderAmmunitionBar(ctx, unit, scrollOffset)
-      this.renderCrewStatus(ctx, unit, scrollOffset)
+    // IMP-2811b3ab24b940bbadbb394a85d000c4: unit map bars share the same selection gate, regardless of type or health.
+    // City-overhang hit testing and selection redraw are retained without forcing bars.
+    if (unit.selected) {
+      if (isCityOccludedAtTile(gameState.mapGrid, Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE), Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE))) {
+        this.renderSelection(ctx, unit, centerX, centerY)
+      }
+      this.renderHealthBar(ctx, unit, scrollOffset)
+      if (DETAILED_SELECTION_HUD_ENABLED) {
+        this.renderGasBar(ctx, unit, scrollOffset)
+        this.renderAmmunitionBar(ctx, unit, scrollOffset)
+        this.renderCrewStatus(ctx, unit, scrollOffset)
+      }
+      const retrofitProgress = unit.crewlessRetrofit?.progressMs
+      if (retrofitProgress > 0) {
+        ctx.save()
+        ctx.fillStyle = '#162033'
+        ctx.fillRect(centerX - TILE_SIZE / 2, centerY + TILE_SIZE / 2 + 5, TILE_SIZE, 4)
+        ctx.fillStyle = '#7ddbff'
+        ctx.fillRect(centerX - TILE_SIZE / 2, centerY + TILE_SIZE / 2 + 5,
+          TILE_SIZE * Math.min(1, retrofitProgress / RETROFIT_DURATION_MS), 4)
+        ctx.restore()
+      }
+      this.renderLevelStars(ctx, unit, scrollOffset)
+      this.renderHarvesterProgress(ctx, unit, scrollOffset)
+    } else {
+      this.renderLevelStars(ctx, unit, scrollOffset)
     }
-    const retrofitProgress = unit.crewlessRetrofit?.progressMs
-    if (retrofitProgress > 0) {
-      ctx.save()
-      ctx.fillStyle = '#162033'
-      ctx.fillRect(centerX - TILE_SIZE / 2, centerY + TILE_SIZE / 2 + 5, TILE_SIZE, 4)
-      ctx.fillStyle = '#7ddbff'
-      ctx.fillRect(centerX - TILE_SIZE / 2, centerY + TILE_SIZE / 2 + 5,
-        TILE_SIZE * Math.min(1, retrofitProgress / RETROFIT_DURATION_MS), 4)
-      ctx.restore()
-    }
-    this.renderLevelStars(ctx, unit, scrollOffset)
-    this.renderHarvesterProgress(ctx, unit, scrollOffset)
     this.renderQueueNumber(ctx, unit, scrollOffset)
     this.renderGroupNumber(ctx, unit, scrollOffset)
     this.renderPolicyActiveIcon(ctx, unit, scrollOffset)
     this.renderAttackTargetIndicator(ctx, unit, centerX, centerY, entityIndex)
     this.renderUtilityServiceIndicator(ctx, unit, centerX, centerY, entityIndex)
     this.renderWorkshopRepairIndicator(ctx, unit, centerX, centerY)
-    this.renderRecoveryProgressBar(ctx, unit, scrollOffset)
+    if (unit.selected) this.renderRecoveryProgressBar(ctx, unit, scrollOffset)
   }
 
   collectVisibleUnits(ctx, units, scrollOffset, output = []) {
@@ -2459,7 +2457,7 @@ export class UnitRenderer {
   }
 
   renderRecoveryProgressBar(ctx, unit, scrollOffset) {
-    if (!unit?.recoveryTask || (unit.recoveryTask.state !== 'repairing' && unit.recoveryTask.state !== 'recycling')) {
+    if (!unit?.selected || !unit.recoveryTask || (unit.recoveryTask.state !== 'repairing' && unit.recoveryTask.state !== 'recycling')) {
       return
     }
 

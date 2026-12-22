@@ -76,17 +76,17 @@ describe('city visual height and ground footprints', () => {
     expect(JSON.stringify(building)).not.toContain('sprite')
   })
 
-  it('[U05448] forces a visible health HUD and redraws selected unit markers above overhead artwork', () => {
+  it('[U05448] renders health HUD and markers above overhead artwork only when selected', () => {
     fixture()
     const renderer = new UnitRenderer()
     for (const name of ['renderHealthBar', 'renderSelection', 'renderGasBar', 'renderAmmunitionBar', 'renderLevelStars', 'renderHarvesterProgress', 'renderQueueNumber', 'renderGroupNumber', 'renderCrewStatus', 'renderPolicyActiveIcon', 'renderAttackTargetIndicator', 'renderUtilityServiceIndicator', 'renderWorkshopRepairIndicator', 'renderRecoveryProgressBar']) vi.spyOn(renderer, name).mockImplementation(() => {})
     const unit = { x: 9 * 32, y: 7 * 32, selected: true, health: 100, maxHealth: 100, type: 'tank' }
     renderer.renderUnitOverlay({}, unit, { x: 0, y: 0 }, 800, 600, true)
-    expect(renderer.renderHealthBar).toHaveBeenCalledWith({}, unit, { x: 0, y: 0 }, true)
+    expect(renderer.renderHealthBar).toHaveBeenCalledWith({}, unit, { x: 0, y: 0 })
     expect(renderer.renderSelection).toHaveBeenCalledWith({}, unit, 304, 240)
     unit.selected = false
     renderer.renderUnitOverlay({}, unit, { x: 0, y: 0 }, 800, 600, true)
-    expect(renderer.renderHealthBar).toHaveBeenLastCalledWith({}, unit, { x: 0, y: 0 }, true)
+    expect(renderer.renderHealthBar).toHaveBeenCalledTimes(1)
   })
 
   it('[U05449] rejects ambiguous non-rectangular collision tags instead of making hidden blocking tiles', () => {
