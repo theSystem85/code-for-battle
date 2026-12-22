@@ -1,3 +1,4 @@
+import { canHostProposeRound, runHostRoundChange } from '../network/roundTransition.js'
 import { createDiplomacy } from './diplomacy.js'
 import { showUpdateRecovery } from '../pwa/updateRecovery.js'
 import { preloadRemainingPreparedSprites } from '../rendering/prepared/preparedSpritePipeline.js'
@@ -1037,6 +1038,11 @@ class Game {
     if (playerCountInput) {
       playerCountInput.value = gameState.playerCount || 2
       playerCountInput.addEventListener('change', (e) => {
+        if (canHostProposeRound()) {
+          e.target.value = gameState.playerCount || 2
+          showNotification('Keep the same player count while clients are connected.')
+          return
+        }
         const value = parseInt(e.target.value)
         if (value >= 2 && value <= 4) {
           gameState.playerCount = value
@@ -1098,8 +1104,9 @@ class Game {
       document.getElementById(`mapBiome${biome[0].toUpperCase()}${biome.slice(1)}Weight`)
     ]))
 
-    const applyMapSettingsAndRegenerate = async(changedField = null) => {
-      if (!topologyChangesAllowed(gameState)) {
+    const applyMapSettingsAndRegenerate = async(changedField = null, rematch = false) => {
+      if (!rematch && canHostProposeRound()) return runHostRoundChange(() => applyMapSettingsAndRegenerate(changedField, true))
+      if (!rematch && !topologyChangesAllowed(gameState)) {
         showNotification('Map settings are controlled by the host before the match starts.')
         return false
       }
@@ -1232,7 +1239,7 @@ class Game {
 
       try {
         await runWithLoadingScreen(() => withPreparedRendering(
-          () => this.resetGameWithNewMap(seed, { preserveCamera: true }), this.gameLoop
+          () => this.resetGameWithNewMap(seed, { preserveCamera: !rematch, paused: rematch }), this.gameLoop
         ), {
           phase: 'map',
           kicker: 'MAP CONTROL',
@@ -1241,6 +1248,7 @@ class Game {
         })
       } catch (error) {
         console.error('Map regeneration failed', error)
+        return false
       }
       refreshSidebarMultiplayer()
       this.mapSettingsApply?.resync()
@@ -1675,7 +1683,7 @@ class Game {
     gameState.gameTime = 0
     gameState.gameOver = false
     gameState.gameStarted = true
-    gameState.gamePaused = false
+    gameState.gamePaused = options.paused === true
 
     this.resetMatchProgression()
 
@@ -1686,7 +1694,9 @@ class Game {
     return prepared
   }
 
-  async resetGame() {
+  async resetGame(rematch = false) {
+    if (gameState.multiplayerSession?.isRemote && gameState.multiplayerSession.localRole === 'client') return false
+    if (!rematch && canHostProposeRound()) return runHostRoundChange(() => this.resetGame(true))
     window.logger('Resetting game...')
     terminateAllSounds()
 
@@ -1711,7 +1721,7 @@ class Game {
     gameState.gameTime = 0
     gameState.frameCount = 0
     gameState.gameStarted = true
-    gameState.gamePaused = false
+    gameState.gamePaused = rematch
     gameState.gameOver = false
     gameState.gameOverMessage = null
     gameState.gameResult = null

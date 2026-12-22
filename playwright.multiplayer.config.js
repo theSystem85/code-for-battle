@@ -12,11 +12,11 @@ if (headless) {
 const { default: base } = await import('./playwright.config.js')
 export default defineConfig({
   ...base,
-  testMatch: '**/multiplayerNetlifyFourParty.test.js',
+  testMatch: ['**/multiplayerNetlifyFourParty.test.js', '**/multiplayerRematch.test.js'],
   testIgnore: [],
   projects: base.projects.filter(project => project.name === 'chromium-slow').map(project => ({
     ...project,
-    grep: headless ? /E00319/ : /E00074|E00075/
+    grep: headless ? /E00319|E09228/ : /E00074|E00075/
   })),
   workers: 1,
   webServer: headless ? {

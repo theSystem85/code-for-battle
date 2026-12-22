@@ -1,3 +1,5 @@
+import { receiveHostRound, clearClientRound } from '../network/roundTransition.js'
+import { prepareClientRound } from '../network/stateSync.js'
 import { createRemoteConnection, RemoteConnectionStatus, getActiveRemoteConnection } from '../network/remoteConnection.js'
 import { handleReceivedCommand, setClientPartyId, resetClientState, startGameStateSync, stopGameStateSync } from '../network/gameCommandSync.js'
 import { classifyInviteInput, parsePartyIdFromToken } from '../network/invites.js'
@@ -650,6 +652,7 @@ function startRemoteInvite(inviteToken) {
   }
 
   const handleDataChannelClose = () => {
+    clearClientRound()
     // Don't show reconnect screen if we were kicked - game continues standalone
     if (wasKicked) {
       return
@@ -681,6 +684,11 @@ function startRemoteInvite(inviteToken) {
     if (!payload) {
       return
     }
+
+    if (receiveHostRound(payload, { send: message => getActiveRemoteConnection()?.send(message), prepare: async snapshot => {
+      await prepareClientRound(snapshot)
+      centerCameraOnPartyBase(gameState.humanPlayer)
+    } })) return
 
     // Handle kick message from host
     if (payload.type === 'kicked') {

@@ -60,6 +60,7 @@ let needsTechTreeSync = true
 
 // Track if map has been synced from host (for client map regeneration)
 let mapSynced = false
+let clientMapPreparation = null
 
 // Reference to production controller for tech tree sync
 let productionControllerRef = null
@@ -910,7 +911,7 @@ function syncClientMap(seed, width, height, playerCount, mapOreFieldCount, mapOr
       bindRenderingDensityPreparation()
       const firstRow = restoredGrid[0]
       const isCurrentMap = () => restoredGrid === gameState.mapGrid && restoredGrid[0] === firstRow
-      withPreparedRendering(async() => {
+      clientMapPreparation = withPreparedRendering(async() => {
         if (!isCurrentMap()) return
         if (typeof terrainSettings?.useIntegratedSpriteSheetMode === 'boolean') {
           const { applyIntegratedSpriteSheetRuntime } = await import('../ui/mapEditorControls.js')
@@ -924,7 +925,8 @@ function syncClientMap(seed, width, height, playerCount, mapOreFieldCount, mapOr
         if (!isCurrentMap()) return
         const { prepareSatelliteMinimap } = await import('../rendering.js')
         if (isCurrentMap()) prepareSatelliteMinimap(restoredGrid)
-      }).catch(error => {
+      })
+      clientMapPreparation.catch(error => {
         window.logger?.warn?.('Prepared map generation failed after network restore', error)
       })
     }
@@ -1602,3 +1604,17 @@ export function isRemoteClient() {
 
 // Import dependencies needed for broadcasting
 import { getActiveHostMonitor } from './webrtcSession.js'
+
+// Called once after explicit acceptance and before acknowledging rematch readiness.
+export async function prepareClientRound(snapshot) {
+  mapSynced = false
+  clientMapPreparation = null
+  needsTechTreeSync = true
+  gameState.gameTime = 0
+  gameState.gameOver = false
+  gameState.gameResult = null
+  gameState.gameOverMessage = null
+  applyGameStateSnapshot(snapshot)
+  if (!mapSynced || !clientMapPreparation) throw new Error('The rematch map was not installed.')
+  await clientMapPreparation
+}

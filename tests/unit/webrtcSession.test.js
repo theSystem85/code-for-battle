@@ -1,4 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
+vi.mock('../../src/network/roundTransition.js', () => ({ receiveRoundResponse: vi.fn(() => false) }))
 
 vi.mock('../../src/gameState.js', () => ({
   gameState: {

@@ -167,6 +167,24 @@ class LockstepManager {
     window.logger?.('[LockstepManager] Disabled')
   }
 
+  // Clear a completed round without discarding the peer transport itself.
+  reset() {
+    this.disable()
+    this._sessionSeed = null
+    this._localPeerId = null
+    this._currentTick = 0
+    this._targetTick = 0
+    this._lastTickTime = 0
+    this._accumulator = 0
+    this._peers.clear()
+    this._localInputBuffer.clear()
+    this._stateHistory = []
+    this._historyIndex = 0
+    this._lastHashExchangeTick = 0
+    this._pendingHashComparisons.clear()
+    this._stats = { totalTicks: 0, rollbackCount: 0, desyncCount: 0, avgTickLatency: 0 }
+  }
+
   /**
    * Check if lockstep mode is enabled
    * @returns {boolean}

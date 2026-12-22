@@ -781,13 +781,13 @@ export class UIRenderer {
         const gameInstance = getCurrentGame()
 
         if (gameInstance && typeof gameInstance.resetGame === 'function') {
-          await runWithLoadingScreen(() => gameInstance.resetGame(), {
+          const result = await runWithLoadingScreen(() => gameInstance.resetGame(), {
             phase: 'restart',
             kicker: 'NEW BATTLE',
             detail: 'Rebuilding the battlefield',
             progress: null
           })
-          showNotification('Game restarted while preserving win/loss statistics')
+          if (result !== false) showNotification('Game restarted while preserving win/loss statistics')
         } else {
           window.logger.warn('Game instance not found or resetGame method missing, falling back to page reload')
           window.location.reload()

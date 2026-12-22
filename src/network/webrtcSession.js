@@ -1,3 +1,5 @@
+import { isRoundTransitionActive } from './roundTransitionGuard.js'
+import { receiveRoundResponse } from './roundTransition.js'
 import { gameState } from '../gameState.js'
 import { markPartyControlledByHuman, markPartyControlledByAi, invalidateInviteToken, generateInviteForParty, getPartyState, setPartyUnresponsiveState } from './multiplayerStore.js'
 import { showHostNotification } from './hostNotifications.js'
@@ -581,6 +583,7 @@ class HostInviteMonitor {
     }
 
     this._markSessionResponsive(session)
+    if (receiveRoundResponse(session, payload) || isRoundTransitionActive()) return
 
     // Handle game command synchronization messages
     if (payload.type === 'game-command') {
@@ -790,7 +793,7 @@ export function stopHostInvite(partyId) {
  * @param {string} partyId - The party to kick the player from
  * @returns {Promise<boolean>} True if a player was kicked
  */
-export async function kickPlayer(partyId) {
+export async function kickPlayer(partyId, reason = 'You were kicked from the session by the host.') {
   const monitor = inviteMonitors.get(partyId)
   if (!monitor || !monitor.activeSession) {
     return false
@@ -804,7 +807,7 @@ export async function kickPlayer(partyId) {
     try {
       const kickMessage = JSON.stringify({
         type: 'kicked',
-        reason: 'You were kicked from the session by the host.',
+        reason,
         partyId: partyId,
         timestamp: Date.now()
       })

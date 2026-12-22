@@ -1,0 +1,1 @@
+- [x] **Connected multiplayer rematch** (FEAT-243d554ff3144ef29ad66c5926e1091e): invite existing participants to accept or leave a new map and wait for accepted clients to finish preparing before starting. Spec: [Connected multiplayer rematch](../../specs/2026-12-22-multiplayer-rematch.md).

@@ -49,6 +49,17 @@ describe('lockstepManager', () => {
     lockstepManager.initialize('seed-1', 'local-peer', ['local-peer', 'peer-a'])
   })
 
+  it('[U09237] resets the round lifecycle without retaining old peers or ticks', () => {
+    lockstepManager.enable()
+    lockstepManager.advanceTick()
+    lockstepManager.reset()
+    expect(lockstepManager.isEnabled()).toBe(false)
+    expect(lockstepManager.getCurrentTick()).toBe(0)
+    expect(lockstepManager.getPeerStates()).toHaveLength(0)
+    lockstepManager.initialize('seed-2', 'local-peer', ['local-peer', 'peer-b'])
+    expect(lockstepManager.getPeerStates()).toHaveLength(1)
+  })
+
   it('[U02386] initializes session state and peer tracking', () => {
     const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(500)
 
