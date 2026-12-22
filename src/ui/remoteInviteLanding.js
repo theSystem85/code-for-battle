@@ -13,12 +13,14 @@ import { getStoredPlayerAlias, setStoredPlayerAlias } from './sidebarMultiplayer
 import { runWithLoadingScreen } from './loadingScreen.js'
 import { isEffectivelyOffline } from '../pwa/offlineState.js'
 
-const STATUS_MESSAGES = {
-  [RemoteConnectionStatus.IDLE]: 'Awaiting alias submission.',
-  [RemoteConnectionStatus.CONNECTING]: 'Connecting to host...',
-  [RemoteConnectionStatus.CONNECTED]: 'Connected. Waiting for data channel...',
-  [RemoteConnectionStatus.FAILED]: 'Connection failed. Try again.',
-  [RemoteConnectionStatus.DISCONNECTED]: 'Disconnected from host.'
+function statusMessage(status) {
+  switch (status) {
+    case RemoteConnectionStatus.IDLE: return 'Awaiting alias submission.'
+    case RemoteConnectionStatus.CONNECTED: return 'Connected. Waiting for data channel...'
+    case RemoteConnectionStatus.FAILED: return 'Connection failed. Try again.'
+    case RemoteConnectionStatus.DISCONNECTED: return 'Disconnected from host.'
+    default: return 'Connecting to host...'
+  }
 }
 
 const DEFAULT_STATUS = 'Enter your alias to claim the invited party.'
@@ -603,7 +605,7 @@ function startRemoteInvite(inviteToken) {
 
   const handleStatusChange = (status) => {
     const connection = getActiveRemoteConnection()
-    let message = STATUS_MESSAGES[status] || STATUS_MESSAGES[RemoteConnectionStatus.CONNECTING]
+    let message = statusMessage(status)
     const isError = status === RemoteConnectionStatus.FAILED
     if (status === RemoteConnectionStatus.CONNECTING && connection?.transportDetail) {
       message = `${message} ${connection.transportDetail}`
@@ -746,7 +748,7 @@ function startRemoteInvite(inviteToken) {
     }
 
     setFormDisabled(true)
-    updateStatus(statusElement, STATUS_MESSAGES[RemoteConnectionStatus.CONNECTING], false)
+    updateStatus(statusElement, statusMessage(RemoteConnectionStatus.CONNECTING), false)
 
     try {
       const connection = createRemoteConnection({

@@ -1,0 +1,1 @@
+{"description":"Resolved an application initialization dependency involving the multiplayer status labels; connection behavior is unchanged.","todoIds":["BUG-3840c6f7732749b88b31f2c4bfa907de"]}
