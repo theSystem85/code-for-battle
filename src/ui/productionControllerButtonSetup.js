@@ -189,7 +189,8 @@ export function setupUnitButtons(controller) {
 
       const unitType = button.getAttribute('data-unit-type')
 
-      const isUpperHalf = controller.isUpperHalfClick(event, button)
+      // BUG-0711b674aee74c5fa5ec0b35e17237d6: either half queues the first item of an empty stack.
+      const isUpperHalf = controller.getUnitProductionCount(button) === 0 || controller.isUpperHalfClick(event, button)
       controller.showStackDirectionIndicator(button, isUpperHalf ? 'increase' : 'decrease')
 
       if (!isUpperHalf) {
