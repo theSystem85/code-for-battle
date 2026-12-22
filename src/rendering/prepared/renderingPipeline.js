@@ -48,7 +48,7 @@ export function bindRenderingDensityPreparation() {
     const query = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
     query.addEventListener('change', () => {
       document.dispatchEvent(new CustomEvent('canvas-density-changed', {
-        detail: { rawPixelRatio: window.devicePixelRatio }
+        detail: { overlayPixelRatio: window.gameState?.overlayCanvasPixelRatio, rawPixelRatio: window.devicePixelRatio }
       }))
       watchResolution()
     }, { once: true })
@@ -91,7 +91,7 @@ export function resolveSpriteDensityFromEvent(detail) {
 }
 
 export async function prepareRuntimeSprites({
-  density = (typeof window !== 'undefined' && window.devicePixelRatio) || 1,
+  density = (typeof window !== 'undefined' && (window.gameState?.overlayCanvasPixelRatio || window.devicePixelRatio)) || 1,
   signal,
   onProgress
 } = {}) {

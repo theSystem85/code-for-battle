@@ -10,6 +10,29 @@ export const IOS_CANVAS_MEMORY_LIMIT_BYTES = 224 * 1024 * 1024
 export const IOS_MAX_CANVAS_PIXEL_RATIO = 2
 export const IOS_TERRAIN_RESIDENT_BUDGET_BYTES = 96 * 1024 * 1024
 
+// IMP-1b420c56e7814d0baaba1aaed99ec94d — The terrain cap is unchanged. A single native-resolution entity/UI overlay
+// can fit when checked against the actual viewport and a conservative budget.
+// Keep room for the previous 2× sprite registry during swaps and other canvas
+// caches; this is a planning bound, not a physical WebKit memory guarantee.
+export const IOS_DPR3_SPRITE_ALLOWANCE_BYTES = 44 * 1024 * 1024
+export const IOS_DPR3_TERRAIN_STAGING_ALLOWANCE_BYTES = 5 * 1024 * 1024
+export const IOS_DPR3_OTHER_RESERVE_BYTES = 48 * 1024 * 1024
+
+export function iosOverlayPixelRatio(rawRatio, cssWidth, cssHeight, terrainRatio, nav = globalThis.navigator) {
+  const capped = Math.max(1, Math.min(rawRatio, IOS_MAX_CANVAS_PIXEL_RATIO))
+  if (rawRatio < 3 || isLowMemoryDevice(nav) ||
+      !Number.isFinite(cssWidth) || !Number.isFinite(cssHeight) ||
+      cssWidth <= 0 || cssHeight <= 0) return capped
+  const pixels = (ratio) => Math.round(cssWidth * ratio) * Math.round(cssHeight * ratio) * 4
+  const projected = IOS_TERRAIN_RESIDENT_BUDGET_BYTES + IOS_DPR3_TERRAIN_STAGING_ALLOWANCE_BYTES +
+    IOS_DPR3_SPRITE_ALLOWANCE_BYTES + IOS_DPR3_OTHER_RESERVE_BYTES +
+    // Budget both terrain stores at least at the normal cap so adaptive
+    // terrain changes cannot repeatedly switch the overlay tier.
+    pixels(Math.max(IOS_MAX_CANVAS_PIXEL_RATIO, terrainRatio || IOS_MAX_CANVAS_PIXEL_RATIO)) * 2 +
+    pixels(3)
+  return projected <= IOS_CANVAS_MEMORY_LIMIT_BYTES ? 3 : capped
+}
+
 export function isIosWebKit(nav = globalThis.navigator) {
   const ua = String(nav?.userAgent || '')
   const platform = String(nav?.platform || '')

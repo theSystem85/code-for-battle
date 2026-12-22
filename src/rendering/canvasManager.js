@@ -2,7 +2,7 @@
 // Handle canvas setup, resizing, and management
 import { MOBILE_CANVAS_PIXEL_RATIO_CAP, RENDER_PIXEL_DENSITY } from '../config.js'
 import { publishCanvasViewport } from './prepared/canvasViewportRegistry.js'
-import { IOS_MAX_CANVAS_PIXEL_RATIO, isIosWebKit } from './iosCanvasBudget.js'
+import { IOS_MAX_CANVAS_PIXEL_RATIO, iosOverlayPixelRatio, isIosWebKit } from './iosCanvasBudget.js'
 
 export class CanvasManager {
   constructor() {
@@ -16,6 +16,8 @@ export class CanvasManager {
     this.adaptivePixelRatioCap = MOBILE_CANVAS_PIXEL_RATIO_CAP
     this.graphicsPixelRatioCap = Infinity
     this.platformPixelRatioCap = isIosWebKit() ? IOS_MAX_CANVAS_PIXEL_RATIO : Infinity
+    // Explicit, session-only visual experiment; preserve the iOS DPR2 default.
+    this.experimentalIosOverlayDpr3 = new URLSearchParams(window.location.search).get('iosOverlayDpr3') === '1'
     this.automaticDensityAdjustmentEnabled = false
     this.pixelRatio = this.resolvePixelRatio()
     this.overlayPixelRatio = this.resolveOverlayPixelRatio()
@@ -61,9 +63,12 @@ export class CanvasManager {
     return Math.max(1, Math.min(rawPixelRatio || 1, cap))
   }
 
-  resolveOverlayPixelRatio(rawPixelRatio = (typeof window !== 'undefined' && window.devicePixelRatio) || 1) {
+  resolveOverlayPixelRatio(rawPixelRatio = (typeof window !== 'undefined' && window.devicePixelRatio) || 1, cssWidth, cssHeight, terrainRatio) {
     const ratio = RENDER_PIXEL_DENSITY ?? Math.max(1, rawPixelRatio || 1)
     const platformCap = Number.isFinite(this.platformPixelRatioCap) ? this.platformPixelRatioCap : Infinity
+    if (platformCap === IOS_MAX_CANVAS_PIXEL_RATIO && this.experimentalIosOverlayDpr3) {
+      return iosOverlayPixelRatio(ratio, cssWidth, cssHeight, terrainRatio)
+    }
     return Math.max(1, Math.min(ratio, platformCap))
   }
 
@@ -234,17 +239,6 @@ export class CanvasManager {
   resizeCanvases({ notifyDensity = true } = {}) {
     const rawPixelRatio = window.devicePixelRatio || 1
     const terrainPixelRatio = this.resolvePixelRatio(rawPixelRatio)
-    const overlayPixelRatio = this.resolveOverlayPixelRatio(rawPixelRatio)
-    const densityChanged = terrainPixelRatio !== this.lastPublishedTerrainPixelRatio ||
-      overlayPixelRatio !== this.lastPublishedOverlayPixelRatio
-    if (densityChanged) {
-      this.densityGeneration++
-      this.lastPublishedTerrainPixelRatio = terrainPixelRatio
-      this.lastPublishedOverlayPixelRatio = overlayPixelRatio
-    }
-    this.layoutGeneration++
-    this.pixelRatio = terrainPixelRatio
-    this.overlayPixelRatio = overlayPixelRatio
     const body = document.body
     const bodyStyle = body ? window.getComputedStyle(body) : null
     const parseSafeInset = (value) => {
@@ -342,6 +336,17 @@ export class CanvasManager {
       ? Math.max(0, baseCanvasWidth)
       : Math.max(0, layoutViewportWidth - effectiveSidebarWidth)
     const canvasCssHeight = Math.max(0, baseCanvasHeight)
+    const overlayPixelRatio = this.resolveOverlayPixelRatio(rawPixelRatio, canvasCssWidth, canvasCssHeight, terrainPixelRatio)
+    const densityChanged = terrainPixelRatio !== this.lastPublishedTerrainPixelRatio ||
+      overlayPixelRatio !== this.lastPublishedOverlayPixelRatio
+    if (densityChanged) {
+      this.densityGeneration++
+      this.lastPublishedTerrainPixelRatio = terrainPixelRatio
+      this.lastPublishedOverlayPixelRatio = overlayPixelRatio
+    }
+    this.layoutGeneration++
+    this.pixelRatio = terrainPixelRatio
+    this.overlayPixelRatio = overlayPixelRatio
     const rightUi = mobileLandscape
       ? document.getElementById('mobileBuildMenuContainer')
       : null

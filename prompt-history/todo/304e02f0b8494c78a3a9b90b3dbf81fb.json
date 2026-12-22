@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "304e02f0b8494c78a3a9b90b3dbf81fb",
+  "at": "2026-12-22T11:17:53.674Z",
+  "text": "Offer a session-only experimental iOS overlay DPR3 URL flag for native-resolution game entities. Preserve the current DPR2 default, terrain and minimap memory budget; fall back on constrained devices, and keep physical iPhone validation separate from the matched Mac hardware fixture.",
+  "harness": "ChatGPT Dot",
+  "todoIds": [
+    "IMP-1b420c56e7814d0baaba1aaed99ec94d"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

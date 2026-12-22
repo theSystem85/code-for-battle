@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { setMobileCanvasPixelRatioCap } from '../../src/config.js'
 import { CanvasManager } from '../../src/rendering/canvasManager.js'
 import { MapRenderer } from '../../src/rendering/mapRenderer.js'
 import {
   IOS_CANVAS_MEMORY_LIMIT_BYTES,
   IOS_MAX_CANVAS_PIXEL_RATIO,
+  IOS_DPR3_SPRITE_ALLOWANCE_BYTES,
+  iosOverlayPixelRatio,
   IOS_ORGANIC_CACHE_MAX_BYTES,
   IOS_ORGANIC_CACHE_MAX_ENTRIES,
   IOS_TERRAIN_RESIDENT_BUDGET_BYTES,
@@ -113,7 +116,24 @@ describe('iOS canvas budget', () => {
     expect(isLowMemoryDevice({ deviceMemory: 8 })).toBe(false)
   })
 
-  it('[U07269] caps terrain and overlay backing stores on an iPhone even when the saved cap is 3', () => {
+  it('[U09050] admits only a bounded native iPhone overlay while keeping terrain capped', () => {
+    expect(iosOverlayPixelRatio(3, 428, 926, 2, {})).toBe(3)
+    expect(iosOverlayPixelRatio(3, 440, 956, 2, {})).toBe(3)
+    expect(iosOverlayPixelRatio(3, 926, 428, 2, {})).toBe(3)
+    expect(iosOverlayPixelRatio(3, 1024, 1366, 2, {})).toBe(2)
+    expect(iosOverlayPixelRatio(3, 428, 926, 2, { deviceMemory: 4 })).toBe(2)
+    expect(iosOverlayPixelRatio(3, 0, 0, 2, {})).toBe(2)
+    expect(iosOverlayPixelRatio(2, 428, 926, 2, {})).toBe(2)
+  })
+
+  it('[U09051] keeps the actual 3x prepared sprite registry within its conservative allowance', () => {
+    const manifest = JSON.parse(readFileSync('public/images/prepared/sprite-manifest.json', 'utf8'))
+    const bytes = manifest.entries.reduce((total, entry) =>
+      total + Math.round(entry.logicalWidth * 3) * Math.round(entry.logicalHeight * 3) * 4, 0)
+    expect(bytes).toBeLessThanOrEqual(IOS_DPR3_SPRITE_ALLOWANCE_BYTES)
+  })
+
+  it('[U07269] caps terrain and unmeasured overlay on an iPhone even when the saved cap is 3', () => {
     setMobileCanvasPixelRatioCap(3)
     try {
       const saved = Object.create(CanvasManager.prototype)
@@ -131,6 +151,11 @@ describe('iOS canvas budget', () => {
       iphone.platformPixelRatioCap = IOS_MAX_CANVAS_PIXEL_RATIO
       expect(iphone.resolvePixelRatio(3)).toBe(2)
       expect(iphone.resolveOverlayPixelRatio(3)).toBe(2)
+      expect(iphone.resolveOverlayPixelRatio(3, 428, 926, 2)).toBe(2)
+      iphone.experimentalIosOverlayDpr3 = true
+      expect(iphone.resolveOverlayPixelRatio(3, 428, 926, 2)).toBe(3)
+      expect(iphone.resolveOverlayPixelRatio(3, 1024, 1366, 2)).toBe(2)
+      expect(iphone.resolvePixelRatio(3)).toBe(2)
     } finally {
       setMobileCanvasPixelRatioCap(2)
     }
