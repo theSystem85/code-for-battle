@@ -3,6 +3,7 @@
 Agent skills for this repo also live under `skills/`:
 - `skills/new-unit/SKILL.md` — new unit checklist, including the mandatory art-approval flow
 - `skills/new-building/SKILL.md` — new building checklist, including the mandatory art-approval flow
+- `skills/cfb-local-image-generation/SKILL.md` — explicitly requested, experimental local FLUX 3 benchmark alternative; not a production provider change or asset approval.
 - `skills/ship-unit/SKILL.md` — ship unit checklist
 - `skills/map-assets/SKILL.md` — biome decorative map tiles / SSE sheet pipeline
 - `skills/make-a-release/SKILL.md` — "make a release": fold unreleased notes, dev -> main rebase merge, tag, dev reset
