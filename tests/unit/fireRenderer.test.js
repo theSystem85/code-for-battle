@@ -66,5 +66,15 @@ it('[U07185] renders shared edges only for visible neighbours and restores canva
   expect(ctx.setTransform).toHaveBeenCalledTimes(6)
   expect(ctx.save).toHaveBeenCalledTimes(2)
   expect(ctx.save.mock.calls.length).toBe(ctx.restore.mock.calls.length)
+  const primarySamples = ctx.drawImage.mock.calls.filter((_call, index) => index % 2 === 0)
+  expect(new Set(primarySamples.map(call => `${call[1]}:${call[2]}`)).size).toBeGreaterThan(1)
+  expect(primarySamples[0].slice(1, 3)).not.toEqual(primarySamples[1].slice(1, 3))
+  // Legacy/nonstandard contexts use the previous save/transform path.
+  const legacy = { ...ctx, getTransform: undefined, setTransform: undefined }
+  ctx.drawImage.mockClear()
+  renderFires(legacy, state, grid, [], { x: 0, y: 0 })
+  expect(ctx.drawImage).toHaveBeenCalledTimes(6)
+  expect(ctx.transform).toHaveBeenCalledTimes(3)
+  expect(ctx.save.mock.calls.length).toBe(ctx.restore.mock.calls.length)
   vi.restoreAllMocks()
 })

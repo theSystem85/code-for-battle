@@ -12,19 +12,26 @@ for (let frame = 0; frame < 32; frame++) {
     if (frame < 16) {
       // Irregular, moving roots. Work is baked into the 16 atlas frames,
       // not recalculated during rendering. The curve is periodic in time.
-      const root = 0.035 + 0.045 * u * u
-        + 0.047 * Math.sin(u * 13 + phase)
-        + 0.025 * Math.sin(u * 27 - phase * 2)
-        + 0.012 * Math.sin(u * 43 + phase * 3)
+      const root = 0.015 + 0.055 * u * u
+        + 0.048 * Math.sin(u * 11 + phase)
+        + 0.029 * Math.sin(u * 23 - phase * 2)
+        + 0.015 * Math.sin(u * 39 + phase * 3)
       const flameV = (v - root) / (1 - root)
       const heat = Math.max(0, Math.min(1, (1 - Math.abs(u + Math.sin(flameV * 9 - phase) * flameV * 0.17) - flameV * 0.98 + turbulence) * 2.8))
       const side = Math.max(0, Math.min(1, (1 - Math.abs(u)) * 8))
-      const flameAlpha = heat * side * Math.max(0, Math.min(1, flameV * 22)) * Math.max(0, Math.min(1, (1 - flameV) * 10)) * 225
+      // Fine, drifting filaments extend the edge without producing an opaque
+      // straight or serrated boundary. The transition is entirely offline.
+      const fringe = Math.sin(u * 31 + v * 20 - phase * 2) * 0.45
+        + Math.sin(u * 53 - v * 29 + phase * 3) * 0.30
+        + Math.sin(u * 17 - v * 35 - phase) * 0.25
+      const rootBlend = Math.max(0, Math.min(1, (flameV + 0.055 + fringe * 0.033) / 0.19))
+      const rootAlpha = rootBlend * rootBlend * (3 - 2 * rootBlend)
+      const flameAlpha = heat * side * rootAlpha * Math.max(0, Math.min(1, (1 - flameV) * 10)) * 225
       // The ground glow overlaps the root smoothly rather than starting on a
       // horizontal seam. A compact, irregular footprint fades in all directions.
-      const glowShape = Math.max(0, 1 - (u * u * 1.24 + ((v - root + 0.034) / 0.17) ** 2))
+      const glowShape = Math.max(0, 1 - (u * u * 1.08 + ((v - root + 0.045) / 0.21) ** 2))
       const bottomFade = Math.min(1, (h - y - 0.5) / 9) ** 2
-      const glowAlpha = glowShape * glowShape * bottomFade * (65 + 12 * Math.sin(phase))
+      const glowAlpha = glowShape * glowShape * bottomFade * (83 + 14 * Math.sin(phase))
       const baseAlpha = glowAlpha * (1 - flameAlpha / 255)
       const alpha = flameAlpha + baseAlpha
       pixels[i] = 255
