@@ -25,7 +25,7 @@ import { updateUnitPosition, initializeUnitMovement } from './unifiedMovement.js
 import { updateHowitzerGunState } from './howitzerGunController.js'
 import { updateRetreatBehavior, shouldExitRetreat, cancelRetreat } from '../behaviours/retreat.js'
 import { logPerformance } from '../performanceUtils.js'
-import { getEffectiveFireRange } from './unitCombat/combatHelpers.js'
+import { getEffectiveFireRange, needsMinimumRangeMovement } from './unitCombat/combatHelpers.js'
 import { observeUnitCommandSignals, pruneUnitCommandHistory } from './unitCommandHistory.js'
 import { MovementCollisionIndex } from './movementCollisionIndex.js'
 import { updateScoutQuadcopter } from './scoutQuadcopter.js'
@@ -255,8 +255,8 @@ export const updateUnitMovement = logPerformance(function updateUnitMovement(uni
             unit.lastDistanceToTarget = distToTarget
           }
         }
-      } else {
-        // In range, stop moving
+      } else if (!needsMinimumRangeMovement(unit, distToTarget, aiControlledUnit)) {
+        // In the allowed distance interval, stop moving
         unit.moveTarget = null
         if (!Array.isArray(unit.path) || unit.path.length > 0) unit.path = []
         // Reset tracking when in range

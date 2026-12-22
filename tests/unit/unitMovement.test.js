@@ -13,6 +13,7 @@ import { getCachedPath } from '../../src/game/pathfinding.js'
 import { initializeUnitMovement, updateUnitPosition } from '../../src/game/unifiedMovement.js'
 import { updateRetreatBehavior, shouldExitRetreat, cancelRetreat } from '../../src/behaviours/retreat.js'
 import * as logic from '../../src/logic.js'
+import { getHowitzerMinRange } from '../../src/game/unitCombat/combatHelpers.js'
 
 // Mock dependencies
 vi.mock('../../src/gameState.js', () => ({
@@ -292,6 +293,23 @@ describe('unitMovement.js', () => {
         updateUnitMovement([unit], mockMapGrid, mockOccupancyMap, mockGameState, 10016 + tick * 16)
         expect(unit.path).toBe(stoppedPath)
       }
+    })
+
+    it('[U08931] preserves an AI piece correction path until it enters its allowed distance interval', () => {
+      const minDistance = getHowitzerMinRange()
+      const target = { id: 'target', health: 100, x: TILE_SIZE, y: TILE_SIZE, tileX: 1, tileY: 1 }
+      const path = [{ x: 4, y: 1 }]
+      const unit = { id: 'piece', type: 'howitzer', owner: 'player2', health: 100,
+        x: target.x + 1, y: target.y, tileX: 1, tileY: 1, target, path, moveTarget: path[0] }
+      updateUnitMovement([unit], mockMapGrid, mockOccupancyMap, mockGameState, 10000)
+      expect(unit.path).toBe(path)
+      expect(unit.moveTarget).toBe(path[0])
+
+      unit.x = target.x + minDistance
+      unit.tileX = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
+      updateUnitMovement([unit], mockMapGrid, mockOccupancyMap, mockGameState, 10016)
+      expect(unit.path).toEqual([])
+      expect(unit.moveTarget).toBeNull()
     })
 
     it('[U04765] sets an attack move path when target is out of range', () => {

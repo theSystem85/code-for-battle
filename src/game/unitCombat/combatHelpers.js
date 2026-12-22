@@ -328,7 +328,8 @@ export function handleTankMovement(unit, target, now, occupancyMap, chaseThresho
   // Combat movement logic - stop and attack if in range
   // Exception: Don't stop movement if unit is retreating
   const effectiveRange = typeof rangeOverride === 'number' ? rangeOverride : getEffectiveFireRange(unit, target, mapGrid)
-  if (stopWhenInRange && distance <= effectiveRange && !unit.isRetreating && !unit.remoteControlActive) {
+  if (stopWhenInRange && distance <= effectiveRange && !unit.isRetreating && !unit.remoteControlActive &&
+      !needsMinimumRangeMovement(unit, distance)) {
     // In firing range - stop all movement and clear path
     if (unit.path && unit.path.length > 0) {
       unit.path = [] // Clear path to stop movement when in range
@@ -415,6 +416,13 @@ export function getHowitzerRange(unit, target, grid) {
 
 export function getHowitzerMinRange() {
   return HOWITZER_MIN_RANGE * TILE_SIZE
+}
+
+// BUG-4df96134097b40c89ced212f3dc4d3fa: preserve an AI game piece's existing correction
+// path while it is outside the lower end of its allowed action-distance interval.
+export function needsMinimumRangeMovement(unit, distance, aiControlled) {
+  return unit.type === 'howitzer' && distance < getHowitzerMinRange() &&
+    (aiControlled ?? !isHumanControlledParty(unit.owner))
 }
 
 export function getHowitzerCooldown(unit) {

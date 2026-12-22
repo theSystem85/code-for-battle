@@ -23,7 +23,7 @@ vi.mock('../../src/utils/gameRandom.js', () => ({
   gameRandom: vi.fn(() => 0)
 }))
 
-import { applyTargetingSpread, computeLeadAimPoint, computeProjectileInterceptPoint, getTargetVelocity, isTurretAimedAtTarget } from '../../src/game/unitCombat/combatHelpers.js'
+import { applyTargetingSpread, computeLeadAimPoint, computeProjectileInterceptPoint, getTargetVelocity, isTurretAimedAtTarget, handleTankMovement, getHowitzerMinRange } from '../../src/game/unitCombat/combatHelpers.js'
 
 describe('combatHelpers predictive rocket aiming', () => {
   it('[U00891] derives target velocity from movement.velocity when available', () => {
@@ -89,5 +89,32 @@ describe('M2 (lightTank) lead aiming', () => {
     const lt = applyTargetingSpread(0, 0, 320, 0, 'bullet', 'lightTank')
     const std = applyTargetingSpread(0, 0, 320, 0, 'bullet', 'tank_v1')
     expect(Math.abs(lt.y)).toBeLessThan(Math.abs(std.y))
+  })
+})
+
+
+describe('game action movement interval', () => {
+  it('[U08932] keeps the AI correction path below the lower bound but stops it within the interval', () => {
+    const target = { x: 0, y: 0, tileX: 0, tileY: 0 }
+    const path = [{ x: 4, y: 0 }]
+    const piece = { type: 'howitzer', owner: 'player2', x: 1, y: 0, path, moveTarget: path[0] }
+    const minimum = getHowitzerMinRange()
+    handleTankMovement(piece, target, 10000, null, null, null, minimum * 2)
+    expect(piece.path).toBe(path)
+    expect(piece.moveTarget).toBe(path[0])
+    piece.x = minimum
+    handleTankMovement(piece, target, 10016, null, null, null, minimum * 2)
+    expect(piece.path).toEqual([])
+    expect(piece.moveTarget).toBeNull()
+  })
+
+  it('[U08933] leaves manually controlled piece movement stopping unchanged', () => {
+    const target = { x: 0, y: 0, tileX: 0, tileY: 0 }
+    const path = [{ x: 4, y: 0 }]
+    const piece = { type: 'howitzer', owner: 'player1', x: 1, y: 0, path, moveTarget: path[0] }
+    const minimum = getHowitzerMinRange()
+    handleTankMovement(piece, target, 10000, null, null, null, minimum * 2)
+    expect(piece.path).toEqual([])
+    expect(piece.moveTarget).toBeNull()
   })
 })
