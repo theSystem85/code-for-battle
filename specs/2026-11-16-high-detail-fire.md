@@ -26,3 +26,9 @@ Commands and results:
 - Elevated reruns: `npx vitest run tests/unit/releaseScript.test.js` (5 passed) and `npx vitest run tests/unit/netlifyIgnore.test.js` (4 passed). All blocked checks passed with subprocess access; no source changes were needed.
 
 Manual acceptance: open Graphics and switch fire detail during an active incident; inspect adjacent horizontal/vertical fires at levels 1–5, rotate wind in runtime config, pause/resume, extinguish with one/multiple fire engines, save/reload, and fire Apache rockets into surviving buildings and woods. Check the WebGPU backend and fallback rendering, fog boundaries, and smoke during viewport traversal. Hardware timing remains pending.
+
+## Organic fire roots (December 22)
+
+TODO ID `IMP-00560dbd7c7e4c26b74d02db41d9a977`. The updated 16-frame procedural atlas bakes an irregular periodic root and soft compact ground glow. The decoded atlas is unchanged at 1 MiB. High-detail sampling reuses the parent Canvas transform; smoke, sparks and rendering parameters remain unchanged. Identical-atlas software Canvas comparison produced pixel-identical output. Qualifying hardware FPS verification remains pending.
+
+Software-only evidence: Chromium Canvas isolated synthetic fixture with 160 fire tiles and a pixel readback as a flush. Five paired renderer batches with the same atlas had medians 59.13 and 53.53 ms per frame and zero changed pixel channels in the equality snapshot. Three interleaved full asset and renderer batches during concurrent validation had medians 118.47 and 110.04 ms with substantial spread; not an actual FPS or hardware result. The atlas and draw count remain bounded; actual qualifying device frame pacing remains pending. E00263 exercised high and low fire detail successfully.

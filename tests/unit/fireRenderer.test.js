@@ -2,10 +2,32 @@ import { describe, it, expect } from 'vitest'
 import { FIRE_SHEET_PATH } from '../../src/rendering/fireSprites.js'
 import { parseSpriteSheetMetadataFromFilename } from '../../src/rendering/spriteSheetAnimation.js'
 import { getFireSeverity } from '../../src/game/fireSeverity.js'
+import sharp from 'sharp'
+import { resolve } from 'node:path'
 
 describe('Fire atlas and severity', () => {
-  it('[U07183] uses the explosion atlas filename contract', () => {
+  it('[U07183] uses the atlas contract and an irregular, transparent flame base', async() => {
     expect(parseSpriteSheetMetadataFromFilename(FIRE_SHEET_PATH)).toMatchObject({ tileWidth: 64, tileHeight: 128, columns: 8, rows: 4, frameCount: 32 })
+    const { data, info } = await sharp(resolve('public', FIRE_SHEET_PATH.slice(1))).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+    expect(info).toMatchObject({ width: 512, height: 512, channels: 4 })
+    for (let frame = 0; frame < 16; frame++) {
+      const row = Math.floor(frame / 8) * 128
+      const col = (frame % 8) * 64
+      const rootHeights = []
+      for (let x = 14; x < 50; x++) {
+        let bottom = -1
+        for (let y = 70; y < 121; y++) {
+          const offset = ((row + y) * 512 + col + x) * 4
+          if (data[offset + 3] > 100 && data[offset + 1] > 140) bottom = y
+        }
+        if (bottom >= 0) rootHeights.push(bottom)
+      }
+      expect(rootHeights.length).toBeGreaterThan(20)
+      expect(Math.max(...rootHeights) - Math.min(...rootHeights)).toBeGreaterThan(7)
+      for (let x = 0; x < 64; x++) {
+        expect(data[((row + 127) * 512 + col + x) * 4 + 3]).toBe(0)
+      }
+    }
   })
   it('[U07184] bounds severity and grows only with simulation age', () => {
     expect([-10, 0, 20, 40, 60, 80, 10000].map(age => getFireSeverity({ age }))).toEqual([1, 1, 2, 3, 4, 5, 5])
@@ -16,7 +38,8 @@ it('[U07185] renders shared edges only for visible neighbours and restores canva
   const { vi } = await import('vitest')
   const ctx = {
     canvas: { width: 256, height: 256 }, save: vi.fn(), restore: vi.fn(),
-    translate: vi.fn(), transform: vi.fn(), drawImage: vi.fn(), fillRect: vi.fn()
+    translate: vi.fn(), transform: vi.fn(), drawImage: vi.fn(), fillRect: vi.fn(),
+    getTransform: vi.fn(() => ({ a: 2, b: 0, c: 0, d: 2, e: 5, f: 7 })), setTransform: vi.fn()
   }
   const spriteModule = await import('../../src/rendering/fireSprites.js')
   vi.spyOn(spriteModule, 'getFireSprites').mockReturnValue({ width: 512, height: 512 })
@@ -38,6 +61,10 @@ it('[U07185] renders shared edges only for visible neighbours and restores canva
   ctx.drawImage.mockClear()
   renderFires(ctx, state, grid, [], { x: 0, y: 0 })
   expect(ctx.drawImage).toHaveBeenCalledTimes(6)
+  expect(ctx.translate).not.toHaveBeenCalled()
+  expect(ctx.transform).not.toHaveBeenCalled()
+  expect(ctx.setTransform).toHaveBeenCalledTimes(6)
+  expect(ctx.save).toHaveBeenCalledTimes(2)
   expect(ctx.save.mock.calls.length).toBe(ctx.restore.mock.calls.length)
   vi.restoreAllMocks()
 })

@@ -10,18 +10,27 @@ for (let frame = 0; frame < 32; frame++) {
     const turbulence = Math.sin(u * 11 + v * 13 - phase) * 0.13 + Math.sin(u * 23 - v * 21 + phase * 2) * 0.07 + Math.sin(u * 41 + v * 32 - phase * 3) * 0.035
     const i = (((frame >> 3) * h + y) * width + (frame % 8) * w + x) * 4
     if (frame < 16) {
-      if (v < 0) {
-        // Baked translucent ground glow, animated with the flame frames.
-        const falloff = Math.max(0, 1 + v / 0.19) * Math.max(0, 1 - u * u)
-        pixels[i] = 255
-        pixels[i + 1] = Math.round(80 + 45 * (0.5 + 0.5 * Math.sin(phase)))
-        pixels[i + 2] = 12
-        pixels[i + 3] = Math.round(falloff * falloff * (80 + 15 * Math.sin(phase)))
-        continue
-      }
-      const heat = Math.max(0, Math.min(1, (1 - Math.abs(u + Math.sin(v * 9 - phase) * v * 0.17) - v * 0.98 + turbulence) * 2.8))
-      pixels[i] = 255; pixels[i + 1] = Math.round(65 + heat * 180); pixels[i + 2] = Math.round(12 + heat ** 4 * 170)
-      pixels[i + 3] = Math.round(heat * Math.min(1, (1 - Math.abs(u)) * 8) * Math.min(1, v * 22) * Math.min(1, (1 - v) * 10) * 225)
+      // Irregular, moving roots. Work is baked into the 16 atlas frames,
+      // not recalculated during rendering. The curve is periodic in time.
+      const root = 0.035 + 0.045 * u * u
+        + 0.047 * Math.sin(u * 13 + phase)
+        + 0.025 * Math.sin(u * 27 - phase * 2)
+        + 0.012 * Math.sin(u * 43 + phase * 3)
+      const flameV = (v - root) / (1 - root)
+      const heat = Math.max(0, Math.min(1, (1 - Math.abs(u + Math.sin(flameV * 9 - phase) * flameV * 0.17) - flameV * 0.98 + turbulence) * 2.8))
+      const side = Math.max(0, Math.min(1, (1 - Math.abs(u)) * 8))
+      const flameAlpha = heat * side * Math.max(0, Math.min(1, flameV * 22)) * Math.max(0, Math.min(1, (1 - flameV) * 10)) * 225
+      // The ground glow overlaps the root smoothly rather than starting on a
+      // horizontal seam. A compact, irregular footprint fades in all directions.
+      const glowShape = Math.max(0, 1 - (u * u * 1.24 + ((v - root + 0.034) / 0.17) ** 2))
+      const bottomFade = Math.min(1, (h - y - 0.5) / 9) ** 2
+      const glowAlpha = glowShape * glowShape * bottomFade * (65 + 12 * Math.sin(phase))
+      const baseAlpha = glowAlpha * (1 - flameAlpha / 255)
+      const alpha = flameAlpha + baseAlpha
+      pixels[i] = 255
+      pixels[i + 1] = alpha ? Math.round(((65 + heat * 180) * flameAlpha + 93 * baseAlpha) / alpha) : 0
+      pixels[i + 2] = alpha ? Math.round(((12 + heat ** 4 * 170) * flameAlpha + 12 * baseAlpha) / alpha) : 0
+      pixels[i + 3] = Math.round(alpha)
     } else {
       const density = Math.max(0, 1 - Math.abs(u + Math.sin(v * 12 - phase) * 0.18) / (0.25 + v * 0.7))
       pixels[i] = 65; pixels[i + 1] = 61; pixels[i + 2] = 58
