@@ -166,7 +166,7 @@ const definitions = [
   {
     id: 'aircraft:apache:rotor',
     source: unitSource('apache_rotor_map.webp'),
-    target: { width: TILE_SIZE * 1.5, preserveAspect: true },
+    target: { width: TILE_SIZE * 1.5 * 0.85, preserveAspect: true },
     anchors: { rotorSource: [apacheImageConfig.rotorAnchor.x, apacheImageConfig.rotorAnchor.y] },
     states: ['rotating']
   },

@@ -15,7 +15,7 @@ let rotorLoaded = false
 let loading = false
 
 const BODY_TARGET_WIDTH = TILE_SIZE * 0.7 * 1.5 // 50% larger
-const ROTOR_TARGET_WIDTH = TILE_SIZE * 1.5 // 50% larger
+const ROTOR_TARGET_WIDTH = TILE_SIZE * 1.5 * 0.85 // Decorative rotor art scale, matches prepared sprite — IMP-5742d55133e049ccbbbff8585195a0bd
 const ROTOR_ANCHOR = apacheImageConfig.rotorAnchor
 // Source-space mast coordinates become logical offsets once, outside the render loop.
 const BODY_MAST_X = (apacheImageConfig.rotorMountPoint.x / apacheImageConfig.bodySourceSize - 0.5) * BODY_TARGET_WIDTH

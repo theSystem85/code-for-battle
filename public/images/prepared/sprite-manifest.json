@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "assetVersion": "93b54870906c7095",
+  "assetVersion": "a626e328163c79e0",
   "generatedBy": "scripts/build-prepared-sprites.mjs",
   "webpQuality": 85,
   "unitWebpQuality": 95,
@@ -13,7 +13,7 @@
     "entryCount": 335,
     "sourceCount": 80,
     "generatedVariantCount": 1005,
-    "decodedVariantBytes": 62932424
+    "decodedVariantBytes": 62896556
   },
   "entries": [
     {
@@ -14902,15 +14902,15 @@
       "source": "/images/map/units/apache_rotor_map.webp",
       "sourceWidth": 256,
       "sourceHeight": 256,
-      "logicalWidth": 48,
-      "logicalHeight": 48,
+      "logicalWidth": 40.8,
+      "logicalHeight": 40.8,
       "hasAlpha": true,
       "alphaMode": "straight",
       "anchorSpace": "logical-pixels",
       "anchors": {
         "rotor": {
-          "x": 24,
-          "y": 24,
+          "x": 20.4,
+          "y": 20.4,
           "sourceX": 128,
           "sourceY": 128
         }
@@ -14922,23 +14922,23 @@
         {
           "density": 1,
           "path": "/images/prepared/aircraft/apache/rotor@1x.webp",
-          "backingWidth": 48,
-          "backingHeight": 48,
-          "decodedBytes": 9216
+          "backingWidth": 41,
+          "backingHeight": 41,
+          "decodedBytes": 6724
         },
         {
           "density": 2,
           "path": "/images/prepared/aircraft/apache/rotor@2x.webp",
-          "backingWidth": 96,
-          "backingHeight": 96,
-          "decodedBytes": 36864
+          "backingWidth": 82,
+          "backingHeight": 82,
+          "decodedBytes": 26896
         },
         {
           "density": 3,
           "path": "/images/prepared/aircraft/apache/rotor@3x.webp",
-          "backingWidth": 144,
-          "backingHeight": 144,
-          "decodedBytes": 82944
+          "backingWidth": 122,
+          "backingHeight": 122,
+          "decodedBytes": 59536
         }
       ]
     },

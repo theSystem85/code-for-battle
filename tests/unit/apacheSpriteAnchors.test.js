@@ -54,5 +54,9 @@ it('[U07036] ships native-resolution recovery and Apache sources with density-co
       expect(entry.sourceHeight).toBeGreaterThanOrEqual(variant.backingHeight)
     }
   }
-  expect(entries.find(entry => entry.id === 'aircraft:apache:rotor').anchors.rotor).toEqual({ x: 24, y: 24, sourceX: 128, sourceY: 128 })
+  const decorativeRotor = entries.find(entry => entry.id === 'aircraft:apache:rotor')
+  expect(decorativeRotor.logicalWidth).toBe(40.8)
+  expect(decorativeRotor.logicalHeight).toBe(40.8)
+  expect(decorativeRotor.variants.map(variant => variant.backingWidth)).toEqual([41, 82, 122])
+  expect(decorativeRotor.anchors.rotor).toEqual({ x: 20.4, y: 20.4, sourceX: 128, sourceY: 128 })
 })
