@@ -1,3 +1,4 @@
+import { appendScenarioButtons } from './releaseScenarios.js'
 import { compareVersions, createReleaseDigest, releaseHistoryEntries, RELEASE_CATEGORIES } from './releaseDigest.js'
 
 const TODO_ENABLED = import.meta.env.DEV || (typeof __LIVE_UPDATE__ !== 'undefined' && __LIVE_UPDATE__)
@@ -34,7 +35,7 @@ function releaseTitle(release) {
     : `${name} (${hash})`
 }
 
-export function createReleaseArchive(entries = releaseHistoryEntries) {
+export function createReleaseArchive(entries = releaseHistoryEntries, onScenarioLoad) {
   const fragment = document.createDocumentFragment()
   for (const release of orderedReleaseEntries(entries)) {
     const article = document.createElement('article')
@@ -44,8 +45,9 @@ export function createReleaseArchive(entries = releaseHistoryEntries) {
       fromVersion: release.previousVersion || null,
       toVersion: release.version,
       historyUnavailable: release.historyUnavailable,
+      todoIds: release.todoIds,
       ...Object.fromEntries(RELEASE_CATEGORIES.map(category => [category, release[category] || []]))
-    }, { headingText: releaseTitle(release) })
+    }, { headingText: releaseTitle(release), onScenarioLoad })
     for (const [categoryIndex, category] of (release.historyUnavailable ? [] : RELEASE_CATEGORIES).entries()) {
       const list = component.root.querySelectorAll('ul')[categoryIndex]
       ;[...list.children].forEach((item, index) => {
@@ -69,7 +71,7 @@ export function createReleaseArchive(entries = releaseHistoryEntries) {
   return fragment
 }
 
-export function createReleaseIndex(entries = releaseHistoryEntries) {
+export function createReleaseIndex(entries = releaseHistoryEntries, onScenarioLoad) {
   const list = document.createElement('ol')
   list.className = 'release-notes__index-list'
   for (const release of orderedReleaseEntries(entries)) {
@@ -87,6 +89,7 @@ export function createReleaseIndex(entries = releaseHistoryEntries) {
         link.textContent = description
         link.dataset.category = CATEGORY_LABELS[category]
         entryItem.appendChild(link)
+        appendScenarioButtons(entryItem, release.todoIds?.[category]?.[index], onScenarioLoad)
         entryList.appendChild(entryItem)
       }
     }
@@ -163,8 +166,8 @@ export function initReleaseNotes({ onVisibilityChange = () => {} } = {}) {
       if (active && focus) tab.focus()
     })
     panels.forEach(panel => { panel.hidden = panel.dataset.releasePanel !== tabName })
-    if (tabName === 'index' && !indexPanel.firstChild) indexPanel.appendChild(createReleaseIndex())
-    if (tabName === 'releases' && !releasesPanel.firstChild) releasesPanel.appendChild(createReleaseArchive())
+    if (tabName === 'index' && !indexPanel.firstChild) indexPanel.appendChild(createReleaseIndex(releaseHistoryEntries, close))
+    if (tabName === 'releases' && !releasesPanel.firstChild) releasesPanel.appendChild(createReleaseArchive(releaseHistoryEntries, close))
     if (tabName === 'todo') void openTodo()
   }
   const close = () => {

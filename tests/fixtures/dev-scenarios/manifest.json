@@ -1,0 +1,38 @@
+[
+  {
+    "id": "E08952",
+    "title": "Rescue helicopter: queued crew support",
+    "todoIds": [
+      "FEAT-a01662e901494939b64e1253646f4d20",
+      "FEAT-d822be2e2a5d416fbb84a10dfc8a9aaa"
+    ],
+    "fixture": "E08952.json.gz"
+  },
+  {
+    "id": "E08953",
+    "title": "AGF: mixed ground and airborne crew support",
+    "todoIds": [
+      "BUG-1541cb0fc75d4c9e972d7038e38d58bb",
+      "FEAT-d822be2e2a5d416fbb84a10dfc8a9aaa"
+    ],
+    "fixture": "E08953.json.gz"
+  },
+  {
+    "id": "E08954",
+    "title": "AGF: mixed ordinary service resources",
+    "todoIds": [
+      "BUG-1541cb0fc75d4c9e972d7038e38d58bb",
+      "FEAT-d822be2e2a5d416fbb84a10dfc8a9aaa"
+    ],
+    "fixture": "E08954.json.gz"
+  },
+  {
+    "id": "E09225",
+    "title": "Rescue helicopter: smooth heading animation",
+    "todoIds": [
+      "FEAT-a01662e901494939b64e1253646f4d20",
+      "FEAT-d822be2e2a5d416fbb84a10dfc8a9aaa"
+    ],
+    "fixture": "E08952.json.gz"
+  }
+]

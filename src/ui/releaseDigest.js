@@ -1,7 +1,8 @@
+import { appendScenarioButtons } from './releaseScenarios.js'
 import devReleaseHistory from 'virtual:dev-release-history'
 import { APP_VERSION } from '../version.js'
 import {
-  buildUnreleasedRelease, compareVersions, getReleaseDigest as buildReleaseDigest,
+  appendReleaseNote, buildUnreleasedRelease, compareVersions, getReleaseDigest as buildReleaseDigest,
   mergeReleaseEntries, getReleaseDelta, RELEASE_CATEGORIES
 } from './releaseData.js'
 
@@ -17,7 +18,7 @@ const releases = mergeReleaseEntries(releasedFiles, buildUnreleasedRelease(unrel
 export const releaseEntries = releases
 export const releaseHistoryEntries = devReleaseHistory !== null
   ? devReleaseHistory
-  : releasedFiles
+  : import.meta.env.DEV ? releases : releasedFiles
 export const LAST_VERSION_KEY = 'cfb-last-loaded-version'
 export const LAST_DURATION_KEY = 'cfb-last-boot-duration-ms'
 export const DURATION_HISTORY_KEY = 'cfb-boot-duration-history-ms'
@@ -44,8 +45,11 @@ function readJson(key) {
 // Flatten versions so releasing previously seen unreleased notes does not show
 // them again merely because their version bucket changed.
 function flattenNotes(entries) {
-  return [{ version: '0.0.0', ...Object.fromEntries(RELEASE_CATEGORIES.map(category =>
-    [category, entries.flatMap(entry => entry[category] || [])])) }]
+  const flattened = { version: '0.0.0', features: [], improvements: [], bugfixes: [] }
+  for (const entry of entries) for (const category of RELEASE_CATEGORIES) {
+    for (const [index, text] of (entry[category] || []).entries()) appendReleaseNote(flattened, category, text, entry.todoIds?.[category]?.[index])
+  }
+  return [flattened]
 }
 
 export function getBootReleaseDigest(entries = releases, version = APP_VERSION) {
@@ -105,7 +109,7 @@ export function getHighlightIndex(elapsed, duration, count) {
 }
 
 // Both surfaces use this component. Compact mode shows one line at a time.
-export function createReleaseDigest(digest, { compact = false, headingText = '' } = {}) {
+export function createReleaseDigest(digest, { compact = false, headingText = '', onScenarioLoad } = {}) {
   const root = document.createElement('section')
   root.className = compact ? 'release-digest release-digest--compact' : 'release-digest'
   const heading = document.createElement('h3')
@@ -138,9 +142,10 @@ export function createReleaseDigest(digest, { compact = false, headingText = '' 
     title.textContent = { features: 'New features', improvements: 'Improvements', bugfixes: 'Bugfixes' }[category]
     root.appendChild(title)
     const list = document.createElement('ul')
-    for (const text of digest[category]) {
+    for (const [index, text] of digest[category].entries()) {
       const item = document.createElement('li')
       item.textContent = text
+      appendScenarioButtons(item, digest.todoIds?.[category]?.[index], onScenarioLoad)
       list.appendChild(item)
     }
     if (!list.childElementCount) {

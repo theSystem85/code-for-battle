@@ -51,7 +51,9 @@ export function getReleaseDigest(fromVersion, toVersion, entries) {
   entries.filter(entry => (!fromVersion || compareVersions(entry.version, fromVersion) > 0) && compareVersions(entry.version, toVersion) <= 0)
     .sort((a, b) => compareVersions(a.version, b.version))
     .forEach(entry => {
-      for (const category of RELEASE_CATEGORIES) digest[category].push(...(entry[category] || []))
+      for (const category of RELEASE_CATEGORIES) for (const [index, description] of (entry[category] || []).entries()) {
+        appendReleaseNote(digest, category, description, entry.todoIds?.[category]?.[index])
+      }
     })
   return digest
 }
@@ -70,10 +72,10 @@ export function getReleaseDelta(previous, next, { fromVersion, toVersion } = {})
       for (const text of entry[category] || []) remaining.set(text, (remaining.get(text) || 0) + 1)
     }
     for (const entry of ordered) {
-      for (const text of entry[category] || []) {
+      for (const [index, text] of (entry[category] || []).entries()) {
         const count = remaining.get(text) || 0
         if (count) remaining.set(text, count - 1)
-        else digest[category].push(text)
+        else appendReleaseNote(digest, category, text, entry.todoIds?.[category]?.[index])
       }
     }
   }

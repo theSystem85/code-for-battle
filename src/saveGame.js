@@ -2349,6 +2349,21 @@ function presentGameLoad(task, { builtin = false, label = '', kicker = null } = 
   })
 }
 
+// Direct synthetic scenario load uses the normal save loading screen without
+// inserting a named save into the player's save list.
+export function loadDevTestScenario(save) {
+  if (!(import.meta.env.DEV || (typeof __LIVE_UPDATE__ !== 'undefined' && __LIVE_UPDATE__))) return
+  if (gameState.multiplayerSession?.isRemote || gameState.partyStates?.some(party => party.partyId !== gameState.humanPlayer && party.owner !== 'AI' && party.lastConnectedAt)) {
+    throw new Error('Leave the active multiplayer session before loading a test scenario')
+  }
+  if (!save || typeof save.label !== 'string' || typeof save.state !== 'string') throw new Error('Invalid scenario save')
+  return presentGameLoad(() => {
+    const preparation = loadGameFromState(save.state, save.label)
+    if (!preparation) throw new Error('Scenario save could not be restored')
+    return preparation
+  }, { label: save.label, kicker: 'TEST SCENARIO' })
+}
+
 export function loadGame(key) {
   let saveObj = null
 

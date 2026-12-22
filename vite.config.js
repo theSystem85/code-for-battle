@@ -16,6 +16,7 @@ import { todoBuildRevisions, todoDevPlugin } from './scripts/todo-vite.mjs'
 import { GAME_STATE_SCHEMA_VERSION } from './src/gameStateSchema.js'
 
 import { devReleaseHistoryPlugin, prepareDevReleaseHistory } from './scripts/dev-release-history.mjs'
+import { devTestScenariosPlugin, isDevScenarioBuild } from './scripts/dev-test-scenarios.mjs'
 import { manualTechTreePlugin } from './scripts/manual-tech-tree.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -124,6 +125,7 @@ export default defineConfig({
   },
   plugins: [
     devReleaseHistoryPlugin(DEV_RELEASE_HISTORY),
+    devTestScenariosPlugin({ root: __dirname, enabled: isDevScenarioBuild() }),
     {
       name: 'preload-game-entry',
       apply: 'build',

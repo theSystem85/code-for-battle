@@ -1,28 +1,47 @@
 import { expect, test } from '@playwright/test'
-import { prepareRegressionScenario } from './helpers/regressionScenario.js'
+import { waitForLoadingScreenHidden } from './helpers/loadingScreen.js'
+
+async function loadSharedScenario(page, id, firstUnitId, verifySaves = false) {
+  await page.addInitScript(() => {
+    localStorage.setItem('rts_tutorial_settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
+    localStorage.setItem('rts_tutorial_progress', JSON.stringify({ completed: true, stepIndex: 0 }))
+  })
+  await page.goto('/?seed=418&size=64&players=2')
+  await page.waitForFunction(() => window.gameState?.gameStarted && window.unitCommandsHandler)
+  await waitForLoadingScreenHidden(page)
+  const before = verifySaves ? await page.evaluate(async() => {
+    const { saveGame, getSaveGames } = await import('/src/saveGame.js')
+    saveGame('Scenario guard save')
+    return getSaveGames().find(entry => entry.label === 'Scenario guard save')
+  }) : null
+  await page.locator('#releaseNotesBtn').click()
+  const scenario = page.locator(`#releaseNotesIndexPanel [data-release-scenario="${id}"]`).first()
+  await expect(scenario).toBeVisible()
+  if (verifySaves) {
+    page.once('dialog', dialog => dialog.dismiss())
+    await scenario.click()
+    expect(await page.evaluate(unitId => window.gameState.units.some(unit => unit.id === unitId), firstUnitId)).toBe(false)
+  }
+  page.once('dialog', dialog => dialog.accept())
+  await scenario.click()
+  await page.waitForFunction(unitId => window.gameState.units.some(unit => unit.id === unitId), firstUnitId)
+  await waitForLoadingScreenHidden(page)
+  if (verifySaves) {
+    const retained = await page.evaluate(async() => {
+      const { getSaveGames } = await import('/src/saveGame.js')
+      const list = getSaveGames()
+      return { guard: list.find(entry => entry.label === 'Scenario guard save'), scenario: list.some(entry => entry.label === 'Rescue helicopter service scenario') }
+    })
+    expect(retained).toEqual({ guard: before, scenario: false })
+  }
+}
 
 test('[E08952] rescue helicopter serves an ordered friendly group with one allotment per hospital visit', async({ page }) => {
-  await prepareRegressionScenario(page, 418, 64)
-  await page.evaluate(async() => {
-    const { createUnit, updateUnitOccupancy } = await import('/src/units.js')
-    const { createBuilding, placeBuilding } = await import('/src/buildings.js')
+  // The actual QA fixture is the same normal save available in Dev Release Notes.
+  await loadSharedScenario(page, 'E08952', 'rescue-fixture', true)
+  await page.evaluate(() => {
     const state = window.gameState
-    const owner = window.__regression.human
-    const make = (type, x, y, id) => {
-      const unit = createUnit({ id: owner, owner }, type, x, y, { id })
-      state.units.push(unit)
-      if (!unit.isAirUnit) updateUnitOccupancy(unit, -1, -1, state.occupancyMap)
-      return unit
-    }
-    const rescue = make('rescueHelicopter', 20, 20, 'rescue-fixture')
-    const first = make('ambulance', 24, 22, 'first-fixture')
-    const second = make('ambulance', 27, 22, 'second-fixture')
-    first.crew = { driver: false, commander: false }
-    second.crew = { driver: false, commander: true }
-    const hospital = createBuilding('hospital', 20, 27)
-    Object.assign(hospital, { id: 'rescue-fixture-hospital', owner, constructionFinished: true })
-    state.buildings.push(hospital)
-    placeBuilding(hospital, state.mapGrid, state.occupancyMap)
+    const rescue = state.units.find(unit => unit.id === 'rescue-fixture')
     rescue.selected = true
     window.selectedUnitsRef.splice(0, window.selectedUnitsRef.length, rescue)
     state.gamePaused = false
@@ -62,28 +81,12 @@ test('[E08952] rescue helicopter serves an ordered friendly group with one allot
 })
 
 test('[E08953] mixed ground and airborne service drag assigns each crew job once and restores separate queues', async({ page }) => {
-  await prepareRegressionScenario(page, 418, 64)
-  await page.evaluate(async() => {
-    const { createUnit, updateUnitOccupancy } = await import('/src/units.js')
-    const state = window.gameState
-    const owner = window.__regression.human
-    const make = (type, x, y, id) => {
-      const unit = createUnit({ id: owner, owner }, type, x, y, { id })
-      state.units.push(unit)
-      if (!unit.isAirUnit) updateUnitOccupancy(unit, -1, -1, state.occupancyMap)
-      return unit
-    }
-    const helicopter = make('rescueHelicopter', 20, 20, 'mixed-rescue')
-    const ambulance = make('ambulance', 20, 24, 'mixed-ambulance')
-    const secondRescue = make('rescueHelicopter', 20, 26, 'mixed-rescue-2')
-    for (let i = 0; i < 6; i++) {
-      const recipient = make('ambulance', 24 + i, 22, 'mixed-recipient-' + i)
-      recipient.crew = { driver: false, loader: true }
-    }
-    const selected = [helicopter, ambulance, secondRescue]
+  await loadSharedScenario(page, 'E08953', 'mixed-rescue')
+  await page.evaluate(() => {
+    const selected = ['mixed-rescue', 'mixed-ambulance', 'mixed-rescue-2'].map(id => window.gameState.units.find(u => u.id === id))
     selected.forEach(unit => { unit.selected = true })
     window.selectedUnitsRef.splice(0, window.selectedUnitsRef.length, ...selected)
-    state.gamePaused = true
+    window.gameState.gamePaused = true
   })
   await page.evaluate(async() => (await import('/src/replaySystem.js')).startReplayRecording())
   const canvas = page.locator('#gameCanvas')
@@ -142,28 +145,13 @@ test('[E08953] mixed ground and airborne service drag assigns each crew job once
 })
 
 test('[E08954] mixed ordinary support groups divide independent game resource jobs among compatible helpers', async({ page }) => {
-  await prepareRegressionScenario(page, 418, 64)
-  await page.evaluate(async() => {
-    const { createUnit, updateUnitOccupancy } = await import('/src/units.js')
-    const state = window.gameState
-    const owner = window.__regression.human
-    const make = (type, x, y, id) => {
-      const unit = createUnit({ id: owner, owner }, type, x, y, { id })
-      state.units.push(unit)
-      updateUnitOccupancy(unit, -1, -1, state.occupancyMap)
-      return unit
-    }
-    const selected = []
-    for (const [index, type] of ['tankerTruck', 'recoveryTank', 'ammunitionTruck'].entries()) {
-      selected.push(make(type, 20, 20 + index * 2, type + '-one'), make(type, 21, 20 + index * 2, type + '-two'))
-    }
-    for (let i = 0; i < 4; i++) {
-      const recipient = make('ambulance', 25 + i, 22, 'ordinary-recipient-' + i)
-      Object.assign(recipient, { health: 15, maxHealth: 25, maxGas: 10, gas: 5, maxAmmunition: 10, ammunition: 1 })
-    }
+  await loadSharedScenario(page, 'E08954', 'tankerTruck-one')
+  await page.evaluate(() => {
+    const selected = ['tankerTruck', 'recoveryTank', 'ammunitionTruck'].flatMap(type =>
+      ['one', 'two'].map(suffix => window.gameState.units.find(u => u.id === type + '-' + suffix)))
     selected.forEach(unit => { unit.selected = true })
     window.selectedUnitsRef.splice(0, window.selectedUnitsRef.length, ...selected)
-    state.gamePaused = true
+    window.gameState.gamePaused = true
   })
   const canvas = page.locator('#gameCanvas')
   const box = await canvas.boundingBox()
@@ -190,19 +178,13 @@ test('[E08954] mixed ordinary support groups divide independent game resource jo
 })
 
 test('[E09225] rescue helicopter displays intermediate heading in the paused game canvas', async({ page }) => {
-  await prepareRegressionScenario(page, 418, 64)
+  await loadSharedScenario(page, 'E09225', 'rescue-fixture')
   const result = await page.evaluate(async() => {
-    const { createUnit } = await import('/src/units.js')
     const { UnitRenderer } = await import('/src/rendering/unitRenderer.js')
     const { getPreparedSprite } = await import('/src/rendering/prepared/preparedSpritePipeline.js')
     const state = window.gameState
-    const owner = window.__regression.human
-    const rescue = createUnit({ id: owner, owner }, 'rescueHelicopter', 20, 20, { id: 'rescue-heading-fixture' })
-    state.units.push(rescue)
+    const rescue = state.units.find(unit => unit.id === 'rescue-fixture')
     state.gamePaused = true
-    rescue.flightState = 'airborne'
-    rescue.altitude = 32
-    rescue.direction = 0
     const renderer = new UnitRenderer()
     const ctx = document.querySelector('#gameCanvas').getContext('2d')
     const originalRotate = ctx.rotate

@@ -1,0 +1,1 @@
+{"description":"Open world-state QA scenarios from Dev Release Notes and release diffs. The rescue helicopter, smooth heading and mixed service scenarios load the same synthetic saves as browser tests E08952–E08954 and E09225, with confirmation and without adding a named Save Games entry.","todoIds":["FEAT-d822be2e2a5d416fbb84a10dfc8a9aaa"]}
