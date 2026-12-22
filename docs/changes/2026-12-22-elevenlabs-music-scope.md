@@ -1,0 +1,1 @@
+- [x] **ElevenLabs music license scope:** clarify prospectively that the software's MIT license does not separately offer standalone rights to ElevenLabs-generated soundtrack music; the standard text and existing rights are unchanged. [Asset scope and attribution](../asset-sources/elevenlabs-music-license.md).

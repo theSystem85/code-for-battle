@@ -1,0 +1,7 @@
+# ElevenLabs-generated game soundtrack: scope and attribution
+
+Created in collaboration with ElevenLabs. The soundtrack's ElevenLabs music assets are identified in the [playlist prompt provenance](playlist-music-prompts.json) and the Audio Settings [catalogue](../../src/audio/audioCatalogue.js) (model `eleven_music_v2_5`). Music01 is listed as Udio and is not included in this notice.
+
+Effective for future distribution, the code project's MIT license is not an offer of separate rights to reuse, license or redistribute ElevenLabs-generated tracks as standalone music. The intended media use is synchronized playback as part of Code for Battle under the applicable [ElevenLabs Music Terms](https://elevenlabs.io/music-terms) and the owner's eligible plan. This prospective scope clarification neither rescinds previously granted rights nor changes the licensing of unrelated assets.
+
+The Music Terms distinguish indie-game media use from standalone music-library distribution (including third-party reuse or downloads). The latter is not granted by ordinary paid plans. This project notice is not independent authorization from ElevenLabs and does not determine whether distribution of raw files in a public source repository is allowed. Confirm that specific distribution format separately; if needed, deliver future tracks through a private build-time asset pack, only as part of the deployed game. Do not offer a standalone soundtrack download under the project MIT license.

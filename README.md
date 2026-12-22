@@ -160,4 +160,4 @@ The previous README has been preserved at:
 
 ## 📄 License
 
-This project is licensed under the MIT License. See [LICENSE](./LICENSE).
+The project software and associated documentation are licensed under the MIT License. See [LICENSE](./LICENSE). ElevenLabs-generated soundtrack music is separately identified for intended in-game playback, subject to the provider’s terms; the project’s software license does not offer standalone reuse or redistribution rights in those tracks going forward. This does not revoke previously granted rights or change other assets’ licenses. See [music asset scope and attribution](./docs/asset-sources/elevenlabs-music-license.md).
