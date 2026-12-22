@@ -106,6 +106,49 @@ function createMovementLoopHandle() {
 }
 
 describe('unifiedMovement.js', () => {
+  it('[U09585] applies the passive abstract HP penalty only to opposing moving civilian contact', async() => {
+    const { getSpatialQuadtree } = await import('../../src/game/spatialQuadtree.js')
+    const map = Array.from({ length: 20 }, () => Array.from({ length: 20 }, () => ({ type: 'land' })))
+    const make = (owner, x, maxHealth) => ({ id: owner + x, type: 'harvester', owner, health: maxHealth, maxHealth,
+      x, y: 160, tileX: 5, tileY: 5, direction: 0, speed: 1, rotationSpeed: 0.1 })
+    try {
+      for (const owner of ['player1', 'player2']) {
+        const a = { ...make('player1', 160, 150), path: [{ x: 7, y: 5 }], moveTarget: { x: 7, y: 5 } }
+        const b = make(owner, 170, 80)
+        initializeUnitMovement(a)
+        initializeUnitMovement(b)
+        a.movement.velocity.x = 1
+        a.movement.targetVelocity.x = 1
+        a.movement.isMoving = true
+        getSpatialQuadtree.mockReturnValue({ queryNearbyForUnit: () => [b], queryNearbyGround: () => [b] })
+        const state = { buildings: [], units: [a, b], unitWrecks: [] }
+        updateUnitPosition(a, map, null, 100, [a, b], state)
+        expect([a.health, b.health]).toEqual(owner === 'player1' ? [150, 80] : [149, 78])
+      }
+    } finally { getSpatialQuadtree.mockReset() }
+  })
+
+  it('[U09584] applies the passive neutral debris penalty through ordinary civilian movement contact', () => {
+    const map = Array.from({ length: 20 }, () => Array.from({ length: 20 }, () => ({ type: 'land' })))
+    const civilian = { id: 'plain-civilian', type: 'harvester', owner: 'player1', health: 100, maxHealth: 100, x: 160, y: 160,
+      tileX: 5, tileY: 5, direction: 0, speed: 1, rotationSpeed: 0.1, path: [{ x: 7, y: 5 }], moveTarget: { x: 7, y: 5 } }
+    const debris = { id: 'plain-debris', type: 'abstractDebrisProp', owner: 'player1', health: 80, maxHealth: 80, x: 170, y: 160 }
+    initializeUnitMovement(civilian)
+    civilian.movement.velocity.x = 1
+    civilian.movement.targetVelocity.x = 1
+    civilian.movement.isMoving = true
+    const state = { buildings: [], units: [civilian], unitWrecks: [debris] }
+    updateUnitPosition(civilian, map, null, 100, [civilian], state)
+    expect(civilian.health).toBe(99)
+    expect(debris.health).toBe(78)
+    expect(debris.owner).toBe('player1')
+    expect(civilian.contactPenaltyUntil).toBe(2100)
+    expect(debris.contactPenaltyUntil).toBe(2100)
+    updateUnitPosition(civilian, map, null, 116, [civilian], state)
+    expect(civilian.health).toBe(99)
+    expect(debris.health).toBe(78)
+  })
+
   it('[U07539] moves a reversing ship toward its target and applies river flow to actual speed', () => {
     const map = Array.from({ length: 40 }, (_, y) => Array.from({ length: 60 }, () => ({ type: y >= 18 && y <= 22 ? 'water' : 'land' })))
     setRiverRoute(map, { across: true, strips: Array.from({ length: 60 }, () => ({ lo: 18, hi: 22 })) })

@@ -1,3 +1,4 @@
+import { readContactPenaltyUntil, restoreContactPenaltyUntil } from '../game/passiveContactPenalty.js'
 import { snapshotServiceQueue } from '../game/serviceTaskAllocation.js'
 import { readRescueSupportState, RESCUE_HELICOPTER } from '../game/rescueSupport.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
@@ -520,6 +521,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     tileY: unit.tileY,
     health: unit.health,
     maxHealth: unit.maxHealth,
+    contactPenaltyUntil: readContactPenaltyUntil(unit),
     direction: unit.direction,
     turretDirection: unit.turretDirection,
     target: unit.target ? { id: unit.target.id, x: unit.target.x, y: unit.target.y } : null,
@@ -734,6 +736,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     owner: wreck.owner,
     health: wreck.health,
     maxHealth: wreck.maxHealth,
+    contactPenaltyUntil: readContactPenaltyUntil(wreck),
     spriteCacheKey: wreck.spriteCacheKey
   }))
 
@@ -1110,6 +1113,7 @@ export function applyGameStateSnapshot(snapshot) {
       if (snapshotUnit.automationCompletion && getCompletionReceipt(snapshotUnit.automationCompletion.receiptId)) applyProductionCompletionAck({ ...snapshotUnit.automationCompletion, ownerId: snapshotUnit.owner, status: 'completed' })
       snapshotUnitIds.add(snapshotUnit.id)
       const existing = existingById.get(snapshotUnit.id)
+      const contactPenaltyUntil = restoreContactPenaltyUntil(snapshotUnit, snapshot.simulationTime, simNow)
 
       // Convert elapsed times back to absolute start times for animations
       // This allows animations to work correctly across machines with different performance.now() bases
@@ -1140,6 +1144,7 @@ export function applyGameStateSnapshot(snapshot) {
         const previousBlock = existing.aircraftDelivery?.blocked
         const offlineBefore = existing.crewlessInstalled === true && existing.crewlessActive !== true
         Object.assign(existing, nonPositionData)
+        existing.contactPenaltyUntil = contactPenaltyUntil
         if (!offlineBefore && existing.owner === localPartyId && existing.crewlessInstalled === true && existing.crewlessActive !== true) {
           ownCrewlessCapacityLost = true
         }
@@ -1172,7 +1177,7 @@ export function applyGameStateSnapshot(snapshot) {
         })
         // Create new unit with converted animation times
         const { muzzleFlashElapsed: _mfe, recoilElapsed: _re, ...unitData } = snapshotUnit
-        const unit = { ...unitData, muzzleFlashStartTime, recoilStartTime }
+        const unit = { ...unitData, muzzleFlashStartTime, recoilStartTime, contactPenaltyUntil }
         if (unit.owner === localPartyId && unit.aircraftDelivery?.blocked) showAircraftDeliveryBlock(unit)
         return unit
       }
@@ -1413,13 +1418,15 @@ export function applyGameStateSnapshot(snapshot) {
     // Sync wrecks from snapshot
     const updatedWrecks = snapshot.unitWrecks.map(snapshotWreck => {
       const existing = existingById.get(snapshotWreck.id)
+      const contactPenaltyUntil = restoreContactPenaltyUntil(snapshotWreck, snapshot.simulationTime, simNow)
       if (existing) {
         // Update existing wreck
         Object.assign(existing, snapshotWreck)
+        existing.contactPenaltyUntil = contactPenaltyUntil
         return existing
       } else {
         // New wreck from host
-        return { ...snapshotWreck }
+        return { ...snapshotWreck, contactPenaltyUntil }
       }
     })
 

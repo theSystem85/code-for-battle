@@ -535,6 +535,31 @@ describe('saveGame.js', () => {
   })
 
   describe('saveGame', () => {
+    it('[U09582] round trips passive contact cooldown for ordinary civilian entities and neutral debris metadata', async() => {
+      const { units, factories } = await import('../../src/main.js')
+      const { gameState } = await import('../../src/gameState.js')
+      const { applyWreckContactPenalty } = await import('../../src/game/passiveContactPenalty.js')
+      const yard = { id: 'player1', type: 'constructionYard', owner: 'player1', isBuilding: true, x: 1, y: 1, width: 3, height: 3, health: 350, maxHealth: 350 }
+      factories.push(yard)
+      gameState.buildings.push(yard)
+      gameState.simulationTime = 500
+      const civilian = { id: 'civilian-contact', type: 'harvester', owner: 'player1', x: 160, y: 160, tileX: 5, tileY: 5, health: 100, maxHealth: 100, path: [] }
+      const debris = { id: 'neutral-contact', sourceUnitId: 'old-civilian', unitType: 'harvester', owner: 'player1', x: 192, y: 160, tileX: 6, tileY: 5, health: 80, maxHealth: 80 }
+      units.push(civilian)
+      gameState.unitWrecks = [debris]
+      expect(applyWreckContactPenalty(civilian, debris, 500, true)).toBe(true)
+      saveGameModule.saveGame('PassiveContactRoundTrip')
+      const state = JSON.parse(decodeSaveObject(localStorage.getItem('rts_save_PassiveContactRoundTrip')).state)
+      expect(state.units[0]).toMatchObject({ contactPenaltyUntil: 2500, health: 99 })
+      expect(state.unitWrecks[0]).toMatchObject({ contactPenaltyUntil: 2500, health: 78, owner: 'player1' })
+      expect(saveGameModule.loadGame('rts_save_PassiveContactRoundTrip')).toBe(true)
+      const restored = units.find(unit => unit.id === civilian.id)
+      const restoredDebris = gameState.unitWrecks.find(wreck => wreck.id === debris.id)
+      expect(restored).toMatchObject({ contactPenaltyUntil: 2500, health: 99 })
+      expect(restoredDebris).toMatchObject({ contactPenaltyUntil: 2500, health: 78, owner: 'player1' })
+      expect(applyWreckContactPenalty(restored, restoredDebris, 501, true)).toBe(false)
+    })
+
     it('[U03847] should save game to localStorage with label', async() => {
       const { gameState } = await import('../../src/gameState.js')
       gameState.money = 15000

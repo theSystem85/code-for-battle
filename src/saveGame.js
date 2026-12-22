@@ -1,3 +1,4 @@
+import { readContactPenaltyUntil } from './game/passiveContactPenalty.js'
 import { snapshotServiceQueue } from './game/serviceTaskAllocation.js'
 import { readRescueSupportState, RESCUE_HELICOPTER } from './game/rescueSupport.js'
 import { isQuadcopterType } from './production/aircraftProductionRules.js'
@@ -661,6 +662,7 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       tileY: u.tileY,
       health: u.health,
       maxHealth: u.maxHealth,
+      contactPenaltyUntil: readContactPenaltyUntil(u),
       id: u.id,
       gas: u.gas,
       maxGas: u.maxGas,
@@ -881,6 +883,7 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       noiseSeed: wreck.noiseSeed,
       spriteCacheKey: wreck.spriteCacheKey,
       maxHealth: wreck.maxHealth,
+      contactPenaltyUntil: readContactPenaltyUntil(wreck),
       health: wreck.health,
       occupancyTileX: wreck.occupancyTileX,
       occupancyTileY: wreck.occupancyTileY
@@ -1527,6 +1530,7 @@ function loadGameFromSaveObject(saveObj, key) {
         spriteCacheKey: wreck.spriteCacheKey || wreck.unitType || 'default',
         maxHealth: computedMaxHealth,
         health: computedHealth,
+        contactPenaltyUntil: readContactPenaltyUntil(wreck),
         occupancyTileX: Number.isFinite(wreck.occupancyTileX) ? wreck.occupancyTileX : computedTileX,
         occupancyTileY: Number.isFinite(wreck.occupancyTileY) ? wreck.occupancyTileY : computedTileY
       }

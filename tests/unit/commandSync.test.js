@@ -962,6 +962,27 @@ describe('multiplayer client snapshot sync', () => {
     gameState.multiplayerSession = { localRole: 'client', isRemote: true }
   }
 
+  it('[U09583] preserves ordinary civilian and neutral debris passive-contact cooldown in host snapshots', () => {
+    gameState.simulationTime = 500
+    syncedUnits.length = 0
+    syncedUnits.push({ id: 'plain-civilian', type: 'harvester', owner: 'player1', x: 16, y: 16, health: 99, maxHealth: 100, contactPenaltyUntil: 2500 })
+    gameState.unitWrecks = [{ id: 'plain-debris', owner: 'player1', unitType: 'harvester', x: 32, y: 16, health: 78, maxHealth: 80, contactPenaltyUntil: 2500 }]
+    const snapshot = JSON.parse(JSON.stringify(commandSync.createGameStateSnapshot()))
+    expect(snapshot.units[0]).toMatchObject({ contactPenaltyUntil: 2500, health: 99 })
+    expect(snapshot.unitWrecks[0]).toMatchObject({ contactPenaltyUntil: 2500, health: 78, owner: 'player1' })
+    asClient()
+    gameState.simulationTime = 800
+    commandSync.applyGameStateSnapshot({ units: snapshot.units, unitWrecks: snapshot.unitWrecks, simulationTime: snapshot.simulationTime })
+    expect(syncedUnits[0]).toMatchObject({ contactPenaltyUntil: 2800, health: 99 })
+    expect(gameState.unitWrecks[0]).toMatchObject({ contactPenaltyUntil: 2800, health: 78, owner: 'player1' })
+    syncedUnits.length = 0
+    gameState.unitWrecks = []
+    gameState.simulationTime = 500
+    commandSync.applyGameStateSnapshot({ units: snapshot.units, unitWrecks: snapshot.unitWrecks, simulationTime: snapshot.simulationTime })
+    expect(syncedUnits[0]).toMatchObject({ contactPenaltyUntil: 2500 })
+    expect(gameState.unitWrecks[0]).toMatchObject({ contactPenaltyUntil: 2500 })
+  })
+
   it('[U07077] retains runtime pages after applying a host sheet catalog instead of replacing them with descriptor-only terrain', async() => {
     const apply = vi.fn(async() => {})
     // This protocol fixture mocks config/audio; keep browser-only sheet loading

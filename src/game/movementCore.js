@@ -18,6 +18,7 @@ import { playPositionalSound, playSound, audioContext, getMasterVolume } from '.
 import { gameState as globalGameState } from '../gameState.js'
 import { smoothRotateTowardsAngle } from '../logic.js'
 import { noteNavigationCollision } from './ordinaryNavigation.js'
+import { applyPassiveContactPenalty, applyWreckContactPenalty } from './passiveContactPenalty.js'
 import { MOVEMENT_CONFIG } from './movementConstants.js'
 import {
   calculatePositionalAudio,
@@ -793,6 +794,7 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
 
     if (collisionResult.type === 'wreck') {
       applyWreckCollisionResponse(unit, movement, collisionResult)
+      applyWreckContactPenalty(unit, collisionResult.wreck, now, attemptedX !== prevX || attemptedY !== prevY)
     } else if (collisionResult.type === 'unit') {
       const detonated = applyUnitCollisionResponse(
         unit,
@@ -814,6 +816,9 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
           movement.targetVelocity.y = 0
         }
         movement.currentSpeed = 0
+      } else {
+        applyPassiveContactPenalty(unit, collisionResult.other, gameState, now,
+          !collisionResult.data?.airCollision && (attemptedX !== prevX || attemptedY !== prevY))
       }
     } else if (collisionResult.type === 'building') {
       const detonated = applyBuildingCollisionResponse(unit, movement, collisionResult, units, factories || [], gameState)

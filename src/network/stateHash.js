@@ -1,3 +1,4 @@
+import { readContactPenaltyUntil } from '../game/passiveContactPenalty.js'
 import { getAutomationBehaviorHash } from '../policies/policyStore.js'
 import { getPerkStateHash } from '../perks/perkState.js'
 /**
@@ -97,6 +98,8 @@ function hashUnit(unit) {
   // Hash health
   hash = hashCombine(hash, quantize(unit.health, 1))
   hash = hashCombine(hash, quantize(unit.maxHealth, 1))
+  const contactPenaltyUntil = readContactPenaltyUntil(unit)
+  if (contactPenaltyUntil !== null) hash = hashCombine(hash, quantize(contactPenaltyUntil, 1))
 
   // Hash direction (quantized)
   hash = hashCombine(hash, quantize(unit.direction, DIRECTION_PRECISION))
@@ -373,6 +376,22 @@ export function computeStateHash(gameState, tick) {
   // Hash units (unordered - units can be in any order in array)
   const unitsHash = hashArrayUnordered(gameState.units || [], hashUnit)
   hash = hashCombine(hash, unitsHash)
+
+  // Neutral contact debris uses the same optional cooldown. Preserve the hash
+  // of older states without any marked wreck; order-independent for marked ones.
+  let debrisContactHash = 0
+  let markedDebris = 0
+  for (const wreck of gameState.unitWrecks || []) {
+    const until = readContactPenaltyUntil(wreck)
+    if (until === null) continue
+    let debrisHash = hashString(wreck.id?.toString() || '')
+    debrisHash = hashCombine(debrisHash, quantize(wreck.health, 1))
+    debrisHash = hashCombine(debrisHash, quantize(wreck.maxHealth, 1))
+    debrisHash = hashCombine(debrisHash, quantize(until, 1))
+    debrisContactHash ^= debrisHash
+    markedDebris++
+  }
+  if (markedDebris) hash = hashCombine(hash, hashCombine(debrisContactHash, markedDebris))
 
   // Hash buildings (unordered)
   const buildingsHash = hashArrayUnordered(gameState.buildings || [], hashBuilding)

@@ -66,5 +66,13 @@
       "IMP-ab7df47fa02b4fc39c3aed71722df959"
     ],
     "fixture": "E09276.json.gz"
+  },
+  {
+    "id": "E09230",
+    "title": "Civilian contact: opposing, friendly and inert wrecks",
+    "todoIds": [
+      "FEAT-5e893f15b54d43b887931d1ac1d9e955"
+    ],
+    "fixture": "E09230.json.gz"
   }
 ]
