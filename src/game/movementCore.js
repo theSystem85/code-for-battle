@@ -862,7 +862,7 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
     }
   }
 
-  noteNavigationCollision(unit, collisionResult.collided, prevX, prevY, attemptedX, attemptedY, now)
+  noteNavigationCollision(unit, collisionResult.collided, prevX, prevY, attemptedX, attemptedY, now, collisionResult.type)
 
   addShipWake(unit, gameState, now)
 

@@ -24,6 +24,7 @@ import { getUniqueId } from './utils.js'
 import { getMapRenderer } from './rendering.js'
 import { getBuildingImage } from './buildingImageMap.js'
 import { isAirstripBlockedLocalTile } from './utils/buildingPassability.js'
+import { clearPathCache } from './game/pathCache.js'
 import { addFixedOccupancy } from './game/occupancyTags.js'
 import { ensureAirstripOperations } from './utils/airstripUtils.js'
 import {
@@ -327,6 +328,8 @@ export function placeBuilding(building, mapGrid, occupancyMap = gameState.occupa
       }
     }
   } finally {
+    // Existing cached land paths may intersect the new static footprint.
+    if (building.type !== 'street') clearPathCache()
     notifySurfaceMutation(mapGrid, footprint)
     if (building.type === 'street' || building.type === 'airstrip') {
       notifyTopologyMutation(mapGrid, footprint)
@@ -437,6 +440,7 @@ export function clearBuildingFromMapGrid(building, mapGrid, occupancyMap = gameS
       }
     }
   } finally {
+    if (building.type !== 'street') clearPathCache()
     notifySurfaceMutation(mapGrid, footprint)
     notifyTopologyMutation(mapGrid, footprint)
     if (resourceChanged) notifyResourceMutation(mapGrid, footprint)

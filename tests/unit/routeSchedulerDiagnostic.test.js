@@ -104,4 +104,24 @@ describe('non-combat navigation scheduler counts', () => {
     expect(findPath).toHaveBeenCalledTimes(2)
     expect(unit.path).toEqual([{ x: 2, y: 2 }, unit.moveTarget])
   })
+  it('[U09308] distributes confirmed static-obstacle retries without opting in to movable occupancy', () => {
+    clearPathCache()
+    vi.mocked(findPath).mockReset().mockReturnValue([])
+    const units = fixture('valid').slice(0, 12)
+    const state = { simulationTime: 1000, humanPlayer: 'player1' }
+    for (const unit of units) {
+      unit.movement = { isMoving: true }
+      noteNavigationCollision(unit, true, unit.x, unit.y, unit.x + 1, unit.y, 1000, 'building')
+    }
+    const callsPerTick = []
+    for (let tick = 0; tick < 4; tick++) {
+      const before = findPath.mock.calls.length
+      state.simulationTime = 1000 + tick * 16
+      updateGlobalPathfinding(units, grid, occupancy, state)
+      callsPerTick.push(findPath.mock.calls.length - before)
+    }
+    expect(callsPerTick).toEqual([5, 5, 2, 0])
+    expect(findPath.mock.calls.every(call => call[5].includeMovableOccupancy === false)).toBe(true)
+  })
+
 })

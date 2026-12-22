@@ -74,5 +74,13 @@
       "FEAT-5e893f15b54d43b887931d1ac1d9e955"
     ],
     "fixture": "E09230.json.gz"
+  },
+  {
+    "id": "E09277",
+    "title": "Static route obstruction: Harvester and ready Power Plant",
+    "todoIds": [
+      "BUG-fea29827e31241999a6d339654461ff9"
+    ],
+    "fixture": "E09277.json.gz"
   }
 ]

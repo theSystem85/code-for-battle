@@ -67,7 +67,8 @@ function getCachedPath(start, end, mapGrid, occupancyMap, options = null, simula
 // PERF-13843f8c851e48f28e95debe837c1bd0 / PERF-41dc77aabcfe4c108485872819631483
 // Ordinary ground move requests share a bounded per-simulation-tick budget.
 // A valid route receives no periodic refresh. Only the existing movement collision
-// result, after sustained failure to advance, can request a replacement route.
+// result can request a replacement route: static contact immediately, movable
+// obstruction only after sustained failure to advance.
 function updateOrdinaryNavigation(units, mapGrid, occupancyMap, gameState, now) {
   const budget = Math.max(1, MAX_PATHS_PER_CYCLE)
   const candidates = []
@@ -77,9 +78,12 @@ function updateOrdinaryNavigation(units, mapGrid, occupancyMap, gameState, now) 
     const target = unit.moveTarget
     const state = getNavigationState(unit)
     const hasPath = unit.path?.length > 0
+    const staticBlocked = hasPath && !unit.isDodging && state?.staticBlockedPath === unit.path &&
+      state.staticBlockedTargetX === target.x && state.staticBlockedTargetY === target.y
     const blocked = hasPath && !unit.isDodging && state?.blockedPath === unit.path &&
       state.blockedSince !== null && now - state.blockedSince >= NAVIGATION_BLOCK_GRACE_MS
-    if (hasPath && !blocked) {
+    const needsRetry = blocked || staticBlocked
+    if (hasPath && !needsRetry) {
       if (state) state.queuedAt = null
       continue
     }
@@ -93,9 +97,9 @@ function updateOrdinaryNavigation(units, mapGrid, occupancyMap, gameState, now) 
       state.startX === unit.tileX && state.startY === unit.tileY && state.revision === revision && now >= state.lastAttempt
     // Failed attempts cannot consume the immediate budget on every frame. A new
     // destination, changed start tile or explicit map invalidation is eligible now.
-    if (sameRequest && (state.failed || blocked) && now - state.lastAttempt < PATH_CALC_INTERVAL) continue
-    if (!blocked && !state && unit.lastPathCalcTime && now - unit.lastPathCalcTime < 100) continue
-    if (!blocked && unit.lastPathCalcTime && unit.owner !== gameState.humanPlayer && unit.lastTargetChangeTime && now - unit.lastTargetChangeTime < 2000) continue
+    if (sameRequest && (state.failed || needsRetry) && now - state.lastAttempt < PATH_CALC_INTERVAL) continue
+    if (!needsRetry && !state && unit.lastPathCalcTime && now - unit.lastPathCalcTime < 100) continue
+    if (!needsRetry && unit.lastPathCalcTime && unit.owner !== gameState.humanPlayer && unit.lastTargetChangeTime && now - unit.lastTargetChangeTime < 2000) continue
     const waiting = state || navigationState(unit)
     if (!Number.isFinite(waiting.queuedAt) || waiting.queuedAt > now) waiting.queuedAt = now
     const queuedAt = waiting.queuedAt
@@ -108,7 +112,7 @@ function updateOrdinaryNavigation(units, mapGrid, occupancyMap, gameState, now) 
       index--
     }
     if (index >= budget) continue
-    candidates.splice(index, 0, { unit, target, distance, blocked, queuedAt })
+    candidates.splice(index, 0, { unit, target, distance, blocked, staticBlocked, queuedAt })
     if (candidates.length > budget) candidates.pop()
   }
   // Oldest eligible request first. Distance and original entity order break ties.
@@ -116,7 +120,7 @@ function updateOrdinaryNavigation(units, mapGrid, occupancyMap, gameState, now) 
   if (!candidates.length) return
   let formationReferences
   for (let i = 0; i < Math.min(candidates.length, budget); i++) {
-    const { unit, target, blocked } = candidates[i]
+    const { unit, target, blocked, staticBlocked } = candidates[i]
     const state = navigationState(unit)
     state.lastAttempt = now
     state.queuedAt = null
@@ -142,9 +146,9 @@ function updateOrdinaryNavigation(units, mapGrid, occupancyMap, gameState, now) 
     }
     const useOccupancy = Boolean(occupancyMap)
     const start = { x: unit.tileX, y: unit.tileY, owner: unit.owner, type: unit.type }
-    const options = pathOptionsIgnoringOwnMines(start, { unitOwner: unit.owner, includeMovableOccupancy: blocked })
+    const options = pathOptionsIgnoringOwnMines(start, { unitOwner: unit.owner, includeMovableOccupancy: blocked && !staticBlocked })
     // A collision-confirmed retry must not reuse the route that just failed.
-    const newPath = blocked ? findPath(start, adjusted, mapGrid, occupancyMap, undefined, options) :
+    const newPath = (blocked || staticBlocked) ? findPath(start, adjusted, mapGrid, occupancyMap, undefined, options) :
       getCachedPath(start, adjusted, mapGrid, useOccupancy ? occupancyMap : null, options, now)
     state.failed = !(newPath?.length > 1)
     if (!state.failed) {
@@ -152,6 +156,7 @@ function updateOrdinaryNavigation(units, mapGrid, occupancyMap, gameState, now) 
       unit.lastPathCalcTime = now
       unit.pathComputedWithOccupancy = useOccupancy
       state.blockedSince = null
+      state.staticBlockedPath = null
     }
   }
 }

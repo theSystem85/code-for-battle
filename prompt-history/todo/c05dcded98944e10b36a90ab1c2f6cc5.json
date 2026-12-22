@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "c05dcded98944e10b36a90ab1c2f6cc5",
+  "at": "2026-12-22T23:34:20.567Z",
+  "text": "Verify the static route fix in the normal Dev QA save using ordinary movement and ready Power Plant placement; record reproducible manual steps and matching E2E proof.",
+  "harness": "ChatGPT Dot",
+  "todoIds": [
+    "BUG-fea29827e31241999a6d339654461ff9"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

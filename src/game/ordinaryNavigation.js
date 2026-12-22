@@ -30,11 +30,25 @@ export function getNavigationState(unit) {
 // A collision begins a local blockage episode, never a distant obstacle scan.
 // Meaningful progress toward the next waypoint, a new route/order, or a deliberate
 // stop resets it. Small intermittent steps do not conceal a sustained blockage.
-export function noteNavigationCollision(unit, collided, prevX, prevY, attemptedX, attemptedY, now) {
+export function noteNavigationCollision(unit, collided, prevX, prevY, attemptedX, attemptedY, now, collisionType = null) {
   const existing = getNavigationState(unit)
   if (!collided && existing?.blockedSince == null) return
   if (!unit.moveTarget || !unit.path?.length || !isOrdinaryNavigation(unit) || unit.isDodging) {
-    if (existing) existing.blockedSince = null
+    if (existing) {
+      existing.blockedSince = null
+      existing.staticBlockedPath = null
+    }
+    return
+  }
+  // BUG-fea29827e31241999a6d339654461ff9: existing local physical contact proves a static route obstruction; unlike
+  // a movable neighbour it cannot be waited out. Request bounded replanning
+  // without scanning all paths after a map edit.
+  if (collided && (collisionType === 'building' || collisionType === 'terrain' || collisionType === 'bounds')) {
+    const state = navigationState(unit)
+    state.staticBlockedPath = unit.path
+    state.staticBlockedTargetX = unit.moveTarget.x
+    state.staticBlockedTargetY = unit.moveTarget.y
+    state.blockedSince = null
     return
   }
   const attempted = Math.hypot(attemptedX - prevX, attemptedY - prevY)

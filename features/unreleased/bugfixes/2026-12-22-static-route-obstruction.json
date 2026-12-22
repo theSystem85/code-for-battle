@@ -1,0 +1,1 @@
+{"description":"Ordinary movement reroutes promptly after confirmed static obstacle contact; construction invalidates stale path caches while movable obstruction retains its grace period.","todoIds":["BUG-fea29827e31241999a6d339654461ff9"]}
