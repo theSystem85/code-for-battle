@@ -1,3 +1,4 @@
+import { relayOwnerNotification } from './network/ownerNotifications.js'
 import { buildingData } from './data/buildingData.js'
 import { getSimulationTime } from './game/time.js'
 import { hasBuildingFire } from './game/fireQueries.js'
@@ -879,6 +880,8 @@ export const updateBuildingsUnderRepair = logPerformance(function updateBuilding
         if (isPlayerBuilding) {
           playSound('repairPaused', 1.0, BUILDING_REPAIR_VOICE_COOLDOWN_SECONDS, true)
           showNotification('Repair paused: not enough money.')
+        } else {
+          relayOwnerNotification(gameState, building, 'repairFunds')
         }
         continue
       }

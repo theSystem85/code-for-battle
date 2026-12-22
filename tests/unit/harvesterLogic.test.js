@@ -12,6 +12,7 @@ import {
   resetHarvesterRuntimeState
 } from '../../src/game/harvesterLogic.js'
 import { showNotification } from '../../src/ui/notifications.js'
+import { registerOwnerNotificationTransport } from '../../src/network/ownerNotifications.js'
 import { findPath } from '../../src/units.js'
 import { findClosestOre } from '../../src/logic.js'
 
@@ -263,6 +264,28 @@ describe('Harvester Logic', () => {
           renderContent: expect.any(Function)
         })
       )
+    })
+
+    it('[U09587] relays an actual remote-owned harvester promotion rather than adding it to host history', () => {
+      const harvester = createTestHarvester('remote-harv', 5, 5, 'player2')
+      harvester.unloadingAtRefinery = true
+      harvester.unloadStartTime = now - 5001
+      harvester.unloadRefinery = 'ref-1'
+      harvester.oreCarried = 1000
+      harvester.experience = 9
+      units.push(harvester)
+      gameState.multiplayerSession = { localRole: 'host', isRemote: true }
+      gameState.partyStates = [{ partyId: 'player2', aiActive: false }]
+      const sender = vi.fn(() => true)
+      registerOwnerNotificationTransport(sender)
+      try {
+        updateHarvesterLogic(units, mapGrid, gameState.occupancyMap, gameState, factories, now)
+        expect(harvester.level).toBe(1)
+        expect(sender).toHaveBeenCalledExactlyOnceWith('player2', expect.objectContaining({ partyId: 'player2', kind: 'harvesterPromotion', value: 1 }))
+        expect(showNotification).not.toHaveBeenCalled()
+      } finally {
+        registerOwnerNotificationTransport(null)
+      }
     })
 
     it('[U01854] should deplete ore tile after harvesting', () => {

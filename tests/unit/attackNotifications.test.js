@@ -3,6 +3,7 @@ import { handleAttackNotification, resetAttackNotifications } from '../../src/ga
 import { playSound } from '../../src/sound.js'
 import { showNotification } from '../../src/ui/notifications.js'
 import { gameState } from '../../src/gameState.js'
+import { registerOwnerNotificationTransport } from '../../src/network/ownerNotifications.js'
 
 // Mock dependencies
 vi.mock('../../src/sound.js', () => ({
@@ -59,6 +60,27 @@ describe('attackNotifications', () => {
       handleAttackNotification(target, attacker, NOW)
 
       expect(playSound).toHaveBeenCalledWith('ourHarvestersAreUnderAttack', 1.0, 0, true)
+    })
+
+    it('[U09586] routes a synthetic existing guest Harvester UI event without invoking the local host presentation', () => {
+      const transmit = vi.fn(() => true)
+      registerOwnerNotificationTransport(transmit)
+      gameState.multiplayerSession = { localRole: 'host' }
+      gameState.partyStates = [{ partyId: 'player2', aiActive: false }]
+      try {
+        // Direct notification callback only: no game actions or damage simulation.
+        const source = { owner: 'player2', type: 'harvester', health: 100 }
+        handleAttackNotification(source, { owner: 'player1' }, NOW)
+        expect(transmit).toHaveBeenCalledExactlyOnceWith('player2', {
+          type: 'owner-ui-notification', partyId: 'player2', sequence: expect.any(Number), kind: 'harvesterWarning', value: null
+        })
+        expect(playSound).not.toHaveBeenCalled()
+        expect(showNotification).not.toHaveBeenCalled()
+      } finally {
+        registerOwnerNotificationTransport(null)
+        delete gameState.multiplayerSession
+        delete gameState.partyStates
+      }
     })
 
     it('[U00252] respects 60s cooldown for base attack notifications', () => {

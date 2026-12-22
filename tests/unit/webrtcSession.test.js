@@ -68,6 +68,7 @@ vi.mock('../../src/network/gameCommandSync.js', () => commandSync)
 
 import * as webrtcSession from '../../src/network/webrtcSession.js'
 import { gameState } from '../../src/gameState.js'
+import { relayOwnerNotification } from '../../src/network/ownerNotifications.js'
 
 const {
   AI_REACTIVATION_EVENT,
@@ -239,6 +240,26 @@ describe('Host session behavior', () => {
 
     expect(onControlMessage).toHaveBeenCalledWith(session, { type: 'remote-control', input: 'payload' })
     expect(commandSync.updateNetworkStats).toHaveBeenCalledWith(0, JSON.stringify({ type: 'remote-control', input: 'payload' }).length)
+  })
+
+  it('[U09592] sends a harmless owner notice only through the assigned host data channel', () => {
+    const channels = ['party-1', 'party-2'].map(partyId => {
+      const monitor = watchHostInvite({ partyId, inviteToken: `token-${partyId}` })
+      monitor._processEntry({ peerId: `peer-${partyId}`, offer: { type: 'offer', sdp: 'mock-offer' }, candidates: [] })
+      const channel = createDataChannel()
+      monitor.sessions.get(`peer-${partyId}`)._attachDataChannel(channel)
+      return channel
+    })
+    const hostState = { humanPlayer: 'host-party', multiplayerSession: { localRole: 'host', isRemote: true },
+      partyStates: [{ partyId: 'party-1', aiActive: false }, { partyId: 'party-2', aiActive: false }] }
+    expect(relayOwnerNotification(hostState, { owner: 'party-1', type: 'harvester' }, 'harvesterPromotion', 1)).toBe(true)
+    expect(channels[0].send).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(channels[0].send.mock.calls[0][0])).toMatchObject({ type: 'owner-ui-notification', partyId: 'party-1', kind: 'harvesterPromotion', value: 1 })
+    expect(channels[1].send).not.toHaveBeenCalled()
+    // Guests cannot trigger a host-side relay with a fabricated notice envelope.
+    channels[1].dispatchEvent('message', { data: channels[0].send.mock.calls[0][0] })
+    expect(channels[0].send).toHaveBeenCalledTimes(1)
+    expect(channels[1].send).not.toHaveBeenCalled()
   })
 
   it('[U05130] ignores non-peer or malformed ICE candidates', () => {

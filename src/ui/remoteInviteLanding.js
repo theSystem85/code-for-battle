@@ -1,5 +1,7 @@
 import { receiveHostRound, clearClientRound } from '../network/roundTransition.js'
 import { prepareClientRound } from '../network/stateSync.js'
+import { createOwnerNotificationReceiver, OWNER_NOTIFICATION_TYPE } from '../network/ownerNotifications.js'
+import { showNotification } from './notifications.js'
 import { createRemoteConnection, RemoteConnectionStatus, getActiveRemoteConnection } from '../network/remoteConnection.js'
 import { handleReceivedCommand, setClientPartyId, resetClientState, startGameStateSync, stopGameStateSync } from '../network/gameCommandSync.js'
 import { classifyInviteInput, parsePartyIdFromToken } from '../network/invites.js'
@@ -629,6 +631,7 @@ function startRemoteInvite(inviteToken) {
 
   // Parse the partyId from the invite token
   const partyId = parsePartyIdFromToken(inviteToken)
+  const receiveOwnerNotification = createOwnerNotificationReceiver(partyId, gameState, showNotification)
 
   const handleDataChannelOpen = () => {
     hideOverlay(overlay)
@@ -691,6 +694,10 @@ function startRemoteInvite(inviteToken) {
       await prepareClientRound(snapshot)
       centerCameraOnPartyBase(gameState.humanPlayer)
     } })) return
+    if (payload.type === OWNER_NOTIFICATION_TYPE) {
+      receiveOwnerNotification(payload)
+      return
+    }
 
     // Handle kick message from host
     if (payload.type === 'kicked') {

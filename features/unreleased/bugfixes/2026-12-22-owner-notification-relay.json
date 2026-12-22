@@ -1,0 +1,1 @@
+{"description":"Multiplayer guests receive their private Harvester warning text, civilian Harvester promotion and insufficient-funds repair notices in the notification history; unrelated players never receive them. Existing local sounds and focus remain unchanged.","todoIds":["BUG-791f9f105b3f4578937e261e146aca4a"]}

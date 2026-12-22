@@ -1,5 +1,6 @@
 import { isRoundTransitionActive } from './roundTransitionGuard.js'
 import { receiveRoundResponse } from './roundTransition.js'
+import { registerOwnerNotificationTransport, sendOwnerNotificationToMonitor } from './ownerNotifications.js'
 import { gameState } from '../gameState.js'
 import { markPartyControlledByHuman, markPartyControlledByAi, invalidateInviteToken, generateInviteForParty, getPartyState, setPartyUnresponsiveState } from './multiplayerStore.js'
 import { showHostNotification } from './hostNotifications.js'
@@ -870,3 +871,6 @@ export async function kickPlayer(partyId, reason = 'You were kicked from the ses
 export function getActiveHostMonitor(partyId) {
   return inviteMonitors.get(partyId) || null
 }
+
+// Route private UI notices only through the assigned peer, never broadcast.
+registerOwnerNotificationTransport((partyId, payload) => sendOwnerNotificationToMonitor(getActiveHostMonitor(partyId), partyId, payload))

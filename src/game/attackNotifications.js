@@ -1,3 +1,4 @@
+import { relayOwnerHarvesterWarning } from '../network/ownerNotifications.js'
 // attackNotifications.js - System for playing attack notification sounds with throttling
 import { playSound } from '../sound.js'
 import { gameState } from '../gameState.js'
@@ -256,6 +257,13 @@ function notifyAirOrGroundUnderAttack(target, now) {
  * Should be called from the bullet system when damage is dealt
  */
 export function handleAttackNotification(target, attacker, now) {
+  // This is the existing informational game UI event. A remote Harvester
+  // owner gets the generic notice even when the host is the other party.
+  // Never send entity IDs, locations, actions, or attacker details.
+  if (attacker?.owner && target?.type === 'harvester' && target.health > 0 &&
+      target.owner && attacker.owner !== target.owner && !isPlayerOwned(target)) {
+    relayOwnerHarvesterWarning(gameState, target, now, NOTIFICATION_COOLDOWN)
+  }
   // Only trigger notifications if attacker is an enemy
   if (!attacker || isPlayerOwned(attacker)) return
 

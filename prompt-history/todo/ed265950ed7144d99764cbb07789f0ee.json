@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "ed265950ed7144d99764cbb07789f0ee",
+  "at": "2026-12-22T23:46:48.032Z",
+  "text": "Record the direct synthetic existing UI callback test for remote warning source routing.",
+  "harness": "ChatGPT Dot",
+  "todoIds": [
+    "BUG-791f9f105b3f4578937e261e146aca4a"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

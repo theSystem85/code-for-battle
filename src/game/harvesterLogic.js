@@ -1,3 +1,4 @@
+import { relayOwnerNotification } from '../network/ownerNotifications.js'
 import { isCrewlessOffline, isCrewlessUpgrading } from './crewlessRetrofits.js'
 // harvesterLogic.js - Handles all harvester-specific logic
 import {
@@ -125,7 +126,9 @@ function focusAndSelectHarvester(unit, gameState) {
 }
 
 function showHarvesterPromotionNotification(unit, level, gameState) {
-  if (!unit || unit.type !== 'harvester' || unit.owner !== gameState?.humanPlayer) {
+  if (!unit || unit.type !== 'harvester') return
+  if (unit.owner !== gameState?.humanPlayer) {
+    if (gameState) relayOwnerNotification(gameState, unit, 'harvesterPromotion', level)
     return
   }
 

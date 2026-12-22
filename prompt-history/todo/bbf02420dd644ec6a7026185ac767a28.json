@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "bbf02420dd644ec6a7026185ac767a28",
+  "at": "2026-12-22T23:45:48.671Z",
+  "text": "Relay existing generic Harvester warning text to the remote owner through the private UI channel, without changing detection, gameplay, sounds or focus; verify actual three-party notification history recipient isolation with neutral synthetic UI events.",
+  "harness": "ChatGPT Dot",
+  "todoIds": [
+    "BUG-791f9f105b3f4578937e261e146aca4a"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}
