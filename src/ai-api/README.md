@@ -66,3 +66,7 @@ The collector records combat and production transitions. Hooks are already added
 See `examples/` for two input/output pairs:
 - `early-game-*.json`
 - `combat-*.json`
+
+## Local UI MCP pilot
+
+The optional [local CFB UI MCP pilot](../../specs/2026-12-22-local-cfb-mcp.md) is a separate narrow stdio process for a disposable local browser. It deliberately does not export the strategic API, consume strategic actions, attach to existing multiplayer sessions or expose a public endpoint.

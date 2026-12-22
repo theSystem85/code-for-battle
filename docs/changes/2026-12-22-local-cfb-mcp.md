@@ -1,0 +1,3 @@
+- [x] **Local game UI MCP pilot** (FEAT-e00288922c92435bb8b1956bad0864da): opt-in isolated stdio frontend navigation, own civilian status, one explicitly enabled power plant queue and neutral blocked-placement feedback. Spec: [Local CFB UI MCP pilot](../../specs/2026-12-22-local-cfb-mcp.md).
+
+- [x] **Supervised-session lessons (documentation only):** record verified UI observations and prioritize bounded owner-visible status, queue receipts and neutral history. Record connection interruption as a follow-up, not a validated live MCP or reconnect feature. No new tool or privilege. See the [follow-up QA section](../../specs/2026-12-22-local-cfb-mcp.md#follow-up-qa-and-workflow).

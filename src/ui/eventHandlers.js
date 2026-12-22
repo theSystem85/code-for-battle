@@ -768,7 +768,8 @@ export class EventHandlers {
           }
           offerHangarStreet(newBuilding, gameState, this.units, this.factories, productionQueue)
         } else {
-          // Play error sound for invalid placement
+          // The civilian construction pilot can report the same neutral UI feedback.
+          if (buildingType === 'powerPlant') showNotification('Power Plant placement blocked.')
           playSound('constructionObstructed', 1.0, 0, true)
         }
       } catch (error) {
