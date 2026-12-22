@@ -48,52 +48,80 @@ export function planStylesheetSwaps(previous, next) {
 // 'safe': only stylesheets or release-note data changed, applied live.
 // 'breaking': JS changed, the state schema changed or the deploy's commit
 // trailer says "Live-Update: breaking". Needs the player's consent and a reload
-// (module hot-swap and live state migration are not built yet).
+// Only explicitly registered, same-core, same-schema modules can hot-swap.
 export function classifyBuildChange(previous, next, runningSchema = GAME_STATE_SCHEMA_VERSION) {
   if (!next || !previous) return 'none'
   if (next.commit === previous.commit && next.jsSignature === previous.jsSignature
     && JSON.stringify(next.css) === JSON.stringify(previous.css)) return 'none'
   if (next.update?.kind === 'breaking') return 'breaking'
+  if (Number.isFinite(next.stateSchemaVersion) && next.stateSchemaVersion !== runningSchema) return 'breaking'
+  if (Object.keys(previous.css || {}).some(key => !(key in (next.css || {}))) ||
+      Object.keys(next.css || {}).some(key => !(key in (previous.css || {})))) return 'breaking'
   if (next.jsSignature !== previous.jsSignature) {
     const hasModuleManifest = next.modules && previous.modules
-    if (next.update?.kind === 'safe' && hasModuleManifest && next.coreJsSignature === previous.coreJsSignature) return 'hot'
+    if (next.update?.kind === 'safe' && hasModuleManifest && typeof previous.coreJsSignature === 'string' &&
+      previous.coreJsSignature.length > 0 && next.coreJsSignature === previous.coreJsSignature &&
+      Number.isFinite(next.stateSchemaVersion) && next.stateSchemaVersion === previous.stateSchemaVersion) return 'hot'
     return 'breaking'
   }
-  if (Number.isFinite(next.stateSchemaVersion) && next.stateSchemaVersion !== runningSchema) return 'breaking'
   return 'safe'
 }
 
 // Replace each changed <link rel="stylesheet">: the new link is inserted next to
 // the old one and the old one is removed only after the new sheet loaded, so
 // the page never renders unstyled.
-export function swapStylesheets(doc, swaps, { timeoutMs = 10000 } = {}) {
+async function stageStylesheets(doc, swaps, { timeoutMs = 10000 } = {}) {
   const links = [...doc.querySelectorAll('link[rel="stylesheet"]')]
+  const staged = []
   const jobs = []
+  const discard = () => staged.forEach(({ fresh }) => fresh.remove())
   for (const link of links) {
     const path = assetPath(link.getAttribute('href'), doc.baseURI)
     const target = swaps.get(path)
     if (!target) continue
     const fresh = doc.createElement('link')
     fresh.rel = 'stylesheet'
+    fresh.media = 'not all'
     if (link.crossOrigin !== null && link.crossOrigin !== undefined) fresh.crossOrigin = link.crossOrigin
     fresh.href = target
     fresh.dataset.liveUpdate = 'true'
+    staged.push({ link, fresh })
     jobs.push(new Promise(resolve => {
       let done = false
       const finish = ok => {
         if (done) return
         done = true
-        if (ok) link.remove()
-        else fresh.remove()
+        clearTimeout(timer)
         resolve(ok)
       }
       fresh.addEventListener('load', () => finish(true), { once: true })
       fresh.addEventListener('error', () => finish(false), { once: true })
-      setTimeout(() => finish(false), timeoutMs)
+      const timer = setTimeout(() => finish(false), timeoutMs)
     }))
     link.after(fresh)
   }
-  return Promise.all(jobs).then(results => results.filter(Boolean).length)
+  const results = await Promise.all(jobs)
+  if (results.some(ok => !ok)) {
+    discard()
+    throw new Error('Could not stage all updated stylesheets')
+  }
+  return {
+    discard,
+    commit() {
+      for (const { link, fresh } of staged) {
+        const media = link.getAttribute('media')
+        if (media === null) fresh.removeAttribute('media')
+        else fresh.setAttribute('media', media)
+        link.remove()
+      }
+      return staged.length
+    }
+  }
+}
+
+export async function swapStylesheets(doc, swaps, options) {
+  const staged = await stageStylesheets(doc, swaps, options)
+  return staged.commit()
 }
 
 // Live updates are single-player only, where single-player means "no other
@@ -255,17 +283,27 @@ export function createUpdateNoticeUi(doc = document) {
 
   return {
     showSafe(info, swapped, modules = 0, digest) {
+      doc.getElementById('liveUpdateProgress')?.remove()
       render(getLiveModule('update-notice').safeUpdateText(info, swapped, modules), [], { kind: 'safe', digest, autoHideMs: 12000 })
       sidebarStatus(`Live update ${info.commit} applied, no reload needed`)
     },
     showDeferred(info, change, digest) {
+      doc.getElementById('liveUpdateProgress')?.remove()
       const reload = change === 'breaking' ? 'It needs a reload.' : 'It loads live, no reload needed.'
       render(`Update v${info.version} (${info.commit}) is available. ${reload} Other players are connected, so it waits until the network match is over.`, [
         makeButton(doc, 'OK', () => { ensureBubble().hidden = true }, 'live-update-bubble__button')
       ], { kind: change, digest })
       sidebarStatus(`Update ${info.commit} waits for the network match to end (${change === 'breaking' ? 'needs a reload' : 'no reload'})`)
     },
+    showCompatible(info, { onLoad, digest }) {
+      render(`Update v${info.version} (${info.commit}) is ready. Load it in the background without reloading the game.`, [
+        makeButton(doc, 'Load', onLoad, 'live-update-bubble__button live-update-bubble__button--primary'),
+        makeButton(doc, 'Later', () => { ensureBubble().hidden = true }, 'live-update-bubble__button')
+      ], { kind: 'safe', digest })
+      sidebarStatus(`Update ${info.commit} ready, no reload needed `, makeButton(doc, 'Load', onLoad, 'live-update-status__button'))
+    },
     showBreaking(info, { multiplayer, onReload, digest }) {
+      doc.getElementById('liveUpdateProgress')?.remove()
       if (multiplayer) {
         this.showDeferred(info, 'breaking', digest)
         return
@@ -333,6 +371,7 @@ export function createLiveUpdater({
   let busy = false
   let announcedBreaking = null
   let pendingBreaking = null
+  let pendingCompatible = null
   let deferredNotice = null
 
   function digestFor(info, previous = baseline || running) {
@@ -412,6 +451,7 @@ export function createLiveUpdater({
   }
 
   function announceBreaking(info) {
+    pendingCompatible = null
     pendingBreaking = info
     if (announcedBreaking === info.commit) return 'breaking'
     announcedBreaking = info.commit
@@ -424,6 +464,61 @@ export function createLiveUpdater({
   }
 
   swapScheduler.setFallback?.(info => announceBreaking(info))
+
+  async function applyCompatibleUpdate(info, change) {
+    if (applying || !baseline || pendingBreaking || compareUpdateBuilds(info, baseline) < 0) return 'busy'
+    if (isMultiplayerActive(getGameState())) {
+      pendingCompatible = null
+      ui.showDeferred(info, change, digestFor(info))
+      return 'deferred'
+    }
+    applying = true
+    try {
+      if (change === 'hot') ui.showDownloading?.(info)
+      let changedModules = []
+      let stagedStyles
+      let swapped = 0
+      try {
+        stagedStyles = await stageStylesheets(doc, planStylesheetSwaps(baseline, info))
+        const canApply = () => !isMultiplayerActive(getGameState())
+        if (!canApply()) {
+          stagedStyles.discard()
+          ui.showDeferred(info, change, digestFor(info))
+          return 'deferred'
+        }
+        if (change === 'hot') {
+          changedModules = await swapScheduler.stage(baseline, info, {
+            canApply,
+            commitStyles: stagedStyles.commit,
+            discardStyles: stagedStyles.discard
+          })
+          // Imports are not activation. Do not report the new commit until
+          // the actual between-frame registry and stylesheet swap succeeds.
+          const result = await swapScheduler.waitForApplication()
+          if (result.status === 'deferred') {
+            pendingCompatible = null
+            ui.showDeferred(info, change, digestFor(info))
+            return 'deferred'
+          }
+          if (result.status !== 'applied') return announceBreaking(info)
+          swapped = result.swapped || 0
+        } else {
+          swapped = stagedStyles.commit()
+        }
+      } catch {
+        stagedStyles?.discard()
+        return announceBreaking(info)
+      }
+      updateVersionLabels(doc, info)
+      const digest = digestFor(info)
+      baseline = info
+      pendingCompatible = null
+      ui.showSafe(info, swapped, changedModules.length, digest)
+      return change
+    } finally {
+      applying = false
+    }
+  }
 
   async function check() {
     if (busy || applying) return 'busy'
@@ -446,6 +541,7 @@ export function createLiveUpdater({
       if (isMultiplayerActive(getGameState())) {
         // Network match: tell the player once per commit, apply nothing.
         // The baseline stays, so the next poll after the match applies it.
+        pendingCompatible = null
         if (deferredNotice !== info.commit) {
           deferredNotice = info.commit
           ui.showDeferred(info, change, digestFor(info))
@@ -453,20 +549,21 @@ export function createLiveUpdater({
         return 'deferred'
       }
       if ((change === 'safe' || change === 'hot') && !pendingBreaking) {
-        let changedModules = []
-        if (change === 'hot') {
-          try {
-            changedModules = await swapScheduler.stage(baseline, info)
-          } catch {
-            return announceBreaking(info)
+        if (change === 'hot' && seamlessEnabled() && ui.showCompatible) {
+          if (pendingCompatible?.commit !== info.commit) {
+            pendingCompatible = info
+            ui.showCompatible(info, {
+              onLoad: () => {
+                if (pendingCompatible?.commit !== info.commit) return
+                void applyCompatibleUpdate(info, change)
+              },
+              digest: digestFor(info)
+            })
           }
+          return 'hot-ready'
         }
-        const swapped = await swapStylesheets(doc, planStylesheetSwaps(baseline, info))
-        updateVersionLabels(doc, info)
-        const digest = digestFor(info)
-        baseline = info
-        ui.showSafe(info, swapped, changedModules.length, digest)
-        return change
+        pendingCompatible = null
+        return applyCompatibleUpdate(info, change)
       }
       // Breaking, or a safe deploy on top of a pending breaking one (the
       // running page is already behind, so the reload covers both).

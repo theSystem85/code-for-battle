@@ -15,6 +15,9 @@ export function getSwappableModuleKeys() {
 export function validateLiveModule(key, candidate) {
   if (!definitions.has(key)) throw new Error(`Unknown live module: ${key}`)
   if (!candidate || candidate.hotSwappable !== true) throw new Error(`Module is not hot-swappable: ${key}`)
+  if (key === 'update-notice' && typeof candidate.safeUpdateText !== 'function') {
+    throw new Error('Invalid update-notice module interface')
+  }
 }
 
 export function replaceLiveModule(key, candidate) {

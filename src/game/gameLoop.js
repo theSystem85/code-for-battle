@@ -370,7 +370,7 @@ export class GameLoop {
     const callbackStart = budget ? performance.now() : 0
     if (budget) budget.active = false
 
-    // B-008 safe point: downloaded modules and live-state migrations take
+    // B-008 safe point: downloaded compatible modules take
     // effect between frames, before this frame can advance simulation state.
     applyLiveSwapAtSafePoint(gameState)
 

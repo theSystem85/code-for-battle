@@ -12,6 +12,7 @@ import {
 } from '../../src/pwa/liveUpdate.js'
 import { BUILD_INFO_PATH, shouldBypassServiceWorkerCache } from '../../src/pwa/serviceWorkerCachePolicy.js'
 import { classifyOfflinePath } from '../../src/pwa/offlineAssetPlan.js'
+import { createLiveSwapScheduler } from '../../src/pwa/liveSwapScheduler.js'
 import { UPDATE_RELOAD_GUARD } from '../../src/pwa/startupUpdate.js'
 
 const base = {
@@ -59,8 +60,8 @@ describe('dev live update', () => {
     expect(classifyBuildChange(base, { ...base, commit: 'bbbbbbb', update: { kind: 'breaking', reason: 'x' } })).toBe('breaking')
     expect(classifyBuildChange(base, { ...base, commit: 'bbbbbbb', update: { kind: 'safe' }, jsSignature: 'js-2' })).toBe('breaking')
     expect(classifyBuildChange(
-      { ...base, coreJsSignature: 'core', modules: { 'update-notice': { signature: 'a' } } },
-      { ...base, commit: 'bbbbbbb', jsSignature: 'js-2', coreJsSignature: 'core', update: { kind: 'safe' }, modules: { 'update-notice': { signature: 'b' } } }
+      { ...base, stateSchemaVersion: 1, coreJsSignature: 'core', modules: { 'update-notice': { signature: 'a' } } },
+      { ...base, stateSchemaVersion: 1, commit: 'bbbbbbb', jsSignature: 'js-2', coreJsSignature: 'core', update: { kind: 'safe' }, modules: { 'update-notice': { signature: 'b' } } }, 1
     )).toBe('hot')
     expect(classifyBuildChange(base, { ...base, commit: 'bbbbbbb', stateSchemaVersion: 2 }, 1)).toBe('breaking')
     expect(classifyBuildChange(base, { ...base, commit: 'bbbbbbb', stateSchemaVersion: 1 }, 1)).toBe('safe')
@@ -78,6 +79,17 @@ describe('dev live update', () => {
     await expect(pending).resolves.toBe(1)
     expect([...document.head.querySelectorAll('link')].map(link => link.getAttribute('href')))
       .toEqual(['/assets/main-AAAAAAAA.css', '/assets/sidebar-CCCCCCCC.css'])
+  })
+
+  it('[U09304] keeps every old stylesheet when any staged replacement fails', async() => {
+    document.head.innerHTML = '<link rel="stylesheet" href="/assets/old-a.css"><link rel="stylesheet" href="/assets/old-b.css">'
+    const pending = swapStylesheets(document, new Map([['/assets/old-a.css', '/assets/new-a.css'], ['/assets/old-b.css', '/assets/new-b.css']]))
+    const [first, second] = document.head.querySelectorAll('link[data-live-update]')
+    expect(first.media).toBe('not all')
+    first.dispatchEvent(new Event('load'))
+    second.dispatchEvent(new Event('error'))
+    await expect(pending).rejects.toThrow('Could not stage')
+    expect([...document.head.querySelectorAll('link')].map(link => link.getAttribute('href'))).toEqual(['/assets/old-a.css', '/assets/old-b.css'])
   })
 
   it('[U05213] applies a safe update live, without a reload, and tells the player', async() => {
@@ -98,6 +110,66 @@ describe('dev live update', () => {
     expect(ui.showSafe).toHaveBeenCalledWith(next, 1, 0, expect.objectContaining({ improvements: ['Faster update'] }))
     expect(document.getElementById('appVersion').textContent).toBe('0.62.3 (bbbbbbb)')
     expect(updater.getBaseline().commit).toBe('bbbbbbb')
+  })
+
+  it('[U09309] refuses hot JavaScript updates when the core signature is missing on both manifests', () => {
+    const old = { ...base, stateSchemaVersion: 1, modules: { 'update-notice': { signature: 'old' } } }
+    const next = { ...old, commit: 'new', jsSignature: 'new', update: { kind: 'safe' },
+      modules: { 'update-notice': { signature: 'new' } } }
+    expect(classifyBuildChange(old, next, 1)).toBe('breaking')
+  })
+
+  it('[U09300] rejects a changed state schema even with an otherwise compatible hot manifest', () => {
+    const hotBase = { ...base, stateSchemaVersion: 1, coreJsSignature: 'core', modules: { 'update-notice': { signature: 'old' } } }
+    const next = { ...hotBase, commit: 'new', jsSignature: 'new', stateSchemaVersion: 2, update: { kind: 'safe' } }
+    expect(classifyBuildChange(hotBase, next, 1)).toBe('breaking')
+  })
+
+  it('[U09301] keeps the old commit and styles when a hot module fails acceptance', async() => {
+    document.head.innerHTML = '<link rel="stylesheet" href="/assets/sidebar-BBBBBBBB.css">'
+    document.body.innerHTML = '<span id="appVersion">aaaaaaa</span>'
+    const hotBase = { ...base, stateSchemaVersion: 1, coreJsSignature: 'core', modules: { 'update-notice': { signature: 'old' } } }
+    const next = { ...hotBase, commit: 'bbbbbbb', jsSignature: 'js-new', update: { kind: 'safe' }, css: { ...base.css, 'html:1': '/assets/sidebar-CCCCCCCC.css' },
+      modules: { 'update-notice': { url: '/assets/next-12345678.js', signature: 'new' } } }
+    const ui = { ...fakeUi(), showCompatible: vi.fn() }
+    const swapScheduler = createLiveSwapScheduler({ importModule: async() => ({ hotSwappable: true, safeUpdateText: () => 'updated', hotAccept() { throw new Error('failed acceptance') } }) })
+    const state = { schemaVersion: 1, gameState: {}, gamePaused: false }
+    const updater = createLiveUpdater({ running: hotBase, runningSchema: 1, fetchImpl: fakeFetch([hotBase, next]), getGameState: () => state,
+      seamlessEnabled: () => true, ui, swapScheduler })
+    await updater.check()
+    expect(await updater.check()).toBe('hot-ready')
+    ui.showCompatible.mock.calls[0][1].onLoad()
+    await vi.waitFor(() => expect(document.head.querySelector('link[data-live-update]')).toBeTruthy())
+    document.head.querySelector('link[data-live-update]').dispatchEvent(new Event('load'))
+    await vi.waitFor(() => expect(swapScheduler.hasPending()).toBe(true))
+    expect(updater.getBaseline().commit).toBe('aaaaaaa')
+    expect(ui.showSafe).not.toHaveBeenCalled()
+    expect(swapScheduler.applyAtSafePoint(state).status).toBe('failed')
+    await vi.waitFor(() => expect(ui.showBreaking).toHaveBeenCalledOnce())
+    expect(document.head.querySelector('link[data-live-update]')).toBeNull()
+    expect(updater.getBaseline().commit).toBe('aaaaaaa')
+    expect(document.getElementById('appVersion').textContent).toBe('aaaaaaa')
+    expect(state.gamePaused).toBe(false)
+  })
+
+  it('[U09302] never applies a staged hot swap after a remote player joins', async() => {
+    const hotBase = { ...base, stateSchemaVersion: 1, coreJsSignature: 'core', modules: { 'update-notice': { signature: 'old' } } }
+    const next = { ...hotBase, commit: 'bbbbbbb', jsSignature: 'js-new', update: { kind: 'safe' },
+      modules: { 'update-notice': { url: '/assets/next-12345678.js', signature: 'new' } } }
+    const ui = { ...fakeUi(), showCompatible: vi.fn() }
+    const swapScheduler = createLiveSwapScheduler({ importModule: async() => ({ hotSwappable: true, safeUpdateText: () => 'updated', hotAccept: vi.fn() }) })
+    const state = { schemaVersion: 1, gameState: {}, gamePaused: false }
+    const updater = createLiveUpdater({ running: hotBase, runningSchema: 1, fetchImpl: fakeFetch([hotBase, next]), getGameState: () => state,
+      seamlessEnabled: () => true, ui, swapScheduler })
+    await updater.check()
+    expect(await updater.check()).toBe('hot-ready')
+    ui.showCompatible.mock.calls[0][1].onLoad()
+    await vi.waitFor(() => expect(swapScheduler.hasPending()).toBe(true))
+    state.multiplayerSession = { status: 'connected' }
+    expect(swapScheduler.applyAtSafePoint(state).status).toBe('deferred')
+    await vi.waitFor(() => expect(ui.showDeferred).toHaveBeenCalledOnce())
+    expect(updater.getBaseline().commit).toBe('aaaaaaa')
+    expect(ui.showSafe).not.toHaveBeenCalled()
   })
 
   it('[U05214] never reloads a breaking update on its own: it asks, then saves, activates the worker and reloads once', async() => {

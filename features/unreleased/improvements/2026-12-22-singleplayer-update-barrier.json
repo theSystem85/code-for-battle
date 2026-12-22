@@ -1,0 +1,1 @@
+{"description":"Compatible single-player code updates stage in the background and report success only after an atomic safe-point swap; incompatible or failed updates retain the saved reload fallback.","todoIds":["IMP-a47b059d3c7f4de3a9648a7faad01119"]}
