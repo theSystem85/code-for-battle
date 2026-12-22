@@ -1,3 +1,4 @@
+import { canDispatchFireEngine, getFireServiceBuilding, findFireServiceDestination } from './fireEngineService.js'
 import { tryDirectQuadcopterRecovery } from './quadRecoveryClick.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { findPathForOwner } from '../units.js'
@@ -312,6 +313,23 @@ export function handleStandardCommands(handler, worldX, worldY, selectedUnits, u
   const tileX = Math.floor(worldX / TILE_SIZE)
   const tileY = Math.floor(worldY / TILE_SIZE)
   if (tryHandleFleetCommand(commandableUnits, worldX, worldY, handler.gameUnits || [], mapGrid)) {
+    return
+  }
+  const fireServiceBuilding = !altPressed && getFireServiceBuilding(mapGrid, tileX, tileY, gameState.humanPlayer, commandableUnits)
+  if (fireServiceBuilding) {
+    const reserved = new Set()
+    for (const unit of commandableUnits) {
+      if (!canDispatchFireEngine(unit, gameState.humanPlayer)) continue
+      const origin = { x: Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE), y: Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE), type: unit.type }
+      const destination = findFireServiceDestination(mapGrid, fireServiceBuilding, unit, tile =>
+        findPathForOwner(origin, tile, mapGrid, gameState.occupancyMap, unit.owner,
+          { strictDestination: true, includeMovableOccupancy: false })?.length > 0, reserved)
+      if (!destination) continue
+      reserved.add(destination.y * mapGrid[0].length + destination.x)
+      const position = { x: destination.x * TILE_SIZE + TILE_SIZE / 2, y: destination.y * TILE_SIZE + TILE_SIZE / 2 }
+      unitCommands.handleMovementCommand([unit], position.x, position.y, mapGrid)
+      recordHumanUnitCommand([unit.id], { command: 'move', targetPos: { space: 'world', ...position } })
+    }
     return
   }
   const hasSelectedHarvesters = commandableUnits.some(unit => unit.type === 'harvester')

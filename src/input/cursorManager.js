@@ -1,3 +1,4 @@
+import { getFireServiceBuilding } from './fireEngineService.js'
 import { canRescueCrew, RESCUE_HELICOPTER } from '../game/rescueSupport.js'
 import { canOrderQuadcopter } from '../game/quadcopterBattery.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
@@ -1161,6 +1162,12 @@ export class CursorManager {
 
       if (this.isOverBlockedHelipad) {
         setMoveBlockedCursor()
+        return
+      }
+
+      if (!gameState.isRightDragging && !this.isForceAttackMode && !this.isGuardMode &&
+          getFireServiceBuilding(mapGrid, tileX, tileY, gameState.humanPlayer, selectedUnits)) {
+        setMoveIntoCursor()
         return
       }
 

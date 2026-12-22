@@ -188,3 +188,52 @@ test('[E08954] mixed ordinary support groups divide independent game resource jo
   { timeout: 5000 }).toEqual([[true, true], [true, true], [true, true]])
 
 })
+
+test('[E09225] rescue helicopter displays intermediate heading in the paused game canvas', async({ page }) => {
+  await prepareRegressionScenario(page, 418, 64)
+  const result = await page.evaluate(async() => {
+    const { createUnit } = await import('/src/units.js')
+    const { UnitRenderer } = await import('/src/rendering/unitRenderer.js')
+    const { getPreparedSprite } = await import('/src/rendering/prepared/preparedSpritePipeline.js')
+    const state = window.gameState
+    const owner = window.__regression.human
+    const rescue = createUnit({ id: owner, owner }, 'rescueHelicopter', 20, 20, { id: 'rescue-heading-fixture' })
+    state.units.push(rescue)
+    state.gamePaused = true
+    rescue.flightState = 'airborne'
+    rescue.altitude = 32
+    rescue.direction = 0
+    const renderer = new UnitRenderer()
+    const ctx = document.querySelector('#gameCanvas').getContext('2d')
+    const originalRotate = ctx.rotate
+    const originalTime = state.simulationTime
+    const sample = (elapsed) => {
+      state.simulationTime = originalTime + elapsed
+      let firstRotation
+      ctx.rotate = function(angle) {
+        if (firstRotation === undefined) firstRotation = angle
+        return originalRotate.call(this, angle)
+      }
+      try {
+        renderer.renderRescueHelicopter(ctx, rescue, 200, 200)
+      } finally {
+        ctx.rotate = originalRotate
+      }
+      return firstRotation
+    }
+    const before = sample(0)
+    rescue.direction = Math.PI / 2
+    const during = sample(125)
+    const paused = sample(125)
+    const after = sample(300)
+    state.simulationTime = originalTime
+    return { before, during, paused, after, direction: rescue.direction,
+      artReady: Boolean(getPreparedSprite('aircraft:rescueHelicopter:body') && getPreparedSprite('aircraft:rescueHelicopter:rotor')) }
+  })
+  expect(result.artReady).toBe(true)
+  expect(result.before).toBeCloseTo(-Math.PI / 2)
+  expect(result.during).toBeCloseTo(-Math.PI / 4)
+  expect(result.paused).toBe(result.during)
+  expect(result.after).toBeCloseTo(0)
+  expect(result.direction).toBe(Math.PI / 2)
+})

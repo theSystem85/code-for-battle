@@ -11,3 +11,7 @@ Visual art: owner-approved local FLUX3 image candidates revised near-vertical Bo
 TODO: BUG-1541cb0fc75d4c9e972d7038e38d58bb
 
 AGF is a recipient drag box, not merely a multi-selection. A mixed selection of helicopters and ambulances allocates each eligible crew resource request once. Prefer the least-loaded eligible helper, using existing game path planning cost and stable provider identifiers for ties. Preserve recipient order within each queue. Independent resource requests for the same recipient remain distinct. Persist the remaining queues, resuming their current incomplete jobs after a saved load, and record explicit assignments for replay.
+
+## Continuous visual heading
+
+The rescue helicopter body and its rotor pivot turn continuously toward the logical heading along the shortest angular arc (half a turn in 500 ms of simulation time). The pose is local presentation state only, shares the existing weakly-held visual cache, and freezes when simulation time is paused. The flight path and authoritative game state are unchanged.

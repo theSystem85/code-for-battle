@@ -44,3 +44,8 @@ Publication follow-up: E00097 previously reported 98.51% overlap. Radar snow and
 ## Balance and visual update
 
 A full engine can suppress nine level-5 tiles with water to spare. E00266 exercises a 3×3 factory at maximum severity with a neighbouring fire able to spread back, including damage and reinfection. E00267 covers repair pausing and cooldown; E00268 runs the rescue through the normal game loop. The high-detail atlas contains a translucent animated ground glow; tile-dependent frame rates and phases desynchronise flames without additional draw calls. The 60 Hz simulation adds one clock read per active-fire update and constant work per burning building tile. The existing high-detail draw count is unchanged; the first quad extends 20% farther down (about 20% more area for that quad, multiplied by DPR squared). Qualifying hardware performance acceptance remains pending.
+
+## Direct building fire service
+TODO: BUG-1e3cb14ffc744804ae0d27478c462790
+
+Select a ready Fire Engine and hover an owned building with active fire anywhere on its footprint. The Move-Into cursor signals the action. Clicking dispatches compatible selected engines to a reachable tile within hose range using the normal move command and existing automatic extinguishing logic.

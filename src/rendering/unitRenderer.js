@@ -120,7 +120,7 @@ export class UnitRenderer {
     const scale = pose.scale
     ctx.save()
     ctx.translate(centerX, liftedY)
-    ctx.rotate(unit.direction - Math.PI / 2 + pose.fallRotation)
+    ctx.rotate(pose.heading - Math.PI / 2 + pose.fallRotation)
     if (body) drawPreparedSpriteCentered(ctx, body, 0, 0, scale)
     else {
       // Neutral local fallback until prepared assets are available.

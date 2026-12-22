@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "3148985ffbdd4a1f85ddfa6151ed7911",
+  "at": "2026-12-22T14:56:00.093Z",
+  "text": "When a fire engine is selected, hovering over a burning owned building must show the Move-Into service cursor; clicking dispatches the engine to extinguish the flames.",
+  "harness": "Dot",
+  "todoIds": [
+    "BUG-1e3cb14ffc744804ae0d27478c462790"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

@@ -223,3 +223,42 @@ test('[E00270] replays the burnout of a fire already active when recording start
     return { finished: state.replay.playbackFinished, burned: tile.burnedFuel, burning: Boolean(tile.fire) }
   }), { timeout: 30000 }).toEqual({ finished: true, burned: true, burning: false })
 })
+
+test('[E09226] owned burning building offers the move-into cursor and dispatches a selected fire engine', async({ page }) => {
+  await prepareRegressionScenario(page, 418, 64)
+  const fixture = await page.evaluate(async() => {
+    const { igniteTile } = await import('/src/game/fireSystem.js')
+    const owner = window.__regression.human
+    const gs = window.gameState
+    const station = window.__regression.building('fireDepartment', owner, 18, 18)
+    const truck = window.__regression.unit('fireEngine', owner, 20, 27)
+    const target = window.__regression.building('vehicleFactory', owner, 29, 22)
+    const plain = window.__regression.building('powerPlant', owner, 30, 30)
+    const enemy = window.__regression.building('powerPlant', window.__regression.enemy, 23, 18)
+    igniteTile(gs, gs.mapGrid, target.x, target.y)
+    igniteTile(gs, gs.mapGrid, enemy.x, enemy.y)
+    truck.selected = true
+    window.selectedUnitsRef.splice(0, window.selectedUnitsRef.length, truck)
+    return { truckId: truck.id, target: { x: target.x, y: target.y }, plain: { x: plain.x, y: plain.y }, enemy: { x: enemy.x, y: enemy.y }, station: station.id }
+  })
+  const canvas = page.locator('#gameCanvas')
+  const box = await canvas.boundingBox()
+  const hover = async({ x, y }) => {
+    const point = await page.evaluate(({ x, y }) => ({ x: x * 32 + 16 - window.gameState.scrollOffset.x, y: y * 32 + 16 - window.gameState.scrollOffset.y }), { x, y })
+    await page.mouse.move(box.x + point.x, box.y + point.y)
+    return point
+  }
+  await hover(fixture.plain)
+  await expect(canvas).not.toHaveClass(/move-into-mode/)
+  await hover(fixture.enemy)
+  await expect(canvas).not.toHaveClass(/move-into-mode/)
+  const point = await hover(fixture.target)
+  await expect(canvas).toHaveClass(/move-into-mode/)
+  await expect(canvas).not.toHaveClass(/attack-mode/)
+  await page.mouse.click(box.x + point.x, box.y + point.y)
+  const target = await page.evaluate(id => window.gameState.units.find(u => u.id === id).moveTarget, fixture.truckId)
+  expect(target).toBeTruthy()
+  expect((target.x - fixture.target.x) ** 2 + (target.y - fixture.target.y) ** 2).toBeLessThanOrEqual(16)
+  await page.evaluate(() => { window.gameState.gamePaused = false })
+  await expect.poll(() => page.evaluate(({ x, y }) => Boolean(window.gameState.mapGrid[y][x].fire), fixture.target), { timeout: 18000 }).toBe(false)
+})

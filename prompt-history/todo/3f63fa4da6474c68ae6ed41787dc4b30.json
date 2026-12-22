@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "3f63fa4da6474c68ae6ed41787dc4b30",
+  "at": "2026-12-22T14:48:09.826Z",
+  "text": "Fix the rescue helicopter visual heading: it currently snaps to the new direction instead of rotating.",
+  "harness": "Dot",
+  "todoIds": [
+    "FEAT-a01662e901494939b64e1253646f4d20"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

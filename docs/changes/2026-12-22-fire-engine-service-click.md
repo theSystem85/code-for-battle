@@ -1,0 +1,1 @@
+- [x] **Fire engine service cursor** — show Move-Into for owned burning buildings and dispatch selected compatible fire engines via standard movement; existing fire suppression handles the service. Spec: [Fire system](../../specs/fire-system.md). TODO: BUG-1e3cb14ffc744804ae0d27478c462790.

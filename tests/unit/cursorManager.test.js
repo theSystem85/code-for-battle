@@ -656,3 +656,33 @@ describe('CursorManager', () => {
     expect(loggerSpy).toHaveBeenCalledWith('[GMF] Guard mode ENABLED')
   })
 })
+
+it('[U09227] shows the service cursor only for an owned burning building and compatible fire engine', () => {
+  resetGameState()
+  gameState.humanPlayer = 'player1'
+  gameState.scrollOffset = { x: 0, y: 0 }
+  const manager = new CursorManager()
+  const canvas = createCanvas({ left: 0, top: 0, right: 400, bottom: 400 })
+  const grid = createTestMapGrid(12, 12)
+  const building = { type: 'powerPlant', owner: 'player1', health: 100, x: 5, y: 5, width: 2, height: 2 }
+  gameState.buildings = [building]
+  setTileAt(grid, 5, 5, { building })
+  setTileAt(grid, 6, 6, { building, fire: {} })
+  const engine = { type: 'fireEngine', owner: 'player1', health: 100, water: 100, x: 0, y: 0 }
+  const hover = () => manager.updateCustomCursor(createMouseEvent(176, 176), grid, [], [engine], [engine])
+  hover()
+  expect(canvas.classList.contains('move-into-mode')).toBe(true)
+  engine.water = 0
+  hover()
+  expect(canvas.classList.contains('move-into-mode')).toBe(false)
+  engine.water = 100
+  building.owner = 'player2'
+  hover()
+  expect(canvas.classList.contains('move-into-mode')).toBe(false)
+  building.owner = 'player1'
+  delete grid[6][6].fire
+  hover()
+  expect(canvas.classList.contains('move-into-mode')).toBe(false)
+  canvas.remove()
+  document.querySelectorAll('.range-cursor-info').forEach(node => node.remove())
+})
