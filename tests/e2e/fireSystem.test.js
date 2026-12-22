@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { prepareRegressionScenario } from './helpers/regressionScenario.js'
+import { loadSharedScenario } from './helpers/loadSharedScenario.js'
 
 test('[E00262] fire engine extinguishes a burning building and restores fire state', async({ page }) => {
   await prepareRegressionScenario(page, '419&size=64&players=2')
@@ -225,22 +226,16 @@ test('[E00270] replays the burnout of a fire already active when recording start
 })
 
 test('[E09226] owned burning building offers the move-into cursor and dispatches a selected fire engine', async({ page }) => {
-  await prepareRegressionScenario(page, 418, 64)
-  const fixture = await page.evaluate(async() => {
-    const { igniteTile } = await import('/src/game/fireSystem.js')
-    const owner = window.__regression.human
+  const fixture = { truckId: '509fo04n', target: { x: 29, y: 22 }, plain: { x: 30, y: 30 }, enemy: { x: 23, y: 18 } }
+  await loadSharedScenario(page, 'E09226', fixture.truckId)
+  await page.evaluate(id => {
     const gs = window.gameState
-    const station = window.__regression.building('fireDepartment', owner, 18, 18)
-    const truck = window.__regression.unit('fireEngine', owner, 20, 27)
-    const target = window.__regression.building('vehicleFactory', owner, 29, 22)
-    const plain = window.__regression.building('powerPlant', owner, 30, 30)
-    const enemy = window.__regression.building('powerPlant', window.__regression.enemy, 23, 18)
-    igniteTile(gs, gs.mapGrid, target.x, target.y)
-    igniteTile(gs, gs.mapGrid, enemy.x, enemy.y)
+    gs.gamePaused = true
+    const truck = gs.units.find(unit => unit.id === id)
     truck.selected = true
     window.selectedUnitsRef.splice(0, window.selectedUnitsRef.length, truck)
-    return { truckId: truck.id, target: { x: target.x, y: target.y }, plain: { x: plain.x, y: plain.y }, enemy: { x: enemy.x, y: enemy.y }, station: station.id }
-  })
+  }, fixture.truckId)
+  expect(await page.evaluate(({ target, enemy }) => [target, enemy].map(({ x, y }) => Boolean(window.gameState.mapGrid[y][x].fire)), fixture)).toEqual([true, true])
   const canvas = page.locator('#gameCanvas')
   const box = await canvas.boundingBox()
   const hover = async({ x, y }) => {
