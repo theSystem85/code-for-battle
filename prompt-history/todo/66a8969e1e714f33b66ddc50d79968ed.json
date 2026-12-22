@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "66a8969e1e714f33b66ddc50d79968ed",
+  "at": "2026-12-22T14:47:38.993Z",
+  "text": "The loading bar stalls at the last step building the minimap image cache, especially the satellite visualization. Keep the schematic minimap and game interactive while a separate background job prepares the satellite image, preserving quality and frame pacing.",
+  "harness": "ChatGPT Work",
+  "todoIds": [
+    "IMP-f70d02dca7db49ef8fc38919f863344c"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

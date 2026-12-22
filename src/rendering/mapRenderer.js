@@ -2214,6 +2214,29 @@ export class MapRenderer {
     return this.drawIntegratedTileImage(ctx, overlay, screenX, screenY)
   }
 
+  createSatellitePatchRenderer(mapGrid) {
+    const height = mapGrid.length
+    const width = mapGrid[0].length
+    const useTexture = USE_TEXTURES && this.textureManager.allTexturesLoaded
+    const waterFrame = this.textureManager.waterFrames.length ? this.textureManager.getCurrentWaterFrame() : null
+    return (ctx, patch, outputWidth, outputHeight) => {
+      this.attachMutationStore(mapGrid)
+      ctx.save()
+      try {
+        ctx.setTransform(1, 0, 0, 1, 0, 0)
+        ctx.beginPath()
+        ctx.rect(patch.left, patch.top, patch.width, patch.height)
+        ctx.clip()
+        ctx.clearRect(patch.left, patch.top, patch.width, patch.height)
+        ctx.setTransform(outputWidth / (width * TILE_SIZE), 0, 0, outputHeight / (height * TILE_SIZE), 0, 0)
+        this.drawBaseLayer(ctx, mapGrid, patch.startX, patch.startY, patch.endX, patch.endY, 0, 0, useTexture, waterFrame)
+        this.drawDecorativeLayer(ctx, mapGrid, patch.startX, patch.startY, patch.endX, patch.endY, 0, 0, useTexture)
+      } finally {
+        ctx.restore()
+      }
+    }
+  }
+
   renderSatelliteTerrain(ctx, mapGrid) {
     const height = mapGrid.length
     const width = mapGrid[0].length

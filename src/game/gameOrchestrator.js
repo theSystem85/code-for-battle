@@ -752,7 +752,7 @@ class Game {
         await waitForBootPhase('present')
 
         stopBootProgressPaint()
-        await prepareSatelliteMinimap(mapGrid)
+        prepareSatelliteMinimap(mapGrid)
         boot?.finishAll()
         updateLoadingScreen({
           phase: 'ready',
@@ -1682,7 +1682,7 @@ class Game {
     gameState.occupancyMap = initializeOccupancyMap(units, mapGrid, getTextureManager())
     updateDangerZoneMaps(gameState)
     const prepared = await terrainPreparation
-    await prepareSatelliteMinimap(mapGrid)
+    prepareSatelliteMinimap(mapGrid)
     return prepared
   }
 
@@ -1826,7 +1826,7 @@ class Game {
     this.updateStatsDisplay()
 
     await terrainPreparation
-    await prepareSatelliteMinimap(mapGrid)
+    prepareSatelliteMinimap(mapGrid)
     this.startGameLoop()
     window.logger('Game reset complete!')
   }

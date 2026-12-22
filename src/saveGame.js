@@ -2312,8 +2312,8 @@ function prepareLoadedSaveGraphics(loop, mapRenderer, textureManager, topologySh
     if (saveGraphicsReady === ready) {
       gameState.occupancyMap = initializeOccupancyMap(units, mapGrid, textureManager)
       // Startup restores its map before creating the game loop and prepares the
-      // satellite view as the final boot step.
-      if (loop) await prepareSatelliteMinimap(mapGrid)
+      // satellite view independently of startup.
+      if (loop) prepareSatelliteMinimap(mapGrid)
     }
   }, loop?.stop ? loop : null).catch(error => {
     window.logger.warn('Failed to prepare restored game graphics:', error)

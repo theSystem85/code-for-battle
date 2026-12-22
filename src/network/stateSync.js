@@ -923,7 +923,7 @@ function syncClientMap(seed, width, height, playerCount, mapOreFieldCount, mapOr
         }
         if (!isCurrentMap()) return
         const { prepareSatelliteMinimap } = await import('../rendering.js')
-        if (isCurrentMap()) await prepareSatelliteMinimap(restoredGrid)
+        if (isCurrentMap()) prepareSatelliteMinimap(restoredGrid)
       }).catch(error => {
         window.logger?.warn?.('Prepared map generation failed after network restore', error)
       })
