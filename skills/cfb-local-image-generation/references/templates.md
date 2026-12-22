@@ -79,3 +79,13 @@ Photorealistic square strategy-game build button of a civilian roll-on roll-off 
 The map sprite must instead use a flat color matte and exactly overhead orientation with bow pointing south, preserving actual hull geometry. Say "without water, scenery, wake or shadow" in the map prompt. The example magenta matte keyed well, but visible pilothouse facade made exact overhead geometry fail. No final replacement approved.
 
 **Building-card composition:** a lower elevated three-quarter view and warm angled afternoon light can avoid a bland flat facade, while specifying exactly four distinct red bay doors and the full footprint. The new fire station D result had four doors versus the prior five; it remains a different design and requires a separate owner pick.
+
+### Follow-up near-vertical air/water camera gate
+
+For this **experimental local skill**, the owner's map-asset visual target for air and water subjects is approximately 80–90° downward, with 90° orthographic overhead as the preferred prompt direction. A visible sliver of a side may be tolerable in an owner-reviewed candidate, but strong perspective, a 45° view, or visibly large vertical facades are not. Neither generated pixels nor prompt text establishes an exact camera angle; judge by silhouette, parallel edges, plan-like deck/roof footprint and minimal sidewall exposure. The existing production art skills keep their original, potentially stricter requirements.
+
+The shorter ferry E prompt produced the cleanest nearly plan-like shape at seed 729:
+```
+Straight down 90 degree top view, realistic orthographic map icon: a single unarmed civilian car ferry, long rectangular open vehicle deck with a white pilothouse roof at the top and flat loading ramp at the bottom. Show the roof and deck footprint only, straight parallel edges. Uniform solid pink background. Whole vessel centered, no water or shadows.
+```
+Although better than C/D, E still shows a small pilothouse facade and is not an exact roof-only projection; exact hull geometry is also unapproved. No production pass. Do not equate visual quality with a measured 80–90° angle or accept the candidate solely because it keyed cleanly. The same near-vertical visual check applies to air map sprites; keep rotor tips fully framed and fine detail intact. Otherwise retain all original workflow and alpha gates.

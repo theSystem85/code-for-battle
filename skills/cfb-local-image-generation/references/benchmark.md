@@ -39,3 +39,9 @@ Seven additional q8, 1024×1024, 16-step, seed-729 independent runs under the id
 | Fire station card D | 9.298 | Four requested doors, stronger angled light, new design/owner review required |
 
 Rough edge-connected diagnostic keys: air C/D exterior keyed 86.96%/87.44%; ferry 76.98%. Edge RGB p95 distance 14.14/12.45/4.36 respectively. Nonuniform green matte and thin blades need separate final extraction and edge un-mixing; magenta fringe on ferry still visible. No output is a production approval. A complete raw/rough-key comparison was reviewed at full sheet tiles and 64px diagnostic previews. Do not claim parity from this small fixed-seed sample.
+
+## Near-vertical ferry follow-up
+
+Two additional independent local single shots on the same pinned revision and mflux 0.24.0, q8 1024², 16 steps, seed 729. Both ran with system-reported memory free 68%, no inference service stopped. D (zenith/satellite/roof-only long prompt) took 9.354 s; E (concise plan-view framing) took 9.230 s. Total 18.584 s. Both raw PNGs were RGB.
+
+D reduced side convergence but a substantial pilothouse facade remained. E produced the cleanest long parallel deck and near-plan silhouette of the three variants; a small facade remains, so it fails the exact roof-only request and is not approved art. A visual comparison cannot measure physical camera angle. Rough exterior key D 76.74%, E 79.76%; edge RGB p95 5.39 and 4.36. Key residue needs final cleanup on both. The owner’s local-experiment target is approximately 80–90° downward for air/water maps, ruling out 45° and conspicuous perspective. See the selected E prompt and quality gate in the templates. Original production skills and all game assets are unchanged.
