@@ -145,6 +145,12 @@ function hashUnit(unit) {
   for (const id of unit.quadRecoveryCargo || []) hash = hashCombine(hash, hashString(id))
   if (unit.gas !== undefined) {
     hash = hashCombine(hash, quantize(unit.gas, 1))
+    hash = hashCombine(hash, unit.oilLeakActive ? 1 : 0)
+    hash = hashCombine(hash, quantize(unit.oilLeakObservedHealth ?? unit.health, 1000))
+    if (unit.oilLeakActive) {
+      hash = hashCombine(hash, unit.oilLeakLastX ?? -1)
+      hash = hashCombine(hash, unit.oilLeakLastY ?? -1)
+    }
   }
   if (unit.ammunition !== undefined) {
     hash = hashCombine(hash, quantize(unit.ammunition, 1))
@@ -430,6 +436,14 @@ export function computeStateHash(gameState, tick) {
     hash = hashCombine(hash, quantize(fire.spreadElapsed, 1000))
     hash = hashCombine(hash, quantize(fire.suppression, 1000))
     hash = hashCombine(hash, fire.spreadBoost || 0)
+  }
+
+  // Ordered records affect oldest-marker eviction in the bounded arcade effect.
+  for (const trail of gameState.oilTrails || []) {
+    hash = hashCombine(hash, trail.x)
+    hash = hashCombine(hash, trail.y)
+    hash = hashCombine(hash, quantize(trail.expiresAt, 1))
+    hash = hashCombine(hash, quantize(trail.litAt ?? -1, 1))
   }
 
   // Hash global money

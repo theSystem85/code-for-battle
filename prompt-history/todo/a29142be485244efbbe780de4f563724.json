@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "a29142be485244efbbe780de4f563724",
+  "at": "2026-12-23T02:34:43.372Z",
+  "text": "Implement the extended fictional fire and automatic oil trail feature discussed on the call, including twice-normal fuel usage when damaged and finite game effects. Keep performance stable. Dedicated fictional effect-unit path controls remain open.",
+  "harness": "Codex",
+  "todoIds": [
+    "FEAT-ab812e8e21be481eb8d04867a3f084db"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

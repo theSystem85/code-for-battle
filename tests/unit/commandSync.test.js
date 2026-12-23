@@ -1061,6 +1061,25 @@ describe('multiplayer client snapshot sync', () => {
     expect(gameState.mapGrid[0][1]).toMatchObject({ type: 'land', burnedFuel: true })
   })
 
+  it('[U09665] replicates oil markers and leak state on the host simulation clock', () => {
+    gameState.simulationTime = 10000
+    gameState.mapGrid = [[{ type: 'land' }, { type: 'land' }]]
+    gameState.oilTrails = [{ x: 0, y: 0, expiresAt: 55000, litAt: null }]
+    syncedUnits.length = 0
+    syncedUnits.push({ id: 'oil-unit', type: 'tankerTruck', x: 0, y: 0, health: 50, oilLeakActive: true,
+      oilLeakObservedHealth: 50, oilLeakLastX: 0, oilLeakLastY: 0 })
+    const snapshot = JSON.parse(JSON.stringify(commandSync.createGameStateSnapshot()))
+    expect(snapshot.oilTrails).toEqual(gameState.oilTrails)
+    expect(snapshot.units[0]).toMatchObject({ oilLeakActive: true, oilLeakObservedHealth: 50 })
+    asClient()
+    gameState.simulationTime = 20000
+    commandSync.applyGameStateSnapshot({ oilTrails: snapshot.oilTrails, units: snapshot.units, simulationTime: snapshot.simulationTime })
+    expect(gameState.oilTrails).toEqual([{ x: 0, y: 0, expiresAt: 65000, litAt: null }])
+    expect(syncedUnits[0]).toMatchObject({ oilLeakActive: true, oilLeakLastX: 0 })
+    commandSync.applyGameStateSnapshot({})
+    expect(gameState.oilTrails).toEqual([])
+  })
+
   it('[U00967] serializes and restores selling with simulation time rather than wall time', () => {
     gameState.simulationTime = 10000
     gameState.buildings = [{

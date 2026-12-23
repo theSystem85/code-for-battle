@@ -1,5 +1,6 @@
 import { areAllied, recordDiplomacyDamage } from './diplomacy.js'
 import { igniteApacheImpact, igniteDecorationImpact, igniteFromProjectile } from './fireSystem.js'
+import { activateOilTrailEffect } from './oilTrails.js'
 import { COMBAT_CONFIG } from './unitCombat/combatConfig.js'
 import { getCityAtWorld, applyCityDamage } from './cityBuildings.js'
 import { gameState } from '../gameState.js'
@@ -75,6 +76,10 @@ function getDecalTagForBullet(bullet) {
 }
 
 function spawnImpactDecal(gameState, mapGrid, bullet, x, y) {
+  // Existing generic game-impact event can activate an arcade stain effect.
+  if (gameState.oilTrails?.length && bullet.projectileType !== 'ammoParticle') {
+    activateOilTrailEffect(gameState, mapGrid, Math.floor(x / TILE_SIZE), Math.floor(y / TILE_SIZE))
+  }
   if (bullet.originType !== 'apacheRocket') igniteDecorationImpact(gameState, mapGrid, bullet, x, y)
   if (!shouldSpawnImpactDecal(bullet)) return
   setWorldDecal(mapGrid, gameState, x, y, getDecalTagForBullet(bullet))

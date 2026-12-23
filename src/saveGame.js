@@ -14,6 +14,7 @@ import { CheckpointEncoder } from './storage/checkpointEncoder.js'
 import { addMapReplacedListener, getMapMutationRevisionStore } from './rendering/prepared/mapMutationNotifier.js'
 import { FIRE_SPREAD_PROBABILITY, FIRE_DAMAGE_PER_SECOND, setFireSpreadProbability, setFireDamagePerSecond, WIND_DIRECTION, setWindDirectionX, setWindDirectionY } from './config.js'
 import { restoreFires } from './game/fireSystem.js'
+import { readOilLeakState, restoreOilTrails } from './game/oilTrails.js'
 import { BIOMES, biomeLayersSignature, upgradeBiomeTransitions } from './game/mapBiomes.js'
 import { findCityBuildingById } from './game/cityBuildings.js'
 import { normalizeDecorationSettings } from './game/decorationSettings.js'
@@ -670,6 +671,7 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       id: u.id,
       gas: u.gas,
       maxGas: u.maxGas,
+      ...readOilLeakState(u),
       water: u.water, maxWater: u.maxWater, fireHomeId: u.fireHomeId, fireRepathAt: u.fireRepathAt,
       supplyGas: u.supplyGas,
       maxSupplyGas: u.maxSupplyGas,
@@ -1100,6 +1102,7 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
     orePositions,
     fireSettings: { spread: FIRE_SPREAD_PROBABILITY, damage: FIRE_DAMAGE_PER_SECOND, windX: WIND_DIRECTION.x, windY: WIND_DIRECTION.y },
     fires: gameState.fires || [],
+    oilTrails: gameState.oilTrails || [],
     riverBridges: bridges(mapGrid).map(span => ({ ...span })),
     riverRoute: saveRiverRoute(mapGrid),
     mapGridTypes,
@@ -1641,6 +1644,7 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
       hydrated.y = u.y
       hydrated.gas = u.gas
       hydrated.maxGas = u.maxGas
+      Object.assign(hydrated, readOilLeakState(u))
       if (hydrated.type === 'fireEngine') { hydrated.water = u.water ?? 1000; hydrated.maxWater = u.maxWater ?? 1000; hydrated.fireHomeId = u.fireHomeId; hydrated.fireRepathAt = u.fireRepathAt ?? 0 }
       if (typeof u.supplyGas === 'number') {
         hydrated.supplyGas = u.supplyGas
@@ -2096,6 +2100,7 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
       restoreBridges(mapGrid, loaded.riverBridges)
       if (loaded.fireSettings) { setFireSpreadProbability(loaded.fireSettings.spread); setFireDamagePerSecond(loaded.fireSettings.damage); if (Number.isFinite(loaded.fireSettings.windX)) setWindDirectionX(loaded.fireSettings.windX); if (Number.isFinite(loaded.fireSettings.windY)) setWindDirectionY(loaded.fireSettings.windY) }
       restoreFires(gameState, mapGrid, loaded.fires || [])
+      restoreOilTrails(gameState, mapGrid, loaded.oilTrails)
 
       // Re-place all buildings through canonical placement logic so occupancy and passability
       // are restored exactly like a freshly built structure.

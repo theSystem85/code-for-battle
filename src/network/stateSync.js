@@ -12,6 +12,7 @@ import { showAircraftDeliveryBlock } from '../game/aircraftDelivery.js'
 import { playC5TransitionSound } from '../game/c5GalaxySystem.js'
 import { FIRE_SPREAD_PROBABILITY, FIRE_DAMAGE_PER_SECOND, setFireSpreadProbability, setFireDamagePerSecond, WIND_DIRECTION, setWindDirectionX, setWindDirectionY } from '../config.js'
 import { burnOut, restoreFires } from '../game/fireSystem.js'
+import { readOilLeakState, restoreOilTrails } from '../game/oilTrails.js'
 import { notifyBuildingFire } from '../ui/fireNotifications.js'
 import { normalizeDecorationSettings } from '../game/decorationSettings.js'
 import { getCityBuildings, applyCitySnapshot } from '../game/cityBuildings.js'
@@ -533,6 +534,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     water: unit.water, maxWater: unit.maxWater, fireHomeId: unit.fireHomeId, fireRepathAt: unit.fireRepathAt, extinguishing: unit.extinguishing,
     gas: unit.gas,
     maxGas: unit.maxGas,
+    ...readOilLeakState(unit),
     ammunition: unit.ammunition,
     maxAmmunition: unit.maxAmmunition,
     oreCarried: unit.oreCarried,
@@ -800,6 +802,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     oreSpreadInterval: ORE_SPREAD_INTERVAL,
     fireSettings: { spread: FIRE_SPREAD_PROBABILITY, damage: FIRE_DAMAGE_PER_SECOND, windX: WIND_DIRECTION.x, windY: WIND_DIRECTION.y },
     fires: gameState.fires || [],
+    oilTrails: gameState.oilTrails || [],
     riverBridges: bridges(gameState.mapGrid).map(span => ({ ...span })),
     mapDecals: serializeMapDecals(gameState.mapGrid, burnedFuel),
     burnedFuel,
@@ -1039,6 +1042,7 @@ export function applyGameStateSnapshot(snapshot) {
     }
   }
   restoreFires(gameState, gameState.mapGrid, snapshot.fires || [])
+  restoreOilTrails(gameState, gameState.mapGrid, snapshot.oilTrails, snapshot.simulationTime)
   for (const { x, y } of snapshot.burnedFuel || []) burnOut(gameState, gameState.mapGrid, x, y)
   applyBridgeSnapshot(gameState.mapGrid, gameState, snapshot.riverBridges)
   if (Array.isArray(snapshot.cityBuildings)) applyCitySnapshot(gameState.mapGrid, gameState, snapshot.cityBuildings)

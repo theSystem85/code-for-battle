@@ -9,6 +9,20 @@ import {
 } from '../../src/network/stateHash.js'
 
 describe('stateHash', () => {
+  it('[U09666] includes optional arcade oil status and ordered active trail records in replay hashes', () => {
+    const unit = { id: 'tanker', type: 'tankerTruck', health: 60, maxHealth: 70, x: 0, y: 0, gas: 30 }
+    const state = { units: [unit], oilTrails: [] }
+    const baseline = computeStateHash(state, 1)
+    unit.oilLeakActive = true
+    expect(computeStateHash(state, 1)).not.toBe(baseline)
+    const leaked = computeStateHash(state, 1)
+    state.oilTrails.push({ x: 0, y: 0, expiresAt: 1000, litAt: null })
+    expect(computeStateHash(state, 1)).not.toBe(leaked)
+    const stained = computeStateHash(state, 1)
+    state.oilTrails[0].litAt = 0
+    expect(computeStateHash(state, 1)).not.toBe(stained)
+  })
+
   it('[U04211] computes ordered hashes deterministically', () => {
     const hashFn = (value) => value * 31
 

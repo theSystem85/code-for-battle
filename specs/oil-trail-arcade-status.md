@@ -1,0 +1,64 @@
+# Oil trail arcade status
+
+TODO `FEAT-ab812e8e21be481eb8d04867a3f084db`
+
+This is a fictional game-state effect. A qualifying living mobile ground vehicle
+may enter a leaking state after losing HP. The chance and finite durations are
+abstract game constants. A leak doubles the ordinary fuel debit while moving.
+It adds visible, small oil markers automatically on occupied tile changes; full
+repair clears the leak flag but does not instantly remove existing markers.
+
+There is one marker per tile with a hard limit of 192; older markers expire.
+An existing generic in-game impact event or fire tile activates the finite
+orange visual status on an oil marker. Adjacent markers light at discrete
+simulation intervals. Only ground entities occupying active markers incur the
+fixed abstract game HP debit. Nothing changes terrain, occupancy, pathfinding,
+or physical properties. The existing fire renderer and fire simulation are
+unchanged. A distinct dedicated fictional effect unit with map path marking
+is not part of this first implementation.
+
+## State and verification
+
+Optional oil marker records, leak status and last occupied tile are written
+to normal saves and multiplayer host snapshots. Old saves have no markers and
+initialize their previously observed health without an artificial damage event.
+Snapshot application remaps the marker's simulation clock to the local clock.
+The renderer culls the world viewport and fogged tiles. A paused game freezes
+the visual progression, which uses simulation time only.
+
+The simulation adds a constant-time health check in an existing unit pass (at
+60 simulation ticks/s, one check per eligible unit per tick). When markers are
+present the status loop examines no more than 192 markers with bounded direct
+tile lookups. The renderer submits at most two compact opaque 14x8 stamps per
+visible marker per frame, no large translucent areas, gradients, or texture
+caches. No baseline quality settings are changed.
+
+- Unit tests: `tests/unit/oilTrails.test.js`
+- Actual browser: `E09588`; a synthetic normal save with a damaged tanker
+  and three markers, distributed via the Dev release QA-scenario UI.
+- Performance: real GPU frame-rate acceptance pending; no software FPS result
+  is treated as hardware evidence.
+- Multiplayer wire state uses existing host snapshot flow; live two-browser
+  fixture acceptance and complete replay comparison remain to be verified.
+
+## 2026-12-23 local reference measurement
+
+`E09589` synthetic same-build A/B comparison, Chromium verified by CDP:
+ANGLE Metal Renderer Apple M5 Ultra (27.2.1 / 26B131), 2× DPR, 1280×720,
+396 existing environmental fire tiles, 192 oil records (half active).
+Repeated 150-frame scrolling passes per arm, paused simulation. Actual
+hardware renderer, headless timing limited to 60 FPS; **not** presented-FPS
+hardware certification, simulation CPU and physical M1/iPhone remain open.
+
+| Pass | rAF FPS | p95 ms | p99 ms | max ms | >17.5ms | entity CPU mean ms | effects CPU mean ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline first | 60.00 | 16.7 | 16.8 | 16.8 | 0 | 0.18 | 0.30 |
+| Active first | 60.00 | 16.7 | 16.8 | 16.8 | 0 | 0.18 | 0.27 |
+| Active repeated | 60.00 | 16.7 | 16.8 | 16.8 | 0 | 0.22 | 0.47 |
+| Baseline repeated | 60.00 | 16.8 | 16.8 | 16.8 | 0 | 0.22 | 0.54 |
+
+No observable capped-rAF regression. Heap deltas varied between passes
+(+37.6, +16.4, −75.7, +15.5 MB), showing garbage collection across passes;
+not a standalone memory-retention benchmark. GPU timing was unavailable.
+
+Run with `CFB_OIL_HARDWARE_BENCHMARK=1 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=<Chrome executable> npm run test:e2e -- --project=chromium --workers=1 -g E09589`. The test skips instead of sampling when no verified Metal hardware adapter is detected.

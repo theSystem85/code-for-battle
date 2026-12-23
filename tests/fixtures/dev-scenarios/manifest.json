@@ -90,5 +90,13 @@
       "PERF-105b7c67971d49099952532f4b7e75f1"
     ],
     "fixture": "E09587.json.gz"
+  },
+  {
+    "id": "E09588",
+    "title": "Oil trail: damaged ground vehicle and finite virtual status",
+    "todoIds": [
+      "FEAT-ab812e8e21be481eb8d04867a3f084db"
+    ],
+    "fixture": "E09588.json.gz"
   }
 ]

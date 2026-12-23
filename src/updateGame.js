@@ -18,6 +18,7 @@ import { COMMAND_TYPES as C5_COMMAND_TYPES } from './network/commandTypes.js'
 import { AIRCRAFT_TYPES, getAircraftSpawnBlock, isAircraftProducer } from './production/aircraftProduction.js'
 import { updateAircraftDeliveries } from './game/aircraftDelivery.js'
 import { updateFireSystem } from './game/fireSystem.js'
+import { observeOilLeak, updateOilTrailEffects } from './game/oilTrails.js'
 import { findCityBuildingById } from './game/cityBuildings.js'
 import { applyMapAction } from './ui/mapActions/mapActionCommands.js'
 import { updateFactoryExits } from './game/factoryExit.js'
@@ -686,6 +687,7 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
       updateShipyardServiceLogic(units, gameState.buildings, mapGrid, delta)
       updateHelipadLogic(units, gameState.buildings, gameState, delta)
       updateFireSystem(units, gameState, mapGrid, delta, factoryExitFindPath)
+      updateOilTrailEffects(gameState, mapGrid, units, delta)
       updateTankerTruckLogic(units, gameState, delta, serviceUnitIndex)
       closeRefuelPumpFrame()
       updateAmmunitionTruckLogic(units, gameState, delta)
@@ -697,6 +699,7 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
       updateMineSweeperBehavior(units, gameState, now)
       // Handle self-repair for level 3 units
       units.forEach(unit => {
+        observeOilLeak(unit, gameState, mapGrid)
         handleSelfRepair(unit, now)
       })
 

@@ -84,6 +84,7 @@ export const gameState = {
   mapGrid: [], // Add mapGrid array to gameState
   occupancyMap: [], // Global occupancy map updated incrementally
   fires: [],
+  oilTrails: [],
   occupancyMapViewIndex: 0,
   occupancyMapViewMode: 'off',
   powerSupply: 0,

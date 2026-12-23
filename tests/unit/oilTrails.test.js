@@ -1,0 +1,100 @@
+import { describe, expect, it, vi } from 'vitest'
+import { TILE_SIZE } from '../../src/config.js'
+import { OIL_TRAIL_LIMIT, OIL_GLOW_DELAY, OIL_GLOW_LIFETIME, OIL_TRAIL_LIFETIME, observeOilLeak, restoreOilTrails,
+  updateOilTrailEffects, readOilLeakState, activateOilTrailEffect } from '../../src/game/oilTrails.js'
+import { consumeUnitGas } from '../../src/game/movementHelpers.js'
+import { renderOilTrails } from '../../src/rendering/oilTrailRenderer.js'
+
+const world = () => ({ grid: Array.from({ length: 20 }, () => Array.from({ length: 20 }, () => ({ type: 'land' }))), state: { simulationTime: 0 } })
+const vehicle = () => ({ x: TILE_SIZE, y: TILE_SIZE, health: 100, maxHealth: 100, gas: 50, maxGas: 100 })
+describe('Fictional oil trail status', () => {
+  it('[U09660] creates marks only after damage roll, once per tile and drains twice the normal fuel', () => {
+    const { grid, state } = world()
+    const unit = vehicle()
+    const random = vi.fn(() => 0)
+    observeOilLeak(unit, state, grid, random)
+    expect(random).not.toHaveBeenCalled()
+    unit.health -= 5
+    observeOilLeak(unit, state, grid, random)
+    expect(random).toHaveBeenCalledTimes(1)
+    expect(unit.oilLeakActive).toBe(true)
+    observeOilLeak(unit, state, grid, random)
+    expect(state.oilTrails).toHaveLength(1)
+    unit.x += TILE_SIZE
+    observeOilLeak(unit, state, grid, random)
+    expect(state.oilTrails.map(t => [t.x, t.y])).toEqual([[1, 1], [2, 1]])
+    consumeUnitGas(unit, 3)
+    expect(unit.gas).toBe(44)
+    unit.health = 100
+    observeOilLeak(unit, state, grid, random)
+    consumeUnitGas(unit, 3)
+    expect(unit.gas).toBe(41)
+    expect(unit.oilLeakActive).toBe(false)
+  })
+  it('[U09661] does not make air, naval or carried vehicles leak and honors a failed roll', () => {
+    const { grid, state } = world()
+    for (const flags of [{ isAirUnit: true }, { isNaval: true }, { embarkedOnId: 'v' }, {}]) {
+      const unit = { ...vehicle(), ...flags }
+      observeOilLeak(unit, state, grid, () => 1)
+      unit.health = 50
+      observeOilLeak(unit, state, grid, () => 1)
+      expect(unit.oilLeakActive).not.toBe(true)
+    }
+    expect(state.oilTrails).toBeUndefined()
+  })
+  it('[U09662] lights only a stored tile and propagates the finite virtual status one step at a time', () => {
+    const { grid, state } = world()
+    const unit = vehicle()
+    unit.oilLeakActive = true
+    unit.health = 80
+    for (let x = 1; x <= 3; x++) {
+      unit.x = x * TILE_SIZE
+      observeOilLeak(unit, state, grid)
+    }
+    grid[1][1].fire = {}
+    state.simulationTime = 100
+    updateOilTrailEffects(state, grid, [], 16)
+    expect(state.oilTrails.map(x => x.litAt)).toEqual([100, null, null])
+    expect(activateOilTrailEffect(state, grid, 7, 7)).toBe(false)
+    state.simulationTime += OIL_GLOW_DELAY
+    updateOilTrailEffects(state, grid, [], 16)
+    expect(state.oilTrails.map(x => x.litAt)).toEqual([100, 450, null])
+    state.simulationTime += OIL_GLOW_DELAY
+    updateOilTrailEffects(state, grid, [unit], 1000)
+    expect(unit.health).toBe(78)
+    expect(state.oilTrails.map(x => x.litAt)).toEqual([100, 450, 800])
+    state.simulationTime += OIL_GLOW_LIFETIME
+    updateOilTrailEffects(state, grid, [], 16)
+    expect(state.oilTrails).toHaveLength(0)
+    expect(grid[1][2].type).toBe('land')
+  })
+  it('[U09663] caps the number of records and drops malformed, expired or water records on restore', () => {
+    const { grid, state } = world()
+    const unit = { ...vehicle(), oilLeakActive: true, health: 80 }
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) {
+      unit.x = x * TILE_SIZE
+      unit.y = y * TILE_SIZE
+      observeOilLeak(unit, state, grid)
+    }
+    expect(state.oilTrails).toHaveLength(OIL_TRAIL_LIMIT)
+    const snapshot = JSON.parse(JSON.stringify(state.oilTrails))
+    const restored = { simulationTime: 2000 }
+    restoreOilTrails(restored, grid, snapshot, 0)
+    expect(restored.oilTrails).toHaveLength(OIL_TRAIL_LIMIT)
+    expect(restored.oilTrails[0].expiresAt).toBe(2000 + OIL_TRAIL_LIFETIME)
+    expect(readOilLeakState(unit)).toMatchObject({ oilLeakActive: true, oilLeakLastX: 19, oilLeakLastY: 19 })
+    grid[19][19].type = 'water'
+    restoreOilTrails(restored, grid, [null, { x: 19, y: 19, expiresAt: 5000 }, { x: -1, y: 0, expiresAt: 5000 }])
+    expect(restored.oilTrails).toHaveLength(0)
+  })
+  it('[U09664] does not paint out of view or through fog and only uses small opaque stamps', () => {
+    const { state } = world()
+    state.shadowOfWarEnabled = true
+    state.visibilityMap = [[], [{ visible: true }, { visible: false }]]
+    state.oilTrails = [{ x: 0, y: 1, litAt: null }, { x: 1, y: 1, litAt: 0 }, { x: 10, y: 10, litAt: 0 }]
+    const ctx = { canvas: { width: 100, height: 100 }, save: vi.fn(), restore: vi.fn(), fillRect: vi.fn() }
+    renderOilTrails(ctx, state, { x: 0, y: 0 })
+    expect(ctx.fillRect).toHaveBeenCalledTimes(2)
+    expect(ctx.fillRect.mock.calls.every(([, , w, h]) => w <= 14 && h <= 8)).toBe(true)
+  })
+})

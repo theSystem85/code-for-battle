@@ -27,7 +27,7 @@ export function consumeUnitGas(unit, amount) {
   }
 
   const prevGas = unit.gas
-  unit.gas = Math.max(0, unit.gas - amount)
+  unit.gas = Math.max(0, unit.gas - amount * (unit.oilLeakActive === true ? 2 : 1))
 
   if (prevGas > 0 && unit.gas <= 0 && !unit.outOfGasPlayed) {
     playSound('outOfGas')

@@ -1,5 +1,6 @@
 import { prepareFireSprites } from './fireSprites.js'
 import { renderFires } from './fireRenderer.js'
+import { renderOilTrails } from './oilTrailRenderer.js'
 import { withTimeout } from '../utils/assetLoading.js'
 import { renderCityOverhangs } from './cityOverhangs.js'
 import { renderCityHealthBars } from '../game/cityBuildings.js'
@@ -795,6 +796,7 @@ export class Renderer {
     this.effectsRenderer.renderShipWakes?.(gameCtx, gameState, scrollOffset, mapGrid)
     this.effectsRenderer.renderDepthCharges?.(gameCtx, gameState, scrollOffset)
     this.wreckRenderer.render(gameCtx, gameState.unitWrecks || [], scrollOffset, frameEntityIndex)
+    renderOilTrails(gameCtx, gameState, scrollOffset)
     this.unitRenderer.renderBases(gameCtx, visibleGroundedUnits, scrollOffset, true)
     if (this.textureManager.integratedSpriteSheetMode) {
       renderCityOverhangs(gameCtx, mapGrid, scrollOffset, logicalCanvasWidth, logicalCanvasHeight, gameState)
