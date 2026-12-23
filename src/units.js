@@ -1252,7 +1252,7 @@ export function createUnit(factory, unitType, x, y, options = {}) {
     unit.rescueSupport = createRescueSupportState()
   }
 
-  const utilityUnitTypes = [RESCUE_HELICOPTER, 'ambulance', 'fireEngine', 'flareTank', 'tankerTruck', 'ammunitionTruck', 'recoveryTank']
+  const utilityUnitTypes = [RESCUE_HELICOPTER, 'ambulance', 'fireEngine', 'tankerTruck', 'ammunitionTruck', 'recoveryTank']
   unit.isUtilityUnit = utilityUnitTypes.includes(actualType)
 
   if (unit.isUtilityUnit) {
@@ -1292,6 +1292,7 @@ export function createUnit(factory, unitType, x, y, options = {}) {
   if (!isQuadcopterType(actualType) && actualType !== RESCUE_HELICOPTER && actualType !== 'apache' && actualType !== 'f22Raptor' && actualType !== 'f35' && actualType !== 'c5Galaxy') {
     unit.crew = { driver: true, commander: true }
 
+    if (actualType === 'flareTank') unit.crew.gunner = true
     if (fullCrewTanks.includes(actualType)) {
       unit.crew.gunner = true
       unit.crew.loader = true
@@ -1506,7 +1507,7 @@ export function createUnit(factory, unitType, x, y, options = {}) {
       streetSpeedMultiplier: unitProps.streetSpeedMultiplier || 6.0
     }
   }
-  if (actualType === 'flareTank') { unit.canFire = false; unit.flareCarpetReadyAt = 0 }
+  if (actualType === 'flareTank') { unit.canFire = true; unit.flareCarpetReadyAt = 0 }
   if (actualType === 'fireEngine') { unit.water = FIRE_WATER_CAPACITY; unit.maxWater = FIRE_WATER_CAPACITY; unit.canFire = false }
   if (actualType === 'tankerTruck') {
     unit.maxSupplyGas = TANKER_SUPPLY_CAPACITY

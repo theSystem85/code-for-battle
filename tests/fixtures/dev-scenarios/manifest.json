@@ -109,7 +109,7 @@
   },
   {
     "id": "E09591",
-    "title": "Zippo Flame Tank: game-board marker strokes and ordinary interactions",
+    "title": "Zippo pursuit, gunner, remote firing and Flame Carpet",
     "todoIds": [
       "FEAT-ab812e8e21be481eb8d04867a3f084db"
     ],
@@ -133,7 +133,7 @@
   },
   {
     "id": "E09820",
-    "title": "Zippo: animated transient painted tile and sprite flash",
+    "title": "Zippo fire jet, tile animation and 20-second expiry",
     "todoIds": [
       "IMP-68b867fc5169434cb0c3c4eb42967307"
     ],

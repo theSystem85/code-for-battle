@@ -37,7 +37,7 @@ test('[E09821] compares animated painted terrain against ordinary scene renderin
         const total = times.reduce((a, b) => a + b, 0)
         return { frames: times.length, fps: 1000 * times.length / total, meanMs: total / times.length,
           p95Ms: times[Math.ceil(times.length * 0.95) - 1], p99Ms: times[Math.ceil(times.length * 0.99) - 1],
-          maxMs: times.at(-1), missed17_5ms: times.filter(t => t > 17.5).length }
+          maxMs: times.at(-1), overBudget: times.filter(t => t > 1000 / 60).length, missed17_5ms: times.filter(t => t > 17.5).length }
       }
       const run = async active => {
         gs.oilTrails = active ? marks : []
@@ -58,7 +58,26 @@ test('[E09821] compares animated painted terrain against ordinary scene renderin
         return { ...summarize(samples), phases: window.__framePhases.snapshot().phases,
           heapDelta: heapBefore == null ? null : performance.memory.usedJSHeapSize - heapBefore }
       }
-      return { baseline: await run(false), active: await run(true), repeatedActive: await run(true), repeatedBaseline: await run(false),
+      const baseline = await run(false)
+      const active = await run(true)
+      const repeatedActive = await run(true)
+      const repeatedBaseline = await run(false)
+      const { createUnit } = await import('/src/units.js')
+      const { FLARE_CARPET_COOLDOWN } = await import('/src/game/oilTrails.js')
+      for (let i = 0; i < 12; i++) {
+        const x = 20 + (i % 4) * 5, y = 20 + Math.floor(i / 4) * 4
+        const tank = createUnit({ owner: gs.humanPlayer, id: gs.humanPlayer }, 'flareTank', x, y)
+        tank.selected = true
+        tank.turretDirection = 0
+        tank.flareCarpetReadyAt = gs.simulationTime + FLARE_CARPET_COOLDOWN - 320
+        tank.flareJet = { heading: 0, next: 1, cells: [{ x: x + 5, y }] }
+        gs.units.push(tank)
+      }
+      for (const mark of marks) {
+        mark.litAt -= 16000
+        mark.expiresAt -= 16000
+      }
+      return { baseline, active, repeatedActive, repeatedBaseline, selectedJets: await run(true),
         fireTiles: gs.fires.length, markerCount: marks.length, dpr: window.devicePixelRatio, viewportWidth: window.innerWidth, viewportHeight: window.innerHeight }
     })
     console.log('ZIPPO_VISUAL_HARDWARE ' + JSON.stringify({ adapter, ...evidence }))

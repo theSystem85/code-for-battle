@@ -1,6 +1,6 @@
 import { prepareFireSprites } from './fireSprites.js'
 import { renderFires } from './fireRenderer.js'
-import { renderOilTrails } from './oilTrailRenderer.js'
+import { prepareOilSprites, renderOilTrails } from './oilTrailRenderer.js'
 import { withTimeout } from '../utils/assetLoading.js'
 import { renderCityOverhangs } from './cityOverhangs.js'
 import { renderCityHealthBars } from '../game/cityBuildings.js'
@@ -476,6 +476,7 @@ export class Renderer {
         prepareRuntimeSprites().then(prepared => {
           if (prepared?.registry) this.setPreparedSpriteRegistry(prepared.registry)
         }),
+        Promise.resolve().then(prepareOilSprites),
         withTimeout(prepareFireSprites(), 10000, 'Fire preparation'),
         withTimeout(prewarmDestructionExplosionTexture(gameState), 10000, 'Explosion preparation')
       ]).then(results => {
@@ -727,6 +728,8 @@ export class Renderer {
     framePhases.begin(FRAME_PHASE.entities)
     const entityBasesSpan = renderProfiler.startSpan(PROFILER_SPAN_IDS.ENTITY_BASES)
     gameCtx.save()
+    // Oil and its small flames are ground decals, beneath shadows and every entity.
+    renderOilTrails(gameCtx, gameState, scrollOffset, mapGrid)
     const landingMarkerAlpha = gameCtx.globalAlpha
     gameCtx.globalAlpha *= entityImageAlpha
     const exitRegistry = this.buildingRenderer.preparedSpriteRegistry
@@ -796,7 +799,6 @@ export class Renderer {
     this.effectsRenderer.renderShipWakes?.(gameCtx, gameState, scrollOffset, mapGrid)
     this.effectsRenderer.renderDepthCharges?.(gameCtx, gameState, scrollOffset)
     this.wreckRenderer.render(gameCtx, gameState.unitWrecks || [], scrollOffset, frameEntityIndex)
-    renderOilTrails(gameCtx, gameState, scrollOffset)
     this.unitRenderer.renderBases(gameCtx, visibleGroundedUnits, scrollOffset, true)
     if (this.textureManager.integratedSpriteSheetMode) {
       renderCityOverhangs(gameCtx, mapGrid, scrollOffset, logicalCanvasWidth, logicalCanvasHeight, gameState)

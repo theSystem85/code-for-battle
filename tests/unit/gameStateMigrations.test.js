@@ -161,3 +161,12 @@ describe('live game-state migrations', () => {
     expect(original.automationSession).toBe(automationSession)
   })
 })
+
+it('[U09869] upgrades legacy Zippos without restoring a lost gunner or spent rounds', () => {
+  const legacy = Object.freeze({ type: 'flareTank', crew: { driver: true, commander: true }, canFire: false })
+  const state = { gameState: {}, units: [legacy, { ...legacy, crew: { gunner: false }, ammunition: 0 }] }
+  const { units } = migrateLiveState(state, 19, 20)
+  expect(units[0]).toMatchObject({ crew: { gunner: true }, ammunition: 12, canFire: true })
+  expect(units[1]).toMatchObject({ crew: { gunner: false }, ammunition: 0 })
+  expect(legacy.crew.gunner).toBeUndefined()
+})

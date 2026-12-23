@@ -15,6 +15,7 @@ function levelAt(entity, grid) {
 }
 
 export function getEffectiveFireRange(unit, target, grid) {
+  if (unit.type === 'flareTank') return 5 * TILE_SIZE
   const base = baseFireRange(unit)
   if (unit.type === 'lightTank' && isQuadcopterType(target?.type) && target.flightState !== 'grounded') {
     return Math.min(base, 5.5 * TILE_SIZE)

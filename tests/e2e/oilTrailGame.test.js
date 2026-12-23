@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import { expect, test } from '@playwright/test'
 import { prepareRegressionScenario } from './helpers/regressionScenario.js'
 import { loadSharedScenario } from './helpers/loadSharedScenario.js'
@@ -54,4 +55,90 @@ test('[E09588] oil trail normal save and virtual status survive game restore', a
   await page.evaluate(() => { window.gameState.gamePaused = false })
   await expect.poll(async() => page.evaluate(() => window.gameState.oilTrails.filter(trail => trail.litAt != null).length)).toBe(3)
   await page.evaluate(() => { window.gameState.gamePaused = true })
+})
+
+test('[E09863] oil has layered reflections, connected drops and animated ignition at all prepared densities', async({ page }, testInfo) => {
+  await loadSharedScenario(page, scenarioId, unitId)
+  const samples = await page.evaluate(async() => {
+    const { renderOilTrails } = await import('/src/rendering/oilTrailRenderer.js')
+    const { renderFires } = await import('/src/rendering/fireRenderer.js')
+    const { publishCanvasViewport } = await import('/src/rendering/prepared/canvasViewportRegistry.js')
+    const { setFireDetail } = await import('/src/config.js')
+    setFireDetail('high')
+    const gs = window.gameState
+    gs.gamePaused = true
+    const scroll = { x: 23 * 32, y: 22 * 32 }
+    const state = { simulationTime: 500, oilTrails: gs.oilTrails.map(t => ({ ...t, expiresAt: 4500 })) }
+    const result = []
+    for (const density of [1, 2, 3]) {
+      const canvas = document.createElement('canvas')
+      canvas.width = 160 * density
+      canvas.height = 112 * density
+      publishCanvasViewport(canvas, { logicalWidth: 160, logicalHeight: 112, density })
+      const ctx = canvas.getContext('2d')
+      ctx.scale(density, density)
+      const draw = (lit, time) => {
+        ctx.clearRect(0, 0, 160, 112)
+        for (const t of state.oilTrails) t.litAt = lit ? 0 : null
+        state.simulationTime = time
+        renderOilTrails(ctx, state, scroll)
+        renderFires(ctx, state, gs.mapGrid, [], scroll)
+        return canvas.toDataURL()
+      }
+      const cold = draw(false, 500)
+      const coldPixels = ctx.getImageData(0, 0, canvas.width, canvas.height)
+      const shades = new Set(new Uint32Array(coldPixels.data.buffer)).size
+      const linked = ctx.getImageData(64 * density, 80 * density, 1, 1).data[3]
+      const span = ctx.getImageData(64 * density, 72 * density, 1, 16 * density).data
+      let width = 0
+      for (let n = 3; n < span.length; n += 4) if (span[n] > 64) width++
+      const hot = draw(true, 500)
+      const animated = hot !== draw(true, 790)
+      const paused = draw(true, 790) === draw(true, 790)
+      result.push({ density, shades, width: width / density, linked, animated, paused, cold, hot })
+    }
+    return result
+  })
+  for (const sample of samples) {
+    for (const phase of ['cold', 'hot']) {
+      await testInfo.attach(phase + sample.density, { body: Buffer.from(sample[phase].split(',')[1], 'base64'), contentType: 'image/png' })
+    }
+    expect(sample.width).toBeGreaterThanOrEqual(2)
+    expect(sample.width).toBeLessThanOrEqual(6)
+    expect(sample.shades).toBeGreaterThan(50)
+    expect(sample.linked).toBeGreaterThan(100)
+    expect(sample.animated && sample.paused).toBe(true)
+  }
+})
+
+test('[E09864] runtime settings control fresh stationary oil expiry and survive save and load', async({ page }) => {
+  await loadSharedScenario(page, scenarioId, unitId)
+  await page.evaluate(async() => {
+    window.gameState.gamePaused = true
+    const { openSettingsModal } = await import('/src/ui/settingsModal.js')
+    openSettingsModal('runtime')
+  })
+  const input = page.locator('#settingsOilTrailSeconds')
+  await expect(input).toHaveValue('45')
+  await input.fill('17')
+  await input.press('Tab')
+  const result = await page.evaluate(async id => {
+    const { closeSettingsModal } = await import('/src/ui/settingsModal.js')
+    const { observeOilLeak, OIL_TRAIL_LIFETIME } = await import('/src/game/oilTrails.js')
+    const { saveGame, loadGame, waitForSavedGamePreparation } = await import('/src/saveGame.js')
+    const config = await import('/src/config.js')
+    closeSettingsModal()
+    const gs = window.gameState
+    const unit = window.gameInstance.units.find(u => u.id === id)
+    gs.gamePaused = true
+    unit.oilLeakIdleMs = 0
+    observeOilLeak(unit, gs, gs.mapGrid, undefined, 2500)
+    const remaining = gs.oilTrails.find(t => t.x === 26 && t.y === 24).expiresAt - gs.simulationTime
+    saveGame('Oil lifetime')
+    config.setOilTrailLifetime(5000)
+    if (!loadGame('rts_save_Oil lifetime')) throw Error('Could not reload oil save')
+    await waitForSavedGamePreparation()
+    return [OIL_TRAIL_LIFETIME, remaining, config.OIL_TRAIL_LIFETIME, window.gameInstance.units.find(u => u.id === id).oilLeakIdleMs]
+  }, unitId)
+  expect(result).toEqual([17000, 17000, 17000, 500])
 })

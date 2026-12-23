@@ -12,7 +12,7 @@ import { bridges } from '../game/bridgeRoads.js'
 import { applyBridgeSnapshot } from '../game/bridgeDamage.js'
 import { showAircraftDeliveryBlock } from '../game/aircraftDelivery.js'
 import { playC5TransitionSound } from '../game/c5GalaxySystem.js'
-import { FIRE_SPREAD_PROBABILITY, FIRE_DAMAGE_PER_SECOND, setFireSpreadProbability, setFireDamagePerSecond, WIND_DIRECTION, setWindDirectionX, setWindDirectionY } from '../config.js'
+import { OIL_TRAIL_LIFETIME, setOilTrailLifetime, FIRE_SPREAD_PROBABILITY, FIRE_DAMAGE_PER_SECOND, setFireSpreadProbability, setFireDamagePerSecond, WIND_DIRECTION, setWindDirectionX, setWindDirectionY } from '../config.js'
 import { burnOut, restoreFires } from '../game/fireSystem.js'
 import { readOilLeakState, readFlareCarpetState, restoreOilTrails } from '../game/oilTrails.js'
 import { notifyBuildingFire } from '../ui/fireNotifications.js'
@@ -804,7 +804,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     // Game settings that clients must inherit from host
     oreSpreadEnabled: ORE_SPREAD_ENABLED,
     oreSpreadInterval: ORE_SPREAD_INTERVAL,
-    fireSettings: { spread: FIRE_SPREAD_PROBABILITY, damage: FIRE_DAMAGE_PER_SECOND, windX: WIND_DIRECTION.x, windY: WIND_DIRECTION.y },
+    fireSettings: { oilLifetimeMs: OIL_TRAIL_LIFETIME, spread: FIRE_SPREAD_PROBABILITY, damage: FIRE_DAMAGE_PER_SECOND, windX: WIND_DIRECTION.x, windY: WIND_DIRECTION.y },
     fires: gameState.fires || [],
     oilTrails: gameState.oilTrails || [],
     riverBridges: bridges(gameState.mapGrid).map(span => ({ ...span })),
@@ -1038,6 +1038,7 @@ export function applyGameStateSnapshot(snapshot) {
     })
   }
 
+  setOilTrailLifetime(snapshot.fireSettings?.oilLifetimeMs)
   if (snapshot.fireSettings) { setFireSpreadProbability(snapshot.fireSettings.spread); setFireDamagePerSecond(snapshot.fireSettings.damage); if (Number.isFinite(snapshot.fireSettings.windX)) setWindDirectionX(snapshot.fireSettings.windX); if (Number.isFinite(snapshot.fireSettings.windY)) setWindDirectionY(snapshot.fireSettings.windY) }
   previouslyBurningBuildingIds.clear()
   if (gameState.fires?.length) {
@@ -1163,7 +1164,10 @@ export function applyGameStateSnapshot(snapshot) {
         Object.assign(existing, nonPositionData)
         existing.contactPenaltyUntil = contactPenaltyUntil
         existing.oilBurningUntil = oilBurningUntil
-        if (flareReady !== undefined) existing.flareCarpetReadyAt = flareReady
+        if (flareReady !== undefined) {
+          existing.flareCarpetReadyAt = flareReady
+          existing.flareJet = snapshotUnit.flareJet ?? null
+        }
         if (!offlineBefore && existing.owner === localPartyId && existing.crewlessInstalled === true && existing.crewlessActive !== true) {
           ownCrewlessCapacityLost = true
         }

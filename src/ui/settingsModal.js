@@ -103,6 +103,7 @@ function rendererBackendSelectValue(value) {
 }
 
 const CONTROL_NUMBER_INPUTS = [
+  ['oilTrailSeconds', 'settingsOilTrailSeconds'],
   ['mapActionLongPressMs', 'settingsMapActionLongPressMs'],
   ['unitPickerVisibleRows', 'settingsUnitPickerVisibleRows'],
   ['unitPickerScrollSpeed', 'settingsUnitPickerScrollSpeed'],
@@ -369,6 +370,7 @@ function openModal(modal, defaultTab = 'keybindings') {
   }
   for (const [configId, inputId] of CONTROL_NUMBER_INPUTS) {
     const input = modal.querySelector(`#${inputId}`)
+    if (input && configId === 'oilTrailSeconds') input.disabled = !!gameState.multiplayerSession?.isRemote
     if (input) input.value = String(getConfigValue(configId))
   }
   modal.classList.add('config-modal--open')

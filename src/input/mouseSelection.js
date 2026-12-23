@@ -1,5 +1,4 @@
 import { canRescueCrew, RESCUE_HELICOPTER } from '../game/rescueSupport.js'
-import { FLARE_TANK_TYPE } from '../game/oilTrails.js'
 import { dispatchMapAction } from '../ui/mapActions/mapActionDispatch.js'
 import { tryDirectQuadcopterRecovery, tryGroupQuadcopterRecovery } from './quadRecoveryClick.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
@@ -35,7 +34,6 @@ import {
   selectWreck
 } from './mouseHelpers.js'
 import {
-  dispatchFlareTileClick,
   handleForceAttackCommand,
   handleGuardCommand,
   handleGuardTargetCommand,
@@ -1356,16 +1354,6 @@ function handleUnitSelection(handler, worldX, worldY, e, units, factories, selec
     const commandableUnits = selectedUnits.filter(unit =>
       selectionManager.isCommandableUnit(unit) && unit.isBuilding !== true
     )
-    if (!e.shiftKey && !isForceAttackModifierActive(e)) {
-      const markerUnits = commandableUnits.filter(unit => unit.type === FLARE_TANK_TYPE)
-      if (markerUnits.length) {
-        dispatchFlareTileClick(markerUnits, worldX, worldY, units, unitCommands, mapGrid)
-        if (markerUnits.length === commandableUnits.length) return
-        for (let i = commandableUnits.length - 1; i >= 0; i--) {
-          if (commandableUnits[i].type === FLARE_TANK_TYPE) commandableUnits.splice(i, 1)
-        }
-      }
-    }
     if (commandableUnits.length > 0) {
       selectionManager.resetDoubleClickTracking()
       if (e.shiftKey) {

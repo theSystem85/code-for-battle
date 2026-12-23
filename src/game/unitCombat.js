@@ -12,6 +12,8 @@ import { updateApacheCombat, updateF35Combat } from './unitCombat/apacheCombat.j
 import { updateHowitzerCombat } from './unitCombat/howitzerCombat.js'
 import { updateDestroyerAirDefence, isAirDefenceTarget } from './unitCombat/destroyerCombat.js'
 import { rebuildOwnerUnitIndex } from './unitOwnerIndex.js'
+import { updateZippoCombat } from './zippoCombat.js'
+import { canUnitTargetEntity } from './unitCombat/combatHelpers.js'
 
 const airborneTargets = []
 
@@ -71,7 +73,10 @@ export const updateUnitCombat = logPerformance(function updateUnitCombat(units, 
     updateGuardTargeting(unit, units)
 
     // Combat logic for different unit types
-    if (unit.type === 'tank' || unit.type === 'tank_v1' || unit.type === 'lightTank') {
+    if (unit.type === 'flareTank') {
+      if (unit.target && !canUnitTargetEntity(unit, unit.target)) unit.target = null
+      updateZippoCombat(unit, gameState, mapGrid)
+    } else if (unit.type === 'tank' || unit.type === 'tank_v1' || unit.type === 'lightTank') {
       updateTankCombat(unit, units, bullets, mapGrid, now, occupancyMap)
     } else if (unit.type === 'tank-v2') {
       updateTankV2Combat(unit, units, bullets, mapGrid, now, occupancyMap)

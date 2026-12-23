@@ -12,7 +12,7 @@ import { saveRiverRoute, restoreRiverRoute } from './game/riverFlow.js'
 import { CheckpointMapMirror } from './storage/checkpointMapMirror.js'
 import { CheckpointEncoder } from './storage/checkpointEncoder.js'
 import { addMapReplacedListener, getMapMutationRevisionStore } from './rendering/prepared/mapMutationNotifier.js'
-import { FIRE_SPREAD_PROBABILITY, FIRE_DAMAGE_PER_SECOND, setFireSpreadProbability, setFireDamagePerSecond, WIND_DIRECTION, setWindDirectionX, setWindDirectionY } from './config.js'
+import { OIL_TRAIL_LIFETIME, setOilTrailLifetime, FIRE_SPREAD_PROBABILITY, FIRE_DAMAGE_PER_SECOND, setFireSpreadProbability, setFireDamagePerSecond, WIND_DIRECTION, setWindDirectionX, setWindDirectionY } from './config.js'
 import { restoreFires } from './game/fireSystem.js'
 import { readOilLeakState, readFlareCarpetState, restoreOilTrails } from './game/oilTrails.js'
 import { BIOMES, biomeLayersSignature, upgradeBiomeTransitions } from './game/mapBiomes.js'
@@ -1102,7 +1102,7 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
     buildings: allBuildings,
     factoryRallyPoints,
     orePositions,
-    fireSettings: { spread: FIRE_SPREAD_PROBABILITY, damage: FIRE_DAMAGE_PER_SECOND, windX: WIND_DIRECTION.x, windY: WIND_DIRECTION.y },
+    fireSettings: { oilLifetimeMs: OIL_TRAIL_LIFETIME, spread: FIRE_SPREAD_PROBABILITY, damage: FIRE_DAMAGE_PER_SECOND, windX: WIND_DIRECTION.x, windY: WIND_DIRECTION.y },
     fires: gameState.fires || [],
     oilTrails: gameState.oilTrails || [],
     riverBridges: bridges(mapGrid).map(span => ({ ...span })),
@@ -1707,7 +1707,10 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
         // Fallback - assume not empty if not saved
         hydrated.apacheAmmoEmpty = false
       }
-      if (typeof u.canFire === 'boolean') {
+      if (hydrated.type === 'flareTank') {
+        hydrated.canFire = true
+        hydrated.isUtilityUnit = false
+      } else if (typeof u.canFire === 'boolean') {
         hydrated.canFire = u.canFire
       } else if (hydrated.type === 'apache' || hydrated.type === 'f35') {
         // Fallback - assume can fire if not saved
@@ -2100,6 +2103,7 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
       restoreStaticMapTiles(loaded, mapGrid)
       restoreRiverRoute(mapGrid, loaded.riverRoute)
       restoreBridges(mapGrid, loaded.riverBridges)
+      setOilTrailLifetime(loaded.fireSettings?.oilLifetimeMs)
       if (loaded.fireSettings) { setFireSpreadProbability(loaded.fireSettings.spread); setFireDamagePerSecond(loaded.fireSettings.damage); if (Number.isFinite(loaded.fireSettings.windX)) setWindDirectionX(loaded.fireSettings.windX); if (Number.isFinite(loaded.fireSettings.windY)) setWindDirectionY(loaded.fireSettings.windY) }
       restoreFires(gameState, mapGrid, loaded.fires || [])
       restoreOilTrails(gameState, mapGrid, loaded.oilTrails)

@@ -12,7 +12,7 @@ import { clearPathCache } from './pathCache.js'
 import { clearFlowFields } from './flowField.js'
 import { hasBuildingFire } from './fireQueries.js'
 import { notifyBuildingFire } from '../ui/fireNotifications.js'
-import { getOilTrailAt, suppressOilTrailEffect } from './oilTrails.js'
+import { getOilTrailAt, suppressOilTrailEffect, OIL_GLOW_LIFETIME } from './oilTrails.js'
 
 const neighbours = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 const ignitionRolls = new WeakMap()
@@ -263,18 +263,23 @@ export function updateFireSystem(units, state, grid, delta, findPath, random = g
     }
   }
   if (!fires?.length) return
-  // One bounded lookup per occupied tile and four neighbours per unit per tick.
+  // Each of the eight surrounding sources contributes one quarter of direct exposure.
   for (const unit of units) {
     if (!unit || unit.health <= 0 || unit.embarkedOnId || unit.c5Drop || (unit.isAirUnit && unit.altitude > 0)) continue
     const x = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
     const y = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
     const ownFire = grid?.[y]?.[x]?.fire
-    let damage = ownFire ? FIRE_DAMAGE_PER_SECOND * activeSeverity(ownFire) * 0.6 * (isTankUnit(unit) ? 0.2 : 1) : 0
-    for (const [dx, dy] of neighbours) {
-      const adjacent = grid?.[y + dy]?.[x + dx]?.fire
-      if (adjacent) damage += FIRE_DAMAGE_PER_SECOND * activeSeverity(adjacent) * 0.3
+    let exposure = activeSeverity(ownFire)
+    for (let ny = y - 1; ny <= y + 1; ny++) {
+      const row = grid[ny]
+      if (!row) continue
+      for (let nx = x - 1; nx <= x + 1; nx++) {
+        if (row[nx]?.fire && (nx !== x || ny !== y)) exposure += activeSeverity(row[nx].fire) * 0.25
+      }
     }
-    damage *= seconds
+    if (!exposure) continue
+    if (activeSeverity(ownFire) && unit.oilLeakActive) unit.oilBurningUntil = (state.simulationTime || 0) + OIL_GLOW_LIFETIME
+    let damage = exposure * FIRE_DAMAGE_PER_SECOND * 0.6 * (isTankUnit(unit) ? 0.2 : 1) * seconds
     if (damage <= 0) continue
     if (unit.owner === state.humanPlayer && globalThis.window?.cheatSystem) damage = window.cheatSystem.preventDamage(unit, damage)
     if (damage > 0) unit.health = Math.max(0, unit.health - damage)

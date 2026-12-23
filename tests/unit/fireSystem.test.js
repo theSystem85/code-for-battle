@@ -197,7 +197,7 @@ it('[U07229] damages units on and adjacent to fires and protects tanks on the bu
   updateFireSystem([onFire, tank, adjacent], state, grid, 1000)
   expect(onFire.health).toBeCloseTo(98.8)
   expect(tank.health).toBeCloseTo(99.76)
-  expect(adjacent.health).toBeCloseTo(99.4)
+  expect(adjacent.health).toBeCloseTo(99.7)
 })
 
 it('[U07230] consumes vegetation and prevents ignition after burnout', () => {

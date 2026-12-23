@@ -212,7 +212,7 @@ export function setupDoubleTapPrevention() {
     }
 
     const target = event.target
-    if (target && typeof target.closest === 'function' && target.closest('input, textarea, select, [contenteditable="true"], .graphics-tuner-info, .release-notes__dialog')) {
+    if (target && typeof target.closest === 'function' && target.closest('input, textarea, select, [contenteditable="true"], .graphics-tuner-info, .release-notes__dialog, #configSettingsModal button, .policy-editor button')) {
       lastTouchEnd = Date.now()
       return
     }

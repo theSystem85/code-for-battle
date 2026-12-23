@@ -240,7 +240,7 @@ export const updateUnitMovement = logPerformance(function updateUnitMovement(uni
         const rocketTank = unit.type === 'rocketTank'
         const canRetryRocketPath = !unit.lastAttackPathCalcTime || now - unit.lastAttackPathCalcTime >= ROCKET_CHASE_RETRY_MS
         const shouldRecalculatePath = (needsInitialPath && (!rocketTank || canRetryRocketPath || targetHasMoved)) ||
-          (!aiControlledUnit && pathRecalcNeeded && (targetHasMoved || shouldRecalcForDistance))
+          ((!aiControlledUnit || unit.type === 'flareTank') && pathRecalcNeeded && (targetHasMoved || shouldRecalcForDistance))
 
         if (shouldRecalculatePath) {
           unit.moveTarget = { x: targetTileX, y: targetTileY }

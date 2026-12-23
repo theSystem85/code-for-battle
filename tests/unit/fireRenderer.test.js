@@ -116,6 +116,7 @@ it('[U09822] paints live visible carpet tiles with the ordinary fire atlas and a
   const ctx = {
     canvas: { width: 512, height: 512 }, save: vi.fn(), restore: vi.fn(),
     translate: vi.fn(), rotate: vi.fn(), transform: vi.fn(), drawImage: vi.fn(), fillRect: vi.fn(),
+    ellipse: vi.fn(), beginPath: vi.fn(), fill: vi.fn(), moveTo: vi.fn(), quadraticCurveTo: vi.fn(),
     getTransform: vi.fn(() => ({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 })), setTransform: vi.fn()
   }
   const spriteModule = await import('../../src/rendering/fireSprites.js')
@@ -133,9 +134,9 @@ it('[U09822] paints live visible carpet tiles with the ordinary fire atlas and a
   visibilityMap[2] = []
   visibilityMap[2][2] = visibilityMap[2][4] = visibilityMap[2][5] = { visible: true }
   const state = { simulationTime: 400, oilTrails: [visible, hidden, oil, expired], shadowOfWarEnabled: true, visibilityMap }
-  const decor = { type: 'flareTank', health: 100, direction: 0, x: 2 * TILE_SIZE, y: 2 * TILE_SIZE, flareCarpetReadyAt: 100 + FLARE_CARPET_COOLDOWN }
+  const decor = { type: 'flareTank', tileX: 2, tileY: 2, flareJet: { cells: [{ x: 3, y: 2 }], next: 0 }, health: 100, direction: 0, x: 2 * TILE_SIZE, y: 2 * TILE_SIZE, flareCarpetReadyAt: 100 + FLARE_CARPET_COOLDOWN }
   renderFires(ctx, state, grid, [decor], { x: 0, y: 0 })
-  expect(ctx.drawImage).toHaveBeenCalledTimes(4) // two tile stamps, two decorative stamps
+  expect(ctx.drawImage).toHaveBeenCalledTimes(4) // Oil belongs to the ground pass.
   expect(ctx.rotate).toHaveBeenCalledTimes(2)
   expect(ctx.save.mock.calls.length).toBe(ctx.restore.mock.calls.length)
   const after = JSON.stringify(state)

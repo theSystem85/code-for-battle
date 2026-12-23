@@ -1,5 +1,5 @@
 import { FIRE_DETAIL, setFireDetail } from './config.js'
-import { FIRE_SPREAD_PROBABILITY, FIRE_DAMAGE_PER_SECOND, setFireSpreadProbability, setFireDamagePerSecond } from './config.js'
+import { OIL_TRAIL_LIFETIME, setOilTrailLifetime, FIRE_SPREAD_PROBABILITY, FIRE_DAMAGE_PER_SECOND, setFireSpreadProbability, setFireDamagePerSecond } from './config.js'
 // configRegistry.js
 // Safe runtime configuration system that works with minified builds
 // Instead of using eval(), we store direct references to getters/setters
@@ -248,6 +248,7 @@ import {
 export const configRegistry = {
   fireDetail: { name: 'Fire detail', description: 'High: seamless turbulent flames, smoke and sparks. Low: classic flames.', type: 'string', options: ['low', 'high'], get: () => FIRE_DETAIL, set: setFireDetail, category: 'Graphics' },
   fireSpreadProbability: { name: 'Fire spread probability / 5s', description: 'Chance per neighbouring tile after five seconds without suppression', type: 'number', get: () => FIRE_SPREAD_PROBABILITY, set: setFireSpreadProbability, min: 0, max: 1, step: 0.01, category: 'Gameplay' },
+  oilTrailSeconds: { name: 'Oil trail lifetime (seconds)', description: 'Unlit oil after the last spill on a tile', type: 'number', get: () => OIL_TRAIL_LIFETIME / 1000, set: seconds => setOilTrailLifetime(seconds * 1000), min: 5, max: 180, step: 1, category: 'Gameplay' },
   fireDamagePerSecond: { name: 'Fire damage per second per tile', description: 'Building damage from each burning footprint tile', type: 'number', get: () => FIRE_DAMAGE_PER_SECOND, set: setFireDamagePerSecond, min: 0, max: 100, step: 0.5, category: 'Gameplay' },
   // Graphics
   buildingSmokeParticleCount: {

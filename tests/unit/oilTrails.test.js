@@ -5,7 +5,7 @@ import { getFireServiceTarget, findFireServiceDestination } from '../../src/inpu
 import { OIL_TRAIL_LIMIT, OIL_GLOW_DELAY, OIL_GLOW_LIFETIME, OIL_TRAIL_LIFETIME, observeOilLeak, restoreOilTrails,
   updateOilTrailEffects, updateOilBurningUnit, readOilLeakState, activateOilTrailEffect, getOilTrailAt, suppressOilTrailEffect } from '../../src/game/oilTrails.js'
 import { consumeUnitGas } from '../../src/game/movementHelpers.js'
-import { renderOilTrails } from '../../src/rendering/oilTrailRenderer.js'
+import { prepareOilSprites, renderOilTrails } from '../../src/rendering/oilTrailRenderer.js'
 
 const world = () => ({ grid: Array.from({ length: 20 }, () => Array.from({ length: 20 }, () => ({ type: 'land' }))), state: { simulationTime: 0 } })
 const vehicle = () => ({ x: TILE_SIZE, y: TILE_SIZE, health: 100, maxHealth: 100, gas: 50, maxGas: 100 })
@@ -166,6 +166,21 @@ describe('Fictional oil trail status', () => {
     expect(engine.water).toBe(water)
     expect(engine.extinguishing).toBeNull()
   })
+  function oilContext() {
+    vi.stubGlobal('Path2D', class { lineTo() {} moveTo() {} ellipse() {} closePath() {} })
+    try { prepareOilSprites() } finally { vi.unstubAllGlobals() }
+    return { canvas: { width: 100, height: 100 }, save: vi.fn(), restore: vi.fn(), drawImage: vi.fn() }
+  }
+  it('[U09874] hides the ground trace and its links beneath trees and buildings', () => {
+    const { grid, state } = world()
+    state.oilTrails = [0, 1, 2].map(x => ({ x, y: 1, expiresAt: 500, litAt: x === 2 ? 0 : null }))
+    grid[1][0].tags = ['trees']
+    grid[1][2].building = { type: 'powerPlant' }
+    const ctx = oilContext()
+    renderOilTrails(ctx, state, { x: 0, y: 0 }, grid)
+    expect(ctx.drawImage).toHaveBeenCalledTimes(1)
+    expect(ctx.drawImage.mock.calls[0].slice(-4)).toEqual([43, 43, 10, 10])
+  })
   it('[U09811] never draws an expired mark before the next simulation sweep', () => {
     const { grid, state } = world()
     restoreOilTrails(state, grid, [
@@ -173,18 +188,60 @@ describe('Fictional oil trail status', () => {
       { x: 2, y: 1, litAt: null, expiresAt: 101 }
     ])
     state.simulationTime = 100
-    const ctx = { canvas: { width: 100, height: 100 }, save: vi.fn(), restore: vi.fn(), fillRect: vi.fn() }
+    const ctx = oilContext()
     renderOilTrails(ctx, state, { x: 0, y: 0 })
-    expect(ctx.fillRect).toHaveBeenCalledTimes(2)
+    expect(ctx.drawImage).toHaveBeenCalledTimes(1)
   })
-  it('[U09664] does not paint out of view or through fog and only uses small opaque stamps', () => {
+  it('[U09664] does not paint out of view or through fog and uses prepared bounded stamps', () => {
     const { state } = world()
     state.shadowOfWarEnabled = true
     state.visibilityMap = [[], [{ visible: true }, { visible: false }]]
     state.oilTrails = [{ x: 0, y: 1, litAt: null }, { x: 1, y: 1, litAt: 0 }, { x: 10, y: 10, litAt: 0 }]
-    const ctx = { canvas: { width: 100, height: 100 }, save: vi.fn(), restore: vi.fn(), fillRect: vi.fn() }
+    const ctx = oilContext()
     renderOilTrails(ctx, state, { x: 0, y: 0 })
-    expect(ctx.fillRect).toHaveBeenCalledTimes(2)
-    expect(ctx.fillRect.mock.calls.every(([, , w, h]) => w <= 14 && h <= 8)).toBe(true)
+    expect(ctx.drawImage).toHaveBeenCalledTimes(1)
+    expect(ctx.drawImage.mock.calls[0].slice(-2)).toEqual([10, 10])
   })
+})
+
+it('[U09872] uses inverse armor odds on hits and keeps the standard tank chance', () => {
+  const { grid, state } = world()
+  for (const [type, armor, roll, leaks] of [['tankerTruck', undefined, 0.49, true], ['tank_v1', undefined, 0.26, false],
+    ['tank_v1', undefined, 0.24, true], ['harvester', 3, 0.09, false], ['harvester', 3, 0.08, true]]) {
+    const unit = { ...vehicle(), type, armor, health: 90, oilLeakObservedHealth: 100 }
+    observeOilLeak(unit, state, grid, () => roll)
+    expect(!!unit.oilLeakActive).toBe(leaks)
+  }
+})
+
+it('[U09873] drains idle fuel and resumes bounded spill progression across restoration until repair or depletion', () => {
+  const { grid, state } = world()
+  grid[1][2].type = 'water'
+  grid[1][0].building = {}
+  let unit = { ...vehicle(), health: 90, oilLeakActive: true }
+  const advance = ms => {
+    state.simulationTime += ms
+    observeOilLeak(unit, state, grid, undefined, ms)
+  }
+  advance(1500)
+  expect(state.oilTrails).toHaveLength(1)
+  unit = { ...vehicle(), health: 90, gas: unit.gas, ...readOilLeakState(unit) }
+  advance(500)
+  expect(unit.gas).toBe(49)
+  expect(state.oilTrails[1]).toMatchObject({ x: 1, y: 2 })
+  advance(18000)
+  expect(state.oilTrails).toHaveLength(7)
+  unit.movement = { isMoving: true }
+  advance(3000)
+  expect(unit.gas).toBe(40)
+  unit.movement.isMoving = false
+  unit.gas = 0.25
+  advance(1000)
+  expect(unit.gas).toBe(0)
+  expect(unit.needsEmergencyFuel).toBe(true)
+  unit.gas = 20
+  unit.health = 100
+  advance(3000)
+  expect(unit.gas).toBe(20)
+  expect(unit.oilLeakActive).toBe(false)
 })

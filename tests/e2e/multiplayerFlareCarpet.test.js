@@ -39,29 +39,45 @@ test('[E09593] actual local host authorizes guest Flame Carpet and replicates vi
       return dispatchMapAction({ action: 'flameCarpet', entityIds: [id], points: [{ x: x * 32 + 16, y: y * 32 + 16 }] },
         { units: gs.units, buildings: gs.buildings, commands: window.unitCommandsHandler, mapGrid: gs.mapGrid })
     }, { id, x, y })
+    await host.evaluate(async() => (await import('/src/config.js')).setOilTrailLifetime(17000))
+    await expect.poll(() => guest.evaluate(async() => (await import('/src/config.js')).OIL_TRAIL_LIFETIME)).toBe(17000)
     await submit(ids.host, 25, 24)
     await host.waitForTimeout(600)
     expect(await host.evaluate(() => window.gameState.oilTrails.some(tile => tile.x === 25 && tile.y === 24))).toBe(false)
-    // The test arena is a host-local edit; select a nearby tile that the guest
-    // sees as land in the original seeded map, so snapshot restore is exercised
-    // on identical passable terrain.
-    const dest = await guest.evaluate(() => {
-      for (let x = 33; x <= 36; x++) {
-        const tile = window.gameState.mapGrid[24]?.[x]
-        if (tile && !['water', 'rock'].includes(tile.type)) return { x, y: 24 }
+    // A land tile may carry flammable decoration. Exercise both overlays in
+    // one host-authorized burst, on cells passable on both peers.
+    const candidates = await guest.evaluate(() => {
+      const cells = []
+      for (let y = 20; y <= 28; y++) {
+        for (let x = 28; x <= 36; x++) {
+          const tile = window.gameState.mapGrid[y]?.[x]
+          if (tile && !['water', 'rock'].includes(tile.type)) cells.push({ x, y })
+        }
       }
-      return null
+      return cells
     })
-    expect(dest).not.toBeNull()
-    expect(await submit(ids.guest, dest.x, dest.y)).toBe(true)
-    const has = page => page.evaluate(({ x, y }) => ({
-      found: window.gameState.oilTrails.some(tile => tile.x === x && tile.y === y && tile.kind === 'carpet'),
-      duration: window.gameState.oilTrails.find(tile => tile.x === x && tile.y === y && tile.kind === 'carpet')?.expiresAt - window.gameState.oilTrails.find(tile => tile.x === x && tile.y === y && tile.kind === 'carpet')?.litAt,
-      terrain: window.gameState.mapGrid[y]?.[x]?.type,
-      markers: window.gameState.oilTrails.map(tile => [tile.x, tile.y, tile.kind])
-    }), dest)
-    await expect.poll(() => has(host)).toMatchObject({ found: true, duration: 20000 })
-    await expect.poll(() => has(guest)).toMatchObject({ found: true, duration: 20000 })
+    const points = await host.evaluate(async cells => {
+      const { isFlammable } = await import('/src/game/fireSystem.js')
+      const grid = window.gameState.mapGrid
+      return [false, true].map(flag => cells.find(c => isFlammable(grid, c.x, c.y) === flag))
+    }, candidates)
+    expect(points.every(Boolean)).toBe(true)
+    expect(await guest.evaluate(async({ id, points }) => {
+      const { dispatchMapAction } = await import('/src/ui/mapActions/mapActionDispatch.js')
+      const gs = window.gameState
+      return dispatchMapAction({ action: 'flameCarpet', entityIds: [id],
+        points: points.map(({ x, y }) => ({ x: x * 32 + 16, y: y * 32 + 16 })) },
+      { units: gs.units, buildings: gs.buildings, commands: window.unitCommandsHandler, mapGrid: gs.mapGrid })
+    }, { id: ids.guest, points })).toBe(true)
+    for (const page of [host, guest]) {
+      await expect.poll(() => page.evaluate(({ id, points: [land, fuel] }) => {
+        const gs = window.gameState
+        const mark = gs.oilTrails.find(t => t.x === land.x && t.y === land.y && t.kind === 'carpet')
+        const fire = gs.mapGrid[fuel.y][fuel.x].fire
+        return { ammo: gs.units.find(u => u.id === id)?.ammunition, duration: mark?.expiresAt - mark?.litAt,
+          burning: Boolean(fire && gs.fires.includes(fire)), duplicate: gs.oilTrails.some(t => t.x === fuel.x && t.y === fuel.y) }
+      }, { id: ids.guest, points })).toEqual({ ammo: 11, duration: expect.closeTo(20000, 7), burning: true, duplicate: false })
+    }
     expect(await host.evaluate(id => window.gameState.units.find(u => u.id === id).flareCarpetReadyAt > window.gameState.simulationTime, ids.guest)).toBe(true)
   } finally { await Promise.all(contexts.map(context => context.close())) }
 })

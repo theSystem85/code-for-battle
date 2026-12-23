@@ -11,6 +11,7 @@ import {
 import { fireBullet } from './bulletSystem.js'
 import { handleTankFiring } from './unitCombat/firingHandlers.js'
 import { selectedUnits, getKeyboardHandler } from '../inputHandler.js'
+import { fireRemoteJet } from './zippoCombat.js'
 import { gameState } from '../gameState.js'
 import { angleDiff, normalizeAngle, smoothRotateTowardsAngle } from '../logic.js'
 import { getApacheRocketSpawnPoints } from '../rendering/apacheImageRenderer.js'
@@ -682,7 +683,7 @@ export function updateRemoteControlledUnits(units, bullets, mapGrid, occupancyMa
         ? (typeof scopedAbsolute.turretTurnFactor === 'number' ? scopedAbsolute.turretTurnFactor : 0)
         : (typeof rcAbsolute.turretTurnFactor === 'number' ? rcAbsolute.turretTurnFactor : 0)
 
-      const hasTurret = isTurretTankUnitType(unit.type)
+      const hasTurret = isTurretTankUnitType(unit.type) && (unit.type !== 'flareTank' || !unit.crew || unit.crew.gunner)
       const isApache = unit.type === 'apache' || unit.type === 'f35'
       const isTouchLayout = typeof document !== 'undefined' && document.body?.classList.contains('is-touch')
 
@@ -819,7 +820,7 @@ export function updateRemoteControlledUnits(units, bullets, mapGrid, occupancyMa
       // Track whether this unit is actively being moved via remote control
       unit.remoteControlActive = !!hasMovementInput
       if (hasRemoteCommandInput) {
-        unit.lastRemoteControlTime = now
+        unit.lastRemoteControlTime = unit.type === 'flareTank' ? gameState.simulationTime : now
         if (unit.type === 'harvester' && hasMovementInput) {
           unit.lastPlayerCommandTime = now
         }
@@ -974,7 +975,7 @@ export function updateRemoteControlledUnits(units, bullets, mapGrid, occupancyMa
         }
       }
 
-      if (hasTurret && unit.target && !manualOverrideActive) {
+      if (hasTurret && unit.type !== 'flareTank' && unit.target && !manualOverrideActive) {
         aimTurretAtTarget(unit, unit.target)
       }
 
@@ -1122,6 +1123,9 @@ export function updateRemoteControlledUnits(units, bullets, mapGrid, occupancyMa
             }
           }
         }
+      } else if (unit.type === 'flareTank') {
+        unit.remoteControlActive = Boolean(hasRemoteCommandInput || manualOverrideActive)
+        if (fireIntensity > 0) fireRemoteJet(unit, gameState, mapGrid)
       } else if (unit.type === 'fireEngine') {
         unit.fireManual = Boolean(hasMovementInput || manualTurretInput || fireIntensity > 0)
         unit.fireManualSpray = fireIntensity > 0

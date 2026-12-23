@@ -136,6 +136,7 @@ class MockCanvasRenderingContext2D {
   closePath() {}
   moveTo() {}
   lineTo() {}
+  bezierCurveTo() {}
   arc() {}
   ellipse() {}
   arcTo() {}

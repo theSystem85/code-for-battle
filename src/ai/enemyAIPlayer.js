@@ -16,6 +16,7 @@ import {
   manageAIAmmunitionMonitoring,
   manageAIRepairs
 } from './enemyStrategies.js'
+import { assignZippoRaid } from './zippoOrders.js'
 import { getUnitCost } from '../utils.js'
 import { updateAIUnit } from './enemyUnitBehavior.js'
 import { findBuildingPosition, isExplosiveBuildingPlacementSafe } from './enemyBuilding.js'
@@ -584,7 +585,7 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
       // Build gas station only after the first harvester is produced
       buildingType = 'gasStation'
       cost = buildingData.gasStation.cost
-    } else if (gameState.fires?.length && aiFactory.budget >= buildingData.fireDepartment.cost && !aiBuildings.some(b => b.type === 'fireDepartment')) {
+    } else if ((gameState.fires?.length || (harvesterGoalMet && aiBuildings.length >= 9)) && aiFactory.budget >= buildingData.fireDepartment.cost && !aiBuildings.some(b => b.type === 'fireDepartment')) {
       buildingType = 'fireDepartment'
       cost = buildingData.fireDepartment.cost
     } else if (vehicleWorkshops.length === 0) {
@@ -1096,7 +1097,13 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
           })
         }
       }
-      if (gameState.fires?.length && aiBuildings.some(b => b.type === 'fireDepartment' && b.health > 0) && !units.some(u => u.type === 'fireEngine' && u.owner === aiPlayerId && u.health > 0)) unitType = 'fireEngine'
+      if (unitType !== 'harvester' && aiBuildings.some(b => b.type === 'vehicleFactory' && b.health > 0) &&
+          aiBuildings.some(b => b.type === 'fireDepartment' && b.health > 0 && b.constructionFinished !== false)) {
+        const engine = units.some(u => u.type === 'fireEngine' && u.owner === aiPlayerId && u.health > 0)
+        if (!engine && aiFactory.budget >= getUnitCost('fireEngine')) unitType = 'fireEngine'
+        else if (engine && harvesterGoalMet && aiFactory.budget >= getUnitCost('flareTank') &&
+            !units.some(u => u.type === 'flareTank' && u.owner === aiPlayerId && u.health > 0)) unitType = 'flareTank'
+      }
       // Determine cost based on unit type
       const cost = getUnitCost(unitType)
 
@@ -1114,6 +1121,7 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
           unitType === 'rocketTank' ||
           unitType === 'ambulance' ||
           unitType === 'fireEngine' ||
+          unitType === 'flareTank' ||
           unitType === 'tankerTruck' ||
           unitType === 'ammunitionTruck' ||
           unitType === 'recoveryTank' ||
@@ -1192,6 +1200,7 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
       })
     })
   }
+  if (allowStrategicDecisions) assignZippoRaid(aiPlayerId, units, gameState, mapGrid, now)
   // --- Update AI Units ---
   beginBaseDefensePass(units, gameState, aiPlayerId)
   try {

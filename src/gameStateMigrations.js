@@ -172,6 +172,14 @@ migrations[18] = state => ({
 // Previous worlds have no rescue helicopter service state.
 migrations[19] = state => ({ ...state })
 
+// Older Zippos were utility vehicles without ammunition or pending jets.
+migrations[20] = state => ({
+  ...state,
+  units: Array.isArray(state.units) ? state.units.map(unit => unit.type === 'flareTank'
+    ? { ...unit, crew: unit.crew ? { gunner: true, ...unit.crew } : unit.crew, canFire: true, isUtilityUnit: false, ammunition: unit.ammunition ?? 12, maxAmmunition: 12 }
+    : unit) : state.units
+})
+
 export function migrateLiveState(state, fromVersion, toVersion) {
   assertSchemaVersion(fromVersion, 'source version')
   assertSchemaVersion(toVersion, 'target version')

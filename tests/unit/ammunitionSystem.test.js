@@ -530,3 +530,14 @@ describe('Ammunition System', () => {
     })
   })
 })
+
+it('[U09866] restores a depleted Zippo from truck cargo and factory service', () => {
+  getServiceRadiusPixels.mockReturnValue(160)
+  const tank = { id: 'zip', type: 'flareTank', x: 32, y: 32, owner: 'player1', health: 80, ammunition: 0, maxAmmunition: 12 }
+  const truck = { ...tank, id: 'ammo', type: 'ammunitionTruck', ammoCargo: 20, maxAmmoCargo: 20 }
+  updateAmmunitionSystem([truck, tank], [], gameState, 1000)
+  expect([tank.ammunition, truck.ammoCargo]).toEqual([12, 8])
+  tank.ammunition = 0
+  updateAmmunitionSystem([tank], [{ type: 'ammunitionFactory', owner: 'player1', health: 200, x: 1, y: 1, width: 2, height: 2 }], gameState, 1000)
+  expect(tank.ammunition).toBe(12)
+})

@@ -1084,13 +1084,15 @@ describe('multiplayer client snapshot sync', () => {
     gameState.simulationTime = 10000
     syncedUnits.length = 0
     syncedUnits.push({ id: 'flaring-game-sprite', type: 'flareTank', health: 70, x: 0, y: 0,
-      oilBurningUntil: 13000, flareCarpetReadyAt: 18000 })
+      oilBurningUntil: 13000, flareCarpetReadyAt: 18000, ammunition: 11,
+      flareJet: { cells: [{ x: 2, y: 1 }], next: 0, heading: 1 } })
     const snapshot = JSON.parse(JSON.stringify(commandSync.createGameStateSnapshot()))
     expect(snapshot.units[0]).toMatchObject({ oilBurningUntil: 13000, flareCarpetReadyAt: 18000 })
     asClient()
     gameState.simulationTime = 20000
     commandSync.applyGameStateSnapshot({ units: snapshot.units, simulationTime: snapshot.simulationTime })
-    expect(syncedUnits[0]).toMatchObject({ oilBurningUntil: 23000, flareCarpetReadyAt: 28000 })
+    expect(syncedUnits[0]).toMatchObject({ oilBurningUntil: 23000, flareCarpetReadyAt: 28000, ammunition: 11,
+      flareJet: { cells: [{ x: 2, y: 1 }], next: 0, heading: 1 } })
   })
 
   it('[U00967] serializes and restores selling with simulation time rather than wall time', () => {

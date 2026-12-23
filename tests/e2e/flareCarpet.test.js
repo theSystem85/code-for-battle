@@ -71,6 +71,10 @@ test('[E09591] normal game build card, Flame Carpet drawing and direct game enti
   expect(await page.evaluate(() => (window.gameState.oilTrails || []).length)).toBe(0)
   await page.mouse.up()
   await expect(page.locator('#gameCanvas')).not.toHaveAttribute('data-map-order-draft')
+  expect(await page.evaluate(() => window.gameState.oilTrails)).toEqual([])
+  await page.evaluate(() => { window.gameState.gamePaused = false })
+  await expect.poll(() => page.evaluate(() => window.gameState.oilTrails.length)).toBe(3)
+  await page.evaluate(() => { window.gameState.gamePaused = true })
   expect(await page.evaluate(() => window.gameState.oilTrails.map(tile => [tile.x, tile.y]))).toEqual([[25, 21], [26, 21], [27, 21]])
   expect(await page.evaluate(() => window.gameState.oilTrails.map(tile => tile.expiresAt - tile.litAt))).toEqual([20000, 20000, 20000])
   const restored = await page.evaluate(async id => {
@@ -90,22 +94,20 @@ test('[E09591] normal game build card, Flame Carpet drawing and direct game enti
   expect(restored.marks).toEqual([[25, 21], [26, 21], [27, 21]])
   expect(restored.durations).toEqual([20000, 20000, 20000])
   expect(restored.after).toBe(restored.before)
-  // Direct game click uses the same abstract area status, not projectile simulation.
+  // Direct clicks now issue ordinary persistent attack orders.
   const initial = await page.evaluate(({ markerId, visitorId }) => {
     const gs = window.gameState
-    gs.units.find(unit => unit.id === markerId).flareCarpetReadyAt = 0
+    const tank = gs.units.find(unit => unit.id === markerId)
+    tank.flareCarpetReadyAt = 0
+    tank.flareJet = null
     return gs.units.find(unit => unit.id === visitorId).health
   }, { markerId, visitorId })
   await page.waitForTimeout(600)
   const enemy = await point(page, 28, 23)
   await page.mouse.click(enemy.x, enemy.y)
-  const direct = await page.evaluate(({ markerId, visitorId }) => ({
-    trails: window.gameState.oilTrails.map(tile => [tile.x, tile.y]),
-    selected: window.selectedUnitsRef.map(unit => unit.id),
-    marker: window.gameState.units.filter(unit => [markerId, visitorId].includes(unit.id)).map(unit => ({ id: unit.id, x: unit.x, y: unit.y, owner: unit.owner, selected: unit.selected }))
-  }), { markerId, visitorId })
-  expect(direct).toMatchObject({ trails: expect.arrayContaining([[28, 23]]) })
+  expect(await page.evaluate(id => window.gameState.units.find(u => u.id === id).target?.id, markerId)).toBe(visitorId)
   await page.evaluate(() => { window.gameState.gamePaused = false })
+  await expect.poll(() => page.evaluate(() => window.gameState.oilTrails.some(t => t.x === 28 && t.y === 23))).toBe(true)
   await expect.poll(() => page.evaluate(id => window.gameState.units.find(u => u.id === id)?.health, visitorId)).toBeLessThan(initial)
   await page.evaluate(id => {
     const gs = window.gameState
@@ -114,7 +116,8 @@ test('[E09591] normal game build card, Flame Carpet drawing and direct game enti
   }, markerId)
   const building = await point(page, 27, 26)
   await page.mouse.click(building.x, building.y)
-  expect(await page.evaluate(() => window.gameState.oilTrails.some(tile => tile.x === 27 && tile.y === 26))).toBe(true)
+  await page.evaluate(() => { window.gameState.gamePaused = false })
+  await expect.poll(() => page.evaluate(() => window.gameState.fires.some(f => window.gameState.mapGrid[f.y][f.x].building?.type === 'powerPlant'))).toBe(true)
   const destruction = await page.evaluate(({ markerId, witnessId }) => {
     const gs = window.gameState
     const witness = gs.units.find(unit => unit.id === witnessId)
@@ -161,6 +164,9 @@ test('[E09594] actual recorded game click replays the same Flame Carpet board st
   }, markerId)
   const target = await point(page, 28, 23)
   await page.mouse.click(target.x, target.y)
+  await page.evaluate(() => { window.gameState.gamePaused = false })
+  await expect.poll(() => page.evaluate(() => window.gameState.oilTrails.length)).toBe(1)
+  await page.waitForTimeout(300)
   const recorded = await page.evaluate(async() => {
     const { stopReplayRecording, listReplays, loadReplay } = await import('/src/replaySystem.js')
     const { getStoredItem } = await import('/src/storage/indexedDbStorage.js')
@@ -172,7 +178,7 @@ test('[E09594] actual recorded game click replays the same Flame Carpet board st
     return { marks, commands: saved.commands.map(entry => entry.command.command) }
   })
   expect(recorded.marks).toEqual([[28, 23, 'carpet', 20000]])
-  expect(recorded.commands).toContain('flame_carpet')
+  expect(recorded.commands).toContain('attack')
   await expect.poll(() => page.evaluate(() => ({
     finished: window.gameState.replay.playbackFinished,
     marks: window.gameState.oilTrails.map(tile => [tile.x, tile.y, tile.kind, tile.expiresAt - tile.litAt])
@@ -197,6 +203,7 @@ test('[E09820] painted tile animation uses the existing atlas, restores its cloc
     const mark = { x: 25, y: 21, kind: 'carpet', litAt: now, expiresAt: now + FLARE_CARPET_TILE_LIFETIME }
     restoreOilTrails(gs, gs.mapGrid, [mark])
     unit.flareCarpetReadyAt = now + FLARE_CARPET_COOLDOWN
+    unit.flareJet = { cells: [{ x: 25, y: 21 }], next: 0, heading: 0 }
     await prepareFireSprites()
     setFireDetail('high')
     const canvas = document.createElement('canvas')
@@ -228,5 +235,60 @@ test('[E09820] painted tile animation uses the existing atlas, restores its cloc
   expect(evidence.flash).toBeGreaterThan(evidence.fireOnly)
   expect(evidence.fireOnly).toBeGreaterThan(100)
   expect(evidence.stillBurning).toBeGreaterThan(100)
-  expect(evidence).toMatchObject({ expires: 0, remaining: 10000, beforeExpiry: 1, afterExpiry: 0 })
+  expect(evidence).toMatchObject({ expires: 0, remaining: expect.closeTo(10000, 7), beforeExpiry: 1, afterExpiry: 0 })
+})
+
+test('[E09861] Zippo follows the remote fire key, requires its gunner and consumes one charge', async({ page }) => {
+  await loadSharedScenario(page, scenarioId, markerId)
+  const starting = await page.evaluate(id => {
+    const gs = window.gameState
+    const unit = gs.units.find(u => u.id === id)
+    unit.selected = true
+    window.selectedUnitsRef.splice(0, window.selectedUnitsRef.length, unit)
+    unit.turretDirection = -Math.PI / 2
+    const gunner = unit.crew.gunner
+    unit.crew.gunner = false
+    gs.gamePaused = false
+    return { gunner, ammo: unit.ammunition }
+  }, markerId)
+  expect(starting).toEqual({ gunner: true, ammo: 12 })
+  await page.keyboard.down('Space')
+  await page.waitForTimeout(400)
+  await page.keyboard.up('Space')
+  expect(await page.evaluate(id => {
+    const unit = window.gameState.units.find(u => u.id === id)
+    unit.crew.gunner = true
+    return unit.ammunition
+  }, markerId)).toBe(12)
+  await page.keyboard.down('Space')
+  await expect.poll(() => page.evaluate(() => window.gameState.oilTrails.map(tile => [tile.x, tile.y])))
+    .toEqual([[24, 23], [24, 22], [24, 21], [24, 20], [24, 19]])
+  await page.keyboard.up('Space')
+  expect(await page.evaluate(id => window.gameState.units.find(u => u.id === id).ammunition, markerId)).toBe(11)
+})
+
+test('[E09862] Zippo closes from outside range before turning and firing on a building', async({ page }) => {
+  await loadSharedScenario(page, scenarioId, markerId)
+  await page.evaluate(async id => {
+    const gs = window.gameState
+    const { removeUnitOccupancy, updateUnitOccupancy } = await import('/src/units.js')
+    const unit = gs.units.find(u => u.id === id)
+    removeUnitOccupancy(unit, gs.occupancyMap)
+    unit.x = 20 * 32
+    unit.tileX = 20
+    updateUnitOccupancy(unit, -1, -1, gs.occupancyMap)
+    unit.turretDirection = Math.PI
+    unit.selected = true
+    gs.shadowOfWarEnabled = false
+    window.selectedUnitsRef.splice(0, window.selectedUnitsRef.length, unit)
+    gs.gamePaused = true
+  }, markerId)
+  const building = await point(page, 27, 26)
+  await page.mouse.click(building.x, building.y)
+  await page.evaluate(() => { window.gameState.gamePaused = false })
+  await expect.poll(() => page.evaluate(() => window.gameState.fires.some(f => window.gameState.mapGrid[f.y][f.x].building?.type === 'powerPlant'))).toBe(true)
+  expect(await page.evaluate(id => {
+    const unit = window.gameState.units.find(u => u.id === id)
+    return unit.tileX > 20 && Math.cos(unit.turretDirection) > 0 && unit.ammunition === 11
+  }, markerId)).toBe(true)
 })

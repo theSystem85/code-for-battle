@@ -1662,7 +1662,7 @@ export const UNIT_PROPERTIES = {
     turretRotationSpeed: 0,
     armor: 6 // 2x tank armor (tank_v1 has no explicit armor, so using base of 3 * 2)
   },
-  flareTank: { weight: 20, airliftable: true, health: 80, maxHealth: 80, speed: 0.6, rotationSpeed: TANK_WAGON_ROT, turretRotationSpeed: 0, armor: 1 }
+  flareTank: { weight: 20, airliftable: true, health: 80, maxHealth: 80, speed: 0.6, rotationSpeed: TANK_WAGON_ROT, turretRotationSpeed: TANK_TURRET_ROT, armor: 1 }
 }
 
 // Legacy tank is the same unit as tank_v1, not another playable roster entry.
@@ -1936,6 +1936,7 @@ export function setAmmoParticleDamage(value) {
 
 // Unit ammunition capacities
 export const UNIT_AMMO_CAPACITY = {
+  flareTank: 12,
   tank_v1: 42,
   'tank-v2': 42,
   'tank-v3': 50,
@@ -1966,6 +1967,7 @@ const REMOTE_CONTROL_ALLOWED_ACTIONS = [
 ]
 
 const TURRET_TANK_TYPES = new Set([
+  'flareTank',
   'tank',
   'tank_v1',
   'tank_v2',
@@ -2357,6 +2359,12 @@ export const CONFIG_VARIABLE_NAMES = [...EXPORTED_CONFIG_VARIABLES]
 export const CITY_BUILDING_HEALTH = Object.freeze({ 1: 150, 2: 250, 4: 400 })
 
 // Fire spread is rolled once per eligible neighbour every five simulation seconds.
+export const MAX_OIL_TRAIL_LIFETIME = 180000
+export let OIL_TRAIL_LIFETIME = 45000
+export function setOilTrailLifetime(ms) {
+  OIL_TRAIL_LIFETIME = Number.isFinite(ms) ? Math.min(MAX_OIL_TRAIL_LIFETIME, Math.max(5000, Math.round(ms))) : 45000
+}
+
 export let FIRE_SPREAD_PROBABILITY = 0.04
 export let FIRE_DAMAGE_PER_SECOND = 0.2
 export const FIRE_WATER_CAPACITY = 1800

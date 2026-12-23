@@ -150,11 +150,19 @@ function hashUnit(unit) {
     hash = hashCombine(hash, quantize(unit.oilBurningUntil || 0, 1))
     hash = hashCombine(hash, quantize(unit.oilLeakObservedHealth ?? unit.health, 1000))
     if (unit.oilLeakActive) {
+      hash = hashCombine(hash, quantize(unit.oilLeakIdleMs || 0, 1000))
+      hash = hashCombine(hash, unit.oilLeakSpillIndex || 0)
       hash = hashCombine(hash, unit.oilLeakLastX ?? -1)
       hash = hashCombine(hash, unit.oilLeakLastY ?? -1)
     }
   }
-  if (unit.type === 'flareTank') hash = hashCombine(hash, quantize(unit.flareCarpetReadyAt || 0, 1))
+  if (unit.type === 'flareTank') {
+    hash = hashCombine(hash, quantize(unit.flareCarpetReadyAt || 0, 1))
+    if (unit.flareJet) {
+      hash = hashCombine(hash, unit.flareJet.next)
+      for (const cell of unit.flareJet.cells) hash = hashCombine(hash, cell.y * 65536 + cell.x)
+    }
+  }
   if (unit.ammunition !== undefined) {
     hash = hashCombine(hash, quantize(unit.ammunition, 1))
   }

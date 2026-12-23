@@ -1,4 +1,4 @@
-import { FLARE_TANK_TYPE, FLARE_CARPET_COOLDOWN } from '../game/oilTrails.js'
+import { FLARE_TANK_TYPE, FLARE_CARPET_COOLDOWN, JET_TRAVEL, JET_STEP, JET_TAIL, carpetSeverity } from '../game/oilTrails.js'
 import { getFireSeverity } from '../game/fireSeverity.js'
 import { getFireSprites } from './fireSprites.js'
 import { TILE_SIZE, FIRE_DETAIL, FIRE_EXTINGUISH_SECONDS, WIND_DIRECTION } from '../config.js'
@@ -57,13 +57,14 @@ export function renderFires(ctx, state, grid, units, scroll) {
     const x = (mark.x + 0.5) * TILE_SIZE - scroll.x
     const y = (mark.y + 0.8) * TILE_SIZE - scroll.y
     if (x < -TILE_SIZE * 3 || y < -TILE_SIZE * 3 || x > size.width + TILE_SIZE * 3 || y > size.height + TILE_SIZE * 3) continue
-    const strength = Math.max(0.2, 1 - (mark.suppression || 0) / FIRE_EXTINGUISH_SECONDS) * Math.min(1, (mark.expiresAt - now) / 800)
+    const severity = carpetSeverity(mark, now)
+    const strength = Math.max(0.2, 1 - (mark.suppression || 0) / (FIRE_EXTINGUISH_SECONDS * severity)) * Math.min(1, (mark.expiresAt - now) / 800)
     if (sheet) {
       const seed = (Math.imul(mark.x, 73856093) ^ Math.imul(mark.y, 19349663)) >>> 0
       const frame = (Math.floor(now / (65 + (seed % 5) * 7)) + (seed >>> 8)) & 15
-      drawHighFire(ctx, sheet, x, y, mark.x, mark.y, 1, strength, now, windX, windY, base, frame, clip)
+      drawHighFire(ctx, sheet, x, y, mark.x, mark.y, severity, strength, now, windX, windY, base, frame, clip)
     } else {
-      drawLowFire(ctx, x, y, mark.x, mark.y, 1, strength, now, windX)
+      drawLowFire(ctx, x, y, mark.x, mark.y, severity, strength, now, windX)
     }
   }
   if (base) ctx.setTransform(base)
@@ -71,17 +72,19 @@ export function renderFires(ctx, state, grid, units, scroll) {
   ctx.strokeStyle = '#9ddfff'
   ctx.lineWidth = 2
   for (const unit of units) {
-    if (unit.type === FLARE_TANK_TYPE && unit.flareCarpetReadyAt > 0) {
-      const age = now - (unit.flareCarpetReadyAt - FLARE_CARPET_COOLDOWN)
-      if (age >= 0 && age < 720 && unit.health > 0) {
-        const x = unit.x + TILE_SIZE / 2 - scroll.x
-        const y = unit.y + TILE_SIZE / 2 - scroll.y
-        const tx = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
-        const ty = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
-        if (x >= -TILE_SIZE * 2 && y >= -TILE_SIZE * 2 && x <= size.width + TILE_SIZE * 2 && y <= size.height + TILE_SIZE * 2 &&
-            (!state.shadowOfWarEnabled || state.visibilityMap?.[ty]?.[tx]?.visible)) {
-          drawFlareFlash(ctx, sheet, x, y, unit.direction, age)
-        }
+    if (unit.type === FLARE_TANK_TYPE && unit.flareJet && unit.health > 0) {
+      const age = now + FLARE_CARPET_COOLDOWN - unit.flareCarpetReadyAt
+      const jet = unit.flareJet
+      const last = jet.cells.length - 1
+      const remaining = JET_TRAVEL + last * JET_STEP + JET_TAIL - age
+      const x = unit.x + TILE_SIZE / 2 - scroll.x
+      const y = unit.y + TILE_SIZE / 2 - scroll.y
+      const margin = 8 * TILE_SIZE
+      if (age >= 0 && remaining > 0 && x > -margin && y > -margin && x < size.width + margin && y < size.height + margin &&
+          (!state.shadowOfWarEnabled || state.visibilityMap?.[unit.tileY]?.[unit.tileX]?.visible)) {
+        const cell = jet.cells[Math.min(last, jet.next)]
+        const reach = Math.min(margin, Math.hypot(cell.x * TILE_SIZE - unit.x, cell.y * TILE_SIZE - unit.y))
+        drawJet(ctx, sheet, x, y, unit.turretDirection ?? unit.direction ?? 0, reach, age, remaining)
       }
     }
     if (unit.oilBurningUntil > now) {
@@ -116,42 +119,53 @@ export function renderFires(ctx, state, grid, units, scroll) {
   ctx.restore()
 }
 
-// Paint-only sprite decoration in the current illustrated facing direction.
-// Fixed screen-space bounds and no game target, trajectory, or gameplay query.
-function drawFlareFlash(ctx, sheet, x, y, direction, age) {
-  const progress = age / 720
-  const opacity = Math.min(1, age / 65) * Math.min(1, (720 - age) / 210)
+// A narrow additive pool under the plume, a white-hot spine and at most
+// seven overlapping atlas flames. No gradients, filters or particle state.
+function drawJet(ctx, sheet, x, y, direction, reach, age, remaining) {
+  const opacity = Math.min(1, age / 60, remaining / 200)
+  const tip = 12 + Math.max(0, reach - 12) * Math.min(1, age / JET_TRAVEL)
+  const count = Math.min(7, Math.ceil(tip / 24))
   ctx.save()
   ctx.translate(x, y)
-  ctx.rotate(Number.isFinite(direction) ? direction : 0)
-  if (sheet) {
-    // Two staggered frames of the already prepared animated atlas, turned
-    // sideways to form a short streaming, billowing paint streak.
-    ctx.rotate(Math.PI / 2)
-    for (let i = 0; i < 2; i++) {
-      const frame = (Math.floor(age / 52) + i * 5) & 15
-      const advance = 12 + i * 12 + progress * 8
-      ctx.globalAlpha = opacity * (i === 0 ? 1 : 0.8)
-      ctx.drawImage(sheet, (frame % 8) * 64, Math.floor(frame / 8) * 128,
-        64, 128, -(7 + i * 3), -advance - 19, 14 + i * 6, 22)
-    }
-  } else {
-    ctx.globalAlpha = opacity * 0.8
-    ctx.fillStyle = '#ee5423'
+  ctx.rotate(direction)
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.fillStyle = '#ff7814'
+  for (let i = 0; i < 3; i++) {
+    ctx.globalAlpha = opacity * (0.055 + i * 0.035)
     ctx.beginPath()
-    ctx.moveTo(12, -3)
-    ctx.quadraticCurveTo(23, -10, 40 + progress * 8, 0)
-    ctx.quadraticCurveTo(23, 10, 12, 3)
-    ctx.closePath()
-    ctx.fill()
-    ctx.globalAlpha = opacity
-    ctx.fillStyle = '#ffd56b'
-    ctx.beginPath()
-    ctx.moveTo(12, -2)
-    ctx.quadraticCurveTo(23, -4, 35, 0)
-    ctx.quadraticCurveTo(23, 4, 12, 2)
+    ctx.ellipse(tip * 0.63, 0, tip * 0.49, 19 - i * 5, 0, 0, Math.PI * 2)
     ctx.fill()
   }
+  ctx.globalCompositeOperation = 'source-over'
+  ctx.rotate(Math.PI / 2)
+  for (let i = 0; i < count; i++) {
+    const t = (i + 1) / count
+    const width = 8 + 22 * t
+    const end = 11 + (tip - 11) * t
+    const wobble = Math.sin(age / 53 - 6 * t) * 3 * t
+    ctx.globalAlpha = opacity
+    if (sheet) {
+      const frame = (Math.floor(age / 44) - i * 3) & 15
+      ctx.drawImage(sheet, (frame % 8) * 64, Math.floor(frame / 8) * 128, 64, 128,
+        wobble - width / 2, -end - 5, width, Math.min(end, tip / count + 18))
+    } else {
+      ctx.fillStyle = '#ff6418'
+      ctx.beginPath()
+      ctx.ellipse(wobble, -end + 6, width * 0.4, tip / count * 0.7, 0, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+  const pulse = Math.sin(age / 41)
+  const core = tip * (0.63 + 0.09 * pulse)
+  ctx.globalAlpha = opacity * 0.78
+  ctx.fillStyle = '#fff9bd'
+  ctx.beginPath()
+  ctx.moveTo(-1.3, -11)
+  ctx.quadraticCurveTo(-4, -core * 0.46, -1 + pulse, -core * 0.65)
+  ctx.quadraticCurveTo(-2, -core * 0.78, 2 * pulse, -core)
+  ctx.quadraticCurveTo(2 + pulse, -core * 0.81, 3, -core * 0.51)
+  ctx.quadraticCurveTo(0.5, -core * 0.39, 1.3, -11)
+  ctx.fill()
   ctx.restore()
 }
 
