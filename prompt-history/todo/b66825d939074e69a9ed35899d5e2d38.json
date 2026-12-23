@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "b66825d939074e69a9ed35899d5e2d38",
+  "at": "2026-12-23T16:27:37.877Z",
+  "text": "Activate the six verified licensed music tracks only on Dev, after owner confirmed the branch-only activation flag and exact private backup. Verify in-game playback before claiming completion.",
+  "harness": "dot",
+  "todoIds": [
+    "IMP-f3aed67d31f347baaa70bd6df43579d9"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

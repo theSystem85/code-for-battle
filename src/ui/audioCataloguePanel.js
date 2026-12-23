@@ -2,6 +2,7 @@
 // and the player asks for one entry. Playback is local to this panel and never touches gameRandom.
 
 import './audioCatalogue.css'
+import { resolveCataloguePlaybackPath } from '../audio/licensedDevMedia.js'
 import { AUDIO_CATALOGUE, AUDIO_CATALOGUE_SECTIONS } from '../audio/audioCatalogue.js'
 import { SOUND_VERSION_PAIRS } from '../audio/soundVersionPairs.js'
 import {
@@ -203,7 +204,7 @@ function markActiveRow() {
 }
 
 function selectedCatalogueFile(entry) {
-  if (!entry.legacyFile) return entry.file
+  if (!entry.legacyFile) return resolveCataloguePlaybackPath(entry.file)
   return resolveSoundAssetPath(entry.file)
 }
 
@@ -225,7 +226,7 @@ async function loadBuffer(entry) {
     return cached
   }
   const file = selectedCatalogueFile(entry)
-  const response = await fetch(`/${file}`)
+  const response = await fetch(file.startsWith('/') ? file : `/${file}`)
   if (!response.ok) throw new Error(`Could not load ${file} (${response.status})`)
   const bytes = await response.arrayBuffer()
   const decodedBuffer = await catalogueContext().decodeAudioData(bytes.slice(0))

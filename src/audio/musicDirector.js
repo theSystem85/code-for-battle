@@ -1,3 +1,4 @@
+import { LICENSED_DEV_TRACKS } from './licensedDevMedia.js'
 // Local presentation state only. All times are simulation milliseconds.
 export const MUSIC_TRACKS = {
   firstAttack: 'music_attack_motivational.mp3',
@@ -14,6 +15,7 @@ export const MUSIC_SKIP_ORDER = [
   'music06.mp3',
   'music07.mp3',
   'music08.mp3',
+  ...LICENSED_DEV_TRACKS,
   MUSIC_TRACKS.firstAttack,
   MUSIC_TRACKS.underAttackOutnumbered,
   MUSIC_TRACKS.nearDefeat
@@ -28,6 +30,12 @@ export const MUSIC_TRACK_TITLES = {
   'music06.mp3': 'Nightforge (Cyberpunk Industrial Theme)',
   'music07.mp3': 'Chrome Legion (Instrumental Metal Theme)',
   'music08.mp3': 'Obsidian Pulse (Atmospheric Djent Theme)',
+  'music09.mp3': 'Titan Dawn',
+  'music10.mp3': 'Neon Vanguard',
+  'music11.mp3': 'After the Sirens',
+  'music12.mp3': 'Ashen Horizon',
+  'music13.mp3': 'Ghost Frequency',
+  'music14.mp3': 'Black Circuit',
   [MUSIC_TRACKS.firstAttack]: 'First Strike (Attack Theme)',
   [MUSIC_TRACKS.underAttackOutnumbered]: 'Outnumbered (Danger Theme)',
   [MUSIC_TRACKS.nearDefeat]: 'Last Stand (Defeat Theme)'

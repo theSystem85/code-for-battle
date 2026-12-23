@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { LICENSED_DEV_MEDIA, LICENSED_DEV_MEDIA_ENABLED } from '../../src/audio/licensedDevMedia.js'
 import { AUDIO_CATALOGUE, AUDIO_CATALOGUE_SECTIONS } from '../../src/audio/audioCatalogue.js'
 import { PRECACHE_GLOB_IGNORES } from '../../src/pwa/precachePolicy.js'
 import { computeWaveformPeaks, dominantFrequencyBin } from '../../src/ui/audioCatalogueVisual.js'
@@ -23,7 +24,7 @@ function shippedAudioFiles(dir, prefix = '') {
 describe('audio catalogue', () => {
   it('[U07254] lists every shipped audio file exactly once', () => {
     const shipped = shippedAudioFiles(path.join(root, 'public')).sort()
-    const listed = AUDIO_CATALOGUE.flatMap(entry => entry.legacyFile ? [entry.file, entry.legacyFile] : [entry.file]).sort()
+    const listed = AUDIO_CATALOGUE.flatMap(entry => entry.legacyFile ? [entry.file, entry.legacyFile] : [entry.file]).filter(file => !(LICENSED_DEV_MEDIA_ENABLED && file.startsWith('sound/music/') && Object.hasOwn(LICENSED_DEV_MEDIA, path.basename(file)))).sort()
     const missing = shipped.filter(file => !listed.includes(file))
     const extra = listed.filter(file => !shipped.includes(file))
     expect(missing, 'add these files to src/audio/audioCatalogue.js').toEqual([])
@@ -38,7 +39,8 @@ describe('audio catalogue', () => {
       expect(sections.has(entry.section), entry.file).toBe(true)
       expect(entry.name.trim().length, entry.file).toBeGreaterThan(0)
       expect(entry.description.trim().length, entry.file).toBeGreaterThan(12)
-      expect(fs.existsSync(path.join(root, 'public', entry.file)), entry.file).toBe(true)
+      const privateTrack = LICENSED_DEV_MEDIA_ENABLED && entry.file.startsWith('sound/music/') && Object.hasOwn(LICENSED_DEV_MEDIA, path.basename(entry.file))
+      expect(fs.existsSync(path.join(root, 'public', entry.file)), entry.file).toBe(!privateTrack)
     }
   })
 

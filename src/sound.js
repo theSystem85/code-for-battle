@@ -1,4 +1,5 @@
 import { benchmarkBlocksTutorial as benchmarkMuted, onBenchmarkMuteChange } from './benchmark/tutorialGuard.js'
+import { LICENSED_DEV_TRACKS, resolveMusicPlaybackPath } from './audio/licensedDevMedia.js'
 import { MUSIC_TRACKS, MUSIC_SKIP_ORDER, MUSIC_TRACK_TITLES, getNextSkipTrack, resetMusicDirector } from './audio/musicDirector.js'
 // sound.js
 import { MASTER_VOLUME } from './config.js'
@@ -292,8 +293,12 @@ export const backgroundMusicFiles = [
   'music05.mp3',
   'music06.mp3',
   'music07.mp3',
-  'music08.mp3'
+  'music08.mp3',
+  ...LICENSED_DEV_TRACKS
 ]
+
+// IMP-f3aed67d31f347baaa70bd6df43579d9 — the two new melancholic pieces enter normal rotation after the opening track.
+const initialBackgroundMusicFiles = backgroundMusicFiles.filter(file => file !== 'music11.mp3' && file !== 'music12.mp3')
 
 // Cache audio buffers using Web Audio API for true zero-network caching.
 // The map is a byte-capped LRU. One in-flight decode is shared per path.
@@ -1248,7 +1253,7 @@ export async function playMusicCue(file) {
 const primedMusicElements = new WeakSet()
 export function primeMusicElementInGesture(file) {
   if (suppressAudioForAutomation || !file || isMusicUserDisabled()) return false
-  const musicPath = 'sound/music/' + file
+  const musicPath = resolveMusicPlaybackPath(file)
   let element = soundElementCache.get(musicPath)
   if (!element) {
     loadBackgroundMusicElement(file).catch(() => {})
@@ -1306,7 +1311,7 @@ export async function playFirstGameplayMusic() {
 export async function playDefaultGameplayMusic() {
   if (suppressAudioForAutomation || isMusicUserDisabled() || musicEnabled) return false
   const firstSession = !hasPlayedFirstGameplayMusic()
-  const file = firstSession ? FIRST_GAMEPLAY_MUSIC_FILE : pickBackgroundMusicFile(backgroundMusicFiles)
+  const file = firstSession ? FIRST_GAMEPLAY_MUSIC_FILE : pickBackgroundMusicFile(initialBackgroundMusicFiles)
   primeMusicElementInGesture(file)
   return firstSession ? playFirstGameplayMusic() : playMusicCue(file)
 }
@@ -1324,7 +1329,7 @@ export function pickBackgroundMusicFile(files, previousFile = null, random = Mat
 
 // Load (once) and cache the Audio element for a music file
 function loadBackgroundMusicElement(file) {
-  const musicPath = 'sound/music/' + file
+  const musicPath = resolveMusicPlaybackPath(file)
   const cached = soundElementCache.get(musicPath)
   if (cached) return Promise.resolve(cached)
   const pending = backgroundMusicLoadPromises.get(musicPath)
@@ -1448,7 +1453,7 @@ export async function initBackgroundMusic() {
   const request = musicRequest
   window.logger('Loading background music on demand...')
 
-  const file = pickBackgroundMusicFile(backgroundMusicFiles, currentBackgroundMusicFile)
+  const file = pickBackgroundMusicFile(currentBackgroundMusicFile ? backgroundMusicFiles : initialBackgroundMusicFiles, currentBackgroundMusicFile)
 
   try {
     // Use the cached element directly (no cloning for background music)

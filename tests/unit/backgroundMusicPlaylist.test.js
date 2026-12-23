@@ -88,7 +88,7 @@ describe('background music playlist', () => {
       'music07.mp3',
       'music08.mp3'
     ])
-    // Eight-file playlist: only the current track and the chosen next one are preloaded.
+    // Default/Main playlist: only the current track and the chosen next one are preloaded.
     expect(FakeAudio.instances.map(audio => audio.src)).toEqual([
       'sound/music/music01.mp3',
       'sound/music/music02.mp3'
@@ -109,6 +109,36 @@ describe('background music playlist', () => {
     expect(first.paused).toBe(false)
     // Cached elements are reused, no new Audio objects are created
     expect(FakeAudio.instances).toHaveLength(2)
+  })
+
+  it('[U09242] keeps the six private tracks out of default build rotation', () => {
+    expect(sound.backgroundMusicFiles).not.toContain('music09.mp3')
+    expect(sound.backgroundMusicFiles).not.toContain('music14.mp3')
+  })
+
+  it('[U09354] enables all six licensed tracks in the Dev player without opening on melancholy', async() => {
+    sound.clearSoundCache()
+    vi.resetModules()
+    vi.doMock('../../src/audio/licensedDevMedia.js', async() => {
+      const actual = await vi.importActual('../../src/audio/licensedDevMedia.js')
+      return { ...actual, LICENSED_DEV_MEDIA_ENABLED: true, LICENSED_DEV_TRACKS: actual.getLicensedDevTracks(true),
+        resolveMusicPlaybackPath: file => actual.resolveMusicPlaybackPath(file, true) }
+    })
+    try {
+      sound = await import('../../src/sound.js')
+      const names = ['music09.mp3', 'music10.mp3', 'music11.mp3', 'music12.mp3', 'music13.mp3', 'music14.mp3']
+      expect(sound.backgroundMusicFiles.slice(-6)).toEqual(names)
+      expect(sound.MUSIC_SKIP_ORDER.slice(8, 14)).toEqual(names)
+      const { AUDIO_CATALOGUE } = await import('../../src/audio/audioCatalogue.js')
+      expect(names.every(name => AUDIO_CATALOGUE.some(entry => entry.file === 'sound/music/' + name))).toBe(true)
+      vi.spyOn(Math, 'random').mockReturnValue(0.75)
+      await sound.toggleBackgroundMusic()
+      await flush()
+      expect(sound.bgMusicAudio.src).toContain('/.netlify/functions/dev-licensed-media?asset=')
+      expect(sound.bgMusicAudio.src).not.toMatch(/music1[12]\.mp3$/)
+      expect(sound.pickBackgroundMusicFile(sound.backgroundMusicFiles, null, () => 0.75)).toBe('music11.mp3')
+      expect(sound.pickBackgroundMusicFile(sound.backgroundMusicFiles, null, () => 0.8)).toBe('music12.mp3')
+    } finally { vi.doUnmock('../../src/audio/licensedDevMedia.js') }
   })
 
   it('[U00324] keeps toggle, volume and terminate behavior on the current track', async() => {

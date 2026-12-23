@@ -60,6 +60,7 @@ export default [
         Netlify: 'readonly',
         __APP_VERSION__: 'readonly',
         __LIVE_UPDATE__: 'readonly',
+        __CFB_DEV_LICENSED_MEDIA__: 'readonly',
         __TODO_REVISIONS__: 'readonly'
       }
     },
