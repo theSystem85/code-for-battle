@@ -1,7 +1,7 @@
 // FEAT-ab812e8e21be481eb8d04867a3f084db
 // Abstract, fictional RTS terrain/status effects. All durations, chances and
 // HP changes are gameplay constants, not a physical model.
-import { TILE_SIZE } from '../config.js'
+import { FIRE_EXTINGUISH_SECONDS, TILE_SIZE } from '../config.js'
 import { gameRandom } from '../utils/gameRandom.js'
 
 export const OIL_TRAIL_LIMIT = 192
@@ -57,7 +57,8 @@ export function restoreOilTrails(state, grid, records, sourceTime = state.simula
     if (!record || !isValidTile(grid, record.x, record.y) || !Number.isFinite(record.expiresAt) ||
         record.expiresAt + offset <= now || index.byTile.has(tileKey(record.x, record.y))) continue
     const trail = { x: record.x, y: record.y, expiresAt: Math.min(now + OIL_TRAIL_LIFETIME, record.expiresAt + offset),
-      litAt: Number.isFinite(record.litAt) ? Math.min(now, record.litAt + offset) : null }
+      litAt: Number.isFinite(record.litAt) ? Math.min(now, record.litAt + offset) : null,
+      ...(record.suppression > 0 ? { suppression: Math.min(FIRE_EXTINGUISH_SECONDS, record.suppression) } : {}) }
     if (trail.litAt != null && trail.litAt + OIL_GLOW_LIFETIME <= now) continue
     index.trails.push(trail)
     index.byTile.set(tileKey(trail.x, trail.y), trail)
@@ -127,6 +128,21 @@ export function activateOilTrailEffect(state, grid, x, y) {
   return !!trail && trail.expiresAt > now && markLit(index, trail, now)
 }
 
+export function getOilTrailAt(state, x, y) {
+  if (!state?.oilTrails?.length) return null
+  return getIndex(state).byTile.get(tileKey(x, y)) || null
+}
+
+export function suppressOilTrailEffect(state, trail, seconds) {
+  if (!state?.oilTrails?.length || !trail || !(seconds > 0)) return false
+  const index = getIndex(state)
+  if (index.byTile.get(tileKey(trail.x, trail.y)) !== trail) return false
+  trail.sprayed = true
+  trail.suppression = (trail.suppression || 0) + seconds
+  if (trail.suppression >= FIRE_EXTINGUISH_SECONDS) removeTrail(index, index.trails.indexOf(trail))
+  return true
+}
+
 export function updateOilTrailEffects(state, grid, units, delta) {
   if (!state.oilTrails?.length) return
   const index = getIndex(state)
@@ -139,12 +155,13 @@ export function updateOilTrailEffects(state, grid, units, delta) {
       continue
     }
     if (trail.litAt == null && grid?.[trail.y]?.[trail.x]?.fire) markLit(index, trail, now)
-    if (trail.litAt == null || now - trail.litAt < OIL_GLOW_DELAY) continue
+    if (trail.sprayed || trail.litAt == null || now - trail.litAt < OIL_GLOW_DELAY) continue
     for (const [dx, dy] of corners) {
       const next = index.byTile.get(tileKey(trail.x + dx, trail.y + dy))
-      if (next && next.expiresAt > now) markLit(index, next, now)
+      if (next && !next.sprayed && next.expiresAt > now) markLit(index, next, now)
     }
   }
+  for (const trail of index.trails) if (trail.sprayed) trail.sprayed = false
   if (index.litCount === 0 || !(delta > 0)) return
   // The damage is a fixed arcade HP value, independent of movement, materials,
   // weapon type or terrain. Never affect aircraft or carried units.

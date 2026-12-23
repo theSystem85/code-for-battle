@@ -62,3 +62,17 @@ No observable capped-rAF regression. Heap deltas varied between passes
 not a standalone memory-retention benchmark. GPU timing was unavailable.
 
 Run with `CFB_OIL_HARDWARE_BENCHMARK=1 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=<Chrome executable> npm run test:e2e -- --project=chromium --workers=1 -g E09589`. The test skips instead of sampling when no verified Metal hardware adapter is detected.
+
+## Fire-engine cleanup
+
+The existing water-service hover and click action recognizes visible oil markers
+as one-tile service destinations. A real environmental fire remains the highest
+priority for engines within their existing game service radius. If no such
+fire is in reach, the same water consumption and hose animation clears either
+a lit marker or an unlit stain. Suppression is retained in saves/snapshots and
+suppresses marker propagation while service is active. The engine's existing
+ownership, movement, crew, fuel and water checks are unchanged.
+
+`E09590` loads a synthetic normal save with a fire engine and two ground
+markers, then uses the existing hover/click interaction and simulation to clear
+both forms of marker.

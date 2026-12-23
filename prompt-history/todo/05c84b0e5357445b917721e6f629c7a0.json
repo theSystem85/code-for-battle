@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "05c84b0e5357445b917721e6f629c7a0",
+  "at": "2026-12-23T02:40:33.638Z",
+  "text": "Extend existing fire engine service so it can also clean lit and unlit oil markers. Dedicated fictional flame-effect vehicle and path UI remain separate, not yet complete.",
+  "harness": "Codex",
+  "todoIds": [
+    "FEAT-ab812e8e21be481eb8d04867a3f084db"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

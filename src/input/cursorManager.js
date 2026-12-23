@@ -1,4 +1,4 @@
-import { getFireServiceBuilding } from './fireEngineService.js'
+import { getFireServiceTarget } from './fireEngineService.js'
 import { canRescueCrew, RESCUE_HELICOPTER } from '../game/rescueSupport.js'
 import { canOrderQuadcopter } from '../game/quadcopterBattery.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
@@ -1166,7 +1166,7 @@ export class CursorManager {
       }
 
       if (!gameState.isRightDragging && !this.isForceAttackMode && !this.isGuardMode &&
-          getFireServiceBuilding(mapGrid, tileX, tileY, gameState.humanPlayer, selectedUnits)) {
+          getFireServiceTarget(gameState, mapGrid, tileX, tileY, gameState.humanPlayer, selectedUnits)) {
         setMoveIntoCursor()
         return
       }

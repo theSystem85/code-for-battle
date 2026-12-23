@@ -1,4 +1,4 @@
-import { canDispatchFireEngine, getFireServiceBuilding, findFireServiceDestination } from './fireEngineService.js'
+import { canDispatchFireEngine, getFireServiceTarget, findFireServiceDestination } from './fireEngineService.js'
 import { tryDirectQuadcopterRecovery } from './quadRecoveryClick.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { findPathForOwner } from '../units.js'
@@ -315,7 +315,7 @@ export function handleStandardCommands(handler, worldX, worldY, selectedUnits, u
   if (tryHandleFleetCommand(commandableUnits, worldX, worldY, handler.gameUnits || [], mapGrid)) {
     return
   }
-  const fireServiceBuilding = !altPressed && getFireServiceBuilding(mapGrid, tileX, tileY, gameState.humanPlayer, commandableUnits)
+  const fireServiceBuilding = !altPressed && getFireServiceTarget(gameState, mapGrid, tileX, tileY, gameState.humanPlayer, commandableUnits)
   if (fireServiceBuilding) {
     const reserved = new Set()
     for (const unit of commandableUnits) {

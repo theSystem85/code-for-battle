@@ -4,6 +4,7 @@ import { FIRE_HOSE_RANGE, TILE_SIZE } from '../config.js'
 import { hasBuildingFire } from '../game/fireQueries.js'
 import { isCrewlessOffline, isCrewlessUpgrading } from '../game/crewlessRetrofits.js'
 import { hasBlockingBuilding } from '../utils/buildingPassability.js'
+import { getOilTrailAt } from '../game/oilTrails.js'
 
 function isOwned(owner, player) {
   return owner === player || (player === 'player1' && owner === 'player')
@@ -26,13 +27,21 @@ export function getFireServiceBuilding(grid, x, y, player, selectedUnits) {
     ? building : null
 }
 
+export function getFireServiceTarget(state, grid, x, y, player, selectedUnits) {
+  const building = getFireServiceBuilding(grid, x, y, player, selectedUnits)
+  if (building) return building
+  if (state.shadowOfWarEnabled && !state.visibilityMap?.[y]?.[x]?.visible) return null
+  if (!getOilTrailAt(state, x, y) || !selectedUnits.some(unit => canDispatchFireEngine(unit, player))) return null
+  return { x, y, width: 1, height: 1, oilTrailTarget: true }
+}
+
 export function findFireServiceDestination(grid, building, unit, isReachable, reserved) {
   const originX = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
   const originY = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
   const fireTiles = []
   for (let y = building.y; y < building.y + building.height; y++) {
     for (let x = building.x; x < building.x + building.width; x++) {
-      if (grid[y]?.[x]?.fire) fireTiles.push({ x, y })
+      if (grid[y]?.[x]?.fire || building.oilTrailTarget) fireTiles.push({ x, y })
     }
   }
   const candidates = []

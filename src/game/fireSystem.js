@@ -12,6 +12,7 @@ import { clearPathCache } from './pathCache.js'
 import { clearFlowFields } from './flowField.js'
 import { hasBuildingFire } from './fireQueries.js'
 import { notifyBuildingFire } from '../ui/fireNotifications.js'
+import { getOilTrailAt, suppressOilTrailEffect } from './oilTrails.js'
 
 const neighbours = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 const ignitionRolls = new WeakMap()
@@ -220,14 +221,21 @@ export function updateFireSystem(units, state, grid, delta, findPath, random = g
     if (unit.remoteControlActive && !unit.fireManualSpray) continue
     let target = null
     let distance = Infinity
+    let oilTarget = null
+    let oilDistance = Infinity
+    const hasOil = state.oilTrails?.length > 0
     for (let dy = -FIRE_HOSE_RANGE; dy <= FIRE_HOSE_RANGE; dy++) {
       for (let dx = -FIRE_HOSE_RANGE; dx <= FIRE_HOSE_RANGE; dx++) {
         const fire = grid?.[y + dy]?.[x + dx]?.fire
         const d = dx * dx + dy * dy
         if (fire && d <= FIRE_HOSE_RANGE ** 2 && d < distance) { target = fire; distance = d }
+        if (hasOil && d <= FIRE_HOSE_RANGE ** 2 && d < oilDistance) {
+          const oil = getOilTrailAt(state, x + dx, y + dy)
+          if (oil) { oilTarget = oil; oilDistance = d }
+        }
       }
     }
-    if (!target && unit.water >= FIRE_WATER_PER_SECOND * FIRE_EXTINGUISH_SECONDS && !unit.path?.length && !unit.remoteControlActive && findPath && (state.simulationTime || 0) >= (unit.fireRepathAt || 0)) {
+    if (!target && !oilTarget && unit.water >= FIRE_WATER_PER_SECOND * FIRE_EXTINGUISH_SECONDS && !unit.path?.length && !unit.remoteControlActive && findPath && (state.simulationTime || 0) >= (unit.fireRepathAt || 0)) {
       const incident = dispatchTargets.get(unit.owner)
       if (incident) {
         unit.fireRepathAt = (state.simulationTime || 0) + 1000
@@ -240,14 +248,17 @@ export function updateFireSystem(units, state, grid, delta, findPath, random = g
         }
       }
     }
-    if (target) {
+    if (target || oilTarget) {
       const used = Math.min(unit.water, FIRE_WATER_PER_SECOND * seconds)
       unit.water -= used
-      target.sprayed = true
-      target.suppression += used / FIRE_WATER_PER_SECOND
+      if (target) {
+        target.sprayed = true
+        target.suppression += used / FIRE_WATER_PER_SECOND
+      } else suppressOilTrailEffect(state, oilTarget, used / FIRE_WATER_PER_SECOND)
+      const sprayTarget = target || oilTarget
       unit.fireSprayPoint ||= { x: 0, y: 0 }
-      unit.fireSprayPoint.x = target.x
-      unit.fireSprayPoint.y = target.y
+      unit.fireSprayPoint.x = sprayTarget.x
+      unit.fireSprayPoint.y = sprayTarget.y
       unit.extinguishing = unit.fireSprayPoint
     }
   }

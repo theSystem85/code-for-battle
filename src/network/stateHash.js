@@ -444,6 +444,7 @@ export function computeStateHash(gameState, tick) {
     hash = hashCombine(hash, trail.y)
     hash = hashCombine(hash, quantize(trail.expiresAt, 1))
     hash = hashCombine(hash, quantize(trail.litAt ?? -1, 1))
+    hash = hashCombine(hash, quantize(trail.suppression || 0, 1000))
   }
 
   // Hash global money

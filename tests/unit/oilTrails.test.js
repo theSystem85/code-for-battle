@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { TILE_SIZE } from '../../src/config.js'
+import { FIRE_EXTINGUISH_SECONDS, TILE_SIZE } from '../../src/config.js'
+import { updateFireSystem } from '../../src/game/fireSystem.js'
+import { getFireServiceTarget, findFireServiceDestination } from '../../src/input/fireEngineService.js'
 import { OIL_TRAIL_LIMIT, OIL_GLOW_DELAY, OIL_GLOW_LIFETIME, OIL_TRAIL_LIFETIME, observeOilLeak, restoreOilTrails,
   updateOilTrailEffects, readOilLeakState, activateOilTrailEffect } from '../../src/game/oilTrails.js'
 import { consumeUnitGas } from '../../src/game/movementHelpers.js'
@@ -86,6 +88,24 @@ describe('Fictional oil trail status', () => {
     grid[19][19].type = 'water'
     restoreOilTrails(restored, grid, [null, { x: 19, y: 19, expiresAt: 5000 }, { x: -1, y: 0, expiresAt: 5000 }])
     expect(restored.oilTrails).toHaveLength(0)
+  })
+  it('[U09667] lets the existing water service remove unlit and lit markers and keeps the ordinary fire service priority', () => {
+    const { grid, state } = world()
+    const unit = { ...vehicle(), oilLeakActive: true, health: 80 }
+    observeOilLeak(unit, state, grid)
+    unit.x += TILE_SIZE
+    observeOilLeak(unit, state, grid)
+    activateOilTrailEffect(state, grid, 2, 1)
+    const engine = { id: 'engine', type: 'fireEngine', health: 60, owner: 'player1', water: 10000, maxWater: 10000, x: TILE_SIZE, y: TILE_SIZE }
+    const target = getFireServiceTarget(state, grid, 1, 1, 'player1', [engine])
+    expect(target).toMatchObject({ oilTrailTarget: true, x: 1, y: 1 })
+    expect(findFireServiceDestination(grid, target, engine, () => true, new Set())).toMatchObject({ x: 1, y: 1 })
+    updateFireSystem([engine], state, grid, FIRE_EXTINGUISH_SECONDS * 1000)
+    expect(engine.extinguishing).toEqual({ x: 1, y: 1 })
+    expect(state.oilTrails).toHaveLength(1)
+    updateFireSystem([engine], state, grid, FIRE_EXTINGUISH_SECONDS * 1000)
+    expect(state.oilTrails).toHaveLength(0)
+    expect(getFireServiceTarget(state, grid, 1, 1, 'player1', [engine])).toBeNull()
   })
   it('[U09664] does not paint out of view or through fog and only uses small opaque stamps', () => {
     const { state } = world()

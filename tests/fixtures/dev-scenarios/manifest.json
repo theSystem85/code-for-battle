@@ -98,5 +98,13 @@
       "FEAT-ab812e8e21be481eb8d04867a3f084db"
     ],
     "fixture": "E09588.json.gz"
+  },
+  {
+    "id": "E09590",
+    "title": "Oil trail: fire-engine ground cleanup service",
+    "todoIds": [
+      "FEAT-ab812e8e21be481eb8d04867a3f084db"
+    ],
+    "fixture": "E09590.json.gz"
   }
 ]
