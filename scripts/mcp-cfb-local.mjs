@@ -4,15 +4,18 @@ import { createInterface } from 'node:readline'
 import { createCfbMcpProtocol } from './mcp/cfbProtocol.mjs'
 
 const args = new Set(process.argv.slice(2))
-if ([...args].some(arg => !['--headless', '--allow-civilian-build'].includes(arg))) {
-  console.error('Only --headless and --allow-civilian-build are supported.')
+const supervised = args.has('--supervised-lan')
+if ([...args].some(arg => !['--headless', '--allow-civilian-build', '--supervised-lan'].includes(arg)) ||
+  (supervised && (args.has('--headless') || args.has('--allow-civilian-build')))) {
+  console.error('Use --headless / --allow-civilian-build for the isolated pilot, or --supervised-lan alone for headed read-only owner consent.')
   process.exit(2)
 }
 console.log = (...values) => console.error(...values)
 console.info = (...values) => console.error(...values)
-const { createCfbUiPilot } = await import('./mcp/cfbUiPilot.mjs')
-const adapter = createCfbUiPilot({ headless: args.has('--headless'), allowCivilianBuild: args.has('--allow-civilian-build') })
-const handle = createCfbMcpProtocol({ adapter, allowCivilianBuild: args.has('--allow-civilian-build') })
+const adapter = supervised
+  ? (await import('./mcp/cfbSupervisedOwnerPilot.mjs')).createSupervisedOwnerPilot()
+  : (await import('./mcp/cfbUiPilot.mjs')).createCfbUiPilot({ headless: args.has('--headless'), allowCivilianBuild: args.has('--allow-civilian-build') })
+const handle = createCfbMcpProtocol({ adapter, allowCivilianBuild: args.has('--allow-civilian-build'), supervised })
 const lines = createInterface({ input: process.stdin, crlfDelay: Infinity })
 let closing = false
 async function close() {

@@ -1,0 +1,1 @@
+- [x] **Supervised owner read-only MCP view** (FEAT-97500bf4401d44fb8d764d75689e66c7): explicit local mode with manual per-game consent, bounded owner economy, civilian production and service readouts, connection presence and neutral visible notices. Spec: [Supervised owner MCP](../../specs/2026-12-23-supervised-owner-mcp.md).

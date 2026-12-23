@@ -11,6 +11,9 @@ if (process.env.PLAYWRIGHT_MULTIPLAYER_MODE !== 'headless') {
   throw new Error('The local multiplayer server is reserved for the dedicated headless test')
 }
 
+const port = Number(process.env.CFB_LOCAL_MULTIPLAYER_TEST_PORT || 4191)
+if (!Number.isInteger(port) || port < 4191 || port > 4399 || port === 4192) throw new Error('Invalid isolated test port')
+
 // Use the real Netlify function and Blob SDK with isolated temporary storage.
 // Avoid inheriting hosted endpoints or keys from a developer's shell or CI.
 for (const name of Object.keys(process.env)) {
@@ -18,6 +21,9 @@ for (const name of Object.keys(process.env)) {
     delete process.env[name]
   }
 }
+delete process.env.CFB_RESUMABLE_MULTIPLAYER
+delete process.env.VITE_CFB_RESUMABLE_MULTIPLAYER
+delete process.env.VITE_CFB_RESUMABLE_LOCAL_ONLY
 process.env.REDIS_KEY_PREFIX = 'e2e:'
 process.env.VITE_HEADLESS_E2E_MUTE_AUDIO = '1'
 const root = await mkdtemp(join(tmpdir(), 'cfb-e2e-blobs-'))
@@ -48,7 +54,7 @@ try {
 
   vite = await createServer({
     envDir: false,
-    server: { host: '127.0.0.1', port: 4191, strictPort: true },
+    server: { host: '127.0.0.1', port, strictPort: true },
     plugins: [{
       name: 'cfb-local-multiplayer-functions',
       configureServer(server) {
@@ -56,7 +62,7 @@ try {
           if (!req.url?.startsWith('/api/')) return next()
           try {
             const method = req.method ?? 'GET'
-            const request = new Request(new URL(req.url, 'http://127.0.0.1:4191'), {
+            const request = new Request(new URL(req.url, `http://127.0.0.1:${port}`), {
               method,
               headers: req.headers,
               ...(method === 'GET' || method === 'HEAD' ? {} : { body: Readable.toWeb(req), duplex: 'half' })

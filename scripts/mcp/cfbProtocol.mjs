@@ -19,6 +19,14 @@ const queue = {
   inputSchema: empty,
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false, idempotentHint: false }
 }
+const supervisedTools = [
+  { name: 'session_status', description: 'Read own supervised local game connection and consent status; no invite, remote names or network details.', inputSchema: empty, annotations: read },
+  { name: 'own_economy', description: 'Read own money, power and ordinary civilian building counts only.', inputSchema: empty, annotations: read },
+  { name: 'own_production_status', description: 'Read ordinary own civilian building production UI counts, cost and allowlisted status; preview is not placement confirmation.', inputSchema: empty, annotations: read },
+  { name: 'own_service_units', description: 'Read own civilian service units, tile, fuel and own recipient queue counts, capped at 32 entries. No entity IDs, routes or opponent information.', inputSchema: empty, annotations: read },
+  { name: 'own_notifications', description: 'Read allowlisted neutral own-visible notification categories; no arbitrary text, recipient IDs or opponent data.', inputSchema: empty, annotations: read },
+  { name: 'own_yard_viewport', description: 'Read own construction-yard availability and benign map tile; no other parties.', inputSchema: empty, annotations: read }
+]
 const serverInfo = { name: 'cfb-local-ui-pilot', version: '0.1.0' }
 const error = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } })
 const result = (id, value) => ({ jsonrpc: '2.0', id, result: value })
@@ -32,9 +40,9 @@ function validArgs(schema, value) {
   return keys.every(key => typeof value[key] === 'string' && schema.properties[key].enum?.includes(value[key]))
 }
 
-export function createCfbMcpProtocol({ adapter, allowCivilianBuild = false }) {
+export function createCfbMcpProtocol({ adapter, allowCivilianBuild = false, supervised = false }) {
   // The host owner opts in at process launch. Callers cannot enable new capabilities.
-  const offered = allowCivilianBuild ? [...tools, queue] : tools
+  const offered = supervised ? supervisedTools : allowCivilianBuild ? [...tools, queue] : tools
   const byName = new Map(offered.map(tool => [tool.name, tool]))
   let initialized = false
   let ready = false
@@ -54,7 +62,7 @@ export function createCfbMcpProtocol({ adapter, allowCivilianBuild = false }) {
         protocolVersion: versions.has(params.protocolVersion) ? params.protocolVersion : PROTOCOL_VERSION,
         capabilities: { tools: { listChanged: false } },
         serverInfo,
-        instructions: 'One disposable loopback browser; no existing game, public listener, credentials, opponent data, arbitrary evaluation or attack controls.'
+        instructions: supervised ? 'Owner manually joins and grants read consent in a new loopback browser. Own read-only economy and civilian service UI only; no actions, credentials or other-player data.' : 'One disposable loopback browser; no existing game, public listener, credentials, opponent data, arbitrary evaluation or attack controls.'
       })
     }
     if (method === 'ping') return result(id, {})
@@ -72,7 +80,7 @@ export function createCfbMcpProtocol({ adapter, allowCivilianBuild = false }) {
       // Only adapter-defined stable codes may leave this process; never raw errors,
       // filenames, URLs, browser logs, credentials or application messages.
       const code = typeof failure?.pilotCode === 'string' ? failure.pilotCode : 'LOCAL_UI_UNAVAILABLE'
-      const safe = ['LOCAL_UI_UNAVAILABLE', 'UNSUPPORTED_SESSION', 'NOT_READY', 'BUILD_NOT_AVAILABLE', 'QUEUE_ALREADY_USED'].includes(code) ? code : 'LOCAL_UI_UNAVAILABLE'
+      const safe = ['LOCAL_UI_UNAVAILABLE', 'UNSUPPORTED_SESSION', 'NOT_READY', 'BUILD_NOT_AVAILABLE', 'QUEUE_ALREADY_USED', 'CONSENT_REQUIRED', 'SESSION_NOT_CURRENT'].includes(code) ? code : 'LOCAL_UI_UNAVAILABLE'
       return result(id, { isError: true, content: [{ type: 'text', text: JSON.stringify({ error: safe }) }] })
     }
   }

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "4b141d4762ea45a2bc053a94570646dd",
+  "at": "2026-12-23T00:41:53.399Z",
+  "text": "Extend the isolated local MCP pilot with explicitly owner-consented multiplayer read-only status for own economy, civilian construction, service units and connection status. Preserve normal UI validation and exclude other-player details and credentials.",
+  "harness": "local coding agent",
+  "todoIds": [
+    "FEAT-97500bf4401d44fb8d764d75689e66c7"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}
