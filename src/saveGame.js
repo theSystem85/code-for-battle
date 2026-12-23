@@ -1,4 +1,8 @@
 import { readContactPenaltyUntil } from './game/passiveContactPenalty.js'
+import { beginResumableHostFromSave, clearResumableRuntimeForFreshLoad, invalidateResumableSaveBinding, rememberActiveResumableSave, resumableFeatureEnabled, waitForResumableSaveBinding } from './network/resumableGameRuntime.js'
+import { hashResumeMapData } from './network/resumeWorldTransfer.js'
+import { savedWorldFingerprint } from './network/resumableClient.js'
+import { clearSavedMultiplayerRoster, confirmFreshLoadForSavedRoster, readSavedMultiplayerRoster, storeSavedMultiplayerRoster } from './network/savedMultiplayerRoster.js'
 import { snapshotServiceQueue } from './game/serviceTaskAllocation.js'
 import { readRescueSupportState, RESCUE_HELICOPTER } from './game/rescueSupport.js'
 import { isQuadcopterType } from './production/aircraftProductionRules.js'
@@ -74,7 +78,7 @@ import { getHelipadLandingCenter } from './utils/helipadUtils.js'
 import { rebuildMineLookup } from './game/mineSystem.js'
 import { rebuildWaterMineLookup } from './game/waterMineSystem.js'
 import { getSimulationTime } from './game/time.js'
-import { regenerateAllInviteTokens } from './network/multiplayerStore.js'
+import { ensureMultiplayerState, regenerateAllInviteTokens } from './network/multiplayerStore.js'
 import { refreshSidebarMultiplayer } from './ui/sidebarMultiplayer.js'
 import { initSaveGameEditor } from './ui/saveGameEditor.js'
 import { stopHostInvite } from './network/webrtcSession.js'
@@ -1215,7 +1219,13 @@ export function saveGame(label) {
   checkpointWriteEpoch++
   ensurePlayerBuildHistoryLoaded()
   const saveObj = buildSaveObject(label)
-  setStoredItem(SAVE_STORAGE_KEY_PREFIX + saveObj.label, encodeCompactSave(saveObj))
+  const key = SAVE_STORAGE_KEY_PREFIX + saveObj.label
+  const encoded = encodeCompactSave(saveObj)
+  setStoredItem(key, encoded)
+  if (key !== LAST_GAME_STORAGE_KEY && resumableFeatureEnabled()) {
+    storeSavedMultiplayerRoster(key, gameState, saveObj.time)
+    rememberActiveResumableSave(key, saveObj.time, encoded)
+  }
   saveQuotaExceeded = false
 }
 
@@ -1258,7 +1268,7 @@ function downloadSaveObject(saveObj) {
   URL.revokeObjectURL(objectUrl)
 }
 
-function loadGameFromSaveObject(saveObj, key) {
+function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
   if (isCompactSave(saveObj)) saveObj = decodeSaveObject(saveObj)
   if (saveObj && saveObj.state !== undefined) {
     let stateString
@@ -1287,6 +1297,12 @@ function loadGameFromSaveObject(saveObj, key) {
       return
     }
 
+    if (resumeContext) {
+      if (loaded.gameState?.humanPlayer !== resumeContext.hostParty) return false
+      for (const party of gameState.partyStates || []) stopHostInvite(party.partyId)
+      gameState.gamePaused = true
+    }
+    if (!resumeContext && resumableFeatureEnabled()) clearResumableRuntimeForFreshLoad()
     if (!loaded.automationSession) resetPolicyStore() // Old saves/replays cannot execute unrelated local automations.
     const previousTopologyFingerprint = gameState.mapTopologyFingerprint
     Object.assign(gameState, loaded.gameState)
@@ -2218,10 +2234,10 @@ function loadGameFromSaveObject(saveObj, key) {
 
     productionQueue.restoreFromSerializableState(loaded.productionQueueState || null)
 
-    prepareLoadedSaveGraphics(gameInstance?.gameLoop, mapRenderer, textureManager, loaded.gameState.mapTopologySheets)
+    prepareLoadedSaveGraphics(gameInstance?.gameLoop, mapRenderer, textureManager, loaded.gameState.mapTopologySheets, Boolean(resumeContext))
 
     // Auto-start the game after loading
-    gameState.gamePaused = Boolean(window.__cfbUpdateHandoff)
+    gameState.gamePaused = Boolean(resumeContext || window.__cfbUpdateHandoff)
     gameState.gameStarted = true
 
     if (gameInstance && gameInstance.gameLoop && typeof gameInstance.gameLoop.resumeFromPause === 'function') {
@@ -2233,7 +2249,7 @@ function loadGameFromSaveObject(saveObj, key) {
     if (pauseBtn) {
       const playPauseIcon = pauseBtn.querySelector('.play-pause-icon')
       if (playPauseIcon) {
-        playPauseIcon.textContent = '⏸'
+        playPauseIcon.textContent = gameState.gamePaused ? '▶' : '⏸'
       }
     }
 
@@ -2247,7 +2263,7 @@ function loadGameFromSaveObject(saveObj, key) {
     }
 
     // Resume production after unpause
-    productionQueue.resumeProductionAfterUnpause()
+    if (!resumeContext) productionQueue.resumeProductionAfterUnpause()
 
     // Center camera on player's construction yard for missions
     if (key.startsWith(BUILTIN_SAVE_PREFIX)) {
@@ -2257,24 +2273,40 @@ function loadGameFromSaveObject(saveObj, key) {
       }
     }
 
-    // T017: Regenerate invite tokens and establish new host on save load
-    // Stop any existing invite monitors before regenerating
-    if (Array.isArray(gameState.partyStates)) {
-      gameState.partyStates.forEach(party => {
-        stopHostInvite(party.partyId)
-      })
-    }
-
-    // Clear party states to force fresh regeneration
-    gameState.partyStates = []
-
-    // Regenerate all invite tokens - the loader becomes the new host
-    regenerateAllInviteTokens().then(() => {
-      // Refresh the sidebar UI after tokens are regenerated
+    if (resumeContext) {
+      // This is the explicitly authorized paused restore path. Reconstruct the
+      // host's reserved seats before any monitor can deliver remote traffic.
+      gameState.partyStates = []
+      gameState.multiplayerSession = { localRole: 'host', isRemote: false, alias: null, inviteToken: null, status: 'idle', connectedAt: null }
+      const seats = ensureMultiplayerState()
+      for (const reservation of resumeContext.seats) {
+        if (reservation.released) continue
+        const seat = seats.find(item => item.partyId === reservation.partyId)
+        if (!seat) throw new Error('Reserved player is absent from the saved world')
+        Object.assign(seat, { owner: reservation.partyId, aiActive: false, localAutomationEnabled: false, inviteToken: null, shortCode: null })
+      }
       refreshSidebarMultiplayer()
-    }).catch(err => {
-      window.logger.warn('Failed to regenerate multiplayer tokens on load:', err)
-    })
+    } else {
+      // T017: Regenerate invite tokens and establish new host on save load
+      // Stop any existing invite monitors before regenerating
+      if (Array.isArray(gameState.partyStates)) {
+        gameState.partyStates.forEach(party => {
+          stopHostInvite(party.partyId)
+        })
+      }
+
+      // Clear party states to force fresh regeneration
+      gameState.partyStates = []
+
+      // Regenerate all invite tokens - the loader becomes the new host
+      regenerateAllInviteTokens().then(() => {
+        // Refresh the sidebar UI after tokens are regenerated
+        refreshSidebarMultiplayer()
+      }).catch(err => {
+        window.logger.warn('Failed to regenerate multiplayer tokens on load:', err)
+      })
+
+    }
 
     if (typeof key === 'string' && key.startsWith(BUILTIN_SAVE_PREFIX)) {
       queueMissionIntro(getBuiltinMissionById(key.slice(BUILTIN_SAVE_PREFIX.length)))
@@ -2283,18 +2315,20 @@ function loadGameFromSaveObject(saveObj, key) {
     const notifyLoaded = () => showNotification('Game loaded: ' + (saveObj.label || key) + (topologyMismatch
       ? '. This save uses a different sheet/tag configuration; its saved topology is preserved.'
       : ''))
-    if (gameInstance?.gameLoop?.stop) void waitForSavedGamePreparation().then(notifyLoaded)
-    else notifyLoaded()
+    if (!resumeContext) {
+      if (gameInstance?.gameLoop?.stop) void waitForSavedGamePreparation().then(notifyLoaded)
+      else notifyLoaded()
+    }
     return true
   }
 }
 
-function prepareLoadedSaveGraphics(loop, mapRenderer, textureManager, topologySheets) {
+function prepareLoadedSaveGraphics(loop, mapRenderer, textureManager, topologySheets, strict = false) {
   // Keep synchronous state restore for replay and live-update callers. The loop
   // and the loading screen must stay suspended while graphics catches up.
   const previous = saveGraphicsReady
   const ready = withPreparedRendering(async() => {
-    await previous
+    await previous.catch(() => {})
     if (saveGraphicsReady !== ready) return
     if (textureManager?.setIntegratedSpriteSheetConfig && gameState.activeSpriteSheetSelections?.length) {
       const { applyIntegratedSpriteSheetRuntime } = await import('./ui/mapEditorControls.js')
@@ -2320,6 +2354,7 @@ function prepareLoadedSaveGraphics(loop, mapRenderer, textureManager, topologySh
       if (loop) prepareSatelliteMinimap(mapGrid)
     }
   }, loop?.stop ? loop : null).catch(error => {
+    if (strict) throw error
     window.logger.warn('Failed to prepare restored game graphics:', error)
   })
   saveGraphicsReady = ready
@@ -2327,6 +2362,50 @@ function prepareLoadedSaveGraphics(loop, mapRenderer, textureManager, topologySh
 
 export function waitForSavedGamePreparation() {
   return saveGraphicsReady
+}
+
+// Dedicated prospective host adapter. It accepts a previously authenticated
+// saved-world binding, verifies the normal local save bytes again, and never
+// regenerates legacy invite tokens or starts a loaded match automatically.
+export async function restoreAuthorizedMultiplayerHost(serializedSave, transfer, status) {
+  const { manifest, world } = transfer || {}
+  if (!manifest || status?.state !== 'waiting' || status.world !== world || !Array.isArray(status.seats) || await savedWorldFingerprint(serializedSave) !== manifest.saveHash) throw new Error('Invalid authorized host restore')
+  const save = decodeSaveObject(serializedSave)
+  const source = typeof save.state === 'string' ? JSON.parse(save.state) : save.state
+  const playerCount = source?.gameState?.playerCount
+  const validParties = new Set(Array.from({ length: Math.max(0, Math.min(4, Number(playerCount) || 0)) }, (_, index) => `player${index + 1}`))
+  if (!validParties.has(status.hostParty) || status.seats.some(seat => !validParties.has(seat.partyId) || seat.partyId === status.hostParty) || new Set(status.seats.map(seat => seat.partyId)).size !== status.seats.length) throw new Error('Reserved participants do not match the saved world')
+  if (!loadGameFromSaveObject(save, save.label || 'Resumed match', status)) throw new Error('Saved match could not be restored')
+  await waitForSavedGamePreparation()
+  const mapHash = await hashResumeMapData({ mapTileState: createMapTileStateSnapshot(mapGrid), riverRoute: saveRiverRoute(mapGrid), mapTopologySheets: getCheckpointConfiguration().mapTopologySheets })
+  if (!gameState.gamePaused || mapHash !== manifest.mapHash || getSimulationTime(gameState) !== manifest.simulationTime || gameState.gameTime !== manifest.gameTime) throw new Error('Saved map or clock did not prepare exactly; match remains paused')
+  return { prepared: true, world, mapHash, simulationTime: manifest.simulationTime, gameTime: manifest.gameTime }
+}
+
+// Apply only the authenticated host's verified static map onto a client that
+// has already applied the matching paused authoritative snapshot. This does not
+// deserialize a host's entire private save or change any combat logic.
+export async function prepareAuthorizedMultiplayerGuestMap(verifiedTransfer, appliedSnapshot) {
+  const { manifest, world, mapTileState, riverRoute, mapTopologySheets } = verifiedTransfer || {}
+  const proof = appliedSnapshot?.resumeWorldProof
+  if (!manifest || !proof || proof.world !== world || proof.mapHash !== manifest.mapHash || appliedSnapshot.gamePaused !== true || appliedSnapshot.simulationTime !== manifest.simulationTime || gameState.multiplayerSession?.localRole !== 'client' || !gameState.multiplayerSession.isRemote || !gameState.gamePaused || mapGrid.length !== manifest.height || mapGrid.some(row => row.length !== manifest.width)) throw new Error('No matching paused authorized client world')
+  if (await hashResumeMapData({ mapTileState, riverRoute, mapTopologySheets }) !== manifest.mapHash) throw new Error('Authenticated map data changed before preparation')
+  const loop = getCurrentGame()?.gameLoop
+  await withPreparedRendering(async() => {
+    const transaction = beginMapMutationTransaction({ width: manifest.width, height: manifest.height }, { replace: true })
+    try {
+      restoreStaticMapTiles({ mapTileState }, mapGrid)
+      restoreRiverRoute(mapGrid, riverRoute)
+    } finally { commitMapMutationTransaction(transaction) }
+    gameState.simulationTime = manifest.simulationTime
+    gameState.gameTime = manifest.gameTime
+    gameState.simulationAccumulator = 0
+    prepareLoadedSaveGraphics(loop, getMapRenderer(), getTextureManager(), mapTopologySheets, true)
+    await waitForSavedGamePreparation()
+  }, loop?.stop ? loop : null)
+  const mapHash = await hashResumeMapData({ mapTileState: createMapTileStateSnapshot(mapGrid), riverRoute: saveRiverRoute(mapGrid), mapTopologySheets: getCheckpointConfiguration().mapTopologySheets })
+  if (!gameState.gamePaused || mapHash !== manifest.mapHash || getSimulationTime(gameState) !== manifest.simulationTime || gameState.gameTime !== manifest.gameTime) throw new Error('Client exact map or clock preparation did not match; match stays paused')
+  return { prepared: true, world, mapHash, simulationTime: manifest.simulationTime, gameTime: manifest.gameTime }
 }
 
 export function loadGameFromState(state, label = 'Direct load') {
@@ -2400,6 +2479,11 @@ export function loadGame(key) {
     }
   }
 
+  if (resumableFeatureEnabled() && !key.startsWith(BUILTIN_SAVE_PREFIX) && key !== LAST_GAME_STORAGE_KEY) {
+    const metadata = isCompactSave(saveObj) ? getCompactSaveMetadata(saveObj) : saveObj
+    const roster = readSavedMultiplayerRoster(key, metadata?.time)
+    if (!confirmFreshLoadForSavedRoster(roster, message => window.confirm(message))) return false
+  }
   return loadGameFromSaveObject(saveObj, key)
 }
 
@@ -2409,6 +2493,8 @@ export function deleteGame(key) {
     return
   }
   if (isGameStorageAvailable()) {
+    clearSavedMultiplayerRoster(key)
+    void invalidateResumableSaveBinding(key).catch(() => {})
     removeStoredItem(key)
     void refreshStorageEstimateCache()
   }
@@ -2510,6 +2596,8 @@ async function importSaveDataFromFile(file, options = {}) {
 
   const saveKey = `${SAVE_STORAGE_KEY_PREFIX}${normalizedSave.label}`
   if (persistToIndexedDb) {
+    clearSavedMultiplayerRoster(saveKey)
+    await invalidateResumableSaveBinding(saveKey)
     setStoredItem(saveKey, encodeCompactSave(normalizedSave))
     saveQuotaExceeded = false
   }
@@ -2672,6 +2760,31 @@ export function updateSaveGamesList() {
       const remainingText = formatMegabytes(freeBytes)
       label.title = `${label.title}\nSize: ${sizeText} | Browser storage left: ${remainingText}`
 
+      if (resumableFeatureEnabled()) {
+        const resumeButton = document.createElement('button')
+        resumeButton.type = 'button'
+        resumeButton.textContent = 'Resume multiplayer'
+        resumeButton.addEventListener('click', async() => {
+          resumeButton.disabled = true
+          try {
+            const raw = getStoredItem(save.key)
+            if (!raw) throw new Error('Saved match is unavailable')
+            try {
+              await presentGameLoad(() => beginResumableHostFromSave(save.key, raw), { label: save.label })
+            } catch (error) {
+              if (!String(error?.message).includes('no authorized resume binding') && !String(error?.message).includes('(401)')) throw error
+              const previous = readSavedMultiplayerRoster(save.key, save.time)
+              const selected = window.prompt('No prior secure invitation can be reused. Create new invitations for these guest parties (comma-separated), or cancel:', previous?.seats.map(seat => seat.partyId).join(',') || 'player2')
+              if (selected === null) return
+              const seats = selected.split(',').map(party => party.trim()).filter(Boolean)
+              await presentGameLoad(() => beginResumableHostFromSave(save.key, raw, seats), { label: save.label })
+            }
+          } catch { showNotification('Could not securely resume the saved multiplayer match. No prior invitation was reactivated.') }
+          finally { resumeButton.disabled = false }
+        })
+        li.appendChild(resumeButton)
+      }
+
       const exportBtn = document.createElement('button')
       const exportFormat = getSelectedExportFormat()
       exportBtn.title = exportFormat === 'json' ? 'Export save game as legacy JSON' : `Export save game as ${COMPACT_SAVE_FORMAT}`
@@ -2724,6 +2837,7 @@ export function initSaveGameSystem() {
     const label = document.getElementById('saveLabelInput').value.trim()
     try {
       saveGame(label)
+      if (resumableFeatureEnabled()) await waitForResumableSaveBinding()
       await refreshStorageEstimateCache()
       updateSaveGamesList()
       showNotification('Game saved as: ' + (label || 'Unnamed'))

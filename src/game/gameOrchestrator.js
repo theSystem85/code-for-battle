@@ -1,3 +1,4 @@
+import { getResumableHostProof } from '../network/resumableContext.js'
 import { canHostProposeRound, runHostRoundChange } from '../network/roundTransition.js'
 import { createDiplomacy } from './diplomacy.js'
 import { showUpdateRecovery } from '../pwa/updateRecovery.js'
@@ -1038,7 +1039,7 @@ class Game {
     if (playerCountInput) {
       playerCountInput.value = gameState.playerCount || 2
       playerCountInput.addEventListener('change', (e) => {
-        if (canHostProposeRound()) {
+        if (getResumableHostProof() || canHostProposeRound()) {
           e.target.value = gameState.playerCount || 2
           showNotification('Keep the same player count while clients are connected.')
           return
@@ -1105,6 +1106,7 @@ class Game {
     ]))
 
     const applyMapSettingsAndRegenerate = async(changedField = null, rematch = false) => {
+      if (getResumableHostProof()) { showNotification('Save this match and use the explicit saved-match resume controls.'); return false }
       if (!rematch && canHostProposeRound()) return runHostRoundChange(() => applyMapSettingsAndRegenerate(changedField, true))
       if (!rematch && !topologyChangesAllowed(gameState)) {
         showNotification('Map settings are controlled by the host before the match starts.')
@@ -1695,6 +1697,7 @@ class Game {
   }
 
   async resetGame(rematch = false) {
+    if (getResumableHostProof()) { showNotification('Save this match and use the explicit saved-match resume controls.'); return false }
     if (gameState.multiplayerSession?.isRemote && gameState.multiplayerSession.localRole === 'client') return false
     if (!rematch && canHostProposeRound()) return runHostRoundChange(() => this.resetGame(true))
     window.logger('Resetting game...')

@@ -2,6 +2,8 @@ import { receiveHostRound, clearClientRound } from '../network/roundTransition.j
 import { prepareClientRound } from '../network/stateSync.js'
 import { createOwnerNotificationReceiver, OWNER_NOTIFICATION_TYPE } from '../network/ownerNotifications.js'
 import { showNotification } from './notifications.js'
+import { handleResumableGuestPayload, prepareResumableGuest, resumableFeatureEnabled } from '../network/resumableGameRuntime.js'
+import { parseResumableInvite } from '../network/resumableClient.js'
 import { createRemoteConnection, RemoteConnectionStatus, getActiveRemoteConnection } from '../network/remoteConnection.js'
 import { handleReceivedCommand, setClientPartyId, resetClientState, startGameStateSync, stopGameStateSync } from '../network/gameCommandSync.js'
 import { classifyInviteInput, parsePartyIdFromToken } from '../network/invites.js'
@@ -490,6 +492,17 @@ export function initRemoteInviteLanding() {
     return
   }
 
+  const resumeInvitation = parseResumableInvite(window.location.href)
+  if (resumeInvitation) {
+    if (!resumableFeatureEnabled()) {
+      const overlay = document.getElementById('remoteInviteLanding')
+      const status = document.getElementById('remoteInviteStatus')
+      if (overlay && status) { showOverlay(overlay, status); updateStatus(status, 'Secure resume is unavailable on this deployment.', true) }
+      return
+    }
+    startRemoteInvite(`resume:${resumeInvitation.locator}:${resumeInvitation.partyId}`, resumeInvitation)
+    return
+  }
   const rawToken = getInviteTokenFromUrl()
   const classified = classifyInviteInput(rawToken || '')
   if (classified?.kind === 'short') {
@@ -536,7 +549,7 @@ function resolveShortInviteCode(code) {
   })
 }
 
-function startRemoteInvite(inviteToken) {
+function startRemoteInvite(inviteToken, resumeInvitation = null) {
   const overlay = document.getElementById('remoteInviteLanding')
   const form = document.getElementById('remoteInviteForm')
   const aliasInput = document.getElementById('remoteAliasInput')
@@ -630,7 +643,7 @@ function startRemoteInvite(inviteToken) {
   }
 
   // Parse the partyId from the invite token
-  const partyId = parsePartyIdFromToken(inviteToken)
+  const partyId = resumeInvitation?.partyId || parsePartyIdFromToken(inviteToken)
   const receiveOwnerNotification = createOwnerNotificationReceiver(partyId, gameState, showNotification)
 
   const handleDataChannelOpen = () => {
@@ -690,7 +703,7 @@ function startRemoteInvite(inviteToken) {
       return
     }
 
-    if (receiveHostRound(payload, { send: message => getActiveRemoteConnection()?.send(message), prepare: async snapshot => {
+    if (!resumeInvitation && receiveHostRound(payload, { send: message => getActiveRemoteConnection()?.send(message), prepare: async snapshot => {
       await prepareClientRound(snapshot)
       centerCameraOnPartyBase(gameState.humanPlayer)
     } })) return
@@ -698,6 +711,7 @@ function startRemoteInvite(inviteToken) {
       receiveOwnerNotification(payload)
       return
     }
+    if (resumeInvitation && handleResumableGuestPayload(payload, getActiveRemoteConnection()?.peerId)) return
 
     // Handle kick message from host
     if (payload.type === 'kicked') {
@@ -758,8 +772,10 @@ function startRemoteInvite(inviteToken) {
     updateStatus(statusElement, statusMessage(RemoteConnectionStatus.CONNECTING), false)
 
     try {
+      const secure = resumeInvitation ? await prepareResumableGuest(resumeInvitation, snapshot => handleReceivedCommand(snapshot, 'host')) : null
       const connection = createRemoteConnection({
-        inviteToken,
+        inviteToken: secure?.label || inviteToken,
+        ...(secure ? { signalling: secure.signalling } : {}),
         alias,
         onStatusChange: handleStatusChange,
         onDataChannelOpen: handleDataChannelOpen,

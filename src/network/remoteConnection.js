@@ -19,6 +19,7 @@ import {
   waitForIceGathering
 } from './iceConfig.js'
 
+const LEGACY_SIGNALLING = { postOffer, postCandidate, fetchSessionStatus }
 const DEFAULT_POLL_INTERVAL_MS = 1000
 const HANDSHAKE_TIMEOUT_MS = 25000
 
@@ -49,12 +50,13 @@ function updateSessionState(updates) {
 }
 
 class RemoteConnection {
-  constructor({ inviteToken, alias, rtcConfig = {}, pollInterval = DEFAULT_POLL_INTERVAL_MS, onStatusChange, onDataChannelOpen, onDataChannelMessage, onDataChannelClose }) {
+  constructor({ inviteToken, alias, rtcConfig = {}, pollInterval = DEFAULT_POLL_INTERVAL_MS, onStatusChange, onDataChannelOpen, onDataChannelMessage, onDataChannelClose, signalling = LEGACY_SIGNALLING }) {
     if (!inviteToken) {
       throw new Error('Invite token is required for remote connection')
     }
 
     this.inviteToken = inviteToken
+    this.signalling = signalling
     this.alias = normalizeAlias(alias)
     this.pollInterval = pollInterval
     this.onStatusChange = typeof onStatusChange === 'function' ? onStatusChange : () => {}
@@ -65,6 +67,7 @@ class RemoteConnection {
     this.rtcConfig = rtcConfig?.iceServers
       ? buildPeerConnectionConfig(rtcConfig.iceServers)
       : buildPeerConnectionConfig()
+    if (signalling.localOnly) { this._explicitIceServers = true; this.rtcConfig.iceServers = [] }
     this.turnConfigured = Boolean(rtcConfig?.turnConfigured)
     this.credentialMode = rtcConfig?.credentialMode || 'none'
 
@@ -107,7 +110,7 @@ class RemoteConnection {
       })
     }
 
-    this.peerId = generateRandomId('peer')
+    this.peerId = this.signalling.createPeerId?.() || generateRandomId('peer')
     this.offerRevision = 1
     this.pc = new RTCPeerConnection(this.rtcConfig)
     this._preconfigurePeerConnection()
@@ -173,7 +176,7 @@ class RemoteConnection {
         mdns: summary.mdns,
         privateOrLoopback: summary.privateOrLoopback
       })
-      postCandidate({
+      this.signalling.postCandidate({
         inviteToken: this.inviteToken,
         peerId: this.peerId,
         origin: 'peer',
@@ -206,6 +209,15 @@ class RemoteConnection {
       turnConfigured: this.turnConfigured,
       stats: this.candidateStats
     })
+    if (this.signalling.isResumable && ['failed', 'disconnected', 'closed'].includes(connectionState)) {
+      this._stopPolling()
+      if (!this.resumeDisconnectSent) {
+        this.resumeDisconnectSent = true
+        void this.signalling.onConnectionLost(this.peerId).catch(() => {})
+      }
+      this._updateStatus(RemoteConnectionStatus.DISCONNECTED)
+      return
+    }
     if (connectionState === 'failed' || iceConnectionState === 'failed') {
       this._handleIceFailure()
       return
@@ -242,6 +254,15 @@ class RemoteConnection {
   }
 
   _handleIceFailure() {
+    if (this.signalling.isResumable) {
+      this._stopPolling()
+      if (!this.resumeDisconnectSent) {
+        this.resumeDisconnectSent = true
+        void this.signalling.onConnectionLost(this.peerId).catch(() => {})
+      }
+      this._failJoin()
+      return
+    }
     if (this._restarting || this.connectionState === RemoteConnectionStatus.FAILED) {
       return
     }
@@ -272,11 +293,12 @@ class RemoteConnection {
     this.offerRevision += 1
     this.answerApplied = false
     this.pc.restartIce()
+    this.signalling.beforeDescription?.(this.peerId, this.offerRevision)
     const offer = await this.pc.createOffer({ iceRestart: true })
     await this.pc.setLocalDescription(offer)
     await waitForIceGathering(this.pc)
     const local = this.pc.localDescription || offer
-    await postOffer({
+    await this.signalling.postOffer({
       inviteToken: this.inviteToken,
       alias: this.alias,
       peerId: this.peerId,
@@ -317,11 +339,12 @@ class RemoteConnection {
       throw new Error('Peer connection unavailable when publishing offer')
     }
 
+    this.signalling.beforeDescription?.(this.peerId, this.offerRevision)
     const offer = await this.pc.createOffer()
     await this.pc.setLocalDescription(offer)
     await waitForIceGathering(this.pc)
     const local = this.pc.localDescription || offer
-    await postOffer({
+    await this.signalling.postOffer({
       inviteToken: this.inviteToken,
       alias: this.alias,
       peerId: this.peerId,
@@ -351,6 +374,14 @@ class RemoteConnection {
         this.pollErrorCount = 0
       } catch (err) {
         this.pollErrorCount += 1
+        if (this.signalling.isResumable) {
+          this.failureHint = 'Private session authorization or connection changed. Rejoin using your saved invitation.'
+          this._updateStatus(RemoteConnectionStatus.FAILED)
+          this._stopPolling()
+          this.dataChannel?.close()
+          this.pc?.close()
+          return
+        }
         window.logger.warn('Remote session polling failed:', err)
         if (this.pollErrorCount >= 3) {
           this.failureHint = 'Could not reach the signalling server. Check that this device can open the invite page, then try again.'
@@ -425,7 +456,7 @@ class RemoteConnection {
       return
     }
 
-    const payload = await fetchSessionStatus(this.inviteToken, this.peerId)
+    const payload = await this.signalling.fetchSessionStatus(this.inviteToken, this.peerId)
 
     const answerRevision = payload.answerRevision || null
     const revisionMatches = answerRevision == null || answerRevision === this.offerRevision

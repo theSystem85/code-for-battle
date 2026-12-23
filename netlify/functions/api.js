@@ -1,3 +1,5 @@
+import { createResumeRedisStore } from './lib/resumableRedisStore.mjs'
+import { handleResumableSessionRequest, RESUME_ROUTE } from './lib/resumableSessions.mjs'
 import { getStore } from '@netlify/blobs'
 import { countCandidateSummaries, summarizeIceCandidate } from '../../src/network/iceSummary.js'
 import { buildIceServerPayload } from '../../src/network/turnCredentials.js'
@@ -170,6 +172,18 @@ export default async(request, _context) => {
 
   try {
     const keyPrefixEnv = readKeyPrefixEnv()
+    if (path === RESUME_ROUTE) {
+      // Prospective protocol remains disabled until browser/lifecycle acceptance.
+      if (readFunctionEnv('CFB_RESUMABLE_MULTIPLAYER') !== '1') return new Response(JSON.stringify({ error: 'not-available' }), { status: 404, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
+      const redis = readRuntimeRedisEnv({
+        UPSTASH_REDIS_REST_URL: readFunctionEnv('UPSTASH_REDIS_REST_URL'),
+        UPSTASH_REDIS_REST_TOKEN: readFunctionEnv('UPSTASH_REDIS_REST_TOKEN')
+      })
+      const atomicStore = redis ? createResumeRedisStore({ ...redis, keyPrefix: readStorageKeyPrefix(keyPrefixEnv) }) : null
+      // No legacy Blobs fallback: conditional writes cannot be trusted in its
+      // installed SDK, and an unavailable atomic store must fail closed.
+      return handleResumableSessionRequest(request, atomicStore)
+    }
     const store = await getSessionStore(readStorageKeyPrefix(keyPrefixEnv))
 
     if (statsRoute(path)) {

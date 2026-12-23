@@ -1,4 +1,5 @@
 import { readContactPenaltyUntil, restoreContactPenaltyUntil } from '../game/passiveContactPenalty.js'
+import { getResumableHostProof } from './resumableContext.js'
 import { snapshotServiceQueue } from '../game/serviceTaskAllocation.js'
 import { readRescueSupportState, RESCUE_HELICOPTER } from '../game/rescueSupport.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
@@ -62,6 +63,7 @@ let needsTechTreeSync = true
 // Track if map has been synced from host (for client map regeneration)
 let mapSynced = false
 let clientMapPreparation = null
+export function waitForClientMapPreparation() { return clientMapPreparation || Promise.resolve() }
 
 // Reference to production controller for tech tree sync
 let productionControllerRef = null
@@ -420,6 +422,7 @@ export function resetClientState() {
   clientInitialized = false
   needsTechTreeSync = true
   mapSynced = false
+  clientMapPreparation = null
 }
 
 /**
@@ -506,6 +509,7 @@ function createPartyMoneySnapshot() {
  */
 export function createGameStateSnapshot({ fullAutomation = false } = {}) {
   const simNow = getSimulationTime(gameState)
+  const resumeWorldProof = getResumableHostProof()
 
   // Serialize units with essential properties - use mainUnits from main.js as that's the authoritative array
   const units = (mainUnits || []).map(unit => ({
@@ -760,7 +764,8 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     partyMoney: createPartyMoneySnapshot(),
     gamePaused: gameState.gamePaused,
     gameStarted: gameState.gameStarted,
-    partyStates: gameState.partyStates,
+    partyStates: resumeWorldProof ? gameState.partyStates?.map(({ partyId, color, owner, aiActive, localAutomationEnabled, llmControlled, lastConnectedAt, unresponsiveSince }) => ({ partyId, color, owner, aiActive, localAutomationEnabled, llmControlled, lastConnectedAt, unresponsiveSince })) : gameState.partyStates,
+    ...(resumeWorldProof ? { resumeWorldProof } : {}),
     diplomacy: gameState.diplomacy,
     // Include map seed, dimensions, and player count so client can generate matching map
     mapSeed: gameState.mapSeed,

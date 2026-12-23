@@ -1,3 +1,5 @@
+import { isResumableGuestActive, isResumableHostActive, leaveResumableGuest, reissueResumableHostSeat, resumableFeatureEnabled, resumableHostView, updateResumableHostStatus } from '../network/resumableGameRuntime.js'
+import { renderResumableLobbyPanel } from './resumableLobbyPanel.js'
 import {
   listPartyStates,
   generateInviteForParty,
@@ -447,6 +449,7 @@ async function setupQrScanner() {
 }
 
 export function initSidebarMultiplayer() {
+  if (resumableFeatureEnabled()) document.addEventListener('cfb-resumable-status', refreshSidebarMultiplayer)
   partyListContainer = document.getElementById(PARTY_LIST_ID)
   lastDefeatedPlayersSignature = getDefeatedPlayersSignature()
   refreshSidebarMultiplayer()
@@ -504,6 +507,42 @@ export function refreshSidebarMultiplayer() {
   partyStates.forEach((partyState) => {
     partyListContainer.appendChild(createPartyRow(partyState))
   })
+  if (resumableFeatureEnabled()) {
+    const view = resumableHostView()
+    if (view?.status) {
+      const panel = document.createElement('div')
+      renderResumableLobbyPanel(panel, { status: view.status, coordinator: view.coordinator, onUpdate: updateResumableHostStatus, onError: showHostNotification, confirmRelease: partyId => window.confirm(`Release the reserved seat ${partyId} and return it to AI control?`) })
+      for (const seat of view.status.seats.filter(item => !item.released)) {
+        const invite = view.invitations.find(item => item.partyId === seat.partyId)
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.textContent = `Copy ${seat.partyId} invitation`
+        button.addEventListener('click', async() => {
+          try {
+            const url = invite?.url || new URL(`/?resume=${view.status.locator}&party=${seat.partyId}`, window.location.origin).href
+            await tryCopyToClipboard(url)
+            showHostNotification('Private invitation copied')
+          } catch { showHostNotification('Could not copy invitation') }
+        })
+        const reissue = document.createElement('button')
+        reissue.type = 'button'
+        reissue.textContent = `Reissue ${seat.partyId}`
+        reissue.disabled = view.status.state !== 'waiting'
+        reissue.addEventListener('click', async() => {
+          if (!window.confirm('Replace this seat’s current authorization with a new one-time invitation?')) return
+          try { const replacement = await reissueResumableHostSeat(seat.partyId); await tryCopyToClipboard(replacement.url) } catch { showHostNotification('Private invitation could not be reissued') }
+        })
+        panel.append(button, reissue)
+      }
+      partyListContainer.append(panel)
+    } else if (isResumableGuestActive()) {
+      const leave = document.createElement('button')
+      leave.type = 'button'
+      leave.textContent = 'Leave saved match'
+      leave.addEventListener('click', () => { if (window.confirm('Leave this saved match? Your seat remains reserved.')) void leaveResumableGuest().catch(() => showHostNotification('Could not leave the private session')) })
+      partyListContainer.append(leave)
+    }
+  }
 }
 
 function setupPartyOwnershipWatcher() {
@@ -826,6 +865,7 @@ function updateInviteButtonState(button, partyState) {
 }
 
 async function handleInviteClick(partyState, button, status) {
+  if (isResumableHostActive()) { showHostNotification('Use the private saved-match invitation controls.'); return }
   // If invite already exists, show the QR modal immediately
   if (partyState.inviteToken) {
     if (!partyState.shortCode) {
@@ -1105,6 +1145,7 @@ function syncOpenHostToggle(partyState) {
 }
 
 async function becomeOpenHost() {
+  if (isResumableHostActive()) return
   if (isEffectivelyOffline()) return
   const party = findFirstFreeParty()
   const status = document.getElementById('quickMatchStatus')

@@ -1,4 +1,5 @@
 import { isRoundTransitionActive } from '../network/roundTransitionGuard.js'
+import { isResumableHostActive, startResumableHost } from '../network/resumableGameRuntime.js'
 import { getHangarStreetPreview, setHangarStreetPreview } from '../planning/hangarStreetPreview.js'
 import { planHangarStreet } from '../planning/hangarStreet.js'
 import { offerHangarStreet } from './hangarStreetPrompt.js'
@@ -70,6 +71,10 @@ export class EventHandlers {
     // Pause/resume functionality
     pauseBtn.addEventListener('click', () => {
       if (isRoundTransitionActive()) return
+      if (isResumableHostActive() && gameState.gamePaused) {
+        void startResumableHost().catch(() => showNotification('Waiting for original participants to be ready.'))
+        return
+      }
       if (gameState.mapEditMode) {
         endMapEditOnPlay()
       }
@@ -107,6 +112,7 @@ export class EventHandlers {
 
     // Restart functionality
     restartBtn.addEventListener('click', async() => {
+      if (isResumableHostActive()) { showNotification('Save this match and use the explicit saved-match resume controls.'); return }
       try {
         // Use the stored game instance first, fallback to dynamic import, then window
         let gameInstance = this.gameInstance

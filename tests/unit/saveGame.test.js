@@ -1,3 +1,5 @@
+import { webcrypto } from 'node:crypto'
+import { Blob as NodeBlob } from 'node:buffer'
 /**
  * Tests for src/saveGame.js
  * Save/load game system functionality
@@ -257,9 +259,13 @@ vi.mock('../../src/game/mineSystem.js', () => ({
   rebuildMineLookup: vi.fn()
 }))
 
-vi.mock('../../src/network/multiplayerStore.js', () => ({
-  regenerateAllInviteTokens: vi.fn(() => Promise.resolve())
-}))
+vi.mock('../../src/network/multiplayerStore.js', async() => {
+  const { gameState } = await import('../../src/gameState.js')
+  return { regenerateAllInviteTokens: vi.fn(() => Promise.resolve()), ensureMultiplayerState: vi.fn(() => {
+    gameState.partyStates = Array.from({ length: gameState.playerCount }, (_, index) => ({ partyId: `player${index + 1}`, owner: 'AI', aiActive: true }))
+    return gameState.partyStates
+  }) }
+})
 
 vi.mock('../../src/ui/sidebarMultiplayer.js', () => ({
   refreshSidebarMultiplayer: vi.fn()
@@ -475,6 +481,109 @@ describe('saveGame.js', () => {
     expect(gameState.ruinSeeds).toBe(8)
     expect(gameState.ruinClusterSize).toBe(15)
     mapGrid.splice(0, mapGrid.length, ...originalMap)
+  })
+
+  it('[U09594] stores a multiplayer roster outside the normal save and cancels a fresh load without owner consent', async() => {
+    vi.stubEnv('VITE_CFB_RESUMABLE_MULTIPLAYER', '1')
+    const { gameState } = await import('../../src/gameState.js')
+    const { readSavedMultiplayerRoster } = await import('../../src/network/savedMultiplayerRoster.js')
+    const old = { partyStates: gameState.partyStates, multiplayerSession: gameState.multiplayerSession, humanPlayer: gameState.humanPlayer, money: gameState.money }
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const key = 'rts_save_PrivateRoster'
+    try {
+      gameState.humanPlayer = 'player1'
+      gameState.multiplayerSession = { localRole: 'host', isRemote: true, inviteToken: 'private-test-token' }
+      gameState.partyStates = [{ partyId: 'player2', aiActive: false, lastConnectedAt: 123, owner: 'Guest A', shortCode: 'private-short-code' }]
+      saveGameModule.saveGame('PrivateRoster')
+      const save = localStorage.getItem(key)
+      expect(save).not.toContain('private-test-token')
+      expect(save).not.toContain('private-short-code')
+      expect(save).not.toContain('Guest A')
+      const metadata = decodeSaveObject(save)
+      expect(readSavedMultiplayerRoster(key, metadata.time)?.seats).toEqual([{ partyId: 'player2', alias: 'Guest A' }])
+      gameState.money = 54321
+      expect(saveGameModule.loadGame(key)).toBe(false)
+      expect(confirm).toHaveBeenCalledOnce()
+      expect(gameState.money).toBe(54321)
+      expect(gameState.partyStates[0].owner).toBe('Guest A')
+      saveGameModule.deleteGame(key)
+      expect(readSavedMultiplayerRoster(key, metadata.time)).toBeNull()
+    } finally {
+      confirm.mockRestore()
+      Object.assign(gameState, old)
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('[U09619] does not change ordinary local save metadata when prospective multiplayer is disabled', async() => {
+    vi.stubEnv('VITE_CFB_RESUMABLE_MULTIPLAYER', '0')
+    const { gameState } = await import('../../src/gameState.js')
+    const { readSavedMultiplayerRoster } = await import('../../src/network/savedMultiplayerRoster.js')
+    const old = { partyStates: gameState.partyStates, multiplayerSession: gameState.multiplayerSession, humanPlayer: gameState.humanPlayer }
+    try {
+      Object.assign(gameState, { humanPlayer: 'player1', multiplayerSession: { localRole: 'host', isRemote: true }, partyStates: [{ partyId: 'player2', aiActive: false, lastConnectedAt: 123, owner: 'Guest' }] })
+      saveGameModule.saveGame('LegacyOrdinarySave')
+      const save = decodeSaveObject(localStorage.getItem('rts_save_LegacyOrdinarySave'))
+      expect(readSavedMultiplayerRoster('rts_save_LegacyOrdinarySave', save.time)).toBeNull()
+    } finally { Object.assign(gameState, old); vi.unstubAllEnvs() }
+  })
+
+  it('[U09615] restores a local authorized save paused without legacy invite regeneration and verifies the exact edited map', async() => {
+    vi.stubGlobal('crypto', webcrypto)
+    vi.stubGlobal('Blob', NodeBlob)
+    const { gameState } = await import('../../src/gameState.js')
+    const { mapGrid } = await import('../../src/main.js')
+    const { buildResumeWorldTransfer } = await import('../../src/network/resumeWorldTransfer.js')
+    const { regenerateAllInviteTokens } = await import('../../src/network/multiplayerStore.js')
+    const old = { humanPlayer: gameState.humanPlayer, playerCount: gameState.playerCount, simulationTime: gameState.simulationTime, gameTime: gameState.gameTime, mapTilesX: gameState.mapTilesX, mapTilesY: gameState.mapTilesY, gamePaused: gameState.gamePaused, multiplayerSession: gameState.multiplayerSession, partyStates: gameState.partyStates }
+    try {
+      mapGrid.splice(0, mapGrid.length, ...Array.from({ length: 100 }, () => Array.from({ length: 100 }, () => ({ type: 'land', ore: false, oreDensity: 0, seedCrystal: false, seedCrystalDensity: 0, biome: 'grass', decal: null, decalCounter: 0 }))))
+      Object.assign(gameState, { humanPlayer: 'player1', playerCount: 2, simulationTime: 12345, gameTime: 12.345, mapTilesX: mapGrid[0].length, mapTilesY: mapGrid.length, gamePaused: false })
+      mapGrid[1][1].type = 'water'
+      saveGameModule.saveGame('AuthorizedRestore')
+      const serialized = localStorage.getItem('rts_save_AuthorizedRestore')
+      const transfer = await buildResumeWorldTransfer(serialized, webcrypto)
+      mapGrid[1][1].type = 'land'
+      gameState.simulationTime = 56789
+      regenerateAllInviteTokens.mockClear()
+      const result = await saveGameModule.restoreAuthorizedMultiplayerHost(serialized, transfer, { locator: 'a'.repeat(48), generation: 2, world: transfer.world, state: 'waiting', hostParty: 'player1', seats: [{ partyId: 'player2', released: false }] })
+      expect(result).toMatchObject({ prepared: true, world: transfer.world, mapHash: transfer.manifest.mapHash, simulationTime: 12345 })
+      expect(gameState.gamePaused).toBe(true)
+      expect(mapGrid[1][1].type).toBe('water')
+      expect(gameState.partyStates.find(seat => seat.partyId === 'player2').aiActive).toBe(false)
+      expect(regenerateAllInviteTokens).not.toHaveBeenCalled()
+    } finally { Object.assign(gameState, old); vi.unstubAllGlobals() }
+  })
+
+  it('[U09616] applies the authenticated edited map to an already paused client and verifies its prepared clock', async() => {
+    vi.stubGlobal('crypto', webcrypto)
+    vi.stubGlobal('Blob', NodeBlob)
+    const { gameState } = await import('../../src/gameState.js')
+    const { mapGrid } = await import('../../src/main.js')
+    const { buildResumeWorldTransfer, createResumeWorldReceiver } = await import('../../src/network/resumeWorldTransfer.js')
+    const old = { gamePaused: gameState.gamePaused, multiplayerSession: gameState.multiplayerSession, mapTilesX: gameState.mapTilesX, mapTilesY: gameState.mapTilesY, simulationTime: gameState.simulationTime, gameTime: gameState.gameTime, simulationAccumulator: gameState.simulationAccumulator }
+    try {
+      mapGrid.splice(0, mapGrid.length, ...Array.from({ length: 10 }, () => Array.from({ length: 10 }, () => ({ type: 'land', ore: false, oreDensity: 0, seedCrystal: false, seedCrystalDensity: 0, biome: 'grass', decal: null, decalCounter: 0 }))))
+      Object.assign(gameState, { gamePaused: true, mapTilesX: 10, mapTilesY: 10, simulationTime: 12345, gameTime: 12.345 })
+      mapGrid[2][2].type = 'water'
+      saveGameModule.saveGame('GuestExactMap')
+      const transfer = await buildResumeWorldTransfer(localStorage.getItem('rts_save_GuestExactMap'), webcrypto)
+      const receiver = await createResumeWorldReceiver(transfer.world, transfer.manifest, webcrypto)
+      for (let i = 0; i < transfer.manifest.chunks; i++) receiver.accept(transfer.getChunk(i))
+      const verified = await receiver.finish()
+      mapGrid[2][2].type = 'land'
+      gameState.simulationTime = 0
+      gameState.gameTime = 0
+      gameState.multiplayerSession = { localRole: 'client', isRemote: true }
+      const snapshot = { resumeWorldProof: { world: transfer.world, mapHash: transfer.manifest.mapHash }, simulationTime: 12345, gamePaused: true }
+      await expect(saveGameModule.prepareAuthorizedMultiplayerGuestMap(verified, { ...snapshot, gamePaused: false })).rejects.toThrow('No matching')
+      const result = await saveGameModule.prepareAuthorizedMultiplayerGuestMap(verified, snapshot)
+      expect(result).toMatchObject({ prepared: true, world: transfer.world, mapHash: transfer.manifest.mapHash, simulationTime: 12345 })
+      expect(mapGrid[2][2].type).toBe('water')
+      expect(gameState.gamePaused).toBe(true)
+      expect(gameState.simulationTime).toBe(12345)
+      expect(gameState.gameTime).toBe(12.345)
+    } finally { Object.assign(gameState, old); vi.unstubAllGlobals() }
   })
 
   describe('getSaveGames', () => {

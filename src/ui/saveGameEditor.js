@@ -1,3 +1,5 @@
+import { invalidateResumableSaveBinding, resumableFeatureEnabled } from '../network/resumableGameRuntime.js'
+import { clearSavedMultiplayerRoster } from '../network/savedMultiplayerRoster.js'
 import { decodeSaveObject, describeCompactSave, encodeCompactSave, isCompactSave } from '../saveFormat.js'
 import { getStoredEntries, getStoredItem, setStoredItem } from '../storage/indexedDbStorage.js'
 
@@ -91,7 +93,7 @@ export function initSaveGameEditor({ onSaved } = {}) {
     }
   }
 
-  const save = overwrite => {
+  const save = async overwrite => {
     if (!sourceState || !syncJson()) return
     const label = labelInput.value.trim() || 'Edited Save'
     const targetKey = overwrite ? sourceKey : `${SAVE_PREFIX}${label}`
@@ -99,6 +101,8 @@ export function initSaveGameEditor({ onSaved } = {}) {
     if (!overwrite && getStoredItem(targetKey) && !window.confirm(`A save named ${label} exists. Override it?`)) return
     const state = { ...editableState }
     MAP_KEYS.forEach(key => { state[key] = sourceState[key] })
+    clearSavedMultiplayerRoster(targetKey)
+    if (resumableFeatureEnabled()) await invalidateResumableSaveBinding(targetKey)
     setStoredItem(targetKey, encodeCompactSave({ label, time: Date.now(), state }))
     onSaved?.()
     populate()

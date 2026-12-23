@@ -20,6 +20,7 @@ import {
   waitForIceGathering
 } from './iceConfig.js'
 
+const LEGACY_SIGNALLING = { postAnswer, postCandidate, fetchPendingSessions }
 const DEFAULT_POLL_INTERVAL_MS = 1000
 const DEFAULT_HOST_STATUS_INTERVAL_MS = 1500
 const HEARTBEAT_TIMEOUT_MS = 6000
@@ -70,8 +71,9 @@ export function observeAiReactivation(handler) {
 }
 
 class HostSession {
-  constructor({ inviteToken, peerId, alias, partyId, rtcConfig, turnConfigured = false, onStateChange, onControlMessage }) {
+  constructor({ inviteToken, peerId, alias, partyId, rtcConfig, turnConfigured = false, onStateChange, onControlMessage, signalling = LEGACY_SIGNALLING }) {
     this.inviteToken = inviteToken
+    this.signalling = signalling
     this.peerId = peerId
     this.alias = alias || 'Remote'
     this.partyId = partyId
@@ -89,7 +91,7 @@ class HostSession {
     this.failureNotified = false
     this.answeredRevision = null
     this.lastOfferSdp = ''
-    this.pc = new RTCPeerConnection(rtcConfig)
+    this.pc = new RTCPeerConnection(signalling.localOnly ? { ...rtcConfig, iceServers: [] } : rtcConfig)
     this.onStateChange = onStateChange
     this.onControlMessage = onControlMessage
     this._setupPeerConnection()
@@ -111,6 +113,7 @@ class HostSession {
     }
 
     try {
+      this.signalling.beforeDescription?.(this.peerId, revision)
       await this.pc.setRemoteDescription(offer)
       const answer = await this.pc.createAnswer()
       await this.pc.setLocalDescription(answer)
@@ -122,7 +125,7 @@ class HostSession {
         answer: JSON.stringify(local)
       }
       if (revision) body.offerRevision = revision
-      await postAnswer(body)
+      await this.signalling.postAnswer(body)
       this.answerSent = true
       this.answeredRevision = revision
       this.lastOfferSdp = offer?.sdp || ''
@@ -199,7 +202,7 @@ class HostSession {
         mdns: summary.mdns,
         privateOrLoopback: summary.privateOrLoopback
       })
-      postCandidate({
+      this.signalling.postCandidate({
         inviteToken: this.inviteToken,
         peerId: this.peerId,
         candidate: JSON.stringify(event.candidate),
@@ -268,7 +271,7 @@ class HostSession {
       return
     }
     this.dataChannel = channel
-    if (channel.readyState === 'open' && this.connectionState !== SESSION_STATES.CONNECTED) {
+    if (channel.readyState === 'open' && (this.connectionState !== SESSION_STATES.CONNECTED || this.signalling.isResumable)) {
       this.connectionState = SESSION_STATES.CONNECTED
       this.onStateChange?.(this, SESSION_STATES.CONNECTED)
     }
@@ -293,7 +296,7 @@ class HostSession {
       }
     })
     this.dataChannel.addEventListener('open', () => {
-      if (this.connectionState !== SESSION_STATES.CONNECTED) {
+      if (this.connectionState !== SESSION_STATES.CONNECTED || this.signalling.isResumable) {
         this.connectionState = SESSION_STATES.CONNECTED
         this.onStateChange?.(this, SESSION_STATES.CONNECTED)
       }
@@ -356,12 +359,14 @@ class HostSession {
 }
 
 class HostInviteMonitor {
-  constructor({ partyId, inviteToken, rtcConfig = {}, pollInterval = DEFAULT_POLL_INTERVAL_MS }) {
+  constructor({ partyId, inviteToken, rtcConfig = {}, pollInterval = DEFAULT_POLL_INTERVAL_MS, signalling = LEGACY_SIGNALLING }) {
     this.partyId = partyId
     this.inviteToken = inviteToken
+    this.signalling = signalling
     this.rtcConfig = rtcConfig?.iceServers
       ? buildPeerConnectionConfig(rtcConfig.iceServers)
       : buildPeerConnectionConfig()
+    if (signalling.localOnly) this.rtcConfig.iceServers = []
     this.turnConfigured = Boolean(rtcConfig?.turnConfigured)
     this._iceReady = null
     this._onVisibility = null
@@ -383,7 +388,7 @@ class HostInviteMonitor {
       return
     }
     this.running = true
-    this._iceReady = resolveIceServers().then((ice) => {
+    this._iceReady = this.signalling.localOnly ? Promise.resolve() : resolveIceServers().then((ice) => {
       if (ice?.iceServers?.length) {
         this.rtcConfig = buildPeerConnectionConfig(ice.iceServers)
         this.turnConfigured = Boolean(ice.turnConfigured)
@@ -408,6 +413,7 @@ class HostInviteMonitor {
     this._stopStatusBroadcast()
     this._unwatchVisibility()
     this.sessions.forEach((session) => {
+      if (this.signalling.isResumable) session.retired = true
       session.dispose()
       releaseRemoteControlSource(session.sourceId)
     })
@@ -464,9 +470,27 @@ class HostInviteMonitor {
       }
     }
     try {
-      const entries = await fetchPendingSessions(this.inviteToken)
+      const entries = await this.signalling.fetchPendingSessions(this.inviteToken)
+      if (this.signalling.isResumable) {
+        const authorized = new Set(entries.map(entry => entry.peerId))
+        for (const [peerId, session] of this.sessions) {
+          if (authorized.has(peerId)) continue
+          session.retired = true
+          releaseRemoteControlSource(session.sourceId)
+          session.dispose()
+          this.sessions.delete(peerId)
+          if (this.activeSession === session) this.activeSession = null
+        }
+        if (!this.signalling.isRunning) gameState.gamePaused = true
+      }
       entries.forEach((entry) => this._processEntry(entry))
     } catch (err) {
+      if (this.signalling.isResumable) {
+        gameState.gamePaused = true
+        this.stop()
+        showHostNotification('Private session authorization changed. Rejoin is required.')
+        return
+      }
       window.logger.warn('Host polling failed:', err)
     }
   }
@@ -476,6 +500,7 @@ class HostInviteMonitor {
       return
     }
     let session = this.sessions.get(entry.peerId)
+    if (session?.retired) return
     if (!session) {
       session = new HostSession({
         inviteToken: this.inviteToken,
@@ -484,6 +509,7 @@ class HostInviteMonitor {
         partyId: this.partyId,
         rtcConfig: this.rtcConfig,
         turnConfigured: this.turnConfigured,
+        signalling: this.signalling,
         onStateChange: (s, state) => this._handleSessionState(s, state),
         onControlMessage: (s, payload) => this._handleControlMessage(s, payload)
       })
@@ -523,6 +549,7 @@ class HostInviteMonitor {
   }
 
   _handleSessionState(session, state) {
+    if (session?.retired) return
     if (session?.kicked) {
       session.unresponsiveSince = null
       if (session.aiFallbackHandle) {
@@ -539,6 +566,7 @@ class HostInviteMonitor {
     }
 
     if (state === SESSION_STATES.CONNECTED) {
+      if (this.signalling.isResumable && session.dataChannel?.readyState !== 'open') return
       this.activeSession = session
       this._markSessionResponsive(session)
       setPartyUnresponsiveState(this.partyId, null)
@@ -553,6 +581,13 @@ class HostInviteMonitor {
         connectedAt: Date.now()
       })
 
+      if (this.signalling.isResumable && !session.resumeTransferSent) {
+        session.resumeTransferSent = true
+        void this.signalling.onPeerConnected(session).catch(() => {
+          gameState.gamePaused = true
+          this._markSessionUnresponsive(session, 'Saved world transfer failed. Waiting for rejoin.')
+        })
+      }
       // Notify that a new client connected so mapGrid will be sent in snapshots
       notifyClientConnected()
 
@@ -584,7 +619,8 @@ class HostInviteMonitor {
     }
 
     this._markSessionResponsive(session)
-    if (receiveRoundResponse(session, payload) || isRoundTransitionActive()) return
+    if (this.signalling.isResumable && (!this.signalling.isRunning || this.activeSession !== session)) return
+    if (!this.signalling.isResumable && (receiveRoundResponse(session, payload) || isRoundTransitionActive())) return
 
     // Handle game command synchronization messages
     if (payload.type === 'game-command') {
@@ -630,7 +666,7 @@ class HostInviteMonitor {
   _checkForUnresponsiveSessions() {
     const now = Date.now()
     this.sessions.forEach((session) => {
-      if (session.connectionState !== SESSION_STATES.CONNECTED) {
+      if (session.retired || session.connectionState !== SESSION_STATES.CONNECTED) {
         return
       }
       if (now - session.lastResponsiveAt > HEARTBEAT_TIMEOUT_MS) {
@@ -674,6 +710,18 @@ class HostInviteMonitor {
       gameState.gamePaused = true
     }
 
+    if (this.signalling.isResumable) {
+      gameState.gamePaused = true
+      if (!session.resumeDisconnectSent) {
+        session.resumeDisconnectSent = true
+        session.retired = true
+        releaseRemoteControlSource(session.sourceId)
+        if (this.activeSession === session) this.activeSession = null
+        session.dispose()
+        void this.signalling.onConnectionLost(session.peerId).catch(() => {})
+      }
+      return
+    }
     if (!session.aiFallbackHandle) {
       session.aiFallbackHandle = setTimeout(() => {
         if (session.unresponsiveSince) {
@@ -696,7 +744,9 @@ class HostInviteMonitor {
       session.aiFallbackHandle = null
     }
 
-    showHostNotification(`${session.alias || 'Remote client'} reconnected. Match resumed.`)
+    showHostNotification(this.signalling.isResumable
+      ? `${session.alias || 'Remote client'} reconnected. Waiting for readiness.`
+      : `${session.alias || 'Remote client'} reconnected. Match resumed.`)
     this._releaseNetworkPauseIfResolved()
   }
 
@@ -713,7 +763,7 @@ class HostInviteMonitor {
       sessionPeerId: null
     }
 
-    if (shouldResume) {
+    if (shouldResume && !this.signalling.isResumable) {
       gameState.gamePaused = false
     }
   }
@@ -756,7 +806,7 @@ class HostInviteMonitor {
 
 const inviteMonitors = new Map()
 
-export function watchHostInvite({ partyId, inviteToken }) {
+export function watchHostInvite({ partyId, inviteToken, signalling = LEGACY_SIGNALLING }) {
   if (!partyId) {
     return null
   }
@@ -771,11 +821,15 @@ export function watchHostInvite({ partyId, inviteToken }) {
 
   let monitor = inviteMonitors.get(partyId)
   if (monitor) {
-    monitor.setInviteToken(inviteToken)
-    return monitor
+    if (monitor.signalling === signalling) {
+      monitor.setInviteToken(inviteToken)
+      return monitor
+    }
+    if (monitor.signalling.isResumable && !signalling.isResumable) return null
+    stopHostInvite(partyId)
   }
 
-  monitor = new HostInviteMonitor({ partyId, inviteToken })
+  monitor = new HostInviteMonitor({ partyId, inviteToken, signalling })
   inviteMonitors.set(partyId, monitor)
   monitor.start()
   return monitor
@@ -796,7 +850,7 @@ export function stopHostInvite(partyId) {
  */
 export async function kickPlayer(partyId, reason = 'You were kicked from the session by the host.') {
   const monitor = inviteMonitors.get(partyId)
-  if (!monitor || !monitor.activeSession) {
+  if (!monitor || !monitor.activeSession || monitor.signalling.isResumable) {
     return false
   }
 
