@@ -1,3 +1,5 @@
+import { changedRows, sameRow } from './compactRows.js'
+
 /**
  * Versioned, no-envelope strategic context for long-lived LLM sessions.
  * Entity tables declare their columns once and carry compact positional rows.
@@ -22,35 +24,10 @@ function entityRows(input) {
   return { units, buildings }
 }
 
-function rowMap(rows) {
-  return new Map(rows.map(row => [row[0], row]))
-}
-
-function changedRows(previous, current) {
-  const before = rowMap(previous)
-  const after = rowMap(current)
-  const created = []
-  const changed = []
-  const destroyed = []
-  for (const row of current) {
-    const old = before.get(row[0])
-    if (!old) created.push(row)
-    else if (JSON.stringify(old) !== JSON.stringify(row)) changed.push(row)
-  }
-  for (const row of previous) {
-    if (!after.has(row[0])) destroyed.push(row[0])
-  }
-  return { created, changed, destroyed }
-}
-
 function resourceRow(input) {
   const resources = input.snapshot?.resources || {}
   const power = resources.power || {}
   return [resources.money || 0, power.supply || 0, power.production || 0, power.consumption || 0]
-}
-
-function sameRow(a, b) {
-  return JSON.stringify(a) === JSON.stringify(b)
 }
 
 /** Create isolated incremental context state for one controlling player/session. */

@@ -1,3 +1,4 @@
+import { OWNER_REVISION_PATTERN } from './cfbCompactOwnerContext.mjs'
 // FEAT-e00288922c92435bb8b1956bad0864da — deliberately narrow local MCP pilot.
 export const PROTOCOL_VERSION = '2025-11-25'
 const versions = new Set([PROTOCOL_VERSION, '2025-06-18', '2025-03-26', '2024-11-05'])
@@ -20,6 +21,7 @@ const queue = {
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false, idempotentHint: false }
 }
 const supervisedTools = [
+  { name: 'own_context', description: 'Read compact own economy, ordinary civilian production and service unit tables. Omit sinceRevision for a snapshot; send your last received revision for coalesced deltas; resync returns fresh columns. Service slots are projection indices, never game IDs. Production preview is not placement confirmation.', inputSchema: { type: 'object', properties: { sinceRevision: { type: 'string', pattern: OWNER_REVISION_PATTERN, maxLength: 42 } }, additionalProperties: false }, annotations: read },
   { name: 'session_status', description: 'Read own supervised local game connection and consent status; no invite, remote names or network details.', inputSchema: empty, annotations: read },
   { name: 'own_economy', description: 'Read own money, power and ordinary civilian building counts only.', inputSchema: empty, annotations: read },
   { name: 'own_production_status', description: 'Read ordinary own civilian building production UI counts, cost and allowlisted status; preview is not placement confirmation.', inputSchema: empty, annotations: read },
@@ -37,7 +39,11 @@ function validArgs(schema, value) {
   const keys = Object.keys(value)
   if (keys.some(key => !Object.hasOwn(schema.properties, key))) return false
   if (schema.required?.some(key => !Object.hasOwn(value, key))) return false
-  return keys.every(key => typeof value[key] === 'string' && schema.properties[key].enum?.includes(value[key]))
+  return keys.every(key => {
+    const field = schema.properties[key]
+    return typeof value[key] === 'string' && (field.enum?.includes(value[key]) ||
+      (field.pattern && value[key].length <= field.maxLength && new RegExp(field.pattern).test(value[key])))
+  })
 }
 
 export function createCfbMcpProtocol({ adapter, allowCivilianBuild = false, supervised = false }) {

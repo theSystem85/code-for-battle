@@ -1,3 +1,4 @@
+/* global window, document */
 // Fixed, read-only browser projection. The transport never serializes a game
 // state, game/party identifiers, connection credentials or raw notifications.
 // This function is self-contained so Playwright can serialize the exact same
@@ -41,6 +42,13 @@ export function readSupervisedOwnerView({ kind, state, selected, bindings, ui } 
       rejoin: binding.role === 'guest' && !guestReady ? 'manual_rejoin' : null }
   }
   if (!authorized) return { error: binding ? 'SESSION_NOT_CURRENT' : 'CONSENT_REQUIRED' }
+  if (kind === 'own_context') {
+    // All values are the same already-authorized projections, sampled in this
+    // synchronous evaluation. The internal grant nonce never enters an MCP response.
+    if (typeof binding.contextGrant !== 'string' || !/^[a-f0-9-]{36}$/.test(binding.contextGrant)) return { error: 'SESSION_NOT_CURRENT' }
+    const project = name => readSupervisedOwnerView({ kind: name, state, selected, bindings: binding, ui })
+    return { grant: binding.contextGrant, economy: project('own_economy'), production: project('own_production_status'), service: project('own_service_units') }
+  }
   const capCount = value => Number.isSafeInteger(value) ? Math.min(256, Math.max(0, value)) : null
   const value = n => Number.isFinite(n) ? Math.round(n) : null
   const civilian = ['harvester', 'tankerTruck', 'ambulance', 'fireEngine', 'rescueHelicopter']
@@ -153,7 +161,8 @@ export function installSupervisedConsent() {
         button.textContent = 'Join or start your own game first, then click to allow'
         return
       }
-      binding = Object.freeze({ instance: state.gameInstanceId, party: state.humanPlayer, role })
+      if (typeof globalThis.crypto?.randomUUID !== 'function') return
+      binding = Object.freeze({ instance: state.gameInstanceId, party: state.humanPlayer, role, contextGrant: globalThis.crypto.randomUUID() })
       button.textContent = 'Revoke MCP own-game read permission'
     })
     document.body.append(button)

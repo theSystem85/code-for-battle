@@ -1,8 +1,14 @@
+/* global Request */
+import process from 'node:process'
+import { Buffer } from 'node:buffer'
+import { URL } from 'node:url'
+import console from 'node:console'
 import { randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
+import { createServer as createHttpServer } from 'node:http'
 import { BlobsServer } from '@netlify/blobs/server'
 import { createServer } from 'vite'
 import handleApi from '../netlify/functions/api.js'
@@ -29,6 +35,9 @@ process.env.VITE_HEADLESS_E2E_MUTE_AUDIO = '1'
 const root = await mkdtemp(join(tmpdir(), 'cfb-e2e-blobs-'))
 const token = randomUUID()
 const blobs = new BlobsServer({ directory: root, token })
+// The Blob SDK's built-in start() binds all interfaces. Keep this isolated
+// test harness loopback-only while preserving the original real SDK handler.
+let blobHttp
 let vite
 let closing
 const cleanup = () => {
@@ -37,7 +46,7 @@ const cleanup = () => {
       await vite?.close()
     } finally {
       try {
-        await blobs.stop()
+        if (blobHttp?.listening) await new Promise((resolve, reject) => blobHttp.close(error => error ? reject(error) : resolve()))
       } finally {
         await rm(root, { recursive: true, force: true })
       }
@@ -47,7 +56,25 @@ const cleanup = () => {
 }
 
 try {
-  const { address } = await blobs.start()
+  blobHttp = createHttpServer(async(req, res) => {
+    try {
+      const method = req.method ?? 'GET'
+      const request = new Request(new URL(req.url, blobs.address), {
+        method, headers: req.headers,
+        ...(method === 'GET' || method === 'HEAD' ? {} : { body: Readable.toWeb(req), duplex: 'half' })
+      })
+      const response = await blobs.handleRequest(request)
+      res.writeHead(response.status, Object.fromEntries(response.headers))
+      if (response.body) Readable.fromWeb(response.body).pipe(res)
+      else res.end()
+    } catch { res.writeHead(500).end() }
+  })
+  await new Promise((resolve, reject) => {
+    blobHttp.once('error', reject)
+    blobHttp.listen(0, '127.0.0.1', resolve)
+  })
+  const address = 'http://127.0.0.1:' + blobHttp.address().port
+  blobs.address = address
   process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(JSON.stringify({
     siteID: 'cfb-local-e2e', token, apiURL: address
   })).toString('base64')

@@ -1,0 +1,1 @@
+- [x] **Compact supervised owner context** (FEAT-97500bf4401d44fb8d764d75689e66c7): add an opt-in read-only versioned MCP snapshot and bounded on-demand row deltas, sharing the existing LLM compact-row helpers and token estimator without extending owner data scope. Spec: [Supervised owner MCP](../../specs/2026-12-23-supervised-owner-mcp.md#incremental-owner-context-version-10).

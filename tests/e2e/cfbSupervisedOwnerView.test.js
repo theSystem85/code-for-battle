@@ -1,3 +1,5 @@
+import { createCfbMcpProtocol } from '../../scripts/mcp/cfbProtocol.mjs'
+import { createSupervisedOwnerReader } from '../../scripts/mcp/cfbSupervisedOwnerPilot.mjs'
 import { test, expect } from '@playwright/test'
 import { installSupervisedConsent, readSupervisedOwnerView } from '../../scripts/mcp/cfbSupervisedOwnerView.mjs'
 
@@ -31,6 +33,12 @@ test('[E09380] supervised read consent binds an actual local host or guest and e
       document.getElementById('loadingScreen')?.classList.contains('loading-screen--hidden'))
     for (const [page, role] of [[host, 'host'], [guest, 'guest']]) {
       const read = kind => page.evaluate(readSupervisedOwnerView, { kind })
+      const protocol = createCfbMcpProtocol({ adapter: createSupervisedOwnerReader({ getPage: () => page, origin: baseURL }), supervised: true })
+      await protocol({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25' } })
+      await protocol({ jsonrpc: '2.0', method: 'notifications/initialized' })
+      const compact = async args => JSON.parse((await protocol({ jsonrpc: '2.0', id: 2,
+        method: 'tools/call', params: { name: 'own_context', arguments: args } })).result.content[0].text)
+      expect(await compact({})).toEqual({ error: 'CONSENT_REQUIRED' })
       expect(await read('own_economy')).toEqual({ error: 'CONSENT_REQUIRED' })
       // Programmatic page clicks cannot grant the permission.
       await page.locator('#cfbSupervisedReadConsent').evaluate(button => button.click())
@@ -49,8 +57,29 @@ test('[E09380] supervised read consent binds an actual local host or guest and e
       const projection = await read('own_service_units')
       expect(projection.units.every(unit => !Object.hasOwn(unit, 'id') && !Object.hasOwn(unit, 'owner'))).toBe(true)
       expect(JSON.stringify(await read('session_status'))).not.toContain('Fixture Guest')
+      const snapshot = await compact({})
+      expect(snapshot.mode).toBe('initial')
+      expect(snapshot.economy.rows[0][1]).toBe(expectedOwn.money)
+      expect(snapshot.buildings.rows).toContainEqual(['constructionYard', expectedOwn.yards])
+      expect(JSON.stringify(snapshot)).not.toContain('Fixture Guest')
+      expect(JSON.stringify(snapshot)).not.toContain('grant')
+      const next = await compact({ sinceRevision: snapshot.revision })
+      expect(next).toMatchObject({ mode: 'delta', fromRevision: snapshot.revision })
+      // Ordinary isolated host UI causes a real multiplayer-visible state
+      // change. The guest observes it through its own consented read path.
+      await host.locator('#pauseBtn').click()
+      await page.waitForFunction(() => window.gameState.gamePaused === false)
+      const running = await compact({ sinceRevision: next.revision })
+      expect(running).toMatchObject({ mode: 'delta', fromRevision: next.revision })
+      expect(running.changes.economy.changed[0][5]).toBe(false)
+      await host.locator('#pauseBtn').click()
+      await page.waitForFunction(() => window.gameState.gamePaused === true)
       await page.locator('#cfbSupervisedReadConsent').click()
       expect(await read('own_economy')).toEqual({ error: 'CONSENT_REQUIRED' })
+      expect(await compact({ sinceRevision: snapshot.revision })).toEqual({ error: 'CONSENT_REQUIRED' })
+      await page.locator('#cfbSupervisedReadConsent').click()
+      expect(await compact({ sinceRevision: snapshot.revision })).toMatchObject({ mode: 'resync' })
+      await page.locator('#cfbSupervisedReadConsent').click()
     }
   } finally {
     await Promise.all(contexts.map(context => context.close()))
