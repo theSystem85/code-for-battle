@@ -35,6 +35,13 @@ export function readSupervisedOwnerView({ kind, state, selected, bindings, ui } 
     connection = active ? 'host_peer_present' : interrupted ? 'host_peer_interrupted' : 'host_waiting'
   }
   if (kind === 'session_status') {
+    const receipt = !state ? page?.__CFB_OWN_TERMINAL_RECEIPT__ : null
+    if (receipt && receipt.instance === s?.gameInstanceId && receipt.party === s?.humanPlayer && ['victory', 'defeat'].includes(receipt.outcome) && receipt.outcome === s.gameResult && !s.replayMode && !s.mapEditMode) {
+      return { role: receipt.role, connection: 'game_ended', ready: false, paused: null, consent: 'not_current', rejoin: null, terminal: receipt.outcome }
+    }
+    if (identityMatches && !s.replayMode && !s.mapEditMode && (s.gameOver || s.localPlayerDefeated) && ['victory', 'defeat'].includes(s.gameResult)) {
+      return { role: binding.role, connection: 'game_ended', ready: false, paused: null, consent: 'not_current', rejoin: null, terminal: s.gameResult }
+    }
     if (!binding) return { role: null, connection: 'not_authorized', ready: false, paused: null, consent: 'required', rejoin: null }
     if (!identityMatches) connection = binding.role === 'guest' && ['disconnected', 'failed'].includes(rawStatus) ? rawStatus : 'session_changed'
     return { role: binding.role, connection, ready: authorized, paused: authorized ? s.gamePaused === true : null,
@@ -47,7 +54,8 @@ export function readSupervisedOwnerView({ kind, state, selected, bindings, ui } 
     // synchronous evaluation. The internal grant nonce never enters an MCP response.
     if (typeof binding.contextGrant !== 'string' || !/^[a-f0-9-]{36}$/.test(binding.contextGrant)) return { error: 'SESSION_NOT_CURRENT' }
     const project = name => readSupervisedOwnerView({ kind: name, state, selected, bindings: binding, ui })
-    return { grant: binding.contextGrant, economy: project('own_economy'), production: project('own_production_status'), service: project('own_service_units') }
+    const notices = !state && page?.__CFB_OWN_NOTIFICATIONS__?.()
+    return { grant: binding.contextGrant, economy: project('own_economy'), production: project('own_production_status'), service: project('own_service_units'), ...(notices ? { notifications: notices } : {}) }
   }
   const capCount = value => Number.isSafeInteger(value) ? Math.min(256, Math.max(0, value)) : null
   const value = n => Number.isFinite(n) ? Math.round(n) : null
@@ -57,7 +65,7 @@ export function readSupervisedOwnerView({ kind, state, selected, bindings, ui } 
   if (kind === 'own_economy') {
     return { money: value(s.money), power: { available: value(s.playerPowerSupply), production: value(s.playerTotalPowerProduction),
       consumption: value(s.playerPowerConsumption) }, paused: s.gamePaused === true,
-      civilianBuildings: Object.fromEntries(['constructionYard', 'powerPlant', 'oreRefinery', 'hospital', 'gasStation'].map(type => [
+      civilianBuildings: Object.fromEntries(['constructionYard', 'powerPlant', 'oreRefinery', 'hospital', 'gasStation', 'vehicleFactory', 'vehicleWorkshop', 'fireDepartment'].map(type => [
         type, capCount(ownBuildings.filter(b => b.type === type).length)
       ])) }
   }
@@ -95,18 +103,23 @@ export function readSupervisedOwnerView({ kind, state, selected, bindings, ui } 
     'Harvester promoted to XP level 3': 'harvester_promotion_3'
   })
   const safeNotices = notices.map(text => Object.hasOwn(codes, text) ? codes[text] : null).filter(Boolean).slice(0, 12)
+  if (kind === 'own_notifications' && !state && page?.__CFB_OWN_NOTIFICATIONS__) {
+    const projected = page.__CFB_OWN_NOTIFICATIONS__()
+    return projected ? { grant: binding.contextGrant, notifications: projected } : { error: 'SESSION_NOT_CURRENT' }
+  }
   if (kind === 'own_notifications') return { panelOpen: ui?.panelOpen === true || Boolean(doc?.querySelector('#notificationHistoryPanel.notif-history--open')), notices: safeNotices }
   if (kind === 'own_production_status') {
-    const types = ['powerPlant', 'oreRefinery', 'hospital', 'gasStation']
+    const types = ['powerPlant', 'oreRefinery', 'hospital', 'gasStation', 'vehicleFactory', 'vehicleWorkshop', 'fireDepartment',
+      'harvester', 'tankerTruck', 'ambulance', 'fireEngine', 'rescueHelicopter', 'recoveryTank']
     const readButton = type => {
       if (ui?.buttons) return ui.buttons[type] || null
-      const button = doc?.querySelector('.production-button[data-building-type="' + type + '"]')
+      const button = doc?.querySelector('.production-button[data-building-type="' + type + '"],.production-button[data-unit-type="' + type + '"]')
       if (!button) return null
       const count = cls => {
         const counter = button.querySelector(cls)
         return counter && page.getComputedStyle(counter).display !== 'none' ? Math.min(99, Math.max(0, Number(counter.textContent) || 0)) : 0
       }
-      const costText = button.querySelector('.unit-cost, .building-cost')?.textContent?.trim()
+      const costText = button.dataset.productionCost
       const cost = typeof costText === 'string' && /^\$?\s*[\d,]+$/.test(costText) ? Number(costText.replace(/[\s,$]/g, '')) : null
       return { unlocked: button.classList.contains('unlocked'), disabled: button.disabled || button.classList.contains('disabled'),
         active: button.classList.contains('active'), queued: count('.batch-counter'), ready: count('.ready-counter'), cost }

@@ -879,7 +879,7 @@ export const updateBuildingsUnderRepair = logPerformance(function updateBuilding
         repairInfo.startTime = currentTime - progress * repairInfo.duration
         if (isPlayerBuilding) {
           playSound('repairPaused', 1.0, BUILDING_REPAIR_VOICE_COOLDOWN_SECONDS, true)
-          showNotification('Repair paused: not enough money.')
+          showNotification('Repair paused: not enough money.', 3000, { ownerEvent: { state: gameState, kind: 'repairFunds', source: building, sourceKind: 'building' } })
         } else {
           relayOwnerNotification(gameState, building, 'repairFunds')
         }

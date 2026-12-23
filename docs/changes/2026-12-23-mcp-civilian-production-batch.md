@@ -1,0 +1,2 @@
+- [x] **Bounded MCP service production batches**
+  - Optional `count` accepts 1–8 orders for ordinary owned service units, reusing normal activations, queue and rate ceilings. `requested`, `accepted`, `queued` and `reason` report actual acceptance, including partial acceptance. Request IDs remain deduplicated and are not retried. Building and other production commands retain single-order behavior. Spec: none (refinement of existing MCP production action).

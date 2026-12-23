@@ -1,0 +1,3 @@
+- [x] **MCP economy read and placement feedback**
+  - Use the canonical production button costs, add compact civilian construction and service production rows, classify ordinary placement failures without identifying hidden obstacles, and preserve the delta cursor after a routine action rejection.
+  - Spec: none (refinement of existing MCP tools and unchanged gameplay).

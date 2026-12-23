@@ -1,3 +1,5 @@
+import { relayOwnerAssetNotice } from '../network/ownerNotifications.js'
+import { pushNotification, recordOwnTerminalNotification } from '../ui/notificationHistory.js'
 import { canShareDiplomacyVictory } from './diplomacy.js'
 // Game State Management Module - Handles win/loss conditions, cleanup, and map scrolling
 import {
@@ -654,8 +656,10 @@ export function cleanupDestroyedUnits(units, gameState) {
 
       if (unit.owner === gameState.humanPlayer) {
         gameState.playerUnitsDestroyed++
+        if (gameState.gameStarted && !gameState.mapEditMode) pushNotification(`Own ${unit.type} lost`, { ownerEvent: { state: gameState, kind: 'unitLost', source: unit, sourceKind: 'unit' } })
       } else {
         gameState.enemyUnitsDestroyed++
+        if (gameState.gameStarted && !gameState.mapEditMode) relayOwnerAssetNotice(gameState, unit, 'assetLost', 'unit')
         // Play enemy unit destroyed sound when an enemy unit is killed
         playSound('enemyUnitDestroyed', 1.0, 0, true)
       }
@@ -731,8 +735,10 @@ export function cleanupDestroyedFactories(factories, mapGrid, gameState) {
       // Update statistics
       if (factory.id === gameState.humanPlayer || factory.owner === gameState.humanPlayer) {
         gameState.playerBuildingsDestroyed++
+        if (gameState.gameStarted && !gameState.mapEditMode) pushNotification('Own building lost', { ownerEvent: { state: gameState, kind: 'buildingLost', source: factory, sourceKind: 'factory' } })
       } else {
         gameState.enemyBuildingsDestroyed++
+        if (gameState.gameStarted && !gameState.mapEditMode) relayOwnerAssetNotice(gameState, factory, 'assetLost', 'factory')
         // Play enemy building destroyed sound when an enemy factory is destroyed
         playSound('enemyBuildingDestroyed', 1.0, 0, true)
       }
@@ -812,6 +818,7 @@ export function checkGameEndConditions(factories, gameState) {
 
   // Check if human player has no buildings left
   if (totalHumanPlayerBuildings === 0 && !gameState.isSpectator) {
+    recordOwnTerminalNotification(gameState, 'defeat')
     // In multiplayer, show defeat modal but allow spectator mode
     // Don't set gameOver = true immediately in multiplayer - let the modal handle it
     if (isMultiplayer) {
@@ -889,6 +896,7 @@ export function checkGameEndConditions(factories, gameState) {
       ? [gameState.humanPlayer, ...remainingOtherPlayers]
       : remainingOtherPlayers
     if (canShareDiplomacyVictory(gameState, survivors)) {
+      if (!gameState.isSpectator) recordOwnTerminalNotification(gameState, 'victory')
       gameState.diplomacy.winners = survivors
       gameState.gameOver = true
       const localVictory = !gameState.isSpectator
@@ -904,6 +912,7 @@ export function checkGameEndConditions(factories, gameState) {
 
   // Check if human player has eliminated all other players (and is not a spectator)
   if (remainingOtherPlayers.length === 0 && otherPlayerIds.length > 0 && !gameState.isSpectator) {
+    recordOwnTerminalNotification(gameState, 'victory')
     gameState.gameOver = true
     gameState.gameResult = 'victory'
     gameState.gameOverMessage = 'VICTORY - All enemy buildings destroyed!'

@@ -1,3 +1,5 @@
+import { relayOwnerAssetNotice } from '../network/ownerNotifications.js'
+import { pushNotification } from '../ui/notificationHistory.js'
 import { areAllied, recordDiplomacyDamage } from './diplomacy.js'
 import { recordUnitHit } from './hitRecord.js'
 import { trackCombatProjectile } from './combatManeuvers.js'
@@ -122,8 +124,10 @@ export const updateBuildings = logPerformance(function updateBuildings(gameState
         // Track destroyed buildings for statistics
         if (building.owner === gameState.humanPlayer) {
           gameState.playerBuildingsDestroyed++
+          if (gameState.gameStarted && !gameState.mapEditMode) pushNotification(`Own ${building.type} lost`, { ownerEvent: { state: gameState, kind: 'buildingLost', source: building, sourceKind: 'building' } })
         } else if (building.owner !== gameState.humanPlayer) {
           gameState.enemyBuildingsDestroyed++
+          if (gameState.gameStarted && !gameState.mapEditMode) relayOwnerAssetNotice(gameState, building, 'assetLost', 'building')
           // Play enemy building destroyed sound when an enemy building is killed
           playSound('enemyBuildingDestroyed', 1.0, 0, true)
         }

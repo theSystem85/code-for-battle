@@ -140,8 +140,13 @@ test('[E09655] supervised game commands require separate trusted permission and 
       expect(await action({ action: 'scroll', dx: 2, dy: 2, requestId: 'scrollMap' })).toEqual({ error: 'DUPLICATE_REQUEST' })
       expect((await call('own_game_catalog', { section: 'tech' })).csv).toContain('powerPlant')
       expect((await call('own_game_catalog', { section: 'perks' })).rows.length).toBeGreaterThan(0)
-      expect((await call('own_game_catalog', { section: 'production' })).rows.find(row => row[1] === 'powerPlant')).toBeTruthy()
+      expect((await call('own_game_catalog', { section: 'production' })).rows.find(row => row[1] === 'powerPlant')?.[4]).toBeGreaterThan(0)
+      expect((await call('own_game_catalog', { section: 'production' })).rows.find(row => row[1] === 'harvester')?.[4]).toBeGreaterThan(0)
+      const beforeRejected = await call('own_context', {})
+      expect(beforeRejected.buildings.rows.find(row => row[0] === 'vehicleFactory')).toBeDefined()
+      expect(beforeRejected.production.rows.find(row => row[0] === 'harvester')?.[5]).toBeGreaterThan(0)
       expect(await action({ action: 'produce', kind: 'building', itemType: 'powerPlant', requestId: 'pausedBuild' })).toEqual({ error: 'GAME_PAUSED' })
+      expect(await call('own_context', { sinceRevision: beforeRejected.revision })).toMatchObject({ mode: 'delta' })
       peers.push({ page, call, action, yard })
     }
     for (let i = 0; i < peers.length; i++) expect(await peers[i].action({ action: 'select', refs: [peers[1 - i].yard[0]], requestId: 'otherParty' })).toEqual({ error: 'UNKNOWN_ENTITY' })
@@ -152,18 +157,25 @@ test('[E09655] supervised game commands require separate trusted permission and 
     expect(await guestAction({ action: 'produce', kind: 'building', itemType: 'powerPlant', requestId: 'queuePower' })).toEqual({ error: 'DUPLICATE_REQUEST' })
     await guest.waitForFunction(() => document.querySelector('.production-button[data-building-type="powerPlant"]')?.classList.contains('ready-for-placement'), null, { timeout: 90000 })
     // Test-only discovery of a legal position through the same normal placement validator.
-    const position = await guest.evaluate(async() => {
+    const positions = await guest.evaluate(async() => {
       const { canPlaceBuilding } = await import('/src/buildings.js')
+      const { isBuildingFootprintInBuildRange } = await import('/src/validation/buildingPlacement.js')
+      let legal = null, blocked = null
       const state = window.gameState
       const yard = state.buildings.find(b => b.type === 'constructionYard' && b.owner === state.humanPlayer)
       for (let y = Math.max(0, yard.y - 5); y < yard.y + yard.height + 5; y++) {
         for (let x = Math.max(0, yard.x - 5); x < yard.x + yard.width + 5; x++) {
-          if (canPlaceBuilding('powerPlant', x, y, state.mapGrid, state.units, state.buildings, state.factories, state.humanPlayer)) return { x, y }
+          if (canPlaceBuilding('powerPlant', x, y, state.mapGrid, state.units, state.buildings, state.factories, state.humanPlayer)) legal ||= { x, y }
+          else if (isBuildingFootprintInBuildRange('powerPlant', x, y, state.buildings, state.factories, state.humanPlayer) && x + 3 < state.mapTilesX && y + 3 < state.mapTilesY) blocked ||= { x, y }
+          if (legal && blocked) return { legal, blocked }
         }
       }
-      return null
+      return { legal, blocked }
     })
+    const position = positions.legal
     expect(position).not.toBeNull()
+    expect(positions.blocked).not.toBeNull()
+    expect(await guestAction({ action: 'place', itemType: 'powerPlant', ...positions.blocked, requestId: 'blockedPlacement' })).toEqual({ error: 'PLACEMENT_BLOCKED' })
     const placed = await guestAction({ action: 'place', itemType: 'powerPlant', ...position, requestId: 'placePower' })
     expect(placed).toMatchObject({ ok: true, status: 'submitted' })
     await host.waitForFunction(pos => window.gameState.buildings.some(b => b.owner === 'player2' && b.type === 'powerPlant' && b.x === pos.x && b.y === pos.y), position, { timeout: 30000 })
@@ -289,13 +301,120 @@ test('[E09655] supervised game commands require separate trusted permission and 
     await host.waitForFunction(() => window.gameState.perks.owners.player2.owned.includes('cc.base.start'))
     const guestHarvesterCount = await host.evaluate(() => window.gameState.units.filter(unit => unit.owner === 'player2' && unit.type === 'harvester' && unit.health > 0).length)
     await expect.poll(async() => (await peers[1].call('own_game_catalog', { section: 'production' })).rows.some(row => row[1] === 'harvester' && row[2] && !row[3]), { timeout: 10000 }).toBe(true)
-    expect(await guestAction({ action: 'produce', kind: 'unit', itemType: 'harvester', requestId: 'guestProduce' })).toMatchObject({ ok: true, status: 'queued' })
-    await host.waitForFunction(count => window.gameState.units.filter(unit => unit.owner === 'player2' && unit.type === 'harvester' && unit.health > 0).length > count, guestHarvesterCount, { timeout: 60000 })
+    // The preceding rapid commands deliberately exercise the rate budget. Let that
+    // one-second window expire before testing a fully accepted batch.
+    await guest.waitForTimeout(1100)
+    const batch = { action: 'produce', kind: 'unit', itemType: 'harvester', count: 2, requestId: 'guestProduce' }
+    expect(await guestAction(batch)).toMatchObject({ ok: true, status: 'queued', requested: 2, accepted: 2, reason: null })
+    expect(await guestAction(batch)).toEqual({ error: 'DUPLICATE_REQUEST' })
+    await host.waitForFunction(count => window.gameState.units.filter(unit => unit.owner === 'player2' && unit.type === 'harvester' && unit.health > 0).length >= count + 2, guestHarvesterCount, { timeout: 60000 })
     await guest.locator('#cfbSupervisedWriteConsent').click()
     expect(await guestAction({ action: 'jump', x: 2, y: 2, requestId: 'revokedWrite' })).toEqual({ error: 'WRITE_CONSENT_REQUIRED' })
     expect(await peers[1].call('own_context', {})).toMatchObject({ mode: 'initial' })
     await guest.locator('#cfbSupervisedWriteConsent').click()
     expect(await guestAction({ action: 'select', refs: [peers[1].yard[0]], requestId: 'oldHandle' })).toEqual({ error: 'UNKNOWN_ENTITY' })
+  } finally {
+    await Promise.all(contexts.map(context => context.close()))
+  }
+})
+
+test('[E09630] existing owner notification history deltas, linked own losses and terminal receipt @slow', async({ browser, baseURL }) => {
+  test.skip(process.env.PLAYWRIGHT_MULTIPLAYER_MODE !== 'headless', 'Requires isolated local signaling')
+  const contexts = await Promise.all([0, 1].map(() => browser.newContext({ serviceWorkers: 'block' })))
+  try {
+    for (const context of contexts) {
+      await context.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort())
+      await context.addInitScript(installSupervisedConsent, { allowWrite: true })
+      await context.addInitScript(() => {
+        localStorage.setItem('rts_tutorial_settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
+        localStorage.setItem('rts_tutorial_progress', JSON.stringify({ completed: true, stepIndex: 0 }))
+        localStorage.setItem('cfb-story-intro-v1', 'seen')
+      })
+    }
+    const [host, guest] = await Promise.all(contexts.map(context => context.newPage()))
+    await host.goto(baseURL + '/?seed=4&size=64&players=2', { waitUntil: 'domcontentloaded' })
+    await host.waitForFunction(() => window.gameState?.gameStarted === true && document.getElementById('loadingScreen')?.classList.contains('loading-screen--hidden'))
+    if (!await host.evaluate(() => window.gameState.gamePaused)) await host.locator('#pauseBtn').click()
+    await host.locator('#multiplayerToggle').scrollIntoViewIfNeeded()
+    if (await host.locator('#multiplayerToggle').getAttribute('aria-expanded') !== 'true') await host.locator('#multiplayerToggle').click()
+    await host.getByTestId('multiplayer-invite-player2').click()
+    const modal = host.locator('.multiplayer-qr-modal.visible')
+    const invite = await modal.locator('.multiplayer-qr-modal__link-input').first().inputValue()
+    await modal.locator('.multiplayer-qr-modal__close').click()
+    await guest.goto(invite, { waitUntil: 'domcontentloaded' })
+    await guest.locator('#remoteAliasInput').fill('Fixture Guest')
+    await guest.locator('#remoteInviteSubmit').click()
+    await guest.waitForFunction(() => window.gameState?.multiplayerSession?.status === 'connected' && window.gameState.humanPlayer === 'player2' &&
+      document.getElementById('loadingScreen')?.classList.contains('loading-screen--hidden'))
+    const readers = []
+    for (const page of [host, guest]) {
+      await page.locator('#cfbSupervisedReadConsent').click()
+      await page.locator('#cfbSupervisedWriteConsent').click()
+      readers.push(createSupervisedOwnerReader({ getPage: () => page, origin: baseURL, allowWrite: true }))
+    }
+    const [h, g] = readers
+    const initialHost = await h.call('own_notifications')
+    const initialGuest = await g.call('own_notifications')
+    expect(initialHost.notifications.rows).toHaveLength(0)
+    expect(initialGuest.notifications.rows).toHaveLength(0)
+    // Invoke existing informational UI dispatchers on real fixture assets;
+    // this exercises notification plumbing, not weapon behavior.
+    await host.evaluate(async() => {
+      const { handleAttackNotification } = await import('/src/game/attackNotifications.js')
+      const { notifyBuildingFire } = await import('/src/ui/fireNotifications.js')
+      const state = window.gameState
+      const own = state.buildings.find(b => b.owner === 'player1' && b.type === 'constructionYard')
+      const other = state.buildings.find(b => b.owner === 'player2' && b.type === 'constructionYard')
+      handleAttackNotification(own, { owner: 'player2' }, 100000)
+      handleAttackNotification(other, { owner: 'player1' }, 100000)
+      notifyBuildingFire(state, state.mapGrid, own)
+    })
+    await expect.poll(async() => (await g.call('own_notifications')).notifications.rows.some(row => row[1] === 'assetDamage')).toBe(true)
+    const hostDelta = await h.call('own_notifications', { sinceRevision: initialHost.revision })
+    expect(hostDelta.changes.notifications.created.map(row => row[1])).toEqual(['baseUnderAttack', 'buildingFire'])
+    const guestDelta = await g.call('own_notifications', { sinceRevision: initialGuest.revision })
+    expect(guestDelta.changes.notifications.created.map(row => row[1])).toEqual(['assetDamage'])
+    expect(guestDelta.changes.notifications.created[0][3]).toMatch(/^n[0-9a-f]{24}$/)
+    expect(await g.call('own_notifications', { sinceRevision: guestDelta.revision })).toMatchObject({ changes: {} })
+    expect(JSON.stringify(guestDelta)).not.toContain('Fixture Guest')
+    await guest.locator('#cfbSupervisedReadConsent').click()
+    await expect(g.call('own_notifications')).rejects.toMatchObject({ pilotCode: 'CONSENT_REQUIRED' })
+    await guest.locator('#cfbSupervisedReadConsent').click()
+    await guest.locator('#cfbSupervisedWriteConsent').click()
+    expect(await g.call('own_notifications', { sinceRevision: guestDelta.revision })).toMatchObject({ mode: 'resync' })
+    // Create a harmless service fixture on the real host, sync it to its owner,
+    // then remove it through normal cleanup. No weapon simulation.
+    const lossId = await host.evaluate(async() => {
+      const { createUnit, updateUnitOccupancy } = await import('/src/units.js')
+      const state = window.gameState
+      const yard = state.buildings.find(b => b.owner === 'player2' && b.type === 'constructionYard')
+      const unit = createUnit({ id: 'player2' }, 'harvester', yard.x + yard.width + 1, yard.y)
+      state.units.push(unit)
+      updateUnitOccupancy(unit, state.occupancyMap)
+      return unit.id
+    })
+    await host.locator('#pauseBtn').click()
+    await guest.waitForFunction(id => window.gameState.units.some(u => u.id === id && u.owner === 'player2'), lossId)
+    await host.evaluate(id => { window.gameState.units.find(u => u.id === id).health = 0 }, lossId)
+    await expect.poll(async() => (await g.call('own_notifications')).notifications.rows.some(row => row[1] === 'assetLost' && row[2] === 'harvester'), { timeout: 15000 }).toBe(true)
+    const lost = (await g.call('own_notifications')).notifications.rows.find(row => row[1] === 'assetLost' && row[2] === 'harvester')
+    expect(lost[3]).toMatch(/^n[0-9a-f]{24}$/)
+    expect(lost[6]).toBe(true)
+    expect((await h.call('own_notifications')).notifications.rows.some(row => row[1] === 'assetLost')).toBe(false)
+    // Benign fixture state transition: remove the guest's sole construction
+    // asset through the normal authoritative cleanup/game-end code.
+    await host.evaluate(() => {
+      const state = window.gameState
+      for (const b of state.buildings) if (b.owner === 'player2') b.health = 0
+      for (const f of state.factories || []) if (f.owner === 'player2' || f.id === 'player2') f.health = 0
+    })
+    await expect.poll(async() => (await g.call('session_status')).terminal, { timeout: 30000 }).toBe('defeat')
+    expect(await g.call('session_status')).toMatchObject({ ready: false, connection: 'game_ended', terminal: 'defeat' })
+    await expect(g.call('own_context')).rejects.toMatchObject({ pilotCode: 'SESSION_NOT_CURRENT' })
+    await expect(g.call('own_game_action', { action: 'jump', x: 2, y: 3, requestId: 'afterEnd' })).rejects.toBeTruthy()
+    // The safe final receipt survives manual revoke without enabling reads.
+    await guest.locator('#cfbSupervisedReadConsent').click()
+    expect(await g.call('session_status')).toMatchObject({ terminal: 'defeat', ready: false })
   } finally {
     await Promise.all(contexts.map(context => context.close()))
   }

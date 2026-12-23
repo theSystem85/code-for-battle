@@ -22,18 +22,18 @@ const queue = {
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false, idempotentHint: false }
 }
 const supervisedTools = [
-  { name: 'own_context', description: 'Read compact own economy, ordinary civilian production and service unit tables. Omit sinceRevision for a snapshot; send your last received revision for coalesced deltas; resync returns fresh columns. Service slots are projection indices, never game IDs. Production preview is not placement confirmation.', inputSchema: { type: 'object', properties: { sinceRevision: { type: 'string', pattern: OWNER_REVISION_PATTERN, maxLength: 42 } }, additionalProperties: false }, annotations: read },
-  { name: 'session_status', description: 'Read own supervised local game connection and consent status; no invite, remote names or network details.', inputSchema: empty, annotations: read },
+  { name: 'own_context', description: 'Read compact own economy, ordinary civilian building and service-unit production, service units and notification tables. Omit sinceRevision for a snapshot; send your last received revision for coalesced deltas; resync returns fresh columns. Service slots are projection indices, never game IDs. Production preview is not placement confirmation.', inputSchema: { type: 'object', properties: { sinceRevision: { type: 'string', pattern: OWNER_REVISION_PATTERN, maxLength: 42 } }, additionalProperties: false }, annotations: read },
+  { name: 'session_status', description: 'Read own supervised local game connection, consent and explicit terminal outcome if the match ended; no invite, remote names or network details.', inputSchema: empty, annotations: read },
   { name: 'own_economy', description: 'Read own money, power and ordinary civilian building counts only.', inputSchema: empty, annotations: read },
-  { name: 'own_production_status', description: 'Read ordinary own civilian building production UI counts, cost and allowlisted status; preview is not placement confirmation.', inputSchema: empty, annotations: read },
+  { name: 'own_production_status', description: 'Read ordinary own civilian building and service-unit production UI counts, canonical cost and allowlisted status; preview is not placement confirmation.', inputSchema: empty, annotations: read },
   { name: 'own_service_units', description: 'Read own civilian service units, tile, fuel and own recipient queue counts, capped at 32 entries. No entity IDs, routes or opponent information.', inputSchema: empty, annotations: read },
-  { name: 'own_notifications', description: 'Read allowlisted neutral own-visible notification categories; no arbitrary text, recipient IDs or opponent data.', inputSchema: empty, annotations: read },
+  { name: 'own_notifications', description: 'Read own structured notification rows. Omit sinceRevision for snapshot; use last revision for bounded deltas. Notice refs are not action handles. No arbitrary text or opponent data.', inputSchema: { type: 'object', properties: { sinceRevision: { type: 'string', pattern: OWNER_REVISION_PATTERN, maxLength: 42 } }, additionalProperties: false }, annotations: read },
   { name: 'own_yard_viewport', description: 'Read own construction-yard availability and benign map tile; no other parties.', inputSchema: empty, annotations: read }
 ]
 const supervisedWriteTools = [
   { name: 'own_game_catalog', description: 'Read own production queue/options, static technology prerequisites or own purchasable perks; section is required.', inputSchema: OWN_CATALOG_SCHEMA, annotations: read },
   { name: 'own_game_entities', description: 'Read at most 64 living own units/buildings with opaque per-grant refs, tile, HP and selection; optional kind or offset.', inputSchema: OWN_ENTITIES_SCHEMA, annotations: read },
-  { name: 'own_game_action', description: 'Explicitly consented game-only commands on own entities: produce, place, select, move, path, stop, repair, sell (confirm true), map jump/scroll, serviceGroup / serviceGroupArea (heal/refuel/repair) or purchasePerk. Unique requestId required; submitted is not authoritative completion.', inputSchema: OWN_GAME_ACTION_SCHEMA, annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false, idempotentHint: false } }
+  { name: 'own_game_action', description: 'Explicitly consented game-only commands on own entities: produce, place, select, move, path, stop, repair, sell (confirm true), map jump/scroll, serviceGroup / serviceGroupArea (heal/refuel/repair) or purchasePerk. Produce count 1–8 is supported for ordinary service units only; batches may be partially accepted and are not atomic. Unique requestId required; submitted is not authoritative completion.', inputSchema: OWN_GAME_ACTION_SCHEMA, annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false, idempotentHint: false } }
 ]
 const serverInfo = { name: 'cfb-local-ui-pilot', version: '0.1.0' }
 const error = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } })
@@ -92,7 +92,7 @@ export function createCfbMcpProtocol({ adapter, allowCivilianBuild = false, supe
       // Only adapter-defined stable codes may leave this process; never raw errors,
       // filenames, URLs, browser logs, credentials or application messages.
       const code = typeof failure?.pilotCode === 'string' ? failure.pilotCode : 'LOCAL_UI_UNAVAILABLE'
-      const safe = ['LOCAL_UI_UNAVAILABLE', 'UNSUPPORTED_SESSION', 'NOT_READY', 'BUILD_NOT_AVAILABLE', 'QUEUE_ALREADY_USED', 'CONSENT_REQUIRED', 'SESSION_NOT_CURRENT', 'WRITE_CONSENT_REQUIRED', 'INVALID_ACTION', 'DUPLICATE_REQUEST', 'GRANT_LIMIT', 'RATE_LIMIT', 'GAME_PAUSED', 'INVALID_POSITION', 'PLACE_READY_FIRST', 'QUEUE_LIMIT', 'NOT_ACCEPTED', 'GROUP_LIMIT', 'UNKNOWN_ENTITY'].includes(code) ? code : 'LOCAL_UI_UNAVAILABLE'
+      const safe = ['LOCAL_UI_UNAVAILABLE', 'UNSUPPORTED_SESSION', 'NOT_READY', 'BUILD_NOT_AVAILABLE', 'QUEUE_ALREADY_USED', 'CONSENT_REQUIRED', 'SESSION_NOT_CURRENT', 'WRITE_CONSENT_REQUIRED', 'INVALID_ACTION', 'DUPLICATE_REQUEST', 'GRANT_LIMIT', 'RATE_LIMIT', 'GAME_PAUSED', 'INVALID_POSITION', 'OUTSIDE_BUILD_RANGE', 'PLACEMENT_BLOCKED', 'PLACE_READY_FIRST', 'QUEUE_LIMIT', 'NOT_ACCEPTED', 'GROUP_LIMIT', 'UNKNOWN_ENTITY'].includes(code) ? code : 'LOCAL_UI_UNAVAILABLE'
       return result(id, { isError: true, content: [{ type: 'text', text: JSON.stringify({ error: safe }) }] })
     }
   }

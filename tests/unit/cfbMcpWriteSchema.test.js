@@ -42,6 +42,8 @@ describe('supervised local game command protocol', () => {
     expect(matchesGameSchema(OWN_GAME_ACTION_SCHEMA, { action: 'path', refs: [ref], points: [{ x: 3, y: 4 }], requestId: 'request123' })).toBe(true)
     expect(matchesGameSchema(OWN_GAME_ACTION_SCHEMA, { action: 'path', refs: [ref], points: [{ x: 3, y: 4, key: 'secret' }], requestId: 'request123' })).toBe(false)
     const { call } = await protocol(true)
+    for (const count of [0, -1, 2.5, 9]) expect(matchesGameSchema(OWN_GAME_ACTION_SCHEMA, { action: 'produce', kind: 'unit', itemType: 'harvester', count, requestId: 'request123' })).toBe(false)
+    expect(matchesGameSchema(OWN_GAME_ACTION_SCHEMA, { action: 'produce', kind: 'unit', itemType: 'harvester', count: 4, requestId: 'request123' })).toBe(true)
     expect((await call(rpc('tools/call', { name: 'own_game_entities', arguments: { offset: 5000 } }))).error.code).toBe(-32602)
     expect((await call(rpc('tools/call', { name: 'own_game_catalog', arguments: { section: 'perks' } }))).result.isError).toBeUndefined()
   })

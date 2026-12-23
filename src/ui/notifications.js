@@ -57,7 +57,8 @@ export function showNotification(message, duration = 3000, options = {}) {
   pushNotification(historyMessage, {
     llmPlayerId: options.llmPlayerId,
     llmColor: options.llmColor,
-    onActivate: options.onActivate
+    onActivate: options.onActivate,
+    ownerEvent: options.ownerEvent
   })
 
   // Fade out and remove

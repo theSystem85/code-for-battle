@@ -19,7 +19,7 @@ export default defineConfig({
   testIgnore: [],
   projects: base.projects.filter(project => project.name === 'chromium-slow').map(project => ({
     ...project,
-    grep: headless ? /E00319|E09228|E09580|E09380|E09593|E09655|E09621/ : /E00074|E00075/
+    grep: headless ? /E00319|E09228|E09580|E09380|E09593|E09655|E09621|E09630/ : /E00074|E00075/
   })),
   workers: 1,
   ...(process.env.CFB_LOCAL_MULTIPLAYER_TEST_PORT ? { use: { ...base.use, launchOptions: { ...base.use.launchOptions, args: [...(base.use.launchOptions?.args || []), '--disable-gpu'] } } } : {}),

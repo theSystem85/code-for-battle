@@ -137,6 +137,7 @@ function showHarvesterPromotionNotification(unit, level, gameState) {
 
   showNotification(message, 5000, {
     historyMessage: `${message} (${unit.id})`,
+    ownerEvent: { state: gameState, kind: 'harvesterPromotion', source: unit, sourceKind: 'unit', value: level },
     onActivate,
     renderContent: (notification) => {
       notification.style.display = 'flex'

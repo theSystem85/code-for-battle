@@ -1,3 +1,4 @@
+import { recordOwnTerminalNotification } from '../ui/notificationHistory.js'
 import { readContactPenaltyUntil, restoreContactPenaltyUntil } from '../game/passiveContactPenalty.js'
 import { getResumableHostProof } from './resumableContext.js'
 import { snapshotServiceQueue } from '../game/serviceTaskAllocation.js'
@@ -992,8 +993,9 @@ export function applyGameStateSnapshot(snapshot) {
   gameState.diplomacy = snapshot.diplomacy ?? null
   const coalitionWinners = gameState.diplomacy?.winners
   if (coalitionWinners?.length && !gameState.gameOver) {
-    gameState.gameOver = true
     const localVictory = !gameState.isSpectator && coalitionWinners.includes(localPartyId)
+    if (localVictory) recordOwnTerminalNotification(gameState, 'victory')
+    gameState.gameOver = true
     gameState.gameResult = localVictory ? 'victory' : 'spectator_end'
     gameState.gameOverMessage = localVictory ? 'VICTORY - Your alliance won!' : 'GAME OVER - Alliance victory!'
     if (localVictory) gameState.wins++
@@ -1090,6 +1092,7 @@ export function applyGameStateSnapshot(snapshot) {
 
     // Check if the local player (client's humanPlayer) was just defeated
     if (gameState.defeatedPlayers.has(gameState.humanPlayer) && !gameState.localPlayerDefeated && !gameState.isSpectator) {
+      recordOwnTerminalNotification(gameState, 'defeat')
       gameState.localPlayerDefeated = true
       gameState.gameResult = 'defeat'
       gameState.gameOverMessage = 'DEFEAT'

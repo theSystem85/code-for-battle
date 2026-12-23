@@ -1,9 +1,10 @@
-import { relayOwnerHarvesterWarning } from '../network/ownerNotifications.js'
+import { relayOwnerHarvesterWarning, relayOwnerAssetNotice } from '../network/ownerNotifications.js'
 // attackNotifications.js - System for playing attack notification sounds with throttling
 import { playSound } from '../sound.js'
 import { gameState } from '../gameState.js'
 import { registerAttackAlertDispatcher } from './attackAlertBridge.js'
 import { showNotification } from '../ui/notifications.js'
+import { pushNotification } from '../ui/notificationHistory.js'
 import { selectedUnits } from '../inputHandler.js'
 import { TILE_SIZE } from '../config.js'
 import { getPlayableViewportHeight, getPlayableViewportWidth } from '../utils/layoutMetrics.js'
@@ -140,6 +141,7 @@ function showUnitUnderAttackNotification(target, now) {
 
   showNotification(message, 4500, {
     historyMessage: message,
+    ownerEvent: { state: gameState, kind: 'unitUnderAttack', source: target, sourceKind: 'unit' },
     onActivate,
     renderContent: (notification) => {
       notification.style.display = 'flex'
@@ -264,6 +266,10 @@ export function handleAttackNotification(target, attacker, now) {
       target.owner && attacker.owner !== target.owner && !isPlayerOwned(target)) {
     relayOwnerHarvesterWarning(gameState, target, now, NOTIFICATION_COOLDOWN)
   }
+  if (attacker?.owner && target?.owner && attacker.owner !== target.owner &&
+      !isPlayerOwned(target) && target.health > 0 && target.type !== 'harvester') {
+    relayOwnerAssetNotice(gameState, target, 'assetDamage', target.isBuilding || target.width ? 'building' : 'unit', now)
+  }
   // Only trigger notifications if attacker is an enemy
   if (!attacker || isPlayerOwned(attacker)) return
 
@@ -272,6 +278,7 @@ export function handleAttackNotification(target, attacker, now) {
     if (now - lastBaseAttackNotification >= NOTIFICATION_COOLDOWN) {
       playSound('ourBaseIsUnderAttack', 1.0, 0, true) // Use stackable sound queue
       lastBaseAttackNotification = now
+      pushNotification('Base is under attack!', { ownerEvent: { state: gameState, kind: 'baseUnderAttack', source: target, sourceKind: 'building' } })
     }
   }
 

@@ -12,7 +12,7 @@ describe('supervised compact owner context', () => {
     expect(result.service.rows).toHaveLength(32)
     expect(result.buildings.rows.find(row => row[0] === 'oreRefinery')).toEqual(['oreRefinery', 4])
     expect(result.service.rows[0]).toEqual([0, 'harvester', false, 1, 7, 50, null, 0, false])
-    expect(result.production.rows).toHaveLength(4)
+    expect(result.production.rows).toHaveLength(13)
     expect(result.production).toMatchObject({ evidence: 'own_ui_only', placementConfirmation: 'use_visible_notice_not_preview_color' })
     for (const secret of ['private-', 'Private Alias', 'Private Opponent', grant, 'player1', 'player2']) expect(JSON.stringify(result)).not.toContain(secret)
     expect(result.service.columns).not.toContain('id')
@@ -26,7 +26,7 @@ describe('supervised compact owner context', () => {
     expect(recovered.changes.service.changed).toEqual([[0, 'harvester', false, 3, 7, 50, null, 0, false]])
     expect(Object.keys(recovered.changes)).toEqual(['service'])
     expect(tracker.build(fixture({ x: 3 }), { sinceRevision: recovered.revision })).toEqual({
-      contextVersion: '1.0', mode: 'delta', fromRevision: recovered.revision, revision: recovered.revision, changes: {}
+      contextVersion: '1.1', mode: 'delta', fromRevision: recovered.revision, revision: recovered.revision, changes: {}
     })
     expect(tracker.build(fixture({ x: 3 }), { sinceRevision: lost.revision }).changes.service.changed[0][3]).toBe(3)
   })

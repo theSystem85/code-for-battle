@@ -169,6 +169,7 @@ export function setupUnitButtons(controller) {
   unitButtons.forEach(button => {
     const unitType = button.getAttribute('data-unit-type')
     controller.unitButtons.set(unitType, button)
+    if (Number.isFinite(unitCosts[unitType])) button.dataset.productionCost = String(unitCosts[unitType])
     setupProductionHoverCard(button, { kind: 'unit', type: unitType }, gameState, productionQueue)
 
     // Check if this unit is already unlocked and make it visible
@@ -416,6 +417,7 @@ export function setupBuildingButtons(controller) {
   buildingButtons.forEach(button => {
     const buildingType = button.getAttribute('data-building-type')
     controller.buildingButtons.set(buildingType, button)
+    if (Number.isFinite(buildingCosts[buildingType])) button.dataset.productionCost = String(buildingCosts[buildingType])
     setupProductionHoverCard(button, { kind: 'building', type: buildingType }, gameState, productionQueue)
 
     // Check if this building is already unlocked and make it visible

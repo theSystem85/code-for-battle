@@ -1,5 +1,6 @@
 // Shared fixed schemas for the local supervised game adapter and its browser end.
 // This is an in-game UI interface, never a generic command or script executor.
+import { MAX_MCP_PRODUCTION_BATCH } from './mcpProductionBatch.js'
 const string = (pattern, maxLength) => ({ type: 'string', pattern, maxLength })
 const integer = (minimum, maximum) => ({ type: 'integer', minimum, maximum })
 const array = (items, maxItems, minItems = 1) => ({ type: 'array', items, minItems, maxItems })
@@ -11,7 +12,7 @@ const coord = integer(0, 4095)
 const point = object({ x: coord, y: coord }, ['x', 'y'])
 const type = string('^[a-zA-Z0-9_-]{1,48}$', 48)
 const actionFields = Object.freeze({
-  produce: object({ kind: choice('unit', 'building'), itemType: type }, ['kind', 'itemType']),
+  produce: object({ kind: choice('unit', 'building'), itemType: type, count: integer(1, MAX_MCP_PRODUCTION_BATCH) }, ['kind', 'itemType']),
   place: object({ itemType: type, x: coord, y: coord }, ['itemType', 'x', 'y']),
   select: object({ refs: array(ref, 32, 0) }, ['refs']),
   move: object({ refs, x: coord, y: coord }, ['refs', 'x', 'y']),

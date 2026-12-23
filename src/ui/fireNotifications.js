@@ -20,6 +20,7 @@ export function notifyBuildingFire(state, grid, building) {
   }
   showNotification(message, 5000, {
     onActivate: focus,
+    ownerEvent: { state, kind: 'buildingFire', source: building, sourceKind: 'building' },
     renderContent: notification => {
       notification.append('Your ')
       const link = document.createElement('button')

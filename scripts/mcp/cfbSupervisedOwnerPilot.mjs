@@ -61,26 +61,29 @@ export function createSupervisedOwnerPilot({ allowWrite = false } = {}) {
 // fixtures. No MCP argument can set its origin or supply a page.
 export function createSupervisedOwnerReader({ getPage, origin = ORIGIN, allowWrite = false }) {
   const tracker = createOwnerContextTracker()
+  const notifications = createOwnerContextTracker({ notificationOnly: true })
+  const reset = () => { tracker.reset(); notifications.reset() }
   return {
-    reset: tracker.reset,
+    reset,
     async call(kind, args = {}) {
       if (!permitted.has(kind) && !(allowWrite && writable.has(kind))) throw fail('LOCAL_UI_UNAVAILABLE')
       const page = getPage()
-      if (!page) { tracker.reset(); throw fail('NOT_READY') }
+      if (!page) { reset(); throw fail('NOT_READY') }
       // The exact trusted loopback origin is fixed and the owner binds one
       // current instance after manual join; query strings never leave browser.
       const current = new URL(page.url())
-      if (current.origin !== origin || current.pathname !== '/') { tracker.reset(); throw fail('UNSUPPORTED_SESSION') }
+      if (current.origin !== origin || current.pathname !== '/') { reset(); throw fail('UNSUPPORTED_SESSION') }
       try {
         const result = writable.has(kind)
           ? await page.evaluate(({ kind, args }) => window.__CFB_SUPERVISED_GAME_CALL__?.(kind, args) || { error: 'WRITE_CONSENT_REQUIRED' }, { kind, args })
           : await page.evaluate(readSupervisedOwnerView, { kind })
         if (result?.error) throw fail(result.error)
         if (writable.has(kind) && estimateOwnerContextSize(result).bytes > 16_384) throw fail('LOCAL_UI_UNAVAILABLE')
-        if (kind === 'session_status' && !result?.ready) tracker.reset()
-        return kind === 'own_context' ? tracker.build(result, args) : result
+        if (kind === 'session_status' && !result?.ready) reset()
+        return kind === 'own_context' ? tracker.build(result, args) : kind === 'own_notifications' && result?.grant ? notifications.build(result, args) : result
       } catch (error) {
-        tracker.reset()
+        // A rejected ordinary action does not revoke the read grant or either delta history.
+        if (kind !== 'own_game_action' || !['BUILD_NOT_AVAILABLE', 'QUEUE_ALREADY_USED', 'INVALID_ACTION', 'DUPLICATE_REQUEST', 'GRANT_LIMIT', 'RATE_LIMIT', 'GAME_PAUSED', 'INVALID_POSITION', 'OUTSIDE_BUILD_RANGE', 'PLACEMENT_BLOCKED', 'PLACE_READY_FIRST', 'QUEUE_LIMIT', 'NOT_ACCEPTED', 'GROUP_LIMIT', 'UNKNOWN_ENTITY'].includes(error?.pilotCode)) reset()
         throw error
       }
     }

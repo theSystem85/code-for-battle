@@ -4,6 +4,8 @@ import { TILE_SIZE } from '../config.js'
 import { gameState as s } from '../gameState.js'
 import { productionQueue } from '../productionQueue.js'
 import { getUnitProductionCount, getBuildingProductionCount } from '../ui/productionControllerQueue.js'
+import { buildingData, canPlaceBuilding } from '../buildings.js'
+import { isBuildingFootprintInBuildRange } from '../validation/buildingPlacement.js'
 import { buildingRepairHandler } from '../buildingRepairHandler.js'
 import { sellOwnedBuilding, isSellableBuilding } from '../buildingSellHandler.js'
 import { sellUnitAtWorkshop } from '../game/sellUnitAtWorkshop.js'
@@ -18,6 +20,7 @@ import { PERKS } from '../perks/perkCatalog.js'
 import { RESEARCH_PERKS } from '../perks/researchCatalog.js'
 import { canPurchasePerk, getPerkLedger, requestPerkPurchase } from '../perks/perkState.js'
 import { getPlayableViewportWidth, getPlayableViewportHeight } from '../utils/layoutMetrics.js'
+import { runMcpProductionBatch, supportsMcpProductionCount } from './mcpProductionBatch.js'
 import { matchesGameSchema, OWN_GAME_ACTION_SCHEMA, OWN_ENTITIES_SCHEMA, OWN_CATALOG_SCHEMA } from './mcpOwnerActionSchema.js'
 
 const denied = error => ({ error })
@@ -85,7 +88,7 @@ export function installMcpOwnerGameBridge({ units, factories, mapGrid, selectedU
     if (section === 'production') {
       const rows = [...document.querySelectorAll('.production-button[data-building-type],.production-button[data-unit-type]')].slice(0, 128).map(button => {
         const kind = button.dataset.unitType ? 'unit' : 'building', type = button.dataset.unitType || button.dataset.buildingType
-        const cost = Number(button.querySelector('.unit-cost,.building-cost')?.textContent?.replace(/[\s,$]/g, ''))
+        const cost = Number(button.dataset.productionCost)
         return [kind, type, button.classList.contains('unlocked'), button.disabled || button.classList.contains('disabled'), Number.isFinite(cost) ? cost : null,
           queueCount(kind, button), kind === 'building' ? productionQueue.completedBuildings.filter(item => item.type === type).length : 0]
       })
@@ -125,20 +128,39 @@ export function installMcpOwnerGameBridge({ units, factories, mapGrid, selectedU
     }
     if (a.action === 'scroll') return camera(s.scrollOffset.x + a.dx * TILE_SIZE, s.scrollOffset.y + a.dy * TILE_SIZE)
     if (a.action === 'produce') {
+      const requested = a.count ?? 1
+      if (!supportsMcpProductionCount(a.kind, a.itemType, requested)) return denied('INVALID_ACTION')
       const button = buttonFor(a.kind, a.itemType)
-      if (!button?.classList.contains('unlocked') || button.disabled || button.classList.contains('disabled')) return denied('BUILD_NOT_AVAILABLE')
-      if (a.kind === 'building' && productionQueue.completedBuildings.some(item => item.type === a.itemType)) return denied('PLACE_READY_FIRST')
-      const before = queueCount(a.kind, button)
-      if (before >= 20) return denied('QUEUE_LIMIT')
-      const rect = button.getBoundingClientRect()
-      button.dispatchEvent(new CustomEvent('production-button-activate', { detail: { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 4 } }))
-      const after = queueCount(a.kind, button)
-      return after > before ? success('queued', { queued: after }) : denied('NOT_ACCEPTED')
+      const result = runMcpProductionBatch(requested, index => {
+        if (index > 0) {
+          if (recent.length >= 8) return denied('RATE_LIMIT')
+          recent.push(now)
+        }
+        if (!button?.classList.contains('unlocked') || button.disabled || button.classList.contains('disabled')) return denied('BUILD_NOT_AVAILABLE')
+        if (a.kind === 'building' && productionQueue.completedBuildings.some(item => item.type === a.itemType)) return denied('PLACE_READY_FIRST')
+        const before = queueCount(a.kind, button)
+        if (before >= 20) return denied('QUEUE_LIMIT')
+        const rect = button.getBoundingClientRect()
+        button.dispatchEvent(new CustomEvent('production-button-activate', { detail: { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 4 } }))
+        const after = queueCount(a.kind, button)
+        return after > before ? { queued: after } : denied('NOT_ACCEPTED')
+      })
+      if (result.accepted === 0) return denied(result.reason)
+      if (a.count === undefined) return success('queued', { queued: result.queued })
+      return success(result.accepted === requested ? 'queued' : 'partially_queued', result)
     }
     if (a.action === 'place') {
       if (!inMap(a.x, a.y)) return denied('INVALID_POSITION')
       const button = buttonFor('building', a.itemType)
       if (!button || !productionQueue.completedBuildings.some(item => item.type === a.itemType && item.button === button) || s.repairMode || s.sellMode) return denied('BUILD_NOT_AVAILABLE')
+      // For ordinary civilian structures, categorize only the footprint and own range.
+      // Do not distinguish terrain, enemy occupancy or hidden reservations.
+      if (['powerPlant', 'oreRefinery', 'hospital', 'gasStation', 'vehicleFactory', 'vehicleWorkshop', 'fireDepartment'].includes(a.itemType)) {
+        const footprint = buildingData[a.itemType], ownedFactories = (s.factories || factories).filter(factory => factory.owner === s.humanPlayer || factory.id === s.humanPlayer)
+        if (!footprint || !inMap(a.x + footprint.width - 1, a.y + footprint.height - 1)) return denied('INVALID_POSITION')
+        if (!isBuildingFootprintInBuildRange(a.itemType, a.x, a.y, currentBuildings(), ownedFactories, s.humanPlayer)) return denied('OUTSIDE_BUILD_RANGE')
+        if (!canPlaceBuilding(a.itemType, a.x, a.y, actual().mapGrid, actual().units, actual().buildings, s.factories || factories, s.humanPlayer)) return denied('PLACEMENT_BLOCKED')
+      }
       if (!productionQueue.enableBuildingPlacementMode(a.itemType, button)) return denied('NOT_ACCEPTED')
       const before = new Set(currentBuildings().map(b => b.id)), p = center(a.x, a.y)
       buildingRepairHandler(eventAt(p.x, p.y), s, canvas(), actual().mapGrid, actual().units, s.factories || factories, productionQueue)
