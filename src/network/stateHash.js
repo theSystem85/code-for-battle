@@ -135,6 +135,7 @@ function hashUnit(unit) {
     hash = hashCombine(hash, quantize(unit.quadcopterBattery, POSITION_PRECISION))
     hash = hashCombine(hash, quantize(unit.quadcopterLandingMs, POSITION_PRECISION))
     hash = hashCombine(hash, hashString(unit.flightState))
+    if (unit.quadcopterManualWait === true) hash = hashCombine(hash, 1)
     if (unit.quadcopterRechargeOrder) hash = hashCombine(hash, hashString(unit.quadcopterRechargeOrder.siteId))
   }
   if (unit.quadRecoveryOrder) {

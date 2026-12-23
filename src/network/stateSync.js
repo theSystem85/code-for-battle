@@ -575,6 +575,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     ...(unit.type === RESCUE_HELICOPTER ? { rescueSupport: readRescueSupportState(unit), groundedOccupancyApplied: unit.groundedOccupancyApplied, alertMode: unit.rescueSupport?.auto === true } : {}),
     ...(isQuadcopterType(unit.type) ? { scoutSupplyOrder: unit.scoutSupplyOrder, quadcopterStrikeOrder: unit.quadcopterStrikeOrder,
       quadcopterBattery: unit.quadcopterBattery, quadcopterLandingMs: unit.quadcopterLandingMs,
+      quadcopterManualWait: unit.quadcopterManualWait === true,
       quadcopterRechargeOrder: unit.quadcopterRechargeOrder, quadcopterCharging: unit.quadcopterCharging,
       quadcopterLastGround: unit.quadcopterLastGround, quadcopterDiversion: unit.quadcopterDiversion, quadcopterShoreSearchDone: unit.quadcopterShoreSearchDone, groundedOccupancyApplied: unit.groundedOccupancyApplied,
       maxSupplyFuel: unit.maxSupplyFuel, maxSupplyAmmo: unit.maxSupplyAmmo } : {}),

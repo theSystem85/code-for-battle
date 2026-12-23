@@ -708,6 +708,7 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       ...(u.type === RESCUE_HELICOPTER ? { rescueSupport: readRescueSupportState(u), moveTarget: u.moveTarget, flightState: u.flightState, altitude: u.altitude, groundedOccupancyApplied: u.groundedOccupancyApplied } : {}),
       ...(isQuadcopterType(u.type) ? { moveTarget: u.moveTarget, scoutSupplyOrder: u.scoutSupplyOrder, quadcopterStrikeOrder: u.quadcopterStrikeOrder,
         quadcopterBattery: u.quadcopterBattery, quadcopterLandingMs: u.quadcopterLandingMs,
+        quadcopterManualWait: u.quadcopterManualWait === true,
         quadcopterRechargeOrder: u.quadcopterRechargeOrder, quadcopterCharging: u.quadcopterCharging,
         quadcopterLastGround: u.quadcopterLastGround, quadcopterDiversion: u.quadcopterDiversion, quadcopterShoreSearchDone: u.quadcopterShoreSearchDone, flightState: u.flightState, altitude: u.altitude } : {}),
       commandQueue: Array.isArray(u.commandQueue) ? u.commandQueue.map(serializeUnitCommand) : [],

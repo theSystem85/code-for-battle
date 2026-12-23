@@ -1,4 +1,5 @@
 import { applyFlameCarpet } from './game/oilTrails.js'
+import { parkQuadcopter, resumeParkedQuadcopter } from './game/quadcopterBattery.js'
 import { cancelRescueSupport, orderRescueGroup, setRescueAuto } from './game/rescueSupport.js'
 import { orderQuadcopterRecharge } from './game/quadcopterRecharge.js'
 import { cancelQuadcopterRecovery, orderQuadcopterRecovery, orderQuadcopterRecoveryGroup } from './game/quadcopterRecovery.js'
@@ -807,6 +808,9 @@ function executeReplayUnitCommand(command) {
     case 'damaged_to_recovery':
       handler.handleDamagedUnitToRecoveryTankCommand(selectedUnits, resolveReplayEntityReference(command.targetRef), mapGrid)
       return true
+    case 'quad_manual_wait':
+      return selectedUnits.filter(unit => isQuadcopterType(unit.type)).map(unit =>
+        command.enabled === true ? parkQuadcopter(unit, mapGrid) : resumeParkedQuadcopter(unit)).some(Boolean)
     case 'quad_recharge': {
       const site = resolveReplayEntityReference(command.targetRef)
       let applied = false

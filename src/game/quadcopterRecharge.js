@@ -70,6 +70,10 @@ export function rechargeGroundedQuadcopter(unit, grid, deltaMs) {
   unit.quadcopterBattery = Math.min(QUADCOPTER_BATTERY_DISTANCE,
     getQuadcopterBattery(unit) + deltaMs * QUADCOPTER_BATTERY_DISTANCE / RECHARGE_DURATION_MS)
   if (unit.quadcopterBattery < QUADCOPTER_BATTERY_DISTANCE) return
+  if (unit.quadcopterManualWait === true) {
+    unit.quadcopterCharging = false
+    return
+  }
   unit.flightState = 'airborne'
   unit.altitude = QUADCOPTER_FLIGHT_ALTITUDE
   unit.quadcopterLandingMs = null

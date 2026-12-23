@@ -1,3 +1,5 @@
+import { isQuadcopterType } from '../../production/aircraftProductionRules.js'
+import { canParkQuadcopter, canResumeParkedQuadcopter, parkQuadcopter, resumeParkedQuadcopter } from '../../game/quadcopterBattery.js'
 import { orderRescueGroup, setRescueAuto, RESCUE_HELICOPTER } from '../../game/rescueSupport.js'
 import { orderQuadcopterRecharge } from '../../game/quadcopterRecharge.js'
 import { orderQuadcopterRecovery, orderQuadcopterRecoveryGroup } from '../../game/quadcopterRecovery.js'
@@ -47,6 +49,8 @@ export function mapActionOptions(selection, owner) {
   if (groundSelection(entities, owner).length) options.push(...GROUND_ACTIONS)
   if (entities.some(entity => entity.type === 'c5Galaxy' && !entity.c5Mission && entity.embarkedUnitIds?.length)) options.push('c5Airdrop')
   if (entities.some(entity => entity.type === 'c5Galaxy' && entity.flightState === 'grounded')) options.push('c5Unload')
+  if (entities.some(entity => isQuadcopterType(entity.type) && canParkQuadcopter(entity, gameState.mapGrid))) options.push('quadPark')
+  if (entities.some(entity => isQuadcopterType(entity.type) && canResumeParkedQuadcopter(entity))) options.push('quadResume')
   if (applicableAutomations(entities, owner).length) options.push('applyAutomationOnArrival')
   if (defence) options.push('holdFire', 'clearTarget')
   return options
@@ -106,6 +110,18 @@ export function applyMapAction(payload, owner, context) {
     if (!applied.length) return false
     recordReplayCommand({ type: 'unit_command', owner, command: 'rescue_auto', enabled, unitIds: applied,
       unitRefs: createReplayUnitReferences(applied) }, { source: 'human' })
+    return true
+  }
+
+  if (action === 'quadPark' || action === 'quadResume') {
+    if (!owner || !Array.isArray(entityIds) || !entityIds.length || entityIds.length > 256 ||
+      !entityIds.every(id => typeof id === 'string')) return false
+    const ids = new Set(entityIds)
+    const applied = context.units.filter(unit => ids.has(unit.id) && isQuadcopterType(unit.type) &&
+      canCommandPolicy(owner, unit.owner) && (action === 'quadPark' ? parkQuadcopter(unit, context.mapGrid) : resumeParkedQuadcopter(unit))).map(unit => unit.id)
+    if (!applied.length) return false
+    recordReplayCommand({ type: 'unit_command', owner, command: 'quad_manual_wait', enabled: action === 'quadPark',
+      unitIds: applied, unitRefs: createReplayUnitReferences(applied) }, { source: 'human' })
     return true
   }
 

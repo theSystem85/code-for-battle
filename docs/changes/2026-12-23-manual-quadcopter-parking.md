@@ -1,0 +1,1 @@
+Add manual **Land and wait (current position)** and **Resume flight** menu entries for quadcopters. This is a player-controlled parking state, with normal game saves/replay and multiplayer ownership; no automatic response is added.

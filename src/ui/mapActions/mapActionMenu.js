@@ -43,7 +43,7 @@ function perkBuildingAt(point, owner) {
 
 const labels = {
   rescueCrewGroup: 'Rescue crew', rescueAutoOn: 'Auto rescue on', rescueAutoOff: 'Auto rescue off',
-  rechargeQuadcopterAt: 'Recharge battery',
+  rechargeQuadcopterAt: 'Recharge battery', quadPark: 'Land and wait (current position)', quadResume: 'Resume flight',
   recoverQuadcopter: 'Recover quadcopter', deliverQuadcopters: 'Unload quadcopters',
   scoutFuelUnit: 'Supply fuel', scoutAmmoUnit: 'Supply ammo',
   attackUnit: 'Attack', forceAttackUnit: 'Force attack', guardUnit: 'Guard', serveUnit: 'Serve', followUnit: 'Follow', landOnUnit: 'Land on', embarkUnit: 'Embark',
@@ -147,7 +147,7 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
     if (targetBuilding && selection.some(unit => findQuadcopterDock(unit, targetBuilding, gameState.mapGrid, gameState.occupancyMap))) return ['rechargeQuadcopterAt', ...recoveryOptions]
     if (targetBuilding && !(targetUnit && selection.some(unit => unit.type === 'supplyQuadcopter'))) return [...recoveryOptions, ...buildingActionOptions(selection, targetBuilding, owner()), ...groundOptions, ...tileOptions.filter(action => action === 'patrol')]
     if (!targetUnit) return tileOptions
-    return [...recoveryOptions, ...unitActionOptions(selection, targetUnit, owner(), gameState.buildings), ...tileOptions.filter(action => action === 'c5Airdrop' || action === 'patrol' || groundOptions.includes(action))]
+    return [...recoveryOptions, ...unitActionOptions(selection, targetUnit, owner(), gameState.buildings), ...tileOptions.filter(action => action === 'c5Airdrop' || action === 'patrol' || action === 'quadPark' || action === 'quadResume' || groundOptions.includes(action))]
   }
   function openPerkBuilding(building, anchor) {
     if (locked() || !building) return false

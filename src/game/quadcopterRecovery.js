@@ -198,6 +198,7 @@ export function tickQuadcopterRecovery(tank, context, byId) {
     target.path = []
     target.moveTarget = target.scoutSupplyOrder = target.quadcopterStrikeOrder = target.quadcopterRechargeOrder = null
     target.quadcopterCharging = false
+    target.quadcopterManualWait = false
     placeDrone(target, tileCoord(tank.x), tileCoord(tank.y))
     tank.quadRecoveryCargo ||= []
     tank.quadRecoveryCargo.push(target.id)

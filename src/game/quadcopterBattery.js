@@ -1,4 +1,6 @@
 import { TILE_SIZE } from '../config.js'
+import { isQuadcopterLandingPoint } from './quadcopterShore.js'
+import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 
 export const QUADCOPTER_BATTERY_DISTANCE = 200 * TILE_SIZE
 export const QUADCOPTER_FLIGHT_ALTITUDE = 35
@@ -21,6 +23,7 @@ export function getQuadcopterBatteryPercent(unit) {
 }
 
 export function clearQuadcopterOrders(unit) {
+  unit.quadcopterManualWait = false
   unit.moveTarget = null
   unit.scoutSupplyOrder = null
   unit.quadcopterStrikeOrder = null
@@ -54,4 +57,34 @@ export function advanceQuadcopterLanding(unit, deltaMs) {
   unit.quadcopterLandingMs = remaining
   unit.altitude = QUADCOPTER_FLIGHT_ALTITUDE * remaining / LANDING_DURATION_MS
   if (remaining === 0) unit.flightState = 'grounded'
+}
+
+// Manual parking is a player-controlled game presentation state. No automated
+// detection, selection, movement or responses are associated with it.
+export function canParkQuadcopter(unit, mapGrid) {
+  return Boolean(unit?.health > 0 && isQuadcopterType(unit.type) && !unit.quadRecoveryCarrierId && !unit.embarkedOnId &&
+    canOrderQuadcopter(unit) && Number.isFinite(unit.x) && Number.isFinite(unit.y) &&
+    isQuadcopterLandingPoint(mapGrid, unit.x, unit.y))
+}
+
+export function canResumeParkedQuadcopter(unit) {
+  return Boolean(unit?.health > 0 && isQuadcopterType(unit.type) && !unit.quadRecoveryCarrierId && !unit.embarkedOnId &&
+    unit.quadcopterManualWait === true && unit.flightState === 'grounded' && getQuadcopterBattery(unit) > 0)
+}
+
+export function parkQuadcopter(unit, mapGrid) {
+  if (!canParkQuadcopter(unit, mapGrid)) return false
+  beginQuadcopterLanding(unit)
+  unit.quadcopterManualWait = true
+  return true
+}
+
+export function resumeParkedQuadcopter(unit) {
+  if (!canResumeParkedQuadcopter(unit)) return false
+  clearQuadcopterOrders(unit)
+  unit.flightState = 'airborne'
+  unit.altitude = QUADCOPTER_FLIGHT_ALTITUDE
+  unit.quadcopterLandingMs = null
+  unit.quadcopterCharging = false
+  return true
 }
