@@ -1,0 +1,2 @@
+- [x] **MCP legal civilian building placement options**
+  - Read-only paginated coordinates from the canonical placement validator for an already-produced ordinary own civilian building; up to 32 rows per page and 256 total, with bounded local search. Only currently visible footprints and relevant clearance tiles are tested. No opponent identities or rejected terrain/position data. Options are advisory; the normal placement action revalidates the live state. Spec: none (refinement of existing MCP production and placement tools).

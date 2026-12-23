@@ -126,12 +126,22 @@ test('[E09655] supervised game commands require separate trusted permission and 
       }
       const action = args => call('own_game_action', args)
       expect(await action({ action: 'jump', x: 2, y: 3, requestId: 'withoutRead' })).toEqual({ error: 'WRITE_CONSENT_REQUIRED' })
+      // A connected channel can become visible before its first authoritative
+      // party-state snapshot. Never click before the actual owner can grant.
+      await page.waitForFunction(() => {
+        const state = window.gameState
+        const party = state?.partyStates?.find(item => item.partyId === state.humanPlayer)
+        return state?.gameInstanceId && party?.aiActive === false && typeof party.owner === 'string' && party.owner.length > 0 && party.owner !== 'AI'
+      })
       await page.locator('#cfbSupervisedReadConsent').click()
+      await expect(page.locator('#cfbSupervisedReadConsent')).toHaveText('Revoke MCP own-game read permission')
       await page.locator('#cfbSupervisedWriteConsent').evaluate(button => button.click())
       expect(await action({ action: 'jump', x: 2, y: 3, requestId: 'withoutWrite' })).toEqual({ error: 'WRITE_CONSENT_REQUIRED' })
       await page.locator('#cfbSupervisedWriteConsent').click()
+      await expect(page.locator('#cfbSupervisedWriteConsent')).toHaveText('Revoke MCP own-game command permission')
       await page.waitForFunction(() => typeof window.__CFB_SUPERVISED_GAME_CALL__ === 'function')
       const buildings = await call('own_game_entities', { kind: 'building' })
+      expect(buildings).toHaveProperty('rows')
       const yard = buildings.rows.find(row => row[2] === 'constructionYard')
       expect(yard?.[0]).toMatch(/^e[a-f0-9]{24}$/)
       expect(await action({ action: 'select', refs: [yard[0]], requestId: 'selectYard' })).toMatchObject({ ok: true, status: 'selected', count: 1 })
@@ -156,7 +166,21 @@ test('[E09655] supervised game commands require separate trusted permission and 
     expect(await guestAction({ action: 'produce', kind: 'building', itemType: 'powerPlant', requestId: 'queuePower' })).toMatchObject({ ok: true, status: 'queued' })
     expect(await guestAction({ action: 'produce', kind: 'building', itemType: 'powerPlant', requestId: 'queuePower' })).toEqual({ error: 'DUPLICATE_REQUEST' })
     await guest.waitForFunction(() => document.querySelector('.production-button[data-building-type="powerPlant"]')?.classList.contains('ready-for-placement'), null, { timeout: 90000 })
-    // Test-only discovery of a legal position through the same normal placement validator.
+    const options = await peers[1].call('own_game_placement_options', { itemType: 'powerPlant', limit: 3 })
+    expect(options).toMatchObject({ itemType: 'powerPlant', status: 'ready', columns: ['x', 'y'] })
+    expect(options.rows.length).toBeGreaterThan(0)
+    expect(options.rows.length).toBeLessThanOrEqual(3)
+    if (options.nextOffset !== null) {
+      const page = await peers[1].call('own_game_placement_options', { itemType: 'powerPlant', limit: 3, offset: options.nextOffset })
+      expect(page.rows.every(row => !options.rows.some(first => first.join(',') === row.join(',')))).toBe(true)
+    }
+    expect(await peers[0].call('own_game_placement_options', { itemType: 'powerPlant' })).toMatchObject({ status: 'not_ready', rows: [] })
+    expect(await guest.evaluate(async(rows) => {
+      const { canPlaceBuilding } = await import('/src/buildings.js')
+      const state = window.gameState
+      return rows.every(([x, y]) => canPlaceBuilding('powerPlant', x, y, state.mapGrid, state.units, state.buildings, state.factories, state.humanPlayer))
+    }, options.rows)).toBe(true)
+    // Test-only discovery of a blocked position through the normal validator.
     const positions = await guest.evaluate(async() => {
       const { canPlaceBuilding } = await import('/src/buildings.js')
       const { isBuildingFootprintInBuildRange } = await import('/src/validation/buildingPlacement.js')
@@ -172,7 +196,7 @@ test('[E09655] supervised game commands require separate trusted permission and 
       }
       return { legal, blocked }
     })
-    const position = positions.legal
+    const position = { x: options.rows[0][0], y: options.rows[0][1] }
     expect(position).not.toBeNull()
     expect(positions.blocked).not.toBeNull()
     expect(await guestAction({ action: 'place', itemType: 'powerPlant', ...positions.blocked, requestId: 'blockedPlacement' })).toEqual({ error: 'PLACEMENT_BLOCKED' })
@@ -182,6 +206,7 @@ test('[E09655] supervised game commands require separate trusted permission and 
     // The guest's local placement ID is provisional until the host state arrives;
     // only a subsequent own entity projection supplies its current authoritative ref.
     expect(placed.ref).toBeUndefined()
+    expect(await guestAction({ action: 'place', itemType: 'powerPlant', ...position, requestId: 'staleOption' })).toEqual({ error: 'BUILD_NOT_AVAILABLE' })
     const authorityId = await host.evaluate(pos => window.gameState.buildings.find(b => b.owner === 'player2' && b.type === 'powerPlant' && b.x === pos.x && b.y === pos.y)?.id, position)
     await guest.waitForFunction(id => window.gameState.buildings.some(b => b.id === id && b.owner === window.gameState.humanPlayer), authorityId, { timeout: 15000 })
     let placedRef
@@ -239,7 +264,16 @@ test('[E09655] supervised game commands require separate trusted permission and 
     expect(await hostControl.action({ action: 'move', refs: [tanker], x: 30, y: 28, requestId: 'moveTanker' })).toMatchObject({ ok: true, status: 'submitted' })
     expect(await hostControl.action({ action: 'path', refs: [tanker], points: [{ x: 30, y: 29 }, { x: 30, y: 30 }], requestId: 'pathTanker' })).toMatchObject({ ok: true, status: 'submitted' })
     expect(await host.evaluate(() => window.__mcpWriteFixture.tanker.commandQueue?.length || 0)).toBeGreaterThan(0)
-    expect(await hostControl.action({ action: 'repair', ref: plant, requestId: 'repairPlant' })).toMatchObject({ ok: true, status: 'scheduled' })
+    await host.evaluate(() => { window.__mcpWriteFixture.plant.lastAttackedTime = window.gameState.simulationTime })
+    const beforeRepair = await hostControl.call('own_context', {})
+    const originalRepair = beforeRepair.repairs.rows.find(row => row[1] === 'powerPlant' && row[2] === 34 && row[3] === 33)
+    expect(originalRepair?.[6]).toBe('damaged')
+    expect(await hostControl.action({ action: 'repair', ref: plant, requestId: 'repairPlant' })).toMatchObject({ ok: true, status: 'queued_cooldown', existing: false })
+    expect(await hostControl.action({ action: 'repair', ref: plant, requestId: 'repeatRepairPlant' })).toMatchObject({ ok: true, status: 'queued_cooldown', existing: true })
+    expect(await host.evaluate(() => window.gameState.buildingsAwaitingRepair.filter(item => item.building === window.__mcpWriteFixture.plant).length)).toBe(1)
+    const repairDelta = await hostControl.call('own_context', { sinceRevision: beforeRepair.revision })
+    expect(repairDelta.changes.repairs.changed.find(row => row[0] === originalRepair[0])?.[6]).toBe('queued_cooldown')
+    await host.waitForTimeout(1100)
     expect(await hostControl.action({ action: 'purchasePerk', perkId: 'cc.base.start', requestId: 'purchasePerk' })).toMatchObject({ ok: true, status: 'purchased' })
     expect((await hostControl.call('own_game_catalog', { section: 'perks' })).rows.find(row => row[0] === 'cc.base.start')?.[2]).toBe(true)
     await expect.poll(async() => (await hostControl.call('own_game_catalog', { section: 'production' })).rows.some(row => row[1] === 'harvester' && row[2] && !row[3]), { timeout: 10000 }).toBe(true)
@@ -290,12 +324,21 @@ test('[E09655] supervised game commands require separate trusted permission and 
     await host.waitForFunction(() => (window.__mcpGuestFixture.helper.commandQueue?.length || 0) > 0 || window.__mcpGuestFixture.helper.currentCommand?.type === 'move')
     expect(await guestAction({ action: 'repair', ref: guestHarvester, requestId: 'guestUnitRepair' })).toMatchObject({ ok: true, status: 'submitted' })
     await host.waitForFunction(() => window.__mcpGuestFixture.cargo.targetWorkshop?.type === 'vehicleWorkshop')
+    await host.evaluate(() => { window.__mcpGuestFixture.power.lastAttackedTime = window.gameState.simulationTime })
     expect(await guestAction({ action: 'repair', ref: guestPower, requestId: 'guestBuildingRepair' })).toMatchObject({ ok: true, status: 'submitted' })
+    await expect.poll(async() => (await peers[1].call('own_game_entities', { kind: 'building' })).rows.find(row => row[0] === guestPower)?.[8]).toBe('queued_cooldown')
+    const guestRepairContext = await peers[1].call('own_context', {})
+    expect(guestRepairContext.repairs.rows.find(row => row[1] === 'powerPlant' && row[2] === 52 && row[3] === 35)?.[6]).toBe('queued_cooldown')
+    expect(guestRepairContext.repairs.rows.some(row => row[2] === 34 && row[3] === 33)).toBe(false)
+    expect(await guestAction({ action: 'repair', ref: guestPower, requestId: 'repeatGuestRepair' })).toMatchObject({ ok: true, status: 'queued_cooldown', existing: true })
     await host.waitForFunction(() => {
       const { power, powerHealth } = window.__mcpGuestFixture
       return power.health > powerHealth || (window.gameState.buildingsUnderRepair || []).some(item => item.building === power) || (window.gameState.buildingsAwaitingRepair || []).some(item => item.building === power)
     })
     await host.waitForFunction(() => window.__mcpGuestFixture.power.health > window.__mcpGuestFixture.powerHealth)
+    await expect.poll(async() => (await peers[1].call('own_game_entities', { kind: 'building' })).rows.find(row => row[0] === guestPower)?.[8], { timeout: 30000 }).toBe('finished')
+    expect(await guestAction({ action: 'repair', ref: guestPower, requestId: 'finishedRepair' })).toEqual({ error: 'REPAIR_FULL_HEALTH' })
+    await expect.poll(async() => (await hostControl.call('own_game_entities', { kind: 'building' })).rows.find(row => row[0] === plant)?.[8], { timeout: 30000 }).toBe('finished')
     await expect.poll(async() => (await peers[1].call('own_game_catalog', { section: 'perks' })).rows.find(row => row[0] === 'cc.base.start')?.[3]).toBe(true)
     expect(await guestAction({ action: 'purchasePerk', perkId: 'cc.base.start', requestId: 'guestPurchase' })).toMatchObject({ ok: true, status: 'submitted' })
     await host.waitForFunction(() => window.gameState.perks.owners.player2.owned.includes('cc.base.start'))

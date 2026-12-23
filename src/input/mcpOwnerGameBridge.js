@@ -7,6 +7,9 @@ import { getUnitProductionCount, getBuildingProductionCount } from '../ui/produc
 import { buildingData, canPlaceBuilding } from '../buildings.js'
 import { isBuildingFootprintInBuildRange } from '../validation/buildingPlacement.js'
 import { buildingRepairHandler } from '../buildingRepairHandler.js'
+import { queueManualBuildingRepair } from '../game/manualBuildingRepair.js'
+import { readBuildingRepairStatus } from '../game/buildingRepairStatus.js'
+import { getSimulationTime } from '../game/time.js'
 import { sellOwnedBuilding, isSellableBuilding } from '../buildingSellHandler.js'
 import { sellUnitAtWorkshop } from '../game/sellUnitAtWorkshop.js'
 import { getWorkshopUnitSalePrice } from '../game/workshopUnitSales.js'
@@ -21,7 +24,8 @@ import { RESEARCH_PERKS } from '../perks/researchCatalog.js'
 import { canPurchasePerk, getPerkLedger, requestPerkPurchase } from '../perks/perkState.js'
 import { getPlayableViewportWidth, getPlayableViewportHeight } from '../utils/layoutMetrics.js'
 import { runMcpProductionBatch, supportsMcpProductionCount } from './mcpProductionBatch.js'
-import { matchesGameSchema, OWN_GAME_ACTION_SCHEMA, OWN_ENTITIES_SCHEMA, OWN_CATALOG_SCHEMA } from './mcpOwnerActionSchema.js'
+import { getMcpPlacementOptions, MCP_PLACEMENT_TYPES } from './mcpPlacementOptions.js'
+import { OWN_PLACEMENT_OPTIONS_SCHEMA, matchesGameSchema, OWN_GAME_ACTION_SCHEMA, OWN_ENTITIES_SCHEMA, OWN_CATALOG_SCHEMA } from './mcpOwnerActionSchema.js'
 
 const denied = error => ({ error })
 const success = (status, extra) => ({ ok: true, status, ...extra })
@@ -83,6 +87,18 @@ export function installMcpOwnerGameBridge({ units, factories, mapGrid, selectedU
   }
   const buttonFor = (kind, itemType) => document.querySelector(`.production-button[data-${kind}-type="${itemType}"]`)
   const queueCount = (kind, button) => kind === 'unit' ? getUnitProductionCount(null, button) : getBuildingProductionCount(null, button)
+  const placementOptions = ({ itemType, offset, limit }) => {
+    const button = buttonFor('building', itemType)
+    const empty = status => ({ itemType, status, columns: ['x', 'y'], rows: [], nextOffset: null, truncated: false })
+    if (s.gamePaused) return empty('paused')
+    if (!button || !productionQueue.completedBuildings.some(item => item.type === itemType && item.button === button) || s.repairMode || s.sellMode) return empty('not_ready')
+    const { units, buildings, mapGrid } = actual()
+    const allFactories = s.factories || factories
+    const ownedFactories = allFactories.filter(factory => factory.owner === s.humanPlayer || factory.id === s.humanPlayer)
+    return getMcpPlacementOptions({ type: itemType, offset, limit, anchors: [...currentBuildings(), ...ownedFactories], mapWidth: s.mapTilesX, mapHeight: s.mapTilesY,
+      isVisible: (x, y) => !s.shadowOfWarEnabled || s.visibilityMap?.[y]?.[x]?.visible === true,
+      isValid: (x, y) => canPlaceBuilding(itemType, x, y, mapGrid, units, buildings, allFactories, s.humanPlayer) })
+  }
   const catalog = section => {
     if (section === 'tech') return { version: 1, csv: buildCompactTechTreeCsv() }
     if (section === 'production') {
@@ -104,8 +120,9 @@ export function installMcpOwnerGameBridge({ units, factories, mapGrid, selectedU
     const entries = [...(kind === 'building' ? [] : currentUnits().map(entity => ({ kind: 'unit', entity }))), ...(kind === 'unit' ? [] : currentBuildings().map(entity => ({ kind: 'building', entity })))]
     const rows = entries.slice(offset, offset + 64).map(({ kind, entity }) => [handle(entity, kind), kind, entity.type,
       kind === 'building' ? entity.x : entity.tileX, kind === 'building' ? entity.y : entity.tileY,
-      Math.round(entity.health), Math.round(entity.maxHealth), selectedUnits.includes(entity)])
-    return { columns: ['ref', 'kind', 'type', 'x', 'y', 'health', 'maxHealth', 'selected'], rows, nextOffset: offset + 64 < entries.length ? offset + 64 : null }
+      Math.round(entity.health), Math.round(entity.maxHealth), selectedUnits.includes(entity),
+      ...(kind === 'building' ? Object.values(readBuildingRepairStatus(s, entity)) : [null, null])])
+    return { columns: ['ref', 'kind', 'type', 'x', 'y', 'health', 'maxHealth', 'selected', 'repairStatus', 'repairCooldownSeconds'], rows, nextOffset: offset + 64 < entries.length ? offset + 64 : null }
   }
   const selectEntities = entities => {
     for (const entity of [...selectedUnits, ...currentUnits(), ...currentBuildings(), ...(s.factories || factories)]) entity.selected = false
@@ -155,7 +172,7 @@ export function installMcpOwnerGameBridge({ units, factories, mapGrid, selectedU
       if (!button || !productionQueue.completedBuildings.some(item => item.type === a.itemType && item.button === button) || s.repairMode || s.sellMode) return denied('BUILD_NOT_AVAILABLE')
       // For ordinary civilian structures, categorize only the footprint and own range.
       // Do not distinguish terrain, enemy occupancy or hidden reservations.
-      if (['powerPlant', 'oreRefinery', 'hospital', 'gasStation', 'vehicleFactory', 'vehicleWorkshop', 'fireDepartment'].includes(a.itemType)) {
+      if (MCP_PLACEMENT_TYPES.includes(a.itemType)) {
         const footprint = buildingData[a.itemType], ownedFactories = (s.factories || factories).filter(factory => factory.owner === s.humanPlayer || factory.id === s.humanPlayer)
         if (!footprint || !inMap(a.x + footprint.width - 1, a.y + footprint.height - 1)) return denied('INVALID_POSITION')
         if (!isBuildingFootprintInBuildRange(a.itemType, a.x, a.y, currentBuildings(), ownedFactories, s.humanPlayer)) return denied('OUTSIDE_BUILD_RANGE')
@@ -204,15 +221,23 @@ export function installMcpOwnerGameBridge({ units, factories, mapGrid, selectedU
       if (!target) return denied('UNKNOWN_ENTITY')
       const entity = target.entity
       if (a.action === 'repair' && target.kind === 'building') {
-        if (s.repairMode || s.sellMode || s.buildingPlacementMode || entity.health >= entity.maxHealth) return denied('NOT_ACCEPTED')
-        const button = document.getElementById('repairBtn')
-        if (!button) return denied('NOT_ACCEPTED')
-        const p = center(entity.x, entity.y)
-        button.click()
-        let requested
-        try { requested = buildingRepairHandler(eventAt(p.x, p.y), s, canvas(), actual().mapGrid, actual().units, s.factories || factories, productionQueue) } finally { if (s.repairMode) button.click() }
-        if (localRole() === 'guest') return requested === true ? success('submitted') : denied('NOT_ACCEPTED')
-        return (s.buildingsAwaitingRepair || []).some(item => item.building === entity) ? success('scheduled') : denied('NOT_ACCEPTED')
+        if (entity.health >= entity.maxHealth) return denied('REPAIR_FULL_HEALTH')
+        if (entity.type === 'concreteWall' || !(buildingData[entity.type]?.cost > 0)) return denied('REPAIR_UNAVAILABLE')
+        const before = readBuildingRepairStatus(s, entity)
+        if (['queued', 'queued_cooldown', 'active', 'paused_funds', 'paused_policy'].includes(before.status)) {
+          return success(before.status, { cooldownSeconds: before.cooldownSeconds, existing: true })
+        }
+        // Unlike a manual repair-mode click, an MCP request is idempotent and
+        // cannot cancel existing work. The same authoritative queue helper used
+        // by guest/replay requests owns the normal cooldown and actual billing.
+        if (localRole() === 'guest') {
+          broadcastGameCommand(COMMAND_TYPES.BUILDING_REPAIR_MANUAL, { buildingId: entity.id }, s.humanPlayer)
+          return success('submitted', { cooldownSeconds: null })
+        }
+        if (!queueManualBuildingRepair(s, entity, s.humanPlayer, getSimulationTime(s))) return denied('REPAIR_UNAVAILABLE')
+        recordReplayCommand({ type: COMMAND_TYPES.BUILDING_REPAIR_MANUAL, owner: s.humanPlayer, targetRef: createReplayEntityReference(entity) }, { source: 'human' })
+        const after = readBuildingRepairStatus(s, entity)
+        return success(after.status, { cooldownSeconds: after.cooldownSeconds, existing: false })
       }
       if (a.action === 'repair') {
         const workshop = currentBuildings().find(b => b.type === 'vehicleWorkshop')
@@ -269,6 +294,7 @@ export function installMcpOwnerGameBridge({ units, factories, mapGrid, selectedU
     const grant = window.__CFB_SUPERVISED_WRITE_CONSENT__
     if (!grantIsCurrent(grant, window.__CFB_SUPERVISED_READ_CONSENT__)) { reset(); return denied(grant ? 'SESSION_NOT_CURRENT' : 'WRITE_CONSENT_REQUIRED') }
     if (sessionGrant !== grant.contextGrant) { reset(); sessionGrant = grant.contextGrant }
+    if (kind === 'own_game_placement_options' && matchesGameSchema(OWN_PLACEMENT_OPTIONS_SCHEMA, args)) return placementOptions(args)
     if (kind === 'own_game_catalog' && matchesGameSchema(OWN_CATALOG_SCHEMA, args)) return catalog(args.section)
     if (kind === 'own_game_entities' && matchesGameSchema(OWN_ENTITIES_SCHEMA, args)) return entityRows(args)
     if (kind === 'own_game_action' && matchesGameSchema(OWN_GAME_ACTION_SCHEMA, args)) return action(args)

@@ -1,4 +1,5 @@
 import { buildingData, calculateRepairCost } from '../buildings.js'
+import { BUILDING_REPAIR_COOLDOWN_MS } from './buildingRepairStatus.js'
 
 // FEAT-97500bf4401d44fb8d764d75689e66c7 — a remote human manual repair
 // enters the same cooldown/deferred repair system, without granting automation.
@@ -14,7 +15,7 @@ export function queueManualBuildingRepair(state, building, owner, now, { replay 
   if (!Number.isFinite(repairCost) || repairCost < 0 || !Number.isFinite(now)) return false
   state.buildingsAwaitingRepair ||= []
   state.buildingsAwaitingRepair.push({ building, repairCost, healthToRepair: building.maxHealth - building.health,
-    lastAttackedTime: Number.isFinite(building.lastAttackedTime) ? building.lastAttackedTime : now - 10000,
+    lastAttackedTime: Number.isFinite(building.lastAttackedTime) ? building.lastAttackedTime : now - BUILDING_REPAIR_COOLDOWN_MS,
     isFactory: false, initiatedByAI: false })
   return true
 }

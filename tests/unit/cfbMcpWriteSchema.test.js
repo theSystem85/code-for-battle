@@ -23,7 +23,7 @@ describe('supervised local game command protocol', () => {
   })
   it('[U09653] exact variants reject extra args, arbitrary scripts, raw entity IDs and unconfirmed sales', async() => {
     const { call, adapter } = await protocol(true)
-    expect((await call(rpc('tools/list'))).result.tools).toHaveLength(10)
+    expect((await call(rpc('tools/list'))).result.tools).toHaveLength(11)
     for (const args of [
       { action: 'eval', code: 'return window' }, { action: 'sell', ref }, { action: 'sell', ref, confirm: false },
       { action: 'jump', x: -1, y: 2 }, { action: 'jump', x: 2.5, y: 2 }, { action: 'move', refs: ['raw-game-id'], x: 2, y: 3 },

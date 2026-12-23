@@ -1,6 +1,7 @@
 import { relayOwnerNotification } from './network/ownerNotifications.js'
 import { buildingData } from './data/buildingData.js'
 import { getSimulationTime } from './game/time.js'
+import { BUILDING_REPAIR_COOLDOWN_MS, markRepairCompleted } from './game/buildingRepairStatus.js'
 import { hasBuildingFire } from './game/fireQueries.js'
 import { isPurchasedCommandPerkActive, hasCommandLink } from './perks/perkState.js'
 import { AUTO_REPAIR_PERK_ID } from './perks/perkCatalog.js'
@@ -756,7 +757,6 @@ export function repairBuilding(building, gameState) {
 }
 
 // FEAT-0f2b9118d06849818c7b817a77f6c720. Automatic repair shares the normal attack cooldown.
-const BUILDING_REPAIR_COOLDOWN_MS = 10000
 const automationRepairTargets = new Set()
 
 function repairBlocked(building, grid, now) {
@@ -889,6 +889,7 @@ export const updateBuildingsUnderRepair = logPerformance(function updateBuilding
 
     if (progress >= 1.0) {
       repairInfo.building.health = repairInfo.targetHealth
+      markRepairCompleted(building)
       gameState.buildingsUnderRepair.splice(i, 1)
       if (isPlayerBuilding) {
         playSound('repairFinished', 1.0, 0, true)
@@ -1014,9 +1015,9 @@ export const updateBuildingsAwaitingRepair = logPerformance(function updateBuild
     const timeSinceLastAttack = (currentTime - awaitingRepair.lastAttackedTime) / 1000
 
     // Store countdown info for rendering
-    awaitingRepair.remainingCooldown = Math.max(0, 10 - timeSinceLastAttack)
+    awaitingRepair.remainingCooldown = Math.max(0, BUILDING_REPAIR_COOLDOWN_MS / 1000 - timeSinceLastAttack)
 
-    if (timeSinceLastAttack >= 10) {
+    if (timeSinceLastAttack >= BUILDING_REPAIR_COOLDOWN_MS / 1000) {
       // Cooldown complete - start the repair automatically
       const building = awaitingRepair.building
 

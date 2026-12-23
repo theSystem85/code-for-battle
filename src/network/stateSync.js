@@ -1,3 +1,4 @@
+import { applyOwnerRepairSnapshot } from '../game/buildingRepairStatus.js'
 import { recordOwnTerminalNotification } from '../ui/notificationHistory.js'
 import { readContactPenaltyUntil, restoreContactPenaltyUntil } from '../game/passiveContactPenalty.js'
 import { getResumableHostProof } from './resumableContext.js'
@@ -1362,6 +1363,8 @@ export function applyGameStateSnapshot(snapshot) {
     mainFactories.length = 0
     mainFactories.push(...gameState.factories)
   }
+
+  applyOwnerRepairSnapshot(gameState, localPartyId, snapshot.ownerBuildingRepairs)
 
   // Sync bullets - update the mainBullets array from main.js.
   // Positions are projected in updateUnitInterpolation from this baseline.

@@ -26,7 +26,7 @@ describe('supervised compact owner context', () => {
     expect(recovered.changes.service.changed).toEqual([[0, 'harvester', false, 3, 7, 50, null, 0, false]])
     expect(Object.keys(recovered.changes)).toEqual(['service'])
     expect(tracker.build(fixture({ x: 3 }), { sinceRevision: recovered.revision })).toEqual({
-      contextVersion: '1.1', mode: 'delta', fromRevision: recovered.revision, revision: recovered.revision, changes: {}
+      contextVersion: '1.2', mode: 'delta', fromRevision: recovered.revision, revision: recovered.revision, changes: {}
     })
     expect(tracker.build(fixture({ x: 3 }), { sinceRevision: lost.revision }).changes.service.changed[0][3]).toBe(3)
   })

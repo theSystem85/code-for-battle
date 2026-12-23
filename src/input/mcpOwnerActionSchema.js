@@ -1,5 +1,6 @@
 // Shared fixed schemas for the local supervised game adapter and its browser end.
 // This is an in-game UI interface, never a generic command or script executor.
+import { MCP_PLACEMENT_TYPES, MCP_PLACEMENT_LIMIT, MCP_PLACEMENT_MAX_OPTIONS } from './mcpPlacementOptions.js'
 import { MAX_MCP_PRODUCTION_BATCH } from './mcpProductionBatch.js'
 const string = (pattern, maxLength) => ({ type: 'string', pattern, maxLength })
 const integer = (minimum, maximum) => ({ type: 'integer', minimum, maximum })
@@ -30,6 +31,7 @@ const requestId = string('^[A-Za-z0-9_-]{8,64}$', 64)
 export const OWN_GAME_ACTION_SCHEMA = { type: 'object', oneOf: Object.entries(actionFields).map(([action, schema]) => object({
   action: choice(action), requestId, ...schema.properties
 }, ['action', 'requestId', ...schema.required])) }
+export const OWN_PLACEMENT_OPTIONS_SCHEMA = object({ itemType: choice(...MCP_PLACEMENT_TYPES), offset: integer(0, MCP_PLACEMENT_MAX_OPTIONS - 1), limit: integer(1, MCP_PLACEMENT_LIMIT) }, ['itemType'])
 export const OWN_ENTITIES_SCHEMA = object({ offset: integer(0, 4096), kind: choice('unit', 'building') })
 export const OWN_CATALOG_SCHEMA = object({ section: choice('production', 'tech', 'perks') }, ['section'])
 export function matchesGameSchema(schema, value) {

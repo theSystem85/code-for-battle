@@ -1,3 +1,5 @@
+import { projectOwnRepairs } from '../game/buildingRepairStatus.js'
+
 // notificationHistory.js
 // Persistent notification history with toggle panel in top-right corner
 
@@ -91,6 +93,7 @@ export function recordOwnTerminalNotification(state, outcome) {
 function installMcpNotificationProjection() {
   const page = globalThis.window
   if (!page || !Object.getOwnPropertyDescriptor(page, '__CFB_SUPERVISED_READ_CONSENT__')?.get || Object.hasOwn(page, '__CFB_OWN_NOTIFICATIONS__')) return
+  Object.defineProperty(page, '__CFB_OWN_REPAIRS__', { configurable: false, value: () => projectOwnRepairs(page.gameState, page.__CFB_SUPERVISED_READ_CONSENT__) })
   Object.defineProperty(page, '__CFB_OWN_NOTIFICATIONS__', { configurable: false, value: () => projectOwnNotifications(page.gameState, page.__CFB_SUPERVISED_READ_CONSENT__) })
   Object.defineProperty(page, '__CFB_OWN_TERMINAL_RECEIPT__', { configurable: false, get: () => sameScope(terminalReceipt, page.gameState) && terminalReceipt.outcome === page.gameState.gameResult ? terminalReceipt : null })
 }

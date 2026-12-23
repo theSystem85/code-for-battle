@@ -55,7 +55,8 @@ export function readSupervisedOwnerView({ kind, state, selected, bindings, ui } 
     if (typeof binding.contextGrant !== 'string' || !/^[a-f0-9-]{36}$/.test(binding.contextGrant)) return { error: 'SESSION_NOT_CURRENT' }
     const project = name => readSupervisedOwnerView({ kind: name, state, selected, bindings: binding, ui })
     const notices = !state && page?.__CFB_OWN_NOTIFICATIONS__?.()
-    return { grant: binding.contextGrant, economy: project('own_economy'), production: project('own_production_status'), service: project('own_service_units'), ...(notices ? { notifications: notices } : {}) }
+    const repairs = !state && page?.__CFB_OWN_REPAIRS__?.()
+    return { grant: binding.contextGrant, economy: project('own_economy'), production: project('own_production_status'), service: project('own_service_units'), ...(notices ? { notifications: notices } : {}), ...(repairs ? { repairs } : {}) }
   }
   const capCount = value => Number.isSafeInteger(value) ? Math.min(256, Math.max(0, value)) : null
   const value = n => Number.isFinite(n) ? Math.round(n) : null

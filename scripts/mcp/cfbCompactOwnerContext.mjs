@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { changedRows, sameRow } from '../../src/ai/compactRows.js'
 import { estimateTextTokens } from '../../src/ai/llmRequestBudget.js'
 
-const VERSION = '1.1'
+const VERSION = '1.2'
 export const OWNER_REVISION_PATTERN = '^r[0-9a-f]{24}\\.[1-9][0-9]{0,15}$'
 const revisionPattern = new RegExp(OWNER_REVISION_PATTERN)
 const MAX_HISTORY = 8
@@ -15,7 +15,9 @@ const columns = Object.freeze({
   service: ['slot', 'type', 'selected', 'x', 'y', 'fuelPercent', 'mode', 'queuedOwnRecipients', 'activeOwnRecipient'],
   serviceSummary: ['key', 'count', 'truncated'],
   notifications: ['eventId', 'kind', 'assetType', 'noticeRef', 'x', 'y', 'tombstone', 'value'],
-  notificationSummary: ['key', 'newest', 'truncated']
+  notificationSummary: ['key', 'newest', 'truncated'],
+  repairs: ['repairRef', 'type', 'x', 'y', 'health', 'maxHealth', 'status', 'cooldownSeconds'],
+  repairSummary: ['key', 'truncated']
 })
 const allTables = Object.keys(columns)
 const fail = () => Object.assign(new Error('LOCAL_UI_UNAVAILABLE'), { pilotCode: 'LOCAL_UI_UNAVAILABLE' })
@@ -37,7 +39,11 @@ function compactProjection(view) {
   if (!economy || !production || !service || economy.error || production.error || service.error ||
     !Array.isArray(production.items) || production.items.length !== 13 || !Array.isArray(service.units) || service.units.length > 32 ||
     !economy.civilianBuildings || Object.keys(economy.civilianBuildings).length !== 8) throw fail()
+  const repairs = view?.repairs
+  if (repairs && (!Array.isArray(repairs.rows) || repairs.rows.length > 32 || repairs.rows.some(row => !Array.isArray(row) || row.length !== 8))) throw fail()
   return {
+    repairs: repairs?.rows || [],
+    repairSummary: [['summary', repairs?.truncated ?? false]],
     economy: [['summary', economy.money, economy.power.available, economy.power.production, economy.power.consumption, economy.paused]],
     buildings: Object.entries(economy.civilianBuildings),
     production: production.items.map(item => [item.type, item.status, item.reason, item.queued, item.ready, item.cost, item.lastVisibleFailure ?? null]),
