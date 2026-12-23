@@ -1,0 +1,3 @@
+- [x] **Manual rectangular map draft (AGF area)**.
+  On open ground, the Zippo context menu now offers a rectangular alternative to the existing freehand Flame Carpet draft. Drag a rectangle to preview the explicit eligible game tiles, then release to submit the existing bounded map action. Invalid terrain is omitted and oversized rectangles are rejected rather than silently truncated. Escape cancels. No changes to the existing action implementation, autonomous targeting, simulation, or standard AGF group commands.
+  Existing shared Dev test scenario: E09591. UI regression: E09865; draft unit regressions: U09875–U09877.

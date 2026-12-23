@@ -81,6 +81,45 @@ describe('map order drafts', () => {
     expect(ctx.lineTo).toHaveBeenCalledTimes(9)
   })
 
+  it('[U09875] previews every valid manually selected rectangle tile and commits only on release', () => {
+    gameState.mapGrid[2][2].type = 'water'
+    gameState.mapGrid[3][2].building = { id: 'existing' }
+    draft.start('flameCarpetArea', ['owner-unit'])
+    pointer('pointerdown', 1, 120, 120)
+    pointer('pointermove', 1, 40, 40)
+    expect(getMapOrderPreview().areaBounds).toEqual({ left: 1, right: 3, top: 1, bottom: 3, tooLarge: false })
+    expect(getMapOrderPreview().points).toHaveLength(7)
+    expect(commit).not.toHaveBeenCalled()
+    const ctx = Object.fromEntries(['save', 'restore', 'fillRect', 'strokeRect'].map(method => [method, vi.fn()]))
+    new PathPlanningRenderer().render(ctx, [], { x: 8, y: 0 })
+    expect(ctx.fillRect).toHaveBeenCalledTimes(7)
+    expect(ctx.strokeRect).toHaveBeenCalledWith(24, 32, 96, 96)
+    const points = getMapOrderPreview().points.slice()
+    pointer('pointerup', 1, 40, 40)
+    expect(commit).toHaveBeenCalledWith('flameCarpet', { ...points[0], points }, ['owner-unit'])
+    expect(draft.active()).toBe(false)
+  })
+
+  it('[U09876] rejects oversize rectangles rather than silently truncating the selection', () => {
+    draft.start('flameCarpetArea', ['owner-unit'])
+    pointer('pointerdown', 1, 1, 1)
+    pointer('pointermove', 1, 1200, 1200)
+    expect(getMapOrderPreview().areaBounds.tooLarge).toBe(true)
+    expect(getMapOrderPreview().points).toEqual([])
+    pointer('pointerup', 1, 1200, 1200)
+    expect(commit).not.toHaveBeenCalled()
+    expect(draft.active()).toBe(false)
+  })
+
+  it('[U09877] cancels a rectangular draft without dispatching', () => {
+    draft.start('flameCarpetArea', ['owner-unit'])
+    pointer('pointerdown', 1, 50, 50)
+    pointer('pointermove', 1, 100, 100)
+    pointer('pointercancel', 1, 100, 100)
+    expect(commit).not.toHaveBeenCalled()
+    expect(getMapOrderPreview()).toBeNull()
+  })
+
   it('[U07375] clears cancelled or locked drafts without issuing orders', () => {
     draft.start('planPath', ['tank'])
     tap(1, 100, 100)

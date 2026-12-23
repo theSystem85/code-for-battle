@@ -313,7 +313,18 @@ export class PathPlanningRenderer {
     })
 
     const draft = getMapOrderPreview()
-    if (draft) drawRoute(ctx, draft.points, scrollOffset, draft.action === 'patrol', width, height)
+    if (draft?.action === 'flameCarpetArea' && draft.areaBounds) {
+      const area = draft.areaBounds
+      ctx.save()
+      ctx.fillStyle = 'rgba(255, 170, 45, 0.22)'
+      for (const point of draft.points) {
+        ctx.fillRect(point.x - TILE_SIZE / 2 - scrollOffset.x, point.y - TILE_SIZE / 2 - scrollOffset.y, TILE_SIZE, TILE_SIZE)
+      }
+      ctx.strokeStyle = area.tooLarge ? '#ff5555' : '#ffba5a'
+      ctx.lineWidth = 2
+      ctx.strokeRect(area.left * TILE_SIZE - scrollOffset.x, area.top * TILE_SIZE - scrollOffset.y, (area.right - area.left + 1) * TILE_SIZE, (area.bottom - area.top + 1) * TILE_SIZE)
+      ctx.restore()
+    } else if (draft) drawRoute(ctx, draft.points, scrollOffset, draft.action === 'patrol', width, height)
 
     if (gameState.moveWaypointsVisible) {
       units.forEach(unit => {

@@ -47,7 +47,7 @@ const labels = {
   recoverQuadcopter: 'Recover quadcopter', deliverQuadcopters: 'Unload quadcopters',
   scoutFuelUnit: 'Supply fuel', scoutAmmoUnit: 'Supply ammo',
   attackUnit: 'Attack', forceAttackUnit: 'Force attack', guardUnit: 'Guard', serveUnit: 'Serve', followUnit: 'Follow', landOnUnit: 'Land on', embarkUnit: 'Embark',
-  flameCarpet: 'Flame Carpet', stance: 'Stance', patrol: 'Patrol', retreatTo: 'Retreat to…', retreatToBase: 'Retreat to base', planPath: 'Plan path', callSupply: 'Call supply',
+  flameCarpet: 'Flame Carpet', flameCarpetArea: 'Flame Carpet (AGF area)', stance: 'Stance', patrol: 'Patrol', retreatTo: 'Retreat to…', retreatToBase: 'Retreat to base', planPath: 'Plan path', callSupply: 'Call supply',
   supplyAmmo: 'Ammo', supplyRepair: 'Repair', supplyGas: 'Gas', supplyCrew: 'Crew',
   defendBuilding: 'Defend building', repairAtBuilding: 'Get repair', fuelAtBuilding: 'Get fuel', crewAtBuilding: 'Get crew', ammoAtBuilding: 'Get ammo', unloadAtBuilding: 'Unload ore',
   crewlessRetrofit: 'Retrofit crews',
@@ -219,6 +219,7 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
       ? (selection.includes(stanceUnit) ? commandableSelection(selection, owner()).filter(canSetCombatStance) : [stanceUnit])
       : []
     const options = optionsForTarget()
+    if (!targetUnit && !targetBuilding && options.includes('flameCarpet')) options.push('flameCarpetArea')
     const clickedRescue = rescueUnitAt(point)
     const selectedRescues = clickedRescue && !selection.includes(clickedRescue) ? [clickedRescue] :
       commandableSelection(selection, owner()).filter(unit => unit.type === RESCUE_HELICOPTER)
@@ -252,7 +253,7 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
         } else if (id === 'crewlessRetrofit') {
           if (!locked() && !requestCrewlessRetrofit(commandableSelection(selection, owner()), targetBuilding)) showOrderFailure()
           close()
-        } else if (id === 'flameCarpet') {
+        } else if (id === 'flameCarpet' || id === 'flameCarpetArea') {
           const ids = commandableSelection(selection, owner()).filter(unit => unit.type === FLARE_TANK_TYPE &&
             (unit.owner === owner() || owner() === 'player1' && unit.owner === 'player')).map(unit => unit.id)
           close()

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "ebcd5dfaa70143d0a19904a32eda6306",
+  "at": "2026-12-23T18:27:03.412Z",
+  "text": "Add an explicit manual rectangular open-ground map draft with live visual preview and existing bounded action submission; preserve existing game behavior.",
+  "harness": "dot",
+  "todoIds": [
+    "FEAT-ab812e8e21be481eb8d04867a3f084db"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

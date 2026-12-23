@@ -33,7 +33,7 @@ export function createMapOrderDraft({ canvas, locked, commit, resetInput, reques
     if (!draft || locked() || !draft.points.length) return false
     const order = draft
     clear()
-    return commit(order.action, { ...order.points[0], points: order.points }, order.entityIds)
+    return commit(order.action === 'flameCarpetArea' ? 'flameCarpet' : order.action, { ...order.points[0], points: order.points }, order.entityIds)
   }
   function start(action, entityIds) {
     clear()
@@ -41,7 +41,7 @@ export function createMapOrderDraft({ canvas, locked, commit, resetInput, reques
     preview = draft
     canvas.dataset.mapOrderDraft = action
     overlay.hidden = false
-    hint.textContent = action === 'flameCarpet' ? 'Draw a Flame Carpet · Release to apply · Esc to cancel' : action === 'patrol' ? 'Add patrol points · Right-click, two-finger tap or Enter to loop · One point returns to your starting position' : 'Add route points · Right-click, two-finger tap or Enter to start · Esc to cancel'
+    hint.textContent = action === 'flameCarpetArea' ? 'AGF area · Drag a rectangle · Release to apply · Esc to cancel' : action === 'flameCarpet' ? 'Draw a Flame Carpet · Release to apply · Esc to cancel' : action === 'patrol' ? 'Add patrol points · Right-click, two-finger tap or Enter to loop · One point returns to your starting position' : 'Add route points · Right-click, two-finger tap or Enter to start · Esc to cancel'
   }
   function stop(event) { event.preventDefault(); event.stopImmediatePropagation() }
   function appendStrokePoint(event) {
@@ -63,15 +63,47 @@ export function createMapOrderDraft({ canvas, locked, commit, resetInput, reques
     }
     requestRender?.()
   }
+  function updateArea(event) {
+    const rect = canvas.getBoundingClientRect()
+    const grid = gameState.mapGrid
+    const width = grid?.[0]?.length || 0
+    const height = grid?.length || 0
+    if (!width || !height) return
+    const x = Math.max(0, Math.min(width - 1, Math.floor((event.clientX - rect.left + gameState.scrollOffset.x) / TILE_SIZE)))
+    const y = Math.max(0, Math.min(height - 1, Math.floor((event.clientY - rect.top + gameState.scrollOffset.y) / TILE_SIZE)))
+    if (!draft.areaStart) draft.areaStart = { x, y }
+    const left = Math.min(x, draft.areaStart.x), right = Math.max(x, draft.areaStart.x)
+    const top = Math.min(y, draft.areaStart.y), bottom = Math.max(y, draft.areaStart.y)
+    const area = (right - left + 1) * (bottom - top + 1)
+    draft.points = []
+    draft.areaBounds = { left, right, top, bottom, tooLarge: area > FLARE_CARPET_MAX_CELLS }
+    if (!draft.areaBounds.tooLarge) {
+      for (let ty = top; ty <= bottom; ty++) {
+        for (let tx = left; tx <= right; tx++) {
+          const tile = grid[ty]?.[tx]
+          if (!tile || ['water', 'rock'].includes(tile.type) || tile.building || tile.seedCrystal) continue
+          draft.points.push({ x: (tx + 0.5) * TILE_SIZE, y: (ty + 0.5) * TILE_SIZE })
+        }
+      }
+    }
+    hint.textContent = draft.areaBounds.tooLarge
+      ? 'Area is too large · Reduce the rectangle before releasing'
+      : `AGF area · ${draft.points.length} tiles · Release to apply · Esc to cancel`
+    requestRender?.()
+  }
   function handleStroke(event) {
     if (event.type === 'pointerdown') {
       if (event.target !== canvas || event.button === 2) { clear(); return false }
       if (event.button !== 0 || pointers.size) { stop(event); return true }
       pointers.set(event.pointerId, {})
       resetInput()
-      appendStrokePoint(event)
+      if (draft.action === 'flameCarpetArea') updateArea(event)
+      else appendStrokePoint(event)
     } else if (pointers.has(event.pointerId)) {
-      if (event.type === 'pointermove' || event.type === 'pointerup') appendStrokePoint(event)
+      if (event.type === 'pointermove' || event.type === 'pointerup') {
+        if (draft.action === 'flameCarpetArea') updateArea(event)
+        else appendStrokePoint(event)
+      }
       if (event.type === 'pointerup') {
         pointers.delete(event.pointerId)
         if (!finish()) clear()
@@ -83,7 +115,7 @@ export function createMapOrderDraft({ canvas, locked, commit, resetInput, reques
   function handle(event) {
     if (!draft) return false
     if (locked()) { clear(); return false }
-    if (draft.action === 'flameCarpet') return handleStroke(event)
+    if (draft.action === 'flameCarpet' || draft.action === 'flameCarpetArea') return handleStroke(event)
     const tracked = pointers.get(event.pointerId)
     if (event.type === 'pointerdown') {
       if (event.target !== canvas) { clear(); return false }
