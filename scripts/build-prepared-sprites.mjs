@@ -83,6 +83,20 @@ const definitions = [
     states: type === 'harvester' ? ['idle', 'harvesting'] : ['base']
   })),
   {
+    id: 'unit:flareTank:wagon',
+    source: unitSource('flare_tank_wagon.webp'),
+    target: { maxDimension: TILE_SIZE },
+    anchors: { center: [0.5, 0.5], upperArtworkMount: [0.5, 0.435] },
+    states: ['base']
+  },
+  {
+    id: 'unit:flareTank:turret',
+    source: unitSource('flare_tank_turret.webp'),
+    target: { reference: unitSource('flare_tank_wagon.webp'), maxDimension: TILE_SIZE },
+    anchors: { artworkPivot: [0.5, 0.42] },
+    states: ['base']
+  },
+  {
     id: 'unit:howitzer:base',
     source: unitSource('howitzer_map.webp'),
     // PzH 2000-style hull is ~1.2 tiles long so it keeps natural proportions at ~18 CSS px width

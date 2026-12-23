@@ -9,6 +9,7 @@ import { renderC5Airdrop } from './c5AirdropRenderer.js'
 import { getC5GalaxyRenderedSize } from './c5GalaxyImageRenderer.js'
 import { C5_MAX_PAYLOAD_TONS } from '../config.js'
 import { drawPreparedSpriteCentered, getPreparedSprite } from './prepared/preparedSpritePipeline.js'
+import { drawZippoMapLayers } from './zippoMapVisual.js'
 import { gyroSettings, tiltOffset } from '../input/gyroSettings.js'
 // rendering/unitRenderer.js
 import { TILE_SIZE, HARVESTER_CAPPACITY, HARVESTER_UNLOAD_TIME, RECOIL_DISTANCE, RECOIL_DURATION, MUZZLE_FLASH_DURATION, MUZZLE_FLASH_SIZE, TANK_FIRE_RANGE, ATTACK_TARGET_INDICATOR_SIZE, ATTACK_TARGET_BOUNCE_SPEED, UNIT_TYPE_COLORS, PARTY_COLORS, TANKER_SUPPLY_CAPACITY, UTILITY_SERVICE_INDICATOR_SIZE, UTILITY_SERVICE_INDICATOR_BOUNCE_SPEED, SERVICE_DISCOVERY_RANGE, SERVICE_SERVING_RANGE, AMMO_TRUCK_RANGE, MINE_DEPLOY_STOP_TIME, VIEW_FRUSTUM_MARGIN, CURSOR_METERS_PER_TILE, BATTLESHIP_FIRE_RANGE, SUBMARINE_TORPEDO_RANGE, UNIT_SHADOWS_ENABLED, UNIT_SHADOW_OFFSET, UNIT_SHADOW_DIRECTION, UNIT_SHADOW_START_STRETCH, UNIT_SHADOW_END_STRETCH, UNIT_SHADOW_SIZE, UNIT_SHADOW_OPACITY, UNIT_SHADOW_BLUR, FIRE_WATER_CAPACITY } from '../config.js'
@@ -144,10 +145,14 @@ export class UnitRenderer {
   renderUnitBody(ctx, unit, centerX, centerY) {
     if (unit.type === 'flareTank') {
       const sprite = getPreparedSprite('unit:flareTank:base')
+      const wagon = getPreparedSprite('unit:flareTank:wagon')
+      const turret = getPreparedSprite('unit:flareTank:turret')
       ctx.save()
       ctx.translate(centerX, centerY)
       ctx.rotate(unit.direction - Math.PI / 2)
-      if (sprite) {
+      if (drawZippoMapLayers(ctx, unit, wagon, turret)) {
+        // Both independently prepared visual layers are available.
+      } else if (sprite) {
         drawPreparedSpriteCentered(ctx, sprite, 0, 0)
       } else {
         ctx.fillStyle = '#242b2a'

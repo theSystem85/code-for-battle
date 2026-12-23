@@ -31,6 +31,8 @@ export const UNIT_SPRITE_FACING = Object.freeze({
   'c5_galaxy_map.webp': 'north',
   'fire_engine.webp': 'south',
   'flare_tank.webp': 'south',
+  'flare_tank_wagon.webp': 'south',
+  'flare_tank_turret.webp': 'south',
   'harvester.webp': 'south',
   'hovercraft_map.webp': 'south',
   'howitzer_barrel.webp': 'south',

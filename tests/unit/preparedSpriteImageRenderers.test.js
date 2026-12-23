@@ -93,7 +93,7 @@ describe('prepared sprite generation and registry', () => {
 
     expect(manifest.webpQuality).toBe(85)
     expect(manifest.densities).toEqual([1, 2, 3])
-    expect(manifest.inventory.entryCount).toBe(328 + navalUnitTypes.length)
+    expect(manifest.inventory.entryCount).toBe(330 + navalUnitTypes.length)
     expect(manifest.entries).toHaveLength(manifest.inventory.entryCount)
     expect(manifest.entries.every(entry =>
       entry.hasAlpha &&
@@ -421,13 +421,39 @@ it('[U07325] draws the prepared airborne silhouette below the Galaxy at the same
   expect(ctx.rotate.mock.calls).toEqual([[direction + Math.PI / 2], [direction + Math.PI / 2]])
 })
 
-it('[U09860] prepares the selected complete Zippo map image at one tile logical length', async() => {
+it('[U09860] prepares the selected Zippo map image and independent visual layers at one tile logical length', async() => {
   const root = path.resolve(import.meta.dirname, '../..')
   const manifest = JSON.parse(await readFile(path.join(root, 'public/images/prepared/sprite-manifest.json'), 'utf8'))
   const entry = manifest.entries.find(sprite => sprite.id === 'unit:flareTank:base')
   expect(entry.source).toBe('/images/map/units/flare_tank.webp')
   expect(entry.logicalHeight).toBe(32)
-  expect(entry.logicalWidth).toBeCloseTo(22.37, 1)
+  expect(entry.logicalWidth).toBeCloseTo(16.69, 1)
   expect(entry.hasAlpha).toBe(true)
   expect(entry.variants.map(variant => variant.backingHeight)).toEqual([32, 64, 96])
+  const wagon = manifest.entries.find(sprite => sprite.id === 'unit:flareTank:wagon')
+  const turret = manifest.entries.find(sprite => sprite.id === 'unit:flareTank:turret')
+  expect(wagon.logicalHeight).toBe(32)
+  expect(wagon.anchors.upperArtworkMount.x).toBeCloseTo(wagon.logicalWidth / 2)
+  expect(turret.hasAlpha).toBe(true)
+  expect(turret.anchors.artworkPivot.y).toBeGreaterThan(0)
+  expect(turret.logicalHeight).toBeLessThan(wagon.logicalHeight)
+})
+
+it('[U09862] draws the Zippo hull and top artwork using independent existing display angles', async() => {
+  const { drawZippoMapLayers } = await import('../../src/rendering/zippoMapVisual.js')
+  publishPreparedSpriteRegistry(createPreparedSet([
+    { id: 'unit:flareTank:wagon', logicalWidth: 17, logicalHeight: 32, backingWidth: 34, backingHeight: 64,
+      anchors: { upperArtworkMount: { x: 8.5, y: 14 } } },
+    { id: 'unit:flareTank:turret', logicalWidth: 12, logicalHeight: 14, backingWidth: 24, backingHeight: 28,
+      anchors: { artworkPivot: { x: 6, y: 6 } } }
+  ]))
+  const ctx = createCanvasContext()
+  const unit = { type: 'flareTank', direction: Math.PI / 2, turretDirection: Math.PI }
+  const wagon = getPreparedSprite('unit:flareTank:wagon')
+  const turret = getPreparedSprite('unit:flareTank:turret')
+  expect(drawZippoMapLayers(ctx, unit, wagon, turret)).toBe(true)
+  expect(ctx.drawImage).toHaveBeenCalledTimes(2)
+  expect(ctx.rotate.mock.calls).toEqual([[Math.PI / 2]])
+  expect(unit.direction).toBe(Math.PI / 2)
+  expect(unit.turretDirection).toBe(Math.PI)
 })

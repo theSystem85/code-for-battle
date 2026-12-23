@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "1847f6adf4e34783b7c1420e68cddfa9",
+  "at": "2026-12-23T13:41:22.605Z",
+  "text": "Use owner-selected local FLUX Map C for Zippo and separate visual layers with independent existing display angle.",
+  "harness": "dot",
+  "todoIds": [
+    "FEAT-ab812e8e21be481eb8d04867a3f084db"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

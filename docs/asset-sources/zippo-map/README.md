@@ -16,3 +16,15 @@ Owner selected **OpenAI round 4, Button B**, in reply to the corresponding final
 - Source PNG: `OpenAI4-B-button.png`, 418 × 418 RGB, SHA-256 `3aa5cab7b84b1873ed3c217ee48c2d345983f98405bbfb428d12005a662b6c7c`.
 - Shipped button: `public/images/sidebar/flare_tank.webp`, Lanczos3 resize to 256 × 256, WebP q85. The complete square composition is preserved, without rerendering/recolouring or compositing.
 - SHA-256 of shipped WebP: `b988775d1f004f69645109026a85e7cdeebfec1601420b5a6b63528b7e11e7e3`.
+
+## Owner-selected local Map C (supersedes Map B)
+
+On 23 December 2026 the owner selected local FLUX Map C, with independently rendered upper artwork. The production Button B remains unchanged.
+
+- Original C: 512 × 512 alpha PNG, SHA-256 `7fe147ac5b07fb1deb73f56436bc1286fb235bc314b5fff4dc2d0fd5a2f01f9f`, retained in the private comparison archive.
+- Two reference-derived generated alpha PNGs, retained privately: lower artwork SHA-256 `e627b3677899cba77058658167dfdef95b7c6675af36c37b3a454ab5ba1435e0`; upper artwork SHA-256 `d641d92eeb9960b5526f4bb4f578204bea2dc36c8b45fd1711178b5a875f16c3`.
+- Shipped fallback full C, `flare_tank.webp`: `cdfbb7535e858464c2b3e1e3b1509132595024b3b72bc67579850b07d6721610`.
+- Shipped lower layer, `flare_tank_wagon.webp`: `aeedff83cbd319fc48a18fb45bee448bd59809f992fc1faa8db20e6772671a59`.
+- Shipped upper layer, `flare_tank_turret.webp`: `11775a4e1bf66ba457c4c81b508ec1a04762fe70b1e3737401aab3827ac8d99e`.
+
+Prepared DPR1/2/3 variants use existing display angles and separate visual anchors. The full selected C remains the fallback if either prepared layer is unavailable. This is purely a presentation change, not a change to game behavior.
