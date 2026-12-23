@@ -82,5 +82,13 @@
       "BUG-fea29827e31241999a6d339654461ff9"
     ],
     "fixture": "E09277.json.gz"
+  },
+  {
+    "id": "E09587",
+    "title": "Fire rendering: dense environmental flames across the viewport",
+    "todoIds": [
+      "PERF-105b7c67971d49099952532f4b7e75f1"
+    ],
+    "fixture": "E09587.json.gz"
   }
 ]

@@ -78,3 +78,34 @@ it('[U07185] renders shared edges only for visible neighbours and restores canva
   expect(ctx.save.mock.calls.length).toBe(ctx.restore.mock.calls.length)
   vi.restoreAllMocks()
 })
+
+it('[U09272] skips only complete offscreen high-fire stamps and retains upward smoke at the lower viewport edge', async() => {
+  const { vi } = await import('vitest')
+  const ctx = {
+    canvas: { width: 256, height: 256 }, save: vi.fn(), restore: vi.fn(),
+    translate: vi.fn(), transform: vi.fn(), drawImage: vi.fn(), fillRect: vi.fn(),
+    getTransform: vi.fn(() => ({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 })), setTransform: vi.fn()
+  }
+  const spriteModule = await import('../../src/rendering/fireSprites.js')
+  vi.spyOn(spriteModule, 'getFireSprites').mockReturnValue({ width: 512, height: 512 })
+  const { renderFires } = await import('../../src/rendering/fireRenderer.js')
+  const { setFireDetail } = await import('../../src/config.js')
+  setFireDetail('high')
+  const fires = [2, 4, 8].map(y => ({ x: 2, y, age: 80, suppression: 0 }))
+  const grid = Array.from({ length: 10 }, () => Array.from({ length: 10 }, () => ({})))
+  for (const fire of fires) grid[fire.y][fire.x].fire = fire
+  const state = { simulationTime: 2000, fires }
+  renderFires(ctx, state, grid, [], { x: 0, y: 150 })
+  // y=-60.4 is fully above the screen, y=3.6 is visible and y=131.6 still
+  // has an upward plume entering the bottom of the 128 CSS pixel viewport.
+  expect(ctx.drawImage).toHaveBeenCalledTimes(4)
+  const positions = ctx.setTransform.mock.calls.slice(0, -1).map(args => args[5])
+  expect(positions[0]).toBeCloseTo(7.2)
+  expect(positions[1]).toBeCloseTo(263.2)
+  // Unsupported transform modes retain the conservative previous path.
+  ctx.drawImage.mockClear()
+  ctx.getTransform.mockReturnValue({ a: 2, b: 0.1, c: 0, d: 2, e: 0, f: 0 })
+  renderFires(ctx, state, grid, [], { x: 0, y: 150 })
+  expect(ctx.drawImage).toHaveBeenCalledTimes(6)
+  vi.restoreAllMocks()
+})

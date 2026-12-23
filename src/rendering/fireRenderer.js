@@ -13,6 +13,14 @@ export function renderFires(ctx, state, grid, units, scroll) {
   const windY = Math.max(-1, Math.min(1, WIND_DIRECTION.y))
   ctx.save()
   const base = sheet && typeof ctx.getTransform === 'function' && typeof ctx.setTransform === 'function' ? ctx.getTransform() : null
+  // PERF-105b7c67971d49099952532f4b7e75f1
+  // High-fire stamps extend mostly above their base. Map viewport culling is
+  // deliberately broad; additionally omit stamps whose entire painted bounds
+  // are outside the actual canvas. Respect the current density/translation.
+  const clip = base && base.a > 0 && base.d > 0 && base.b === 0 && base.c === 0 && ctx.canvas.width > 0 && ctx.canvas.height > 0
+    ? { left: -base.e / base.a, right: (ctx.canvas.width - base.e) / base.a,
+      top: -base.f / base.d, bottom: (ctx.canvas.height - base.f) / base.d }
+    : null
   for (const fire of state.fires || []) {
     if (state.shadowOfWarEnabled && !state.visibilityMap?.[fire.y]?.[fire.x]?.visible) continue
     const x = (fire.x + 0.5) * TILE_SIZE - scroll.x
@@ -25,16 +33,16 @@ export function renderFires(ctx, state, grid, units, scroll) {
       // connectors use separate phases, not the owning tile's flame frame.
       const phaseSeed = (Math.imul(fire.x, 73856093) ^ Math.imul(fire.y, 19349663)) >>> 0
       const frame = (Math.floor(now / (65 + (phaseSeed % 5) * 7)) + (phaseSeed >>> 8)) & 15
-      drawHighFire(ctx, sheet, x, y, fire.x, fire.y, severity, strength, now, windX, windY, base, frame)
+      drawHighFire(ctx, sheet, x, y, fire.x, fire.y, severity, strength, now, windX, windY, base, frame, clip)
       // Overlap alpha fields at shared edges, including north/south neighbours.
       // O(1) grid lookups, no component flood fills or per-frame allocations.
       const right = grid[fire.y]?.[fire.x + 1]?.fire
       const below = grid[fire.y + 1]?.[fire.x]?.fire
       if (right && (!state.shadowOfWarEnabled || state.visibilityMap?.[fire.y]?.[fire.x + 1]?.visible)) {
-        drawHighFire(ctx, sheet, x + TILE_SIZE / 2, y, fire.x, fire.y, Math.min(severity, getFireSeverity(right)), strength * 0.7, now, windX, windY, base, (frame + 5) & 15)
+        drawHighFire(ctx, sheet, x + TILE_SIZE / 2, y, fire.x, fire.y, Math.min(severity, getFireSeverity(right)), strength * 0.7, now, windX, windY, base, (frame + 5) & 15, clip)
       }
       if (below && (!state.shadowOfWarEnabled || state.visibilityMap?.[fire.y + 1]?.[fire.x]?.visible)) {
-        drawHighFire(ctx, sheet, x, y + TILE_SIZE / 2, fire.x, fire.y, Math.min(severity, getFireSeverity(below)), strength * 0.7, now, windX, windY, base, (frame + 11) & 15)
+        drawHighFire(ctx, sheet, x, y + TILE_SIZE / 2, fire.x, fire.y, Math.min(severity, getFireSeverity(below)), strength * 0.7, now, windX, windY, base, (frame + 11) & 15, clip)
       }
       continue
     }
@@ -83,12 +91,21 @@ export function renderFires(ctx, state, grid, units, scroll) {
 // Up to six atlas quads + nine sparks per visible tile including connectors.
 // At 1,000 visible tiles: <=6,000 quads; raster area scales with DPR squared.
 // No particle objects, gradients, readbacks, filters, or gameplay resizing caches.
-function drawHighFire(ctx, sheet, x, y, tx, ty, severity, strength, now, windX, windY, base, frame) {
+function drawHighFire(ctx, sheet, x, y, tx, ty, severity, strength, now, windX, windY, base, frame, clip) {
   const width = TILE_SIZE * (1.15 + severity * 0.12)
   const height = TILE_SIZE * (0.8 + severity * 0.32)
   // IMP-00560dbd7c7e4c26b74d02db41d9a977 — preserve the outer display transform and avoid per-sprite canvas stack churn.
   const shear = -windX * 0.42
   const stretch = 1 - windY * 0.16
+  if (clip && (x < clip.left || x > clip.right || y < clip.top || y > clip.bottom)) {
+    // Bound flame, smoke, and all spark rectangles, including maximum wind
+    // drift/shear and a two-pixel antialias margin. No approximation affects
+    // partially visible stamps; they keep the exact existing draw commands.
+    const lateral = Math.max(width * 0.65 + Math.abs(shear) * height * 2,
+      width * 0.22 + Math.abs(windX) * height + Math.abs(shear) * height * 1.8 + 1.3) + 2
+    if (x + lateral < clip.left || x - lateral > clip.right ||
+        y + height * 0.2 * stretch + 2 < clip.top || y - height * 2 * stretch - 2 > clip.bottom) return
+  }
   if (base) {
     ctx.setTransform(base.a, base.b, base.a * shear + base.c * stretch, base.b * shear + base.d * stretch,
       base.a * x + base.c * y + base.e, base.b * x + base.d * y + base.f)

@@ -1,0 +1,1 @@
+{"description":"Skip wholly offscreen high-detail fire stamps without changing visible fire artwork or effects; measured about 15% less CPU fire drawing submission in a dense scrolling M5 Ultra test.","todoIds":["PERF-105b7c67971d49099952532f4b7e75f1"]}

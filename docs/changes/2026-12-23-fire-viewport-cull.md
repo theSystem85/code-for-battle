@@ -1,0 +1,4 @@
+- [x] **Skip fully offscreen high-detail fire stamps** (PERF-105b7c67971d49099952532f4b7e75f1)
+  - Use the actual canvas transform to conservatively reject wholly invisible fire stamps before issuing draw commands. Visible flames, smoke, connectors, sparks, simulation and default graphics settings are unchanged.
+  - Spec: [High-detail fire](../../specs/2026-11-16-high-detail-fire.md)
+  - Verification: [M5 Ultra viewport-cull measurement](../performance/2026-12-23-fire-viewport-cull.md), U09272, E09587 (shared normal Dev QA save), and the existing fire renderer tests.

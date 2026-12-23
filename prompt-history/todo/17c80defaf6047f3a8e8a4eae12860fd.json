@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "17c80defaf6047f3a8e8a4eae12860fd",
+  "at": "2026-12-22T23:10:13.095Z",
+  "text": "Investigate the frame-rate drop with many visible fires and reduce unnecessary rendering without changing the existing aesthetic or environmental behavior.",
+  "harness": "ChatGPT Dot",
+  "todoIds": [
+    "PERF-105b7c67971d49099952532f4b7e75f1"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

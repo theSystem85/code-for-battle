@@ -257,3 +257,39 @@ test('[E09226] owned burning building offers the move-into cursor and dispatches
   await page.evaluate(() => { window.gameState.gamePaused = false })
   await expect.poll(() => page.evaluate(({ x, y }) => Boolean(window.gameState.mapGrid[y][x].fire), fixture.target), { timeout: 18000 }).toBe(false)
 })
+
+test('[E09587] dense environmental fire save preserves visible flames while scrolling', async({ page }) => {
+  await loadSharedScenario(page, 'E09587', 'fire-render-ambulance')
+  const result = await page.evaluate(async() => {
+    const { prepareFireSprites } = await import('/src/rendering/fireSprites.js')
+    const { renderFires } = await import('/src/rendering/fireRenderer.js')
+    const { setConfigValue } = await import('/src/configRegistry.js')
+    const state = window.gameState
+    state.gamePaused = true
+    await prepareFireSprites()
+    setConfigValue('fireDetail', 'high')
+    const canvas = document.createElement('canvas')
+    canvas.width = 640
+    canvas.height = 480
+    const ctx = canvas.getContext('2d')
+    const samples = []
+    for (const x of [512, 768, 1024]) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      renderFires(ctx, state, state.mapGrid, state.units, { x, y: 512 })
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+      let pixels = 0
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 0) pixels++
+      samples.push(pixels)
+      state.scrollOffset.x = x
+      window.gameInstance.gameLoop.requestRender()
+      await new Promise(resolve => requestAnimationFrame(resolve))
+    }
+    state.scrollOffset.x = 512
+    window.gameInstance.gameLoop.requestRender()
+    return { count: state.fires.length, owners: state.units.map(unit => unit.type), samples }
+  })
+  expect(result.count).toBeGreaterThan(100)
+  expect(result.owners).toEqual(['ambulance', 'tankerTruck'])
+  for (const pixels of result.samples) expect(pixels).toBeGreaterThan(1000)
+  await page.screenshot({ path: test.info().outputPath('dense-environmental-fire.png') })
+})
