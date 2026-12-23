@@ -1,0 +1,11 @@
+# Zippo presentation audio
+
+TODO `FEAT-ab812e8e21be481eb8d04867a3f084db`.
+
+The fictional Zippo vehicle uses new original English production, selection, movement and generic order acknowledgements with a local synthetic voice. The existing group acknowledgement throttle applies, and these fixed buffers never consume the simulation RNG. A short stylized UI sound is emitted after the existing local engine accepts the decorative Flame Carpet map action (not after a rejection or an optimistic network guest request). All visible ordinary fire tiles and lit ground markers share one quiet generic decorative crackling loop. Gain follows the visible count logarithmically, saturates conservatively at 0.28 before effects/master volume, and fades in/out on wall-clock audio time (180ms constant), with immediate stop on pause. No per-tile sources. Unlit, expired and fog-hidden markers are silent; a tile already represented by normal fire does not also consume an overlay audio slot. Existing water-service audio remains independent. Pause, removal, and audio-session reset release playing loop slots through existing mechanisms.
+
+Only presentation changes: no unit stats, direction or range logic, damage, gameplay timer, engine commands, network protocol or state/save shape changed. The 192-record game marker cap bounds the extra scan; there is no per-marker audio object allocation, and all candidates and slots are existing bounded reusable structures. Full integrated hardware/performance checks belong to the combined release; audio-only unit checks do not certify GPU frame rate.
+
+New unpaired original files are independent of ElevenLabs and the private audio pack. The current legacy/new preference continues to select existing paired assets as before; the new files have no licensed predecessor to select. See [asset provenance](../docs/asset-sources/zippo-audio/README.md).
+
+The integrated expiry regression U09845 verifies that a marker at its exact simulation expiry contributes no ambient count even before the authoritative sweep. Browser E09842 verifies all six local catalogue files with native OfflineAudioContext decoding, without audio output or an external provider. This is format/playability evidence, not subjective audio quality acceptance.

@@ -17,6 +17,9 @@ const LEGACY_ALIAS_KEYS = new Set([
   'patriotMissile',
   'yesSir01'
 ])
+// The previous fire bed remains in the audio catalogue for source comparison;
+// the shared fire ambience supersedes it in the current gameplay mixer.
+const CATALOGUE_ONLY_KEYS = new Set(['fireLoop'])
 const COMPOSED_CREW_KEYS = new Set([
   'ourLoaderIsOut',
   'ourDriverIsOut',
@@ -101,12 +104,13 @@ describe('ElevenLabs audio pack registration', () => {
   it('[U07138] references every registered key from gameplay code', () => {
     const unreferenced = []
     for (const key of Object.keys(soundFiles)) {
-      if (LEGACY_ALIAS_KEYS.has(key) || COMPOSED_CREW_KEYS.has(key)) continue
+      if (LEGACY_ALIAS_KEYS.has(key) || COMPOSED_CREW_KEYS.has(key) || CATALOGUE_ONLY_KEYS.has(key)) continue
       if (!isQuoted(corpus, key)) unreferenced.push(key)
     }
     expect(unreferenced).toEqual([])
     expect(corpus).toContain("playSound('our' +")
     for (const key of LEGACY_ALIAS_KEYS) expect(key in soundFiles).toBe(true)
     for (const key of COMPOSED_CREW_KEYS) expect(key in soundFiles).toBe(true)
+    for (const key of CATALOGUE_ONLY_KEYS) expect(key in soundFiles).toBe(true)
   })
 })

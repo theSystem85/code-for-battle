@@ -1,0 +1,9 @@
+# Oil trail expiry and service
+
+TODO `FEAT-ab812e8e21be481eb8d04867a3f084db`
+
+This review found a game-state lifecycle boundary bug: the fire-service update runs before the oil-mark expiry sweep, so a mark that reached its existing simulation deadline could still be offered to an owned fire engine for one tick. Treat the expiry deadline as exclusive at the read and service boundaries. The sweep remains the authoritative state mutation; repeated read calls do not remove or mutate records. An expired mark is also omitted from draw submission without changing any unexpired artwork. No new gameplay timers or marker effects, activation rules, movement, fuel, HP, networking, or replay commands are introduced.
+
+The existing marker list is capped at 192. The change adds one numeric deadline comparison per visible candidate at the renderer, at most 11,520 comparisons per second at 60 FPS, and one comparison per existing indexed service lookup, without new allocations or extra scans. The existing save/snapshot sanitization and fuel-debit tests are retained. User-visible regression uses the existing normal-save oil cleanup scenario E09590; no new world-state fixture is necessary.
+
+Regression tests: U09810–U09811 (both reproduced on the baseline and passed after the fix), U09812 (unique restored tile, remapped simulation clock and obsolete reference rejection), E09810 (existing save, actual UI and service), existing E09588/E09590. All three Chromium cases passed in 47.3 seconds using the installed Chrome with a fresh temporary Playwright context and an isolated local server. Hardware GPU exclusivity is unavailable while image generation is active; qualifying presented-FPS acceptance remains pending. Existing earlier hardware measurements are not re-used as evidence for this change.

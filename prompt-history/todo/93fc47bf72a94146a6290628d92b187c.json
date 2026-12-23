@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "93fc47bf72a94146a6290628d92b187c",
+  "at": "2026-12-23T11:23:03.814Z",
+  "text": "Add original local English Zippo voice lines and decorative fire audio; use the existing effects controls and one bounded shared ambience for visible game-fire markers.",
+  "harness": "ChatGPT coding agent",
+  "todoIds": [
+    "FEAT-ab812e8e21be481eb8d04867a3f084db"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

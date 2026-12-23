@@ -9,6 +9,7 @@ export function renderOilTrails(ctx, state, scroll) {
   const now = state.simulationTime || 0
   ctx.save()
   for (const trail of state.oilTrails) {
+    if (trail.expiresAt <= now) continue
     if (state.shadowOfWarEnabled && !state.visibilityMap?.[trail.y]?.[trail.x]?.visible) continue
     const x = (trail.x + 0.5) * TILE_SIZE - scroll.x
     const y = (trail.y + 0.5) * TILE_SIZE - scroll.y
@@ -16,6 +17,8 @@ export function renderOilTrails(ctx, state, scroll) {
     ctx.fillStyle = '#181a24'
     ctx.fillRect(x - 7, y - 3, 14, 6)
     if (trail.litAt != null) {
+      // Painted game-board fire is drawn with the shared fire animation above the units.
+      if (trail.kind === 'carpet') continue
       ctx.fillStyle = (Math.floor(now / 170) + trail.x + trail.y) % 2 ? '#fbb33c' : '#f0672b'
       ctx.fillRect(x - 3, y - 5, 6, 8)
     } else {

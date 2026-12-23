@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "693d9184d5cc4d809090b16c425f9ced",
+  "at": "2026-12-23T11:20:23.589Z",
+  "text": "Review the existing fictional oil-trail game mechanic and fix verified issues. Expired markers no longer appear as water-service targets or rendered artwork before the authoritative sweep.",
+  "harness": "ChatGPT coding agent",
+  "todoIds": [
+    "FEAT-ab812e8e21be481eb8d04867a3f084db"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

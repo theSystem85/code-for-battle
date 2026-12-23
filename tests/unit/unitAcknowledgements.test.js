@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../src/sound.js', () => ({
   playSound: vi.fn(),
+  playFixedSound: vi.fn(),
+  playFixedPositionalSound: vi.fn(),
   playPositionalSound: vi.fn()
 }))
 
-import { playPositionalSound, playSound } from '../../src/sound.js'
+import { playFixedPositionalSound, playFixedSound, playPositionalSound, playSound } from '../../src/sound.js'
 import {
   playMoveOrderSound,
   playSelectionSound,
@@ -16,6 +18,8 @@ import {
 beforeEach(() => {
   playSound.mockClear()
   playPositionalSound.mockClear()
+  playFixedSound.mockClear()
+  playFixedPositionalSound.mockClear()
   resetAcknowledgementThrottle()
 })
 
@@ -59,4 +63,18 @@ describe('unit acknowledgement voices', () => {
     playSelectionSound([{ health: 10 }])
     expect(playSound).toHaveBeenCalledWith('unitSelection')
   })
+
+  it('[U09842] uses a dedicated fixed voice for the fictional Zippo without disturbing ordinary group voices', () => {
+    const unit = { type: 'flareTank', health: 80 }
+    expect(playUnitAcknowledgement([unit], 'select', { now: 1000 })).toBe('played')
+    expect(playFixedSound).toHaveBeenCalledWith('zippoSelect', 0.85)
+    resetAcknowledgementThrottle()
+    expect(playMoveOrderSound([unit], 10, 20)).toBe('played')
+    expect(playFixedPositionalSound).toHaveBeenCalledWith('zippoMove', 10, 20, 0.5)
+    expect(playSound).not.toHaveBeenCalled()
+    resetAcknowledgementThrottle()
+    expect(playUnitAcknowledgement([unit, { type: 'tank', health: 100 }, { type: 'tank', health: 100 }], 'select', { now: 2000 })).toBe('played')
+    expect(playSound).toHaveBeenCalledWith('ackSelectGround', 0.85)
+  })
+
 })

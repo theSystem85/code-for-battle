@@ -130,5 +130,13 @@
       "FEAT-ab812e8e21be481eb8d04867a3f084db"
     ],
     "fixture": "E09591.json.gz"
+  },
+  {
+    "id": "E09820",
+    "title": "Zippo: animated transient painted tile and sprite flash",
+    "todoIds": [
+      "IMP-68b867fc5169434cb0c3c4eb42967307"
+    ],
+    "fixture": "E09591.json.gz"
   }
 ]

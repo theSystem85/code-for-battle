@@ -142,6 +142,27 @@ export class UnitRenderer {
   }
 
   renderUnitBody(ctx, unit, centerX, centerY) {
+    if (unit.type === 'flareTank') {
+      const sprite = getPreparedSprite('unit:flareTank:base')
+      ctx.save()
+      ctx.translate(centerX, centerY)
+      ctx.rotate(unit.direction - Math.PI / 2)
+      if (sprite) {
+        drawPreparedSpriteCentered(ctx, sprite, 0, 0)
+      } else {
+        ctx.fillStyle = '#242b2a'
+        ctx.fillRect(-10, -14, 6, 28)
+        ctx.fillRect(4, -14, 6, 28)
+        ctx.fillStyle = '#626c58'
+        ctx.fillRect(-7, -13, 14, 26)
+        ctx.fillStyle = '#eb792f'
+        ctx.fillRect(-6, -4, 12, 8)
+        ctx.fillStyle = '#f9d56e'
+        ctx.fillRect(-2, -2, 4, 4)
+      }
+      ctx.restore()
+      return
+    }
     if (unit.type === 'rescueHelicopter') { this.renderRescueHelicopter(ctx, unit, centerX, centerY); return }
     if (isQuadcopterType(unit.type)) {
       this.renderScoutQuadcopter(ctx, unit, centerX, centerY)
@@ -2042,19 +2063,7 @@ export class UnitRenderer {
     }
 
     if (unit.type === 'flareTank') {
-      ctx.save()
-      ctx.translate(centerX, centerY)
-      ctx.rotate(unit.direction - Math.PI / 2)
-      ctx.fillStyle = '#242b2a'
-      ctx.fillRect(-10, -14, 6, 28)
-      ctx.fillRect(4, -14, 6, 28)
-      ctx.fillStyle = '#626c58'
-      ctx.fillRect(-7, -13, 14, 26)
-      ctx.fillStyle = '#eb792f'
-      ctx.fillRect(-6, -4, 12, 8)
-      ctx.fillStyle = '#f9d56e'
-      ctx.fillRect(-2, -2, 4, 4)
-      ctx.restore()
+      this.renderUnitBody(ctx, unit, centerX, centerY)
       this.renderSelection(ctx, unit, centerX, centerY)
       return
     }

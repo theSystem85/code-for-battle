@@ -72,6 +72,7 @@ test('[E09591] normal game build card, Flame Carpet drawing and direct game enti
   await page.mouse.up()
   await expect(page.locator('#gameCanvas')).not.toHaveAttribute('data-map-order-draft')
   expect(await page.evaluate(() => window.gameState.oilTrails.map(tile => [tile.x, tile.y]))).toEqual([[25, 21], [26, 21], [27, 21]])
+  expect(await page.evaluate(() => window.gameState.oilTrails.map(tile => tile.expiresAt - tile.litAt))).toEqual([20000, 20000, 20000])
   const restored = await page.evaluate(async id => {
     const { saveGame, loadGame, waitForSavedGamePreparation } = await import('/src/saveGame.js')
     const before = window.gameState.units.find(u => u.id === id).flareCarpetReadyAt
@@ -84,9 +85,10 @@ test('[E09591] normal game build card, Flame Carpet drawing and direct game enti
     const unit = gs.units.find(u => u.id === id)
     unit.selected = true
     window.selectedUnitsRef.splice(0, window.selectedUnitsRef.length, unit)
-    return { marks: gs.oilTrails.map(tile => [tile.x, tile.y]), before, after: unit.flareCarpetReadyAt }
+    return { marks: gs.oilTrails.map(tile => [tile.x, tile.y]), durations: gs.oilTrails.map(tile => tile.expiresAt - tile.litAt), before, after: unit.flareCarpetReadyAt }
   }, markerId)
   expect(restored.marks).toEqual([[25, 21], [26, 21], [27, 21]])
+  expect(restored.durations).toEqual([20000, 20000, 20000])
   expect(restored.after).toBe(restored.before)
   // Direct game click uses the same abstract area status, not projectile simulation.
   const initial = await page.evaluate(({ markerId, visitorId }) => {
@@ -165,14 +167,66 @@ test('[E09594] actual recorded game click replays the same Flame Carpet board st
     stopReplayRecording()
     const replay = listReplays()[0]
     const saved = JSON.parse(getStoredItem(replay.key))
-    const marks = window.gameState.oilTrails.map(tile => [tile.x, tile.y, tile.kind])
+    const marks = window.gameState.oilTrails.map(tile => [tile.x, tile.y, tile.kind, tile.expiresAt - tile.litAt])
     await loadReplay(replay.key)
     return { marks, commands: saved.commands.map(entry => entry.command.command) }
   })
-  expect(recorded.marks).toEqual([[28, 23, 'carpet']])
+  expect(recorded.marks).toEqual([[28, 23, 'carpet', 20000]])
   expect(recorded.commands).toContain('flame_carpet')
   await expect.poll(() => page.evaluate(() => ({
     finished: window.gameState.replay.playbackFinished,
-    marks: window.gameState.oilTrails.map(tile => [tile.x, tile.y, tile.kind])
+    marks: window.gameState.oilTrails.map(tile => [tile.x, tile.y, tile.kind, tile.expiresAt - tile.litAt])
   }))).toEqual({ finished: true, marks: recorded.marks })
+})
+
+
+test('[E09820] painted tile animation uses the existing atlas, restores its clock and fades at 20 simulation seconds', async({ page }) => {
+  await loadSharedScenario(page, 'E09820', markerId)
+  const evidence = await page.evaluate(async id => {
+    const { restoreOilTrails, updateOilTrailEffects, FLARE_CARPET_TILE_LIFETIME, FLARE_CARPET_COOLDOWN } = await import('/src/game/oilTrails.js')
+    const { renderFires } = await import('/src/rendering/fireRenderer.js')
+    const { prepareFireSprites } = await import('/src/rendering/fireSprites.js')
+    const { setFireDetail } = await import('/src/config.js')
+    const gs = window.gameState
+    gs.gamePaused = true
+    gs.shadowOfWarEnabled = false
+    const unit = gs.units.find(entry => entry.id === id)
+    const now = gs.simulationTime
+    // Synthetic presentation fixture: use the same normal persisted record,
+    // without modifying an attack order or the game's command processing.
+    const mark = { x: 25, y: 21, kind: 'carpet', litAt: now, expiresAt: now + FLARE_CARPET_TILE_LIFETIME }
+    restoreOilTrails(gs, gs.mapGrid, [mark])
+    unit.flareCarpetReadyAt = now + FLARE_CARPET_COOLDOWN
+    await prepareFireSprites()
+    setFireDetail('high')
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 256
+    const ctx = canvas.getContext('2d')
+    const scroll = { x: 22 * 32, y: 20 * 32 }
+    const pixels = (age, units) => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      renderFires(ctx, { ...gs, simulationTime: now + age, fires: [] }, gs.mapGrid, units, scroll)
+      const image = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+      let visible = 0
+      for (let i = 3; i < image.length; i += 4) if (image[i]) visible++
+      return visible
+    }
+    const flash = pixels(250, [unit])
+    const fireOnly = pixels(250, [])
+    const stillBurning = pixels(9500, [])
+    const expires = pixels(20000, [])
+    gs.simulationTime = now + 10000
+    restoreOilTrails(gs, gs.mapGrid, JSON.parse(JSON.stringify(gs.oilTrails)))
+    const remaining = gs.oilTrails[0].expiresAt - gs.simulationTime
+    gs.simulationTime = now + 19999
+    updateOilTrailEffects(gs, gs.mapGrid, [], 0)
+    const beforeExpiry = gs.oilTrails.length
+    gs.simulationTime = now + 20000
+    updateOilTrailEffects(gs, gs.mapGrid, [], 0)
+    return { flash, fireOnly, stillBurning, expires, remaining, beforeExpiry, afterExpiry: gs.oilTrails.length }
+  }, markerId)
+  expect(evidence.flash).toBeGreaterThan(evidence.fireOnly)
+  expect(evidence.fireOnly).toBeGreaterThan(100)
+  expect(evidence.stillBurning).toBeGreaterThan(100)
+  expect(evidence).toMatchObject({ expires: 0, remaining: 10000, beforeExpiry: 1, afterExpiry: 0 })
 })

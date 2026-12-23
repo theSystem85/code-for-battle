@@ -34,7 +34,7 @@ const VOICE_LINES = new Set([
   'powerRestored', 'radarOfflineVO', 'radarOnlineVO', 'repairCancelled', 'repairFinished',
   'repairPaused', 'repairStarted', 'repairing', 'retreatCall1', 'retreatCall2', 'retreatCall3',
   'unitReady01', 'unitReady02', 'unitReady03', 'unitRefules', 'unit_is_being_repaired',
-  'unit_lost', 'unitsBlocked', 'yesSir01'
+  'unit_lost', 'unitsBlocked', 'yesSir01', 'zippoReady', 'zippoSelect', 'zippoMove', 'zippoAcknowledge'
 ])
 
 // Sound effects that live outside public/sound/.
@@ -100,7 +100,10 @@ describe('sound effects prompt mapping', () => {
       expect(Object.keys(mapping.status_values), name).toContain(entry.status)
       if (entry.status === 'unknown-prompt') continue
       expect(entry.prompt, name).toMatch(/\S/)
-      expect(entry.model_id, name).toMatch(/^eleven_/)
+      if (entry.status === 'generated-local-procedural') {
+        expect(entry.model_id, name).toBe('procedural_fft_noise_v1')
+        expect(fs.existsSync(path.join(root, entry.prompt_source)), name).toBe(true)
+      } else expect(entry.model_id, name).toMatch(/^eleven_/)
       expect(entry.generation_id, name).toMatch(/^\w+$/)
     }
   })

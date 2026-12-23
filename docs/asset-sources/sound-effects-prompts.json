@@ -5,6 +5,7 @@
   "status_values": {
     "regenerated-v3": "Regenerated with eleven_text_to_sound_v3 from the original prompt; previous holds the replaced take.",
     "generated-v3": "Created with eleven_text_to_sound_v3 directly.",
+    "generated-local-procedural": "Original locally synthesized audio, no external recordings or model weights.",
     "unknown-prompt": "Original prompt not traceable; file unchanged (none left since 2026-11-20)."
   },
   "note": "Signed media URLs are never stored here. Re-fetch raw takes with creative_get_generations(flow_id, generation_ids). Durations are the shipped file durations; v3 one-shots were trimmed of leading silence, kept at least 90 % of the previous length (quiet tail kept or padded) and cut at 110 % at most. prompt_source \"reconstructed-from-audio-analysis\" marks prompts written on 2026-11-20 from an analysis of the previous file because the original prompt was unknown.",
@@ -17,6 +18,51 @@
     "credits_total": 544.0
   },
   "files": {
+    "zippoFireAmbience": {
+      "path": "public/sound/zippoFireAmbience.mp3",
+      "status": "generated-local-procedural",
+      "prompt": "Decorative low airy crackle loop, generic stylized fire ambience, no voices or music.",
+      "model_id": "procedural_fft_noise_v1",
+      "generation_id": "968d604b3279563e3e2b2b2b",
+      "generated_on": "2026-12-23",
+      "prompt_source": "docs/asset-sources/zippo-audio/generate-effects.py",
+      "loop": true,
+      "credits": 0,
+      "result": {
+        "file": "zippoFireAmbience.mp3",
+        "bytes": 65200,
+        "sha256": "968d604b3279563e3e2b2b2b1dd1f656feac565f0a4e70267d021eb16caea748",
+        "duration_seconds": 4.0,
+        "rate": 44100,
+        "channels": 1,
+        "rms_dbfs": -18.86,
+        "estimated_true_peak_dbtp": -4.8,
+        "loop": true,
+        "seam_to_p95_step": 0.261
+      }
+    },
+    "zippoFireCue": {
+      "path": "public/sound/zippoFireCue.mp3",
+      "status": "generated-local-procedural",
+      "prompt": "Short theatrical airy rising and falling whoosh for UI confirmation, no voices or music.",
+      "model_id": "procedural_fft_noise_v1",
+      "generation_id": "91e67f512cf33024aaaf79e7",
+      "generated_on": "2026-12-23",
+      "prompt_source": "docs/asset-sources/zippo-audio/generate-effects.py",
+      "loop": false,
+      "credits": 0,
+      "result": {
+        "file": "zippoFireCue.mp3",
+        "bytes": 14627,
+        "sha256": "91e67f512cf33024aaaf79e70157725e50b3d462bfed7cb867d9860759e2d5da",
+        "duration_seconds": 0.86,
+        "rate": 44100,
+        "channels": 1,
+        "rms_dbfs": -20.62,
+        "estimated_true_peak_dbtp": -2.73,
+        "loop": false
+      }
+    },
     "achievementStinger": {
       "path": "public/sound/achievementStinger.mp3",
       "status": "regenerated-v3",

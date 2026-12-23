@@ -1,3 +1,4 @@
+import { FLARE_TANK_TYPE, FLARE_CARPET_COOLDOWN } from '../game/oilTrails.js'
 import { getFireSeverity } from '../game/fireSeverity.js'
 import { getFireSprites } from './fireSprites.js'
 import { TILE_SIZE, FIRE_DETAIL, FIRE_EXTINGUISH_SECONDS, WIND_DIRECTION } from '../config.js'
@@ -46,35 +47,43 @@ export function renderFires(ctx, state, grid, units, scroll) {
       }
       continue
     }
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.transform(1, 0, -windX * 0.2, 1, 0, 0)
-    ctx.scale(1 + (severity - 1) * 0.1, 1 + (severity - 1) * 0.18)
-    ctx.translate(-x, -y)
-    ctx.globalAlpha = 0.72 * strength
-    const flicker = Math.sin(now / 90 + fire.x * 3 + fire.y) * 3
-    ctx.fillStyle = '#ee5423'
-    ctx.beginPath()
-    ctx.moveTo(x - 10, y)
-    ctx.quadraticCurveTo(x - 15, y - 12, x - 5, y - 22 - flicker)
-    ctx.lineTo(x, y - 13)
-    ctx.lineTo(x + 5, y - 29 + flicker)
-    ctx.quadraticCurveTo(x + 19, y - 5, x + 8, y)
-    ctx.closePath()
-    ctx.fill()
-    ctx.fillStyle = '#ffd56b'
-    ctx.beginPath()
-    ctx.moveTo(x - 5, y)
-    ctx.quadraticCurveTo(x - 7, y - 8, x + 2, y - 16 + flicker)
-    ctx.quadraticCurveTo(x + 10, y - 3, x + 4, y)
-    ctx.fill()
-    ctx.restore()
+    drawLowFire(ctx, x, y, fire.x, fire.y, severity, strength, now, windX)
+  }
+  // The same prepared atlas renders the capped, active painted tile list.
+  // Never create a second map simulation or allocate a synthetic fire object.
+  for (const mark of state.oilTrails || []) {
+    if (mark.kind !== 'carpet' || mark.litAt == null || mark.expiresAt <= now || grid[mark.y]?.[mark.x]?.fire) continue
+    if (state.shadowOfWarEnabled && !state.visibilityMap?.[mark.y]?.[mark.x]?.visible) continue
+    const x = (mark.x + 0.5) * TILE_SIZE - scroll.x
+    const y = (mark.y + 0.8) * TILE_SIZE - scroll.y
+    if (x < -TILE_SIZE * 3 || y < -TILE_SIZE * 3 || x > size.width + TILE_SIZE * 3 || y > size.height + TILE_SIZE * 3) continue
+    const strength = Math.max(0.2, 1 - (mark.suppression || 0) / FIRE_EXTINGUISH_SECONDS) * Math.min(1, (mark.expiresAt - now) / 800)
+    if (sheet) {
+      const seed = (Math.imul(mark.x, 73856093) ^ Math.imul(mark.y, 19349663)) >>> 0
+      const frame = (Math.floor(now / (65 + (seed % 5) * 7)) + (seed >>> 8)) & 15
+      drawHighFire(ctx, sheet, x, y, mark.x, mark.y, 1, strength, now, windX, windY, base, frame, clip)
+    } else {
+      drawLowFire(ctx, x, y, mark.x, mark.y, 1, strength, now, windX)
+    }
   }
   if (base) ctx.setTransform(base)
   ctx.globalAlpha = 1
   ctx.strokeStyle = '#9ddfff'
   ctx.lineWidth = 2
   for (const unit of units) {
+    if (unit.type === FLARE_TANK_TYPE && unit.flareCarpetReadyAt > 0) {
+      const age = now - (unit.flareCarpetReadyAt - FLARE_CARPET_COOLDOWN)
+      if (age >= 0 && age < 720 && unit.health > 0) {
+        const x = unit.x + TILE_SIZE / 2 - scroll.x
+        const y = unit.y + TILE_SIZE / 2 - scroll.y
+        const tx = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
+        const ty = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
+        if (x >= -TILE_SIZE * 2 && y >= -TILE_SIZE * 2 && x <= size.width + TILE_SIZE * 2 && y <= size.height + TILE_SIZE * 2 &&
+            (!state.shadowOfWarEnabled || state.visibilityMap?.[ty]?.[tx]?.visible)) {
+          drawFlareFlash(ctx, sheet, x, y, unit.direction, age)
+        }
+      }
+    }
     if (unit.oilBurningUntil > now) {
       const px = unit.x + TILE_SIZE / 2 - scroll.x
       const py = unit.y + TILE_SIZE / 2 - scroll.y
@@ -104,6 +113,71 @@ export function renderFires(ctx, state, grid, units, scroll) {
     ctx.quadraticCurveTo(x, y - 18, (unit.extinguishing.x + 0.5) * TILE_SIZE - scroll.x, (unit.extinguishing.y + 0.5) * TILE_SIZE - scroll.y)
     ctx.stroke()
   }
+  ctx.restore()
+}
+
+// Paint-only sprite decoration in the current illustrated facing direction.
+// Fixed screen-space bounds and no game target, trajectory, or gameplay query.
+function drawFlareFlash(ctx, sheet, x, y, direction, age) {
+  const progress = age / 720
+  const opacity = Math.min(1, age / 65) * Math.min(1, (720 - age) / 210)
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(Number.isFinite(direction) ? direction : 0)
+  if (sheet) {
+    // Two staggered frames of the already prepared animated atlas, turned
+    // sideways to form a short streaming, billowing paint streak.
+    ctx.rotate(Math.PI / 2)
+    for (let i = 0; i < 2; i++) {
+      const frame = (Math.floor(age / 52) + i * 5) & 15
+      const advance = 12 + i * 12 + progress * 8
+      ctx.globalAlpha = opacity * (i === 0 ? 1 : 0.8)
+      ctx.drawImage(sheet, (frame % 8) * 64, Math.floor(frame / 8) * 128,
+        64, 128, -(7 + i * 3), -advance - 19, 14 + i * 6, 22)
+    }
+  } else {
+    ctx.globalAlpha = opacity * 0.8
+    ctx.fillStyle = '#ee5423'
+    ctx.beginPath()
+    ctx.moveTo(12, -3)
+    ctx.quadraticCurveTo(23, -10, 40 + progress * 8, 0)
+    ctx.quadraticCurveTo(23, 10, 12, 3)
+    ctx.closePath()
+    ctx.fill()
+    ctx.globalAlpha = opacity
+    ctx.fillStyle = '#ffd56b'
+    ctx.beginPath()
+    ctx.moveTo(12, -2)
+    ctx.quadraticCurveTo(23, -4, 35, 0)
+    ctx.quadraticCurveTo(23, 4, 12, 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+function drawLowFire(ctx, x, y, tx, ty, severity, strength, now, windX) {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.transform(1, 0, -windX * 0.2, 1, 0, 0)
+  ctx.scale(1 + (severity - 1) * 0.1, 1 + (severity - 1) * 0.18)
+  ctx.translate(-x, -y)
+  ctx.globalAlpha = 0.72 * strength
+  const flicker = Math.sin(now / 90 + tx * 3 + ty) * 3
+  ctx.fillStyle = '#ee5423'
+  ctx.beginPath()
+  ctx.moveTo(x - 10, y)
+  ctx.quadraticCurveTo(x - 15, y - 12, x - 5, y - 22 - flicker)
+  ctx.lineTo(x, y - 13)
+  ctx.lineTo(x + 5, y - 29 + flicker)
+  ctx.quadraticCurveTo(x + 19, y - 5, x + 8, y)
+  ctx.closePath()
+  ctx.fill()
+  ctx.fillStyle = '#ffd56b'
+  ctx.beginPath()
+  ctx.moveTo(x - 5, y)
+  ctx.quadraticCurveTo(x - 7, y - 8, x + 2, y - 16 + flicker)
+  ctx.quadraticCurveTo(x + 10, y - 3, x + 4, y)
+  ctx.fill()
   ctx.restore()
 }
 

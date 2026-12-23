@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "25bbea92fe65489388c4d220573bd51a",
+  "at": "2026-12-23T11:15:11.427Z",
+  "text": "Reuse the established game fire animation for the fictional Zippo painted terrain tiles, display a decorative streaming flame effect, and let each newly painted tile expire after 20 simulation seconds.",
+  "harness": "ChatGPT coding agent",
+  "todoIds": [
+    "IMP-68b867fc5169434cb0c3c4eb42967307"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

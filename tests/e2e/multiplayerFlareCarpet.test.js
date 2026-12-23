@@ -56,11 +56,12 @@ test('[E09593] actual local host authorizes guest Flame Carpet and replicates vi
     expect(await submit(ids.guest, dest.x, dest.y)).toBe(true)
     const has = page => page.evaluate(({ x, y }) => ({
       found: window.gameState.oilTrails.some(tile => tile.x === x && tile.y === y && tile.kind === 'carpet'),
+      duration: window.gameState.oilTrails.find(tile => tile.x === x && tile.y === y && tile.kind === 'carpet')?.expiresAt - window.gameState.oilTrails.find(tile => tile.x === x && tile.y === y && tile.kind === 'carpet')?.litAt,
       terrain: window.gameState.mapGrid[y]?.[x]?.type,
       markers: window.gameState.oilTrails.map(tile => [tile.x, tile.y, tile.kind])
     }), dest)
-    await expect.poll(() => has(host)).toMatchObject({ found: true })
-    await expect.poll(() => has(guest)).toMatchObject({ found: true })
+    await expect.poll(() => has(host)).toMatchObject({ found: true, duration: 20000 })
+    await expect.poll(() => has(guest)).toMatchObject({ found: true, duration: 20000 })
     expect(await host.evaluate(id => window.gameState.units.find(u => u.id === id).flareCarpetReadyAt > window.gameState.simulationTime, ids.guest)).toBe(true)
   } finally { await Promise.all(contexts.map(context => context.close())) }
 })

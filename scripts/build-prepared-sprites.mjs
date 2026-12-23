@@ -67,6 +67,7 @@ const definitions = [
     ['rocketTank', 'rocket_tank.webp'],
     ['ambulance', 'ambulance.webp'],
     ['fireEngine', 'fire_engine.webp'],
+    ['flareTank', 'flare_tank.webp'],
     ['tankerTruck', 'tanker_truck.webp'],
     ['recoveryTank', 'recovery_tank.webp'],
     ['ammunitionTruck', 'ammunition_truck_map.webp'],

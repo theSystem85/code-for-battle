@@ -58,3 +58,40 @@ test('[E09590] existing fire-engine click service cleans both ordinary and lit o
   expect(lit).toBe(true)
   await expect.poll(() => page.evaluate(() => window.gameState.oilTrails.length), { timeout: 10000 }).toBe(0)
 })
+
+test('[E09810] expired oil no longer offers service before the next simulation sweep', async({ page }) => {
+  await loadSharedScenario(page, scenarioId, engineId)
+  const before = await page.evaluate(id => {
+    const gs = window.gameState
+    gs.gamePaused = true
+    gs.shadowOfWarEnabled = false
+    const engine = gs.units.find(unit => unit.id === id)
+    engine.x = 24 * 32
+    engine.y = 24 * 32
+    engine.selected = true
+    window.selectedUnitsRef.splice(0, window.selectedUnitsRef.length, engine)
+    for (const trail of gs.oilTrails) trail.expiresAt = gs.simulationTime
+    return gs.oilTrails.length
+  }, engineId)
+  expect(before).toBe(2)
+  const canvas = page.locator('#gameCanvas')
+  const box = await canvas.boundingBox()
+  const point = await page.evaluate(() => ({
+    x: 25 * 32 + 16 - window.gameState.scrollOffset.x, y: 24 * 32 + 16 - window.gameState.scrollOffset.y
+  }))
+  await page.mouse.move(box.x + point.x, box.y + point.y)
+  await expect(canvas).not.toHaveClass(/move-into-mode/)
+  const result = await page.evaluate(async(id) => {
+    const { updateFireSystem } = await import('/src/game/fireSystem.js')
+    const { updateOilTrailEffects } = await import('/src/game/oilTrails.js')
+    const gs = window.gameState
+    const engine = gs.units.find(unit => unit.id === id)
+    const water = engine.water
+    updateFireSystem([engine], gs, gs.mapGrid, 100)
+    const consumed = water - engine.water
+    const sprayed = Boolean(engine.extinguishing)
+    updateOilTrailEffects(gs, gs.mapGrid, [], 100)
+    return { consumed, sprayed, remaining: gs.oilTrails.length }
+  }, engineId)
+  expect(result).toEqual({ consumed: 0, sprayed: false, remaining: 0 })
+})

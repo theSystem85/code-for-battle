@@ -1,0 +1,94 @@
+{
+  "effects": [
+    {
+      "file": "zippoFireAmbience.mp3",
+      "bytes": 65200,
+      "sha256": "968d604b3279563e3e2b2b2b1dd1f656feac565f0a4e70267d021eb16caea748",
+      "duration_seconds": 4.0,
+      "rate": 44100,
+      "channels": 1,
+      "rms_dbfs": -18.86,
+      "estimated_true_peak_dbtp": -4.8,
+      "loop": true,
+      "seam_to_p95_step": 0.261
+    },
+    {
+      "file": "zippoFireCue.mp3",
+      "bytes": 14627,
+      "sha256": "91e67f512cf33024aaaf79e70157725e50b3d462bfed7cb867d9860759e2d5da",
+      "duration_seconds": 0.86,
+      "rate": 44100,
+      "channels": 1,
+      "rms_dbfs": -20.62,
+      "estimated_true_peak_dbtp": -2.73,
+      "loop": false
+    }
+  ],
+  "voices": [
+    {
+      "file": "zippoReady.mp3",
+      "text": "Zippo ready.",
+      "instruct": "Original fictional game radio operator, adult male, confident and calm, mid-low pitch, dry clear American English, concise natural delivery, close microphone, no background ambience or music; do not imitate any particular person.",
+      "model": "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-bf16",
+      "revision": "7d3824abff87e49756bb0f83fb5411de75d160c4",
+      "seed": 241223,
+      "sha256": "4109eaab1a62a1d52faf2fd24449fedcaad7e99b56547f3406420e94e2674aec",
+      "bytes": 14627,
+      "duration_seconds": 0.854625850340136,
+      "rate": 44100,
+      "channels": 1,
+      "rms_dbfs": -20.11,
+      "estimated_true_peak_dbtp": -2.69,
+      "elapsed": 0.331
+    },
+    {
+      "file": "zippoSelect.mp3",
+      "text": "Zippo standing by.",
+      "instruct": "Original fictional game radio operator, adult male, confident and calm, mid-low pitch, dry clear American English, concise natural delivery, close microphone, no background ambience or music; do not imitate any particular person.",
+      "model": "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-bf16",
+      "revision": "7d3824abff87e49756bb0f83fb5411de75d160c4",
+      "seed": 241223,
+      "sha256": "90f8b100783a36b11bf891ffb4a24a5e051841114cf7f21da75df855197906d4",
+      "bytes": 21732,
+      "duration_seconds": 1.2803854875283447,
+      "rate": 44100,
+      "channels": 1,
+      "rms_dbfs": -18.86,
+      "estimated_true_peak_dbtp": -4.15,
+      "elapsed": 0.349
+    },
+    {
+      "file": "zippoMove.mp3",
+      "text": "Copy. Moving out.",
+      "instruct": "Original fictional game radio operator, adult male, confident and calm, mid-low pitch, dry clear American English, concise natural delivery, close microphone, no background ambience or music; do not imitate any particular person.",
+      "model": "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-bf16",
+      "revision": "7d3824abff87e49756bb0f83fb5411de75d160c4",
+      "seed": 241223,
+      "sha256": "40f3ad8f360ce41f5f485b9f53844543af0c7dd4bd05d4c62be63e35851c3313",
+      "bytes": 27166,
+      "duration_seconds": 1.6326757369614513,
+      "rate": 44100,
+      "channels": 1,
+      "rms_dbfs": -20.8,
+      "estimated_true_peak_dbtp": -2.64,
+      "elapsed": 0.417
+    },
+    {
+      "file": "zippoAcknowledge.mp3",
+      "text": "Acknowledged.",
+      "instruct": "Original fictional game radio operator, adult male, confident and calm, mid-low pitch, dry clear American English, concise natural delivery, close microphone, no background ambience or music; do not imitate any particular person.",
+      "model": "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-bf16",
+      "revision": "7d3824abff87e49756bb0f83fb5411de75d160c4",
+      "seed": 241223,
+      "sha256": "b4c2cafebb7a8bb64f8689e4821d126a6c6f55ec35fa106136584a23ab6bab30",
+      "bytes": 15045,
+      "duration_seconds": 0.8853061224489795,
+      "rate": 44100,
+      "channels": 1,
+      "rms_dbfs": -19.79,
+      "estimated_true_peak_dbtp": -2.55,
+      "elapsed": 0.247
+    }
+  ],
+  "review": "Decode, mono format, duration, RMS and oversampled peak verified. Human listening review pending. No third-party recordings or source assets."
+}

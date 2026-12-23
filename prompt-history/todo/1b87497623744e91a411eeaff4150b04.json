@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "1b87497623744e91a411eeaff4150b04",
+  "at": "2026-12-23T12:43:15.513Z",
+  "text": "Owner explicitly selected first OpenAI Map B and round-4 OpenAI Button B. Include the exact assets, preserve appearance and verify the actual game UI before Dev publication.",
+  "harness": "ChatGPT Dot",
+  "todoIds": [
+    "FEAT-ab812e8e21be481eb8d04867a3f084db"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

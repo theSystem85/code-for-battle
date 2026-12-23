@@ -109,3 +109,46 @@ it('[U09272] skips only complete offscreen high-fire stamps and retains upward s
   expect(ctx.drawImage).toHaveBeenCalledTimes(6)
   vi.restoreAllMocks()
 })
+
+
+it('[U09822] paints live visible carpet tiles with the ordinary fire atlas and a bounded decorative flash', async() => {
+  const { vi } = await import('vitest')
+  const ctx = {
+    canvas: { width: 512, height: 512 }, save: vi.fn(), restore: vi.fn(),
+    translate: vi.fn(), rotate: vi.fn(), transform: vi.fn(), drawImage: vi.fn(), fillRect: vi.fn(),
+    getTransform: vi.fn(() => ({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 })), setTransform: vi.fn()
+  }
+  const spriteModule = await import('../../src/rendering/fireSprites.js')
+  vi.spyOn(spriteModule, 'getFireSprites').mockReturnValue({ width: 512, height: 512 })
+  const { renderFires } = await import('../../src/rendering/fireRenderer.js')
+  const { setFireDetail, TILE_SIZE } = await import('../../src/config.js')
+  const { FLARE_CARPET_COOLDOWN } = await import('../../src/game/oilTrails.js')
+  setFireDetail('high')
+  const grid = Array.from({ length: 10 }, () => Array.from({ length: 10 }, () => ({})))
+  const visible = { x: 2, y: 2, kind: 'carpet', litAt: 100, expiresAt: 20100 }
+  const hidden = { ...visible, x: 3 }
+  const expired = { ...visible, x: 4, expiresAt: 300 }
+  const oil = { ...visible, x: 5, kind: undefined }
+  const visibilityMap = []
+  visibilityMap[2] = []
+  visibilityMap[2][2] = visibilityMap[2][4] = visibilityMap[2][5] = { visible: true }
+  const state = { simulationTime: 400, oilTrails: [visible, hidden, oil, expired], shadowOfWarEnabled: true, visibilityMap }
+  const decor = { type: 'flareTank', health: 100, direction: 0, x: 2 * TILE_SIZE, y: 2 * TILE_SIZE, flareCarpetReadyAt: 100 + FLARE_CARPET_COOLDOWN }
+  renderFires(ctx, state, grid, [decor], { x: 0, y: 0 })
+  expect(ctx.drawImage).toHaveBeenCalledTimes(4) // two tile stamps, two decorative stamps
+  expect(ctx.rotate).toHaveBeenCalledTimes(2)
+  expect(ctx.save.mock.calls.length).toBe(ctx.restore.mock.calls.length)
+  const after = JSON.stringify(state)
+  ctx.drawImage.mockClear()
+  renderFires(ctx, state, grid, [decor], { x: 0, y: 0 })
+  expect(JSON.stringify(state)).toBe(after)
+  ctx.drawImage.mockClear()
+  state.simulationTime = 900
+  renderFires(ctx, state, grid, [decor], { x: 0, y: 0 })
+  expect(ctx.drawImage).toHaveBeenCalledTimes(2)
+  ctx.drawImage.mockClear()
+  state.simulationTime = 20100
+  renderFires(ctx, state, grid, [decor], { x: 0, y: 0 })
+  expect(ctx.drawImage).not.toHaveBeenCalled()
+  vi.restoreAllMocks()
+})

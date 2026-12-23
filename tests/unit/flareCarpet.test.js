@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FLARE_TANK_TYPE, FLARE_CARPET_COOLDOWN, FLARE_CARPET_MAX_CELLS, applyFlameCarpet,
+import { FLARE_TANK_TYPE, FLARE_CARPET_COOLDOWN, FLARE_CARPET_MAX_CELLS, FLARE_CARPET_TILE_LIFETIME, OIL_GLOW_LIFETIME, applyFlameCarpet,
   markFlareDestruction, readFlareCarpetState, restoreOilTrails, updateOilTrailEffects } from '../../src/game/oilTrails.js'
 import { TILE_SIZE, UNIT_COSTS, UNIT_PROPERTIES } from '../../src/config.js'
 import { buildCompactTechTreeCsv } from '../../src/ai-api/techTree.js'
@@ -43,10 +43,36 @@ describe('fictional game-board Flame Carpet', () => {
     updateOilTrailEffects(state, grid, [ordinary], 1000)
     expect(building.health).toBe(98)
     expect(ordinary.health).toBe(48)
-    state.simulationTime += 5000
+    state.simulationTime += FLARE_CARPET_TILE_LIFETIME
     updateOilTrailEffects(state, grid, [ordinary], 1000)
     expect(state.oilTrails).toHaveLength(0)
     expect(ordinary.health).toBe(48)
+  })
+  it('[U09820] restores a painted tile with its remaining 20 simulation seconds and expires it exactly once', () => {
+    const { grid, state, unit, point } = scenario()
+    expect(applyFlameCarpet(unit, [point(6, 5)], state, grid)).toBe(true)
+    expect(state.oilTrails[0].expiresAt - state.oilTrails[0].litAt).toBe(20000)
+    state.simulationTime += 10000
+    expect(applyFlameCarpet(unit, [point(6, 5)], state, grid)).toBe(false)
+    expect(state.oilTrails[0].expiresAt).toBe(20100)
+    const restored = { simulationTime: 50000 }
+    restoreOilTrails(restored, grid, JSON.parse(JSON.stringify(state.oilTrails)), state.simulationTime)
+    expect(restored.oilTrails[0].expiresAt).toBe(60000)
+    restored.simulationTime = 59999
+    updateOilTrailEffects(restored, grid, [], 0)
+    expect(restored.oilTrails).toHaveLength(1)
+    restored.simulationTime = 60000
+    updateOilTrailEffects(restored, grid, [], 0)
+    expect(restored.oilTrails).toHaveLength(0)
+    // Old saved marks retain their stored, shorter expiry. No migration reset.
+    const old = { simulationTime: 1000 }
+    restoreOilTrails(old, grid, [{ x: 6, y: 5, kind: 'carpet', litAt: 100, expiresAt: 100 + OIL_GLOW_LIFETIME }])
+    expect(old.oilTrails[0].expiresAt).toBe(4600)
+  })
+  it('[U09821] leaves the separately existing removal status duration unchanged', () => {
+    const { grid, state, unit } = scenario()
+    markFlareDestruction(unit, state, grid)
+    expect(state.oilTrails.every(mark => mark.expiresAt - mark.litAt === OIL_GLOW_LIFETIME)).toBe(true)
   })
   it('[U09671] destroyed marker vehicle leaves a bounded virtual area status that really changes nearby HP', () => {
     const { grid, state, unit } = scenario()

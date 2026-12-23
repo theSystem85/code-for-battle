@@ -235,6 +235,12 @@ export const soundFiles = {
   fireLoop: ['fireLoop.mp3'],
   fireHoseLoop: ['fireHoseLoop.mp3'],
   fireEngineReady: ['fireEngineReady.mp3'],
+  zippoFireAmbience: ['zippoFireAmbience.mp3'],
+  zippoFireCue: ['zippoFireCue.mp3'],
+  zippoReady: ['zippoReady.mp3'],
+  zippoSelect: ['zippoSelect.mp3'],
+  zippoMove: ['zippoMove.mp3'],
+  zippoAcknowledge: ['zippoAcknowledge.mp3'],
   ammoReloadClunk: ['ammoReloadClunk.mp3'],
   achievementStinger: ['achievementStinger.mp3'],
   uiPartyJoin: ['uiPartyJoin.mp3'],
@@ -671,6 +677,17 @@ function startFixedBuffer(eventName, volume, pan, loop) {
 export function playFixedSound(eventName, volume = 1) {
   if (suppressAudioForAutomation) return Promise.resolve(null)
   return startFixedBuffer(eventName, volume, 0, false)
+}
+
+// Non-positional ambience, using the same decoded-cache and effects volume
+// lifecycle as the existing fixed positional loops.
+export function playFixedLoop(eventName, volume = 1) {
+  if (suppressAudioForAutomation) return Promise.resolve(null)
+  return startFixedBuffer(eventName, volume, 0, true)
+}
+
+export function updateFixedGain(handle, volume = 1) {
+  if (handle?.gainNode) handle.gainNode.gain.value = Math.max(0, volume) * getEffectsVolume()
 }
 
 export function playFixedPositionalSound(eventName, x, y, volume = 1, options = {}) {

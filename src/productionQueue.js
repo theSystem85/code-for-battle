@@ -30,6 +30,10 @@ import { applyUnitBuildDelivery } from './policies/unitBuildDelivery.js'
 
 function playUnitReadySound(unitType) {
   if (claimFirstProductionNarration(unitType)) return
+  if (unitType === 'flareTank') {
+    import('./audio/fireAudio.js').then(module => module.playZippoReady()).catch(() => {})
+    return
+  }
   if (unitType === 'fireEngine') {
     import('./audio/fireAudio.js').then(module => module.playFireEngineReady()).catch(() => {})
     return

@@ -3,7 +3,7 @@ import { FIRE_EXTINGUISH_SECONDS, TILE_SIZE } from '../../src/config.js'
 import { updateFireSystem } from '../../src/game/fireSystem.js'
 import { getFireServiceTarget, findFireServiceDestination } from '../../src/input/fireEngineService.js'
 import { OIL_TRAIL_LIMIT, OIL_GLOW_DELAY, OIL_GLOW_LIFETIME, OIL_TRAIL_LIFETIME, observeOilLeak, restoreOilTrails,
-  updateOilTrailEffects, updateOilBurningUnit, readOilLeakState, activateOilTrailEffect } from '../../src/game/oilTrails.js'
+  updateOilTrailEffects, updateOilBurningUnit, readOilLeakState, activateOilTrailEffect, getOilTrailAt, suppressOilTrailEffect } from '../../src/game/oilTrails.js'
 import { consumeUnitGas } from '../../src/game/movementHelpers.js'
 import { renderOilTrails } from '../../src/rendering/oilTrailRenderer.js'
 
@@ -124,6 +124,58 @@ describe('Fictional oil trail status', () => {
     updateFireSystem([engine], state, grid, FIRE_EXTINGUISH_SECONDS * 1000)
     expect(state.oilTrails).toHaveLength(0)
     expect(getFireServiceTarget(state, grid, 1, 1, 'player1', [engine])).toBeNull()
+  })
+  it('[U09812] keeps a unique restored marker and rejects an obsolete service reference', () => {
+    const { grid, state } = world()
+    state.simulationTime = 1000
+    restoreOilTrails(state, grid, [{ x: 2, y: 1, litAt: null, expiresAt: 1500 }])
+    const original = getOilTrailAt(state, 2, 1)
+    state.simulationTime = 2000
+    restoreOilTrails(state, grid, [
+      { x: 2, y: 1, litAt: null, expiresAt: 1500 },
+      { x: 2, y: 1, litAt: null, expiresAt: 1600 },
+      { x: 3, y: 1, litAt: null, expiresAt: 1000 }
+    ], 1000)
+    expect(state.oilTrails).toHaveLength(1)
+    expect(getOilTrailAt(state, 2, 1)).toMatchObject({ expiresAt: 2500 })
+    expect(suppressOilTrailEffect(state, original, 1)).toBe(false)
+    expect(state.oilTrails[0].suppression).toBeUndefined()
+  })
+  it('[U09810] excludes expired oil marks from the fire-service cursor and water debit before sweep', () => {
+    const { grid, state } = world()
+    restoreOilTrails(state, grid, [
+      { x: 1, y: 1, litAt: null, expiresAt: 100 },
+      { x: 2, y: 1, litAt: null, expiresAt: 2000 }
+    ])
+    const expired = state.oilTrails[0]
+    const live = state.oilTrails[1]
+    const engine = { id: 'engine', type: 'fireEngine', health: 60, owner: 'player1', water: 10000, maxWater: 10000, x: TILE_SIZE, y: TILE_SIZE }
+    state.simulationTime = 100
+    expect(getOilTrailAt(state, 1, 1)).toBeNull()
+    expect(getFireServiceTarget(state, grid, 1, 1, 'player1', [engine])).toBeNull()
+    expect(suppressOilTrailEffect(state, expired, 1)).toBe(false)
+    expect(expired.suppression).toBeUndefined()
+    updateFireSystem([engine], state, grid, 100)
+    expect(engine.extinguishing).toEqual({ x: 2, y: 1 })
+    expect(live.suppression).toBeGreaterThan(0)
+    updateOilTrailEffects(state, grid, [], 100)
+    expect(state.oilTrails).toEqual([live])
+    state.simulationTime = live.expiresAt
+    const water = engine.water
+    updateFireSystem([engine], state, grid, 100)
+    expect(engine.water).toBe(water)
+    expect(engine.extinguishing).toBeNull()
+  })
+  it('[U09811] never draws an expired mark before the next simulation sweep', () => {
+    const { grid, state } = world()
+    restoreOilTrails(state, grid, [
+      { x: 1, y: 1, litAt: null, expiresAt: 100 },
+      { x: 2, y: 1, litAt: null, expiresAt: 101 }
+    ])
+    state.simulationTime = 100
+    const ctx = { canvas: { width: 100, height: 100 }, save: vi.fn(), restore: vi.fn(), fillRect: vi.fn() }
+    renderOilTrails(ctx, state, { x: 0, y: 0 })
+    expect(ctx.fillRect).toHaveBeenCalledTimes(2)
   })
   it('[U09664] does not paint out of view or through fog and only uses small opaque stamps', () => {
     const { state } = world()

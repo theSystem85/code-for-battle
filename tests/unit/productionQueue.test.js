@@ -79,6 +79,10 @@ vi.mock('../../src/sound.js', () => ({
   playSound: vi.fn()
 }))
 
+vi.mock('../../src/audio/fireAudio.js', () => ({
+  playZippoReady: vi.fn(), playFireEngineReady: vi.fn()
+}))
+
 vi.mock('../../src/game/harvesterLogic.js', () => ({
   assignHarvesterToOptimalRefinery: vi.fn()
 }))
@@ -104,6 +108,7 @@ import { isHost, broadcastUnitSpawn } from '../../src/network/gameCommandSync.js
 import { isNearExistingBuilding, canPlaceBuilding } from '../../src/buildings.js'
 import { spawnUnit, findPath } from '../../src/units.js'
 import { playSound } from '../../src/sound.js'
+import { playZippoReady } from '../../src/audio/fireAudio.js'
 import { findClosestOre } from '../../src/logic.js'
 import { units } from '../../src/main.js'
 import { getUnitProductionCount, removeQueuedUnit } from '../../src/ui/productionControllerQueue.js'
@@ -1078,6 +1083,25 @@ describe('Production Queue System', () => {
       } finally {
         setFirstProductionNarrationClaim(null)
       }
+    })
+
+    it('[U09844] announces completed Zippo production with the fixed local voice', async() => {
+      gameState.buildings = [
+        { id: 'vf-1', type: 'vehicleFactory', owner: 'player', health: 100, rallyPoint: null }
+      ]
+      productionQueue.currentUnit = {
+        type: 'flareTank', button: mockButton, duration: 1000, rallyPoint: null
+      }
+      productionQueue.unitItems = [productionQueue.currentUnit]
+      vi.mocked(spawnUnit).mockReturnValueOnce({
+        id: 'zippo-1', type: 'flareTank', owner: 'player', tileX: 1, tileY: 1
+      })
+      playZippoReady.mockClear()
+      playSound.mockClear()
+      productionQueue.completeCurrentUnitProduction()
+      await vi.dynamicImportSettled()
+      expect(playZippoReady).toHaveBeenCalledOnce()
+      expect(playSound.mock.calls.some(call => /^unitReady/.test(call[0]))).toBe(false)
     })
 
     it('[U03550] assigns spawned harvesters an immediate ore move target when auto-harvest starts', () => {

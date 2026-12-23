@@ -1,10 +1,11 @@
 import { TILE_SIZE } from '../config.js'
 import { isHeadlessAudioMuted } from '../utils/headlessAudioMute.js'
 import { isPositionVisibleToPlayer } from '../game/shadowOfWar.js'
+import { getCanvasLogicalSize } from '../rendering/renderingUtils.js'
 
-const MAX_FIRE_VOICES = 4
 const MAX_HOSE_VOICES = 2
-const FIRE_VOLUME = 0.32
+const MAX_FIRE_GAIN = 0.28
+const FIRE_FADE_MS = 180
 const HOSE_VOLUME = 0.4
 const READY_VOLUME = 0.85
 const READY_COOLDOWN_MS = 4500
@@ -17,16 +18,20 @@ function createSlot() {
   return { key: 0, x: 0, y: 0, handle: null, token: 0, keep: false }
 }
 
-const fireBest = Array.from({ length: MAX_FIRE_VOICES }, createCandidate)
 const hoseBest = Array.from({ length: MAX_HOSE_VOICES }, createCandidate)
-const fireSlots = Array.from({ length: MAX_FIRE_VOICES }, createSlot)
 const hoseSlots = Array.from({ length: MAX_HOSE_VOICES }, createSlot)
-const fireCount = { value: 0 }
 const hoseCount = { value: 0 }
 const hoseKeys = new WeakMap()
 let nextHoseKey = 1
 
+let ambientHandle = null
+let ambientPending = false
+let ambientToken = 0
+let ambientGain = 0
+let ambientLastAt = null
 let readyAt = 0
+let zippoReadyAt = 0
+let zippoCueAt = 0
 let soundApi = null
 let soundApiPromise = null
 let resetRegistered = false
@@ -66,12 +71,14 @@ function clearSlot(slot) {
 }
 
 function stopVoices() {
-  for (const slot of fireSlots) if (slot.key || slot.handle || slot.pending) clearSlot(slot)
+  stopAmbient()
   for (const slot of hoseSlots) if (slot.key || slot.handle || slot.pending) clearSlot(slot)
 }
 
 export function resetFireAudio() {
   readyAt = 0
+  zippoReadyAt = 0
+  zippoCueAt = 0
   stopVoices()
 }
 
@@ -186,24 +193,89 @@ function updateSlot(slot, volume) {
   soundApi.updateFixedPositionalGain(slot.handle, slot.x, slot.y, volume)
 }
 
+// FEAT-ab812e8e21be481eb8d04867a3f084db — one quiet shared fire bed, scaled
+// by visible board tiles, not one audio source per flame. Use renderer logical
+// dimensions (not backing pixels) and visibility, with no simulation mutation.
+function visibleFireTile(state, x, y, left, top, right, bottom) {
+  return x * TILE_SIZE < right && (x + 1) * TILE_SIZE > left &&
+    y * TILE_SIZE < bottom && (y + 1) * TILE_SIZE > top &&
+    (!state.shadowOfWarEnabled || state.visibilityMap?.[y]?.[x]?.visible === true)
+}
+
+export function visibleFireTileCount(state, grid, canvas) {
+  const { width, height } = getCanvasLogicalSize(canvas)
+  if (!(width > 0) || !(height > 0)) return 0
+  const left = state.scrollOffset?.x || 0
+  const top = state.scrollOffset?.y || 0
+  const right = left + width
+  const bottom = top + height
+  let count = 0
+  const fires = state.fires
+  if (fires) for (const fire of fires) if (visibleFireTile(state, fire.x, fire.y, left, top, right, bottom)) count++
+  const trails = state.oilTrails
+  const now = state.simulationTime || 0
+  if (trails) for (const trail of trails) {
+    if (trail.expiresAt <= now) continue
+    if (trail.litAt != null && !grid?.[trail.y]?.[trail.x]?.fire && visibleFireTile(state, trail.x, trail.y, left, top, right, bottom)) count++
+  }
+  return count
+}
+
+export function fireAmbientTargetGain(count) {
+  return count > 0 ? Math.min(MAX_FIRE_GAIN, 0.065 + 0.075 * Math.log1p(count)) : 0
+}
+
+function stopAmbient() {
+  ambientToken++
+  ambientPending = false
+  const handle = ambientHandle
+  ambientHandle = null
+  ambientGain = 0
+  ambientLastAt = null
+  stopHandle(handle)
+}
+
+function syncAmbient(count) {
+  const target = fireAmbientTargetGain(count)
+  const now = globalThis.performance?.now?.() || Date.now()
+  const dt = ambientLastAt === null ? 16.7 : Math.min(1000, Math.max(0, now - ambientLastAt))
+  ambientLastAt = now
+  ambientGain += (target - ambientGain) * (1 - Math.exp(-dt / FIRE_FADE_MS))
+  if (target === 0 && ambientGain < 0.003) {
+    if (ambientHandle || ambientPending) stopAmbient()
+    return
+  }
+  if (ambientHandle) {
+    soundApi?.updateFixedGain?.(ambientHandle, ambientGain)
+  } else if (target > 0 && !ambientPending) {
+    const token = ++ambientToken
+    ambientPending = true
+    loadSoundApi().then(api => {
+      if (!api || token !== ambientToken || typeof api.playFixedLoop !== 'function') return null
+      return api.playFixedLoop('zippoFireAmbience', ambientGain)
+    }).then(handle => {
+      if (token !== ambientToken) {
+        stopHandle(handle)
+        return
+      }
+      ambientPending = false
+      ambientHandle = handle || null
+      if (ambientHandle) soundApi?.updateFixedGain?.(ambientHandle, ambientGain)
+    }).catch(() => {
+      if (token === ambientToken) ambientPending = false
+    })
+  }
+}
+
 export function syncFireAudio(units, state, grid) {
   if (isHeadlessAudioMuted() || !state) return
   if (state.gamePaused) {
     stopVoices()
     return
   }
+  const canvas = globalThis.document?.getElementById?.('gameCanvas')
+  syncAmbient(visibleFireTileCount(state, grid, canvas))
   const camera = cameraCenter(state)
-  fireCount.value = 0
-  const fires = state.fires
-  if (fires) {
-    for (const fire of fires) {
-      const x = (fire.x + 0.5) * TILE_SIZE
-      const y = (fire.y + 0.5) * TILE_SIZE
-      const owner = grid?.[fire.y]?.[fire.x]?.building?.owner || grid?.[fire.y]?.[fire.x]?.cityBuilding?.owner
-      if (!isAudible(state, grid, x, y, owner)) continue
-      consider(fireBest, fireCount, MAX_FIRE_VOICES, fire.x + fire.y * 1024, x, y, camera.x, camera.y)
-    }
-  }
   hoseCount.value = 0
   if (units) {
     for (const unit of units) {
@@ -220,11 +292,6 @@ export function syncFireAudio(units, state, grid) {
       consider(hoseBest, hoseCount, MAX_HOSE_VOICES, key, x, y, camera.x, camera.y)
     }
   }
-  if (!fireCount.value && !hoseCount.value) {
-    stopVoices()
-    return
-  }
-  assignSlots(fireSlots, fireBest, fireCount.value, 'fireLoop', FIRE_VOLUME)
   assignSlots(hoseSlots, hoseBest, hoseCount.value, 'fireHoseLoop', HOSE_VOLUME)
 }
 
@@ -235,5 +302,27 @@ export function playFireEngineReady() {
   readyAt = now + READY_COOLDOWN_MS
   loadSoundApi().then(api => {
     if (typeof api?.playFixedSound === 'function') api.playFixedSound('fireEngineReady', READY_VOLUME)
+  }).catch(() => {})
+}
+
+// These are local presentation acknowledgements; never read gameRandom and
+// never change simulation, network command receipts or replay state.
+export function playZippoReady() {
+  if (isHeadlessAudioMuted()) return
+  const now = globalThis.performance?.now?.() || Date.now()
+  if (now < zippoReadyAt) return
+  zippoReadyAt = now + READY_COOLDOWN_MS
+  loadSoundApi().then(api => {
+    if (typeof api?.playFixedSound === 'function') api.playFixedSound('zippoReady', READY_VOLUME)
+  }).catch(() => {})
+}
+
+export function playZippoFireCue() {
+  if (isHeadlessAudioMuted()) return
+  const now = globalThis.performance?.now?.() || Date.now()
+  if (now < zippoCueAt) return
+  zippoCueAt = now + 900
+  loadSoundApi().then(api => {
+    if (typeof api?.playFixedSound === 'function') api.playFixedSound('zippoFireCue', 0.58)
   }).catch(() => {})
 }

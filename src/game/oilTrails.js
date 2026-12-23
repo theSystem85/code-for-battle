@@ -7,6 +7,8 @@ import { gameRandom } from '../utils/gameRandom.js'
 export const OIL_TRAIL_LIMIT = 192
 export const OIL_TRAIL_LIFETIME = 45000
 export const OIL_GLOW_LIFETIME = 4500
+// IMP-68b867fc5169434cb0c3c4eb42967307: independent lifetime of the manually painted game status.
+export const FLARE_CARPET_TILE_LIFETIME = 20000
 export const OIL_GLOW_DELAY = 350
 export const FLARE_TANK_TYPE = 'flareTank'
 export const FLARE_CARPET_MAX_CELLS = 24
@@ -61,11 +63,16 @@ export function restoreOilTrails(state, grid, records, sourceTime = state.simula
   for (const record of records.slice(-OIL_TRAIL_LIMIT)) {
     if (!record || !isValidTile(grid, record.x, record.y) || !Number.isFinite(record.expiresAt) ||
         record.expiresAt + offset <= now || index.byTile.has(tileKey(record.x, record.y))) continue
-    const trail = { x: record.x, y: record.y, expiresAt: Math.min(now + OIL_TRAIL_LIFETIME, record.expiresAt + offset),
+    const lifetime = record.kind === 'carpet' ? FLARE_CARPET_TILE_LIFETIME : OIL_TRAIL_LIFETIME
+    const trail = { x: record.x, y: record.y, expiresAt: Math.min(now + lifetime, record.expiresAt + offset),
       litAt: Number.isFinite(record.litAt) ? Math.min(now, record.litAt + offset) : null,
       ...(record.kind === 'carpet' ? { kind: 'carpet' } : {}),
       ...(record.suppression > 0 ? { suppression: Math.min(FIRE_EXTINGUISH_SECONDS, record.suppression) } : {}) }
-    if (trail.litAt != null && trail.litAt + OIL_GLOW_LIFETIME <= now) continue
+    if (trail.litAt != null) {
+      const litExpiresAt = trail.litAt + (trail.kind === 'carpet' ? FLARE_CARPET_TILE_LIFETIME : OIL_GLOW_LIFETIME)
+      if (litExpiresAt <= now) continue
+      if (trail.kind === 'carpet') trail.expiresAt = Math.min(trail.expiresAt, litExpiresAt)
+    }
     index.trails.push(trail)
     index.byTile.set(tileKey(trail.x, trail.y), trail)
     if (trail.litAt != null) index.litCount++
@@ -135,14 +142,14 @@ export function activateOilTrailEffect(state, grid, x, y) {
 }
 
 // Fictional game marker, not a projectile or a physical weapon simulation.
-function addTemporaryFlareCell(state, grid, x, y) {
+function addTemporaryFlareCell(state, grid, x, y, lifetime = OIL_GLOW_LIFETIME) {
   if (!isValidTile(grid, x, y)) return false
   const index = getIndex(state)
   const now = state.simulationTime || 0
   const existing = index.byTile.get(tileKey(x, y))
   if (existing) return markLit(index, existing, now)
   if (index.trails.length >= OIL_TRAIL_LIMIT) removeTrail(index, 0)
-  const trail = { x, y, kind: 'carpet', expiresAt: now + OIL_GLOW_LIFETIME, litAt: now }
+  const trail = { x, y, kind: 'carpet', expiresAt: now + lifetime, litAt: now }
   index.trails.push(trail)
   index.byTile.set(tileKey(x, y), trail)
   index.litCount++
@@ -171,7 +178,7 @@ export function applyFlameCarpet(unit, points, state, grid) {
   for (const point of points) {
     const x = Math.floor(point.x / TILE_SIZE), y = Math.floor(point.y / TILE_SIZE)
     if (Math.abs(x - cx) > 5 || Math.abs(y - cy) > 5 || !isValidTile(grid, x, y) || grid[y][x].type === 'rock') continue
-    if (addTemporaryFlareCell(state, grid, x, y)) changed = true
+    if (addTemporaryFlareCell(state, grid, x, y, FLARE_CARPET_TILE_LIFETIME)) changed = true
   }
   if (changed) unit.flareCarpetReadyAt = now + FLARE_CARPET_COOLDOWN
   return changed
@@ -187,13 +194,15 @@ export function markFlareDestruction(unit, state, grid) {
 
 export function getOilTrailAt(state, x, y) {
   if (!state?.oilTrails?.length) return null
-  return getIndex(state).byTile.get(tileKey(x, y)) || null
+  const trail = getIndex(state).byTile.get(tileKey(x, y))
+  // Water service runs before the expiry sweep, so never expose a stale mark.
+  return trail?.expiresAt > (state.simulationTime || 0) ? trail : null
 }
 
 export function suppressOilTrailEffect(state, trail, seconds) {
   if (!state?.oilTrails?.length || !trail || !(seconds > 0)) return false
   const index = getIndex(state)
-  if (index.byTile.get(tileKey(trail.x, trail.y)) !== trail) return false
+  if (!(trail.expiresAt > (state.simulationTime || 0)) || index.byTile.get(tileKey(trail.x, trail.y)) !== trail) return false
   trail.sprayed = true
   trail.suppression = (trail.suppression || 0) + seconds
   if (trail.suppression >= FIRE_EXTINGUISH_SECONDS) removeTrail(index, index.trails.indexOf(trail))

@@ -93,7 +93,7 @@ describe('prepared sprite generation and registry', () => {
 
     expect(manifest.webpQuality).toBe(85)
     expect(manifest.densities).toEqual([1, 2, 3])
-    expect(manifest.inventory.entryCount).toBe(327 + navalUnitTypes.length)
+    expect(manifest.inventory.entryCount).toBe(328 + navalUnitTypes.length)
     expect(manifest.entries).toHaveLength(manifest.inventory.entryCount)
     expect(manifest.entries.every(entry =>
       entry.hasAlpha &&
@@ -419,4 +419,15 @@ it('[U07325] draws the prepared airborne silhouette below the Galaxy at the same
   expect(ctx.drawImage.mock.calls[0][0].width).toBe(181)
   expect(ctx.drawImage.mock.calls[1][0].width).toBe(224)
   expect(ctx.rotate.mock.calls).toEqual([[direction + Math.PI / 2], [direction + Math.PI / 2]])
+})
+
+it('[U09860] prepares the selected complete Zippo map image at one tile logical length', async() => {
+  const root = path.resolve(import.meta.dirname, '../..')
+  const manifest = JSON.parse(await readFile(path.join(root, 'public/images/prepared/sprite-manifest.json'), 'utf8'))
+  const entry = manifest.entries.find(sprite => sprite.id === 'unit:flareTank:base')
+  expect(entry.source).toBe('/images/map/units/flare_tank.webp')
+  expect(entry.logicalHeight).toBe(32)
+  expect(entry.logicalWidth).toBeCloseTo(22.37, 1)
+  expect(entry.hasAlpha).toBe(true)
+  expect(entry.variants.map(variant => variant.backingHeight)).toEqual([32, 64, 96])
 })
