@@ -1,21 +1,24 @@
 #!/usr/bin/env node
+/* global process, Buffer, console */
+
 // MCP stdio only. Keep stdout exclusively for newline-delimited JSON-RPC.
 import { createInterface } from 'node:readline'
 import { createCfbMcpProtocol } from './mcp/cfbProtocol.mjs'
 
 const args = new Set(process.argv.slice(2))
 const supervised = args.has('--supervised-lan')
-if ([...args].some(arg => !['--headless', '--allow-civilian-build', '--supervised-lan'].includes(arg)) ||
-  (supervised && (args.has('--headless') || args.has('--allow-civilian-build')))) {
-  console.error('Use --headless / --allow-civilian-build for the isolated pilot, or --supervised-lan alone for headed read-only owner consent.')
+const allowWrite = args.has('--allow-game-write')
+if ([...args].some(arg => !['--headless', '--allow-civilian-build', '--supervised-lan', '--allow-game-write'].includes(arg)) ||
+  (supervised && (args.has('--headless') || args.has('--allow-civilian-build'))) || (allowWrite && !supervised)) {
+  console.error('Use --headless / --allow-civilian-build for the isolated pilot, or --supervised-lan alone for headed read-only owner consent; add --allow-game-write for separate command consent.')
   process.exit(2)
 }
 console.log = (...values) => console.error(...values)
 console.info = (...values) => console.error(...values)
 const adapter = supervised
-  ? (await import('./mcp/cfbSupervisedOwnerPilot.mjs')).createSupervisedOwnerPilot()
+  ? (await import('./mcp/cfbSupervisedOwnerPilot.mjs')).createSupervisedOwnerPilot({ allowWrite })
   : (await import('./mcp/cfbUiPilot.mjs')).createCfbUiPilot({ headless: args.has('--headless'), allowCivilianBuild: args.has('--allow-civilian-build') })
-const handle = createCfbMcpProtocol({ adapter, allowCivilianBuild: args.has('--allow-civilian-build'), supervised })
+const handle = createCfbMcpProtocol({ adapter, allowCivilianBuild: args.has('--allow-civilian-build'), supervised, allowWrite })
 const lines = createInterface({ input: process.stdin, crlfDelay: Infinity })
 let closing = false
 async function close() {

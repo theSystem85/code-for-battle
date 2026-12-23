@@ -1,4 +1,5 @@
 import { OWNER_REVISION_PATTERN } from './cfbCompactOwnerContext.mjs'
+import { matchesGameSchema, OWN_GAME_ACTION_SCHEMA, OWN_ENTITIES_SCHEMA, OWN_CATALOG_SCHEMA } from '../../src/input/mcpOwnerActionSchema.js'
 // FEAT-e00288922c92435bb8b1956bad0864da — deliberately narrow local MCP pilot.
 export const PROTOCOL_VERSION = '2025-11-25'
 const versions = new Set([PROTOCOL_VERSION, '2025-06-18', '2025-03-26', '2024-11-05'])
@@ -29,6 +30,11 @@ const supervisedTools = [
   { name: 'own_notifications', description: 'Read allowlisted neutral own-visible notification categories; no arbitrary text, recipient IDs or opponent data.', inputSchema: empty, annotations: read },
   { name: 'own_yard_viewport', description: 'Read own construction-yard availability and benign map tile; no other parties.', inputSchema: empty, annotations: read }
 ]
+const supervisedWriteTools = [
+  { name: 'own_game_catalog', description: 'Read own production queue/options, static technology prerequisites or own purchasable perks; section is required.', inputSchema: OWN_CATALOG_SCHEMA, annotations: read },
+  { name: 'own_game_entities', description: 'Read at most 64 living own units/buildings with opaque per-grant refs, tile, HP and selection; optional kind or offset.', inputSchema: OWN_ENTITIES_SCHEMA, annotations: read },
+  { name: 'own_game_action', description: 'Explicitly consented game-only commands on own entities: produce, place, select, move, path, stop, repair, sell (confirm true), map jump/scroll, serviceGroup / serviceGroupArea (heal/refuel/repair) or purchasePerk. Unique requestId required; submitted is not authoritative completion.', inputSchema: OWN_GAME_ACTION_SCHEMA, annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false, idempotentHint: false } }
+]
 const serverInfo = { name: 'cfb-local-ui-pilot', version: '0.1.0' }
 const error = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } })
 const result = (id, value) => ({ jsonrpc: '2.0', id, result: value })
@@ -46,9 +52,9 @@ function validArgs(schema, value) {
   })
 }
 
-export function createCfbMcpProtocol({ adapter, allowCivilianBuild = false, supervised = false }) {
+export function createCfbMcpProtocol({ adapter, allowCivilianBuild = false, supervised = false, allowWrite = false }) {
   // The host owner opts in at process launch. Callers cannot enable new capabilities.
-  const offered = supervised ? supervisedTools : allowCivilianBuild ? [...tools, queue] : tools
+  const offered = supervised ? (allowWrite ? [...supervisedTools, ...supervisedWriteTools] : supervisedTools) : allowCivilianBuild ? [...tools, queue] : tools
   const byName = new Map(offered.map(tool => [tool.name, tool]))
   let initialized = false
   let ready = false
@@ -68,7 +74,7 @@ export function createCfbMcpProtocol({ adapter, allowCivilianBuild = false, supe
         protocolVersion: versions.has(params.protocolVersion) ? params.protocolVersion : PROTOCOL_VERSION,
         capabilities: { tools: { listChanged: false } },
         serverInfo,
-        instructions: supervised ? 'Owner manually joins and grants read consent in a new loopback browser. Own read-only economy and civilian service UI only; no actions, credentials or other-player data.' : 'One disposable loopback browser; no existing game, public listener, credentials, opponent data, arbitrary evaluation or attack controls.'
+        instructions: supervised && allowWrite ? 'Owner manually joins and separately grants read and write consent. Only own in-game entities, fixed UI actions; submitted is not completion. No arbitrary scripts or opponent data.' : supervised ? 'Owner manually joins and grants read consent in a new loopback browser. Own read-only economy and civilian service UI only; no actions, credentials or other-player data.' : 'One disposable loopback browser; no existing game, public listener, credentials, opponent data, arbitrary evaluation or attack controls.'
       })
     }
     if (method === 'ping') return result(id, {})
@@ -78,7 +84,7 @@ export function createCfbMcpProtocol({ adapter, allowCivilianBuild = false, supe
     if (method === 'tools/list') return result(id, { tools: offered })
     if (method !== 'tools/call') return error(id, -32601, 'Method not found')
     const tool = byName.get(params.name)
-    if (!tool || !validArgs(tool.inputSchema, params.arguments ?? {})) return error(id, -32602, 'Tool or arguments not allowed')
+    if (!tool || !(supervisedWriteTools.includes(tool) ? matchesGameSchema(tool.inputSchema, params.arguments ?? {}) : validArgs(tool.inputSchema, params.arguments ?? {}))) return error(id, -32602, 'Tool or arguments not allowed')
     try {
       const value = await adapter.call(tool.name, params.arguments ?? {})
       return result(id, { content: [{ type: 'text', text: JSON.stringify(value) }] })
@@ -86,7 +92,7 @@ export function createCfbMcpProtocol({ adapter, allowCivilianBuild = false, supe
       // Only adapter-defined stable codes may leave this process; never raw errors,
       // filenames, URLs, browser logs, credentials or application messages.
       const code = typeof failure?.pilotCode === 'string' ? failure.pilotCode : 'LOCAL_UI_UNAVAILABLE'
-      const safe = ['LOCAL_UI_UNAVAILABLE', 'UNSUPPORTED_SESSION', 'NOT_READY', 'BUILD_NOT_AVAILABLE', 'QUEUE_ALREADY_USED', 'CONSENT_REQUIRED', 'SESSION_NOT_CURRENT'].includes(code) ? code : 'LOCAL_UI_UNAVAILABLE'
+      const safe = ['LOCAL_UI_UNAVAILABLE', 'UNSUPPORTED_SESSION', 'NOT_READY', 'BUILD_NOT_AVAILABLE', 'QUEUE_ALREADY_USED', 'CONSENT_REQUIRED', 'SESSION_NOT_CURRENT', 'WRITE_CONSENT_REQUIRED', 'INVALID_ACTION', 'DUPLICATE_REQUEST', 'GRANT_LIMIT', 'RATE_LIMIT', 'GAME_PAUSED', 'INVALID_POSITION', 'PLACE_READY_FIRST', 'QUEUE_LIMIT', 'NOT_ACCEPTED', 'GROUP_LIMIT', 'UNKNOWN_ENTITY'].includes(code) ? code : 'LOCAL_UI_UNAVAILABLE'
       return result(id, { isError: true, content: [{ type: 'text', text: JSON.stringify({ error: safe }) }] })
     }
   }

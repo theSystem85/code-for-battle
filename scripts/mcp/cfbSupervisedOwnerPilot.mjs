@@ -1,20 +1,21 @@
 /* global window, document */
 import process from 'node:process'
 import { URL } from 'node:url'
-import { createOwnerContextTracker } from './cfbCompactOwnerContext.mjs'
+import { createOwnerContextTracker, estimateOwnerContextSize } from './cfbCompactOwnerContext.mjs'
 import { chromium } from 'playwright'
 import { installSupervisedConsent, readSupervisedOwnerView } from './cfbSupervisedOwnerView.mjs'
 
 const ORIGIN = 'http://127.0.0.1:4191'
 const permitted = new Set(['session_status', 'own_economy', 'own_production_status', 'own_service_units', 'own_notifications', 'own_yard_viewport', 'own_context'])
+const writable = new Set(['own_game_catalog', 'own_game_entities', 'own_game_action'])
 const fail = pilotCode => Object.assign(new Error(pilotCode), { pilotCode })
 
 // Connect only to the owner's already-started local CFB server. Launch a new
 // blank, headed browser; joining or creating the game and granting read access
 // are manual owner actions. Never accept a URL/invite/token through MCP.
-export function createSupervisedOwnerPilot() {
+export function createSupervisedOwnerPilot({ allowWrite = false } = {}) {
   let browser, context, page, opening
-  const reader = createSupervisedOwnerReader({ getPage: () => page })
+  const reader = createSupervisedOwnerReader({ getPage: () => page, allowWrite })
   async function close() {
     reader.reset()
     await browser?.close().catch(() => {})
@@ -39,7 +40,7 @@ export function createSupervisedOwnerPilot() {
             !/^\/api\/(?:signalling(?:\/|$)|game-instance(?:\/|$))/.test(url.pathname)) return route.abort()
         return route.continue()
       })
-      await context.addInitScript(installSupervisedConsent)
+      await context.addInitScript(installSupervisedConsent, { allowWrite })
       page = await context.newPage()
       await page.goto(ORIGIN + '/', { waitUntil: 'domcontentloaded', timeout: 20000 })
       await page.waitForFunction(() => Boolean(window.gameState && document.getElementById('appVersion')), null, { timeout: 60000 })
@@ -48,7 +49,7 @@ export function createSupervisedOwnerPilot() {
   }
   return {
     async call(kind, args = {}) {
-      if (!permitted.has(kind)) throw fail('LOCAL_UI_UNAVAILABLE')
+      if (!permitted.has(kind) && !(allowWrite && writable.has(kind))) throw fail('LOCAL_UI_UNAVAILABLE')
       await open()
       return reader.call(kind, args)
     },
@@ -58,12 +59,12 @@ export function createSupervisedOwnerPilot() {
 
 // Shared fixed reader used by the real pilot and isolated loopback browser
 // fixtures. No MCP argument can set its origin or supply a page.
-export function createSupervisedOwnerReader({ getPage, origin = ORIGIN }) {
+export function createSupervisedOwnerReader({ getPage, origin = ORIGIN, allowWrite = false }) {
   const tracker = createOwnerContextTracker()
   return {
     reset: tracker.reset,
     async call(kind, args = {}) {
-      if (!permitted.has(kind)) throw fail('LOCAL_UI_UNAVAILABLE')
+      if (!permitted.has(kind) && !(allowWrite && writable.has(kind))) throw fail('LOCAL_UI_UNAVAILABLE')
       const page = getPage()
       if (!page) { tracker.reset(); throw fail('NOT_READY') }
       // The exact trusted loopback origin is fixed and the owner binds one
@@ -71,8 +72,11 @@ export function createSupervisedOwnerReader({ getPage, origin = ORIGIN }) {
       const current = new URL(page.url())
       if (current.origin !== origin || current.pathname !== '/') { tracker.reset(); throw fail('UNSUPPORTED_SESSION') }
       try {
-        const result = await page.evaluate(readSupervisedOwnerView, { kind })
+        const result = writable.has(kind)
+          ? await page.evaluate(({ kind, args }) => window.__CFB_SUPERVISED_GAME_CALL__?.(kind, args) || { error: 'WRITE_CONSENT_REQUIRED' }, { kind, args })
+          : await page.evaluate(readSupervisedOwnerView, { kind })
         if (result?.error) throw fail(result.error)
+        if (writable.has(kind) && estimateOwnerContextSize(result).bytes > 16_384) throw fail('LOCAL_UI_UNAVAILABLE')
         if (kind === 'session_status' && !result?.ready) tracker.reset()
         return kind === 'own_context' ? tracker.build(result, args) : result
       } catch (error) {

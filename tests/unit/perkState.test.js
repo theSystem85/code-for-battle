@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { gameState } from '../../src/gameState.js'
-import { applyPerkPurchase, canPurchasePerk, exportPerkState, getPerkLedger, getPerkStateHash, grantPerkStars, hasLivingCommandCenter, isItemUnlocked, ownsPerk, resetPerkState, restorePerkState, setAutomationPerkMode, getPolicyLock } from '../../src/perks/perkState.js'
+import { applyPerkPurchase, canPurchasePerk, exportPerkState, getPerkLedger, getPerkStateHash, grantPerkStars, hasLivingCommandCenter, isItemUnlocked, ownsPerk, resetPerkState, restorePerkState, setAutomationPerkMode, getPolicyLock, requestPerkPurchase } from '../../src/perks/perkState.js'
+
+vi.mock('../../src/network/commandBroadcast.js', async importOriginal => ({ ...await importOriginal(), broadcastGameCommand: vi.fn() }))
 
 describe('perk ledger and purchases', () => {
   beforeEach(() => { resetPerkState(); gameState.buildings = [] })
@@ -23,6 +25,27 @@ describe('perk ledger and purchases', () => {
     expect(ownsPerk('player1', 'cc.unit.do.service')).toBe(true)
     expect(getPerkLedger('player1')).toMatchObject({ earned: 5, spent: 5, available: 0 })
     expect(canPurchasePerk('player1', 'cc.unit.start').reason).toBe('owned')
+  })
+
+  it('[U09656] connected host applies its own purchase while guest waits for host authority', async() => {
+    const previous = gameState.multiplayerSession, previousOwner = gameState.humanPlayer
+    const { broadcastGameCommand } = await import('../../src/network/commandBroadcast.js')
+    try {
+      gameState.humanPlayer = 'player1'
+      gameState.multiplayerSession = { isRemote: true, localRole: 'host' }
+      grantPerkStars({ owner: 'player1' }, 5)
+      gameState.buildings.push({ type: 'commandCenter', owner: 'player1', health: 400 })
+      expect(await requestPerkPurchase('cc.base.start')).toEqual({ ok: true })
+      expect(getPerkLedger('player1')).toMatchObject({ spent: 2, owned: expect.arrayContaining(['cc.base.start']) })
+      expect(broadcastGameCommand).toHaveBeenLastCalledWith('perk-purchase', expect.objectContaining({ actorId: 'player1', perkId: 'cc.base.start', expectedCost: 2 }), 'player1')
+      gameState.humanPlayer = 'player2'
+      gameState.multiplayerSession = { isRemote: true, localRole: 'client' }
+      grantPerkStars({ owner: 'player2' }, 5)
+      gameState.buildings.push({ type: 'commandCenter', owner: 'player2', health: 400 })
+      expect(await requestPerkPurchase('cc.base.start')).toEqual({ ok: true })
+      expect(getPerkLedger('player2')).toMatchObject({ spent: 0, owned: [] })
+      expect(broadcastGameCommand).toHaveBeenLastCalledWith('perk-purchase', expect.objectContaining({ actorId: 'player2', perkId: 'cc.base.start', expectedCost: 2 }), 'player2')
+    } finally { gameState.multiplayerSession = previous; gameState.humanPlayer = previousOwner }
   })
 
   it('[U07279] round trips deterministic state and supports the sandbox escape hatch', () => {

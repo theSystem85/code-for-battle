@@ -45,6 +45,7 @@ import { noteVisibleEnemies } from './audio/announcerCues.js'
 import { notifyCrewlessCapacity } from './audio/crewlessCapacityCue.js'
 import { closeRefuelPumpFrame, openRefuelPumpFrame } from './audio/serviceLoops.js'
 import { syncFireAudio } from './audio/fireAudio.js'
+import { queueManualBuildingRepair } from './game/manualBuildingRepair.js'
 import { startAutomationBuildingRepair, updateBuildingsUnderRepair, updateBuildingsAwaitingRepair, buildingData, cacheBuildingSmokeScales, canPlaceBuilding } from './buildings.js'
 import { handleSelfRepair } from './utils.js'
 import { updateGuardBehavior } from './behaviours/guard.js'
@@ -299,6 +300,12 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
               y
             }
           }, { source: 'remote-human', playerId: owner })
+        } else if (cmd.commandType === COMMAND_TYPES.BUILDING_REPAIR_MANUAL && cmd.payload) {
+          const owner = cmd.sourcePartyId
+          const building = gameState.buildings.find(item => item.id === cmd.payload.buildingId && item.owner === owner)
+          if (queueManualBuildingRepair(gameState, building, owner, now)) {
+            recordReplayCommand({ type: COMMAND_TYPES.BUILDING_REPAIR_MANUAL, owner, targetRef: createReplayEntityReference(building) }, { source: 'remote-human', playerId: owner })
+          }
         } else if (cmd.commandType === COMMAND_TYPES.BUILDING_REPAIR && cmd.payload) {
           const owner = cmd.sourcePartyId
           const building = gameState.buildings.find(item => item.id === cmd.payload.buildingId && canCommandPolicy(owner, item.owner))

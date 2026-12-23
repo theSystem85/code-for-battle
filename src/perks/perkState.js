@@ -117,7 +117,9 @@ export function applyPerkPurchase(ownerId, perkId, expectedCost = getPerk(perkId
 export async function requestPerkPurchase(perkId) {
   const actorId = normalizeOwner(gameState.humanPlayer || 'player1')
   const expectedCost = getPerk(perkId)?.cost
-  const remote = Boolean(gameState.multiplayerSession?.isRemote)
+  // A connected host also has isRemote=true. Only the guest submits a request
+  // without applying the local ledger; the host owns authoritative purchases.
+  const remote = Boolean(gameState.multiplayerSession?.isRemote && gameState.multiplayerSession.localRole !== 'host')
   const payload = { actorId, perkId, expectedCost }
   const result = remote ? { ok: true } : applyPerkPurchase(actorId, perkId, expectedCost)
   if (!result.ok) return result

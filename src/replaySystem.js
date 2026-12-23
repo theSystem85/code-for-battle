@@ -10,6 +10,7 @@ import { applyDiplomacyCommand } from './game/diplomacy.js'
 import { setCombatStance } from './game/combatStances.js'
 import { getSimulationTime } from './game/time.js'
 import { startAutomationBuildingRepair } from './buildings.js'
+import { queueManualBuildingRepair } from './game/manualBuildingRepair.js'
 import { sellOwnedBuilding } from './buildingSellHandler.js'
 import { appendMoveWaypoint } from './game/moveWaypoints.js'
 import { beginPatrol } from './game/patrolRoutes.js'
@@ -1017,6 +1018,10 @@ function executeReplayCommand(entry) {
     }
     if (command.type === 'automation-edit') {
       applyAutomationMutation(command.payload, [...(gameState.units || []), ...(gameState.buildings || [])])
+      return
+    }
+    if (command.type === COMMAND_TYPES.BUILDING_REPAIR_MANUAL) {
+      queueManualBuildingRepair(gameState, resolveReplayEntityReference(command.targetRef), command.owner, getSimulationTime(gameState), { replay: true })
       return
     }
     if (command.type === COMMAND_TYPES.BUILDING_REPAIR || command.type === COMMAND_TYPES.BUILDING_SELL) {

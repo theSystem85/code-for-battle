@@ -134,8 +134,10 @@ export function readSupervisedOwnerView({ kind, state, selected, bindings, ui } 
 
 // Only a physical click in the dedicated browser can bind a particular game
 // instance/role/party. Neither MCP nor app messages can grant this consent.
-export function installSupervisedConsent() {
+export function installSupervisedConsent({ allowWrite = false } = {}) {
   let binding = null
+  let writeBinding = null
+  if (allowWrite) Object.defineProperty(window, '__CFB_SUPERVISED_WRITE_CONSENT__', { get: () => writeBinding, configurable: false })
   Object.defineProperty(window, '__CFB_SUPERVISED_READ_CONSENT__', { get: () => binding, configurable: false })
   const mount = () => {
     const button = document.createElement('button')
@@ -147,6 +149,9 @@ export function installSupervisedConsent() {
       if (!event.isTrusted) return
       if (binding) {
         binding = null
+        writeBinding = null
+        const write = document.getElementById('cfbSupervisedWriteConsent')
+        if (write) write.textContent = 'Allow MCP to command my own CFB game'
         button.textContent = 'Allow MCP to read my own CFB game state'
         return
       }
@@ -166,6 +171,32 @@ export function installSupervisedConsent() {
       button.textContent = 'Revoke MCP own-game read permission'
     })
     document.body.append(button)
+    if (allowWrite) {
+      const write = document.createElement('button')
+      write.id = 'cfbSupervisedWriteConsent'
+      write.type = 'button'
+      write.textContent = 'Allow MCP to command my own CFB game'
+      write.style.cssText = 'position:fixed;left:8px;top:48px;z-index:2147483647;padding:8px;background:#743625;color:white;max-width:320px;'
+      const reconsider = () => {
+        const state = window.gameState
+        const session = state?.multiplayerSession
+        const role = session?.localRole === 'client' && session?.isRemote === true && session?.status === 'connected' ? 'guest' : session?.localRole === 'host' ? 'host' : null
+        const party = state?.partyStates?.find(item => item.partyId === state.humanPlayer)
+        return Boolean(binding && state.gameInstanceId === binding.instance && state.humanPlayer === binding.party && role === binding.role && state.gameStarted &&
+          document.getElementById('loadingScreen')?.classList.contains('loading-screen--hidden') && !state.replayMode && !state.isSpectator && !state.localPlayerDefeated && !state.gameOver && !state.mapEditMode &&
+          party?.aiActive === false && party.localAutomationEnabled !== true && party.llmControlled !== true && typeof party.owner === 'string' && party.owner.length > 0 && party.owner !== 'AI')
+      }
+      const revoke = () => { writeBinding = null; write.textContent = 'Allow MCP to command my own CFB game' }
+      write.addEventListener('click', event => {
+        if (!event.isTrusted) return
+        if (writeBinding) { revoke(); return }
+        if (!reconsider()) { write.textContent = 'Join your game and grant read access first'; return }
+        writeBinding = Object.freeze({ ...binding, readGrant: binding.contextGrant, contextGrant: globalThis.crypto.randomUUID() })
+        write.textContent = 'Revoke MCP own-game command permission'
+      })
+      globalThis.setInterval(() => { if (writeBinding && !reconsider()) revoke() }, 200)
+      document.body.append(write)
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true })
   else mount()

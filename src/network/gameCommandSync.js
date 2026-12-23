@@ -229,6 +229,10 @@ export function handleReceivedCommand(command, sourceId, sourceSessionPartyId) {
       return
     }
 
+    if (command.commandType === COMMAND_TYPES.BUILDING_REPAIR_MANUAL &&
+      (sourceSessionPartyId !== sourceParty || gameState.replayMode || gameState.gamePaused || gameState.mapEditMode ||
+       typeof command.payload?.buildingId !== 'string' || command.payload.buildingId.length > 160 || Object.keys(command.payload).length !== 1)) return
+
     if (command.commandType === COMMAND_TYPES.CREWLESS_RETROFIT || command.commandType === COMMAND_TYPES.DRONE_FACTORY_RALLY) {
       // The WebRTC session's party is authoritative, never its message payload.
       if (sourceSessionPartyId !== sourceParty || gameState.replayMode) return

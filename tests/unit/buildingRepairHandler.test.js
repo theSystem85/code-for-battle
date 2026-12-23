@@ -44,7 +44,8 @@ vi.mock('../../src/savePlayerBuildPatterns.js', () => ({
 }))
 
 vi.mock('../../src/network/gameCommandSync.js', () => ({
-  broadcastBuildingPlace: vi.fn()
+  broadcastBuildingPlace: vi.fn(),
+  broadcastGameCommand: vi.fn()
 }))
 
 // Mock buildings.js with actual implementations for cost calculation

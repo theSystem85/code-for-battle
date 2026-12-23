@@ -1,5 +1,6 @@
 import { getSimulationTime } from './game/time.js'
-import { isHost } from './network/gameCommandSync.js'
+import { isHost, broadcastGameCommand } from './network/gameCommandSync.js'
+import { COMMAND_TYPES } from './network/commandTypes.js'
 import { completeProductionItem } from './policies/completionReceipts.js'
 import { TILE_SIZE } from './config.js'
 import { canPlaceBuilding, calculateRepairCost } from './buildings.js'
@@ -36,6 +37,17 @@ export function buildingRepairHandler(e, gameState, gameCanvas, mapGrid, units, 
         if (building.health >= building.maxHealth) {
           showNotification('Building is already at full health.')
           return
+        }
+
+        // A connected guest requests the ordinary manual repair from the host.
+        // Unlike a local-only queue, the host then updates health and charges the
+        // owner's own funds. The guest observes authoritative snapshot progress.
+        const session = gameState.multiplayerSession
+        if (session?.isRemote && session.localRole !== 'host') {
+          if (session.status !== 'connected' || gameState.gamePaused || building.health <= 0 || building.isBeingSold || typeof building.id !== 'string') return false
+          broadcastGameCommand(COMMAND_TYPES.BUILDING_REPAIR_MANUAL, { buildingId: building.id }, gameState.humanPlayer)
+          showNotification('Building repair requested')
+          return true
         }
 
         // If building already under repair, cancel it

@@ -354,6 +354,20 @@ describe('game command sync flow', () => {
     expect(sendHostStatus).toHaveBeenCalledTimes(1)
   })
 
+  it('[U09659] accepts a manual repair only from the actual connected source party', () => {
+    gameState.multiplayerSession = { localRole: 'host', isRemote: true }
+    gameState.partyStates = [{ partyId: 'player2', aiActive: false }, { partyId: 'player3', aiActive: false }]
+    gameState.gamePaused = false
+    const command = { type: 'game-command', commandType: commandSync.COMMAND_TYPES.BUILDING_REPAIR_MANUAL,
+      payload: { buildingId: 'guest-plant' }, sourcePartyId: 'player2', isHost: false }
+    commandSync.handleReceivedCommand(command, 'relay', 'player3')
+    commandSync.handleReceivedCommand(command, 'relay')
+    commandSync.handleReceivedCommand({ ...command, payload: { buildingId: 'guest-plant', owner: 'player3' } }, 'relay', 'player2')
+    expect(commandSync.processPendingRemoteCommands()).toHaveLength(0)
+    commandSync.handleReceivedCommand(command, 'relay', 'player2')
+    expect(commandSync.processPendingRemoteCommands()).toEqual([expect.objectContaining({ sourcePartyId: 'player2', payload: { buildingId: 'guest-plant' } })])
+  })
+
   it('[U00931] rejects commands from unknown or AI-controlled parties', () => {
     gameState.multiplayerSession = { localRole: 'host', isRemote: false }
     gameState.partyStates = [{ partyId: 'player1', aiActive: false }, { partyId: 'player2', aiActive: true }]

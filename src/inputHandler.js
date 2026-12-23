@@ -86,6 +86,12 @@ export function setupInputHandlers(units, factories, mapGrid) {
   window.keyboardHandler = keyboardHandler
   window.unitCommandsHandler = unitCommands
   window.selectedUnitsRef = selectedUnits
+  // Do not load the optional game command module in ordinary browser sessions.
+  if (Object.getOwnPropertyDescriptor(window, '__CFB_SUPERVISED_WRITE_CONSENT__')?.get) {
+    void import('./input/mcpOwnerGameBridge.js').then(({ installMcpOwnerGameBridge }) => {
+      installMcpOwnerGameBridge({ units, factories, mapGrid, selectedUnits, selectionManager, unitCommands, keyboardHandler, mouseHandler })
+    }).catch(() => { /* fail closed; the local pilot reports unavailable */ })
+  }
 
   // Apply the initial state for the custom cursor
   // Set up the document-level mousemove event
