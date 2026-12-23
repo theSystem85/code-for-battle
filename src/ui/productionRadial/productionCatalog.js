@@ -13,7 +13,7 @@ export const VEHICLE_FACTORY_UNITS = Object.freeze([
   'recoveryTank',
   'harvester',
   'ambulance',
-  'fireEngine', 'tankerTruck',
+  'fireEngine', 'flareTank', 'tankerTruck',
   'ammunitionTruck',
   'mineLayer',
   'mineSweeper'

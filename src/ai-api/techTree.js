@@ -36,6 +36,7 @@ const FULL_UNIT_TECH_TREE = [
   { type: 'tank_v1', req: 'vehicleFactory', spawn: 'vehicleFactory' },
   { type: 'harvester', req: 'vehicleFactory+oreRefinery', spawn: 'vehicleFactory' },
   { type: 'fireEngine', req: 'vehicleFactory+fireDepartment', spawn: 'vehicleFactory' },
+  { type: 'flareTank', req: 'vehicleFactory+fireDepartment', spawn: 'vehicleFactory' },
   { type: 'tankerTruck', req: 'vehicleFactory+gasStation', spawn: 'vehicleFactory' },
   { type: 'ammunitionTruck', req: 'vehicleFactory+ammunitionFactory', spawn: 'vehicleFactory' },
   { type: 'ambulance', req: 'hospital', spawn: 'vehicleFactory' },
@@ -147,7 +148,7 @@ export function computeAvailableUnitTypes(buildings, factories, owner) {
     available.add('lightTank')
   }
   if (hasFactory && hasRefinery) available.add('harvester')
-  if (hasFactory && owned.some(building => building.type === 'fireDepartment')) available.add('fireEngine')
+  if (hasFactory && owned.some(building => building.type === 'fireDepartment')) { available.add('fireEngine'); available.add('flareTank') }
   if (hasFactory && hasGasStation) available.add('tankerTruck')
   if (hasFactory && hasAmmunitionFactory) available.add('ammunitionTruck')
   if (hasHospital) available.add('ambulance')
@@ -175,7 +176,9 @@ export function computeAvailableUnitTypes(buildings, factories, owner) {
 const BASE_TECH_TREE_CSV = FULL_TECH_TREE_CSV.split('\n').filter(line =>
   !line.startsWith('B,droneFactory,') && !line.includes('Quadcopter,')).join('\n')
 
-export function buildCompactTechTreeCsv({ includeQuadcopters = true, includeRescueSupport = true } = {}) {
+export function buildCompactTechTreeCsv({ includeQuadcopters = true, includeRescueSupport = true, includeFlareCarpet = true } = {}) {
   const csv = includeQuadcopters ? FULL_TECH_TREE_CSV : BASE_TECH_TREE_CSV
-  return includeRescueSupport ? csv : csv.split('\n').filter(line => !line.startsWith('U,rescueHelicopter,')).join('\n')
+  if (includeRescueSupport && includeFlareCarpet) return csv
+  return csv.split('\n').filter(line => (includeRescueSupport || !line.startsWith('U,rescueHelicopter,')) &&
+    (includeFlareCarpet || !line.startsWith('U,flareTank,'))).join('\n')
 }

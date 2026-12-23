@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="96" viewBox="0 0 128 96" role="img" aria-label="Fictional olive game marker vehicle with orange badge">
+  <rect x="22" y="12" width="27" height="72" rx="5" fill="#242b2a"/>
+  <rect x="79" y="12" width="27" height="72" rx="5" fill="#242b2a"/>
+  <rect x="39" y="17" width="50" height="62" rx="6" fill="#626c58"/>
+  <rect x="43" y="33" width="42" height="30" rx="4" fill="#eb792f"/>
+  <path d="M64 37 L73 48 L64 59 L55 48 Z" fill="#f9d56e"/>
+</svg>

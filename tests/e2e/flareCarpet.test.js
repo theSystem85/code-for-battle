@@ -1,0 +1,178 @@
+import { expect, test } from '@playwright/test'
+import { prepareRegressionScenario } from './helpers/regressionScenario.js'
+import { loadSharedScenario } from './helpers/loadSharedScenario.js'
+import { gzipSync } from 'node:zlib'
+import { writeFileSync } from 'node:fs'
+
+const scenarioId = 'E09591'
+const markerId = 'flare-scenario-marker'
+const visitorId = 'flare-scenario-visitor'
+const witnessId = 'flare-scenario-ordinary-neighbour'
+
+async function point(page, x, y) {
+  return page.evaluate(({ x, y }) => {
+    const rect = document.getElementById('gameCanvas').getBoundingClientRect()
+    return { x: rect.left + x * 32 + 16 - window.gameState.scrollOffset.x, y: rect.top + y * 32 + 16 - window.gameState.scrollOffset.y }
+  }, { x, y })
+}
+
+test('[E09591] normal game build card, Flame Carpet drawing and direct game entity clicks', async({ page }) => {
+  if (process.env.CFB_GENERATE_FLARE_CARPET_SCENARIO === '1') {
+    await prepareRegressionScenario(page, '419&size=64&players=2')
+    const save = await page.evaluate(async({ markerId, visitorId, witnessId }) => {
+      const { saveGame } = await import('/src/saveGame.js')
+      const { decodeSaveObject } = await import('/src/saveFormat.js')
+      const { getStoredItem } = await import('/src/storage/indexedDbStorage.js')
+      const gs = window.gameState
+      gs.shadowOfWarEnabled = false
+      const { unit, building, human, enemy } = window.__regression
+      const marker = unit('flareTank', human, 24, 24)
+      marker.id = markerId
+      const visitor = unit('ambulance', enemy, 28, 23)
+      visitor.id = visitorId
+      const witness = unit('tankerTruck', human, 25, 24)
+      witness.id = witnessId
+      building('vehicleFactory', human, 18, 19)
+      building('fireDepartment', human, 18, 27)
+      building('powerPlant', enemy, 27, 26)
+      gs.money = 50000
+      saveGame('Zippo Flame Carpet scenario')
+      return decodeSaveObject(getStoredItem('rts_save_Zippo Flame Carpet scenario'))
+    }, { markerId, visitorId, witnessId })
+    writeFileSync('tests/fixtures/dev-scenarios/' + scenarioId + '.json.gz', gzipSync(JSON.stringify(save)))
+    expect(JSON.parse(save.state).units.some(unit => unit.id === markerId)).toBe(true)
+    return
+  }
+  await loadSharedScenario(page, scenarioId, markerId)
+  await page.evaluate(id => {
+    const gs = window.gameState
+    gs.gamePaused = true
+    gs.shadowOfWarEnabled = false
+    const unit = gs.units.find(u => u.id === id)
+    unit.selected = true
+    window.selectedUnitsRef.splice(0, window.selectedUnitsRef.length, unit)
+  }, markerId)
+  const buildCard = page.locator('[data-unit-type="flareTank"]')
+  await expect(buildCard).toContainText('Zippo Flame Tank')
+  const origin = await point(page, 25, 22)
+  await page.mouse.move(origin.x, origin.y)
+  await page.mouse.down()
+  const button = page.locator('[data-map-action-menu="true"] [data-id="flameCarpet"]')
+  await expect(button).toBeVisible()
+  await page.waitForTimeout(300)
+  const box = await button.boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.up()
+  await expect(page.locator('#gameCanvas')).toHaveAttribute('data-map-order-draft', 'flameCarpet')
+  const start = await point(page, 25, 21), end = await point(page, 27, 21)
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  await page.mouse.move(end.x, end.y, { steps: 10 })
+  expect(await page.evaluate(() => (window.gameState.oilTrails || []).length)).toBe(0)
+  await page.mouse.up()
+  await expect(page.locator('#gameCanvas')).not.toHaveAttribute('data-map-order-draft')
+  expect(await page.evaluate(() => window.gameState.oilTrails.map(tile => [tile.x, tile.y]))).toEqual([[25, 21], [26, 21], [27, 21]])
+  const restored = await page.evaluate(async id => {
+    const { saveGame, loadGame, waitForSavedGamePreparation } = await import('/src/saveGame.js')
+    const before = window.gameState.units.find(u => u.id === id).flareCarpetReadyAt
+    saveGame('Synthetic Flame Carpet roundtrip')
+    if (!loadGame('rts_save_Synthetic Flame Carpet roundtrip')) throw Error('Normal save could not be restored')
+    await waitForSavedGamePreparation()
+    const gs = window.gameState
+    gs.gamePaused = true
+    gs.shadowOfWarEnabled = false
+    const unit = gs.units.find(u => u.id === id)
+    unit.selected = true
+    window.selectedUnitsRef.splice(0, window.selectedUnitsRef.length, unit)
+    return { marks: gs.oilTrails.map(tile => [tile.x, tile.y]), before, after: unit.flareCarpetReadyAt }
+  }, markerId)
+  expect(restored.marks).toEqual([[25, 21], [26, 21], [27, 21]])
+  expect(restored.after).toBe(restored.before)
+  // Direct game click uses the same abstract area status, not projectile simulation.
+  const initial = await page.evaluate(({ markerId, visitorId }) => {
+    const gs = window.gameState
+    gs.units.find(unit => unit.id === markerId).flareCarpetReadyAt = 0
+    return gs.units.find(unit => unit.id === visitorId).health
+  }, { markerId, visitorId })
+  await page.waitForTimeout(600)
+  const enemy = await point(page, 28, 23)
+  await page.mouse.click(enemy.x, enemy.y)
+  const direct = await page.evaluate(({ markerId, visitorId }) => ({
+    trails: window.gameState.oilTrails.map(tile => [tile.x, tile.y]),
+    selected: window.selectedUnitsRef.map(unit => unit.id),
+    marker: window.gameState.units.filter(unit => [markerId, visitorId].includes(unit.id)).map(unit => ({ id: unit.id, x: unit.x, y: unit.y, owner: unit.owner, selected: unit.selected }))
+  }), { markerId, visitorId })
+  expect(direct).toMatchObject({ trails: expect.arrayContaining([[28, 23]]) })
+  await page.evaluate(() => { window.gameState.gamePaused = false })
+  await expect.poll(() => page.evaluate(id => window.gameState.units.find(u => u.id === id)?.health, visitorId)).toBeLessThan(initial)
+  await page.evaluate(id => {
+    const gs = window.gameState
+    gs.gamePaused = true
+    gs.units.find(unit => unit.id === id).flareCarpetReadyAt = 0
+  }, markerId)
+  const building = await point(page, 27, 26)
+  await page.mouse.click(building.x, building.y)
+  expect(await page.evaluate(() => window.gameState.oilTrails.some(tile => tile.x === 27 && tile.y === 26))).toBe(true)
+  const destruction = await page.evaluate(({ markerId, witnessId }) => {
+    const gs = window.gameState
+    const witness = gs.units.find(unit => unit.id === witnessId)
+    gs.units.find(unit => unit.id === markerId).health = 0
+    gs.gamePaused = false
+    return { marks: gs.oilTrails.length, neighbourHealth: witness.health }
+  }, { markerId, witnessId })
+  await expect.poll(() => page.evaluate(id => window.gameState.units.some(u => u.id === id), markerId)).toBe(false)
+  const after = await page.evaluate(() => window.gameState.oilTrails.length)
+  expect(after).toBeGreaterThan(destruction.marks)
+  await expect.poll(() => page.evaluate(id => window.gameState.units.find(u => u.id === id)?.health, witnessId)).toBeLessThan(destruction.neighbourHealth)
+})
+
+test('[E09592] Zippo build card queues and spawns the fictional vehicle through ordinary production', async({ page }) => {
+  test.skip(process.env.CFB_GENERATE_FLARE_CARPET_SCENARIO === '1')
+  await loadSharedScenario(page, scenarioId, markerId)
+  await page.evaluate(() => {
+    window.gameState.gamePaused = false
+    window.gameState.speedMultiplier = 5
+  })
+  await page.locator('button.tab-button[data-tab="units"]').click()
+  const card = page.locator('button.production-button.unlocked[data-unit-type="flareTank"]')
+  await expect(card).toBeVisible()
+  await expect(card).not.toHaveClass(/disabled/)
+  const before = await page.evaluate(() => window.gameState.units.filter(unit => unit.type === 'flareTank').length)
+  await card.click({ position: { x: 8, y: 8 } })
+  await expect.poll(() => page.evaluate(() => window.gameState.units.filter(unit => unit.type === 'flareTank').length),
+    { timeout: 35000 }).toBe(before + 1)
+  await page.evaluate(() => { window.gameState.gamePaused = true })
+})
+
+test('[E09594] actual recorded game click replays the same Flame Carpet board state', async({ page }) => {
+  test.skip(process.env.CFB_GENERATE_FLARE_CARPET_SCENARIO === '1')
+  await loadSharedScenario(page, scenarioId, markerId)
+  await page.evaluate(async id => {
+    const gs = window.gameState
+    const unit = gs.units.find(entry => entry.id === id)
+    gs.gamePaused = true
+    gs.shadowOfWarEnabled = false
+    unit.selected = true
+    window.selectedUnitsRef.splice(0, window.selectedUnitsRef.length, unit)
+    const { startReplayRecording } = await import('/src/replaySystem.js')
+    startReplayRecording()
+  }, markerId)
+  const target = await point(page, 28, 23)
+  await page.mouse.click(target.x, target.y)
+  const recorded = await page.evaluate(async() => {
+    const { stopReplayRecording, listReplays, loadReplay } = await import('/src/replaySystem.js')
+    const { getStoredItem } = await import('/src/storage/indexedDbStorage.js')
+    stopReplayRecording()
+    const replay = listReplays()[0]
+    const saved = JSON.parse(getStoredItem(replay.key))
+    const marks = window.gameState.oilTrails.map(tile => [tile.x, tile.y, tile.kind])
+    await loadReplay(replay.key)
+    return { marks, commands: saved.commands.map(entry => entry.command.command) }
+  })
+  expect(recorded.marks).toEqual([[28, 23, 'carpet']])
+  expect(recorded.commands).toContain('flame_carpet')
+  await expect.poll(() => page.evaluate(() => ({
+    finished: window.gameState.replay.playbackFinished,
+    marks: window.gameState.oilTrails.map(tile => [tile.x, tile.y, tile.kind])
+  }))).toEqual({ finished: true, marks: recorded.marks })
+})

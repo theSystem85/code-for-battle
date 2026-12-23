@@ -1,3 +1,4 @@
+import { applyFlameCarpet } from './game/oilTrails.js'
 import { cancelRescueSupport, orderRescueGroup, setRescueAuto } from './game/rescueSupport.js'
 import { orderQuadcopterRecharge } from './game/quadcopterRecharge.js'
 import { cancelQuadcopterRecovery, orderQuadcopterRecovery, orderQuadcopterRecoveryGroup } from './game/quadcopterRecovery.js'
@@ -649,6 +650,11 @@ function executeReplayUnitCommand(command) {
     case 'stance': {
       let applied = false
       for (const unit of selectedUnits) if (setCombatStance(unit, command.stance, gameState.units, getNowMs())) applied = true
+      return applied
+    }
+    case 'flame_carpet': {
+      let applied = false
+      for (const unit of selectedUnits) if (applyFlameCarpet(unit, command.points, gameState, mapGrid)) applied = true
       return applied
     }
     case 'patrol':

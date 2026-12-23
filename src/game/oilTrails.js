@@ -8,7 +8,11 @@ export const OIL_TRAIL_LIMIT = 192
 export const OIL_TRAIL_LIFETIME = 45000
 export const OIL_GLOW_LIFETIME = 4500
 export const OIL_GLOW_DELAY = 350
+export const FLARE_TANK_TYPE = 'flareTank'
+export const FLARE_CARPET_MAX_CELLS = 24
+export const FLARE_CARPET_COOLDOWN = 8000
 const corners = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+const trailNeighbours = [...corners, [1, 1], [1, -1], [-1, 1], [-1, -1]]
 const indexByState = new WeakMap()
 
 const eligible = unit => unit && unit.health > 0 && !unit.isBuilding && !unit.isAirUnit &&
@@ -42,7 +46,8 @@ export function readOilLeakState(unit) {
     oilLeakActive: unit.oilLeakActive === true,
     oilLeakObservedHealth: Number.isFinite(unit.oilLeakObservedHealth) ? unit.oilLeakObservedHealth : unit.health,
     oilLeakLastX: Number.isInteger(unit.oilLeakLastX) ? unit.oilLeakLastX : null,
-    oilLeakLastY: Number.isInteger(unit.oilLeakLastY) ? unit.oilLeakLastY : null
+    oilLeakLastY: Number.isInteger(unit.oilLeakLastY) ? unit.oilLeakLastY : null,
+    oilBurningUntil: Math.max(0, Number(unit.oilBurningUntil) || 0)
   }
 }
 
@@ -58,6 +63,7 @@ export function restoreOilTrails(state, grid, records, sourceTime = state.simula
         record.expiresAt + offset <= now || index.byTile.has(tileKey(record.x, record.y))) continue
     const trail = { x: record.x, y: record.y, expiresAt: Math.min(now + OIL_TRAIL_LIFETIME, record.expiresAt + offset),
       litAt: Number.isFinite(record.litAt) ? Math.min(now, record.litAt + offset) : null,
+      ...(record.kind === 'carpet' ? { kind: 'carpet' } : {}),
       ...(record.suppression > 0 ? { suppression: Math.min(FIRE_EXTINGUISH_SECONDS, record.suppression) } : {}) }
     if (trail.litAt != null && trail.litAt + OIL_GLOW_LIFETIME <= now) continue
     index.trails.push(trail)
@@ -128,6 +134,57 @@ export function activateOilTrailEffect(state, grid, x, y) {
   return !!trail && trail.expiresAt > now && markLit(index, trail, now)
 }
 
+// Fictional game marker, not a projectile or a physical weapon simulation.
+function addTemporaryFlareCell(state, grid, x, y) {
+  if (!isValidTile(grid, x, y)) return false
+  const index = getIndex(state)
+  const now = state.simulationTime || 0
+  const existing = index.byTile.get(tileKey(x, y))
+  if (existing) return markLit(index, existing, now)
+  if (index.trails.length >= OIL_TRAIL_LIMIT) removeTrail(index, 0)
+  const trail = { x, y, kind: 'carpet', expiresAt: now + OIL_GLOW_LIFETIME, litAt: now }
+  index.trails.push(trail)
+  index.byTile.set(tileKey(x, y), trail)
+  index.litCount++
+  return true
+}
+
+export function flareCarpetAvailable(unit, now) {
+  return unit?.type === FLARE_TANK_TYPE && unit.health > 0 && !unit.factoryExit && !unit.embarkedOnId &&
+    !unit.transportOperation && !unit.transportTransfer && !unit.transportBoardingLocked &&
+    (!unit.crew || unit.crew.commander) && (unit.flareCarpetReadyAt || 0) <= now
+}
+
+export function readFlareCarpetState(unit) {
+  return unit?.type === FLARE_TANK_TYPE ? { flareCarpetReadyAt: Math.max(0, Number(unit.flareCarpetReadyAt) || 0) } : {}
+}
+
+// Purely abstract, local game board cells drawn by a human player. Fixed
+// proximity and cell budget are fictional balance rules, not weapon range.
+export function applyFlameCarpet(unit, points, state, grid) {
+  const now = state.simulationTime || 0
+  if (!flareCarpetAvailable(unit, now) || !Array.isArray(points) || !points.length || points.length > FLARE_CARPET_MAX_CELLS ||
+      points.some(point => !Number.isFinite(point?.x) || !Number.isFinite(point?.y))) return false
+  const cx = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
+  const cy = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
+  let changed = false
+  for (const point of points) {
+    const x = Math.floor(point.x / TILE_SIZE), y = Math.floor(point.y / TILE_SIZE)
+    if (Math.abs(x - cx) > 5 || Math.abs(y - cy) > 5 || !isValidTile(grid, x, y) || grid[y][x].type === 'rock') continue
+    if (addTemporaryFlareCell(state, grid, x, y)) changed = true
+  }
+  if (changed) unit.flareCarpetReadyAt = now + FLARE_CARPET_COOLDOWN
+  return changed
+}
+
+export function markFlareDestruction(unit, state, grid) {
+  if (unit?.type !== FLARE_TANK_TYPE) return
+  const x = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
+  const y = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
+  addTemporaryFlareCell(state, grid, x, y)
+  for (const [dx, dy] of corners) addTemporaryFlareCell(state, grid, x + dx, y + dy)
+}
+
 export function getOilTrailAt(state, x, y) {
   if (!state?.oilTrails?.length) return null
   return getIndex(state).byTile.get(tileKey(x, y)) || null
@@ -156,13 +213,26 @@ export function updateOilTrailEffects(state, grid, units, delta) {
     }
     if (trail.litAt == null && grid?.[trail.y]?.[trail.x]?.fire) markLit(index, trail, now)
     if (trail.sprayed || trail.litAt == null || now - trail.litAt < OIL_GLOW_DELAY) continue
-    for (const [dx, dy] of corners) {
+    for (const [dx, dy] of trailNeighbours) {
       const next = index.byTile.get(tileKey(trail.x + dx, trail.y + dy))
       if (next && !next.sprayed && next.expiresAt > now) markLit(index, next, now)
     }
   }
   for (const trail of index.trails) if (trail.sprayed) trail.sprayed = false
   if (index.litCount === 0 || !(delta > 0)) return
+  for (const trail of index.trails) {
+    if (trail.litAt == null || trail.kind !== 'carpet') continue
+    const building = grid?.[trail.y]?.[trail.x]?.building
+    if (!building || building.health <= 0) continue
+    let loss = 2 * delta / 1000
+    if (building.owner === state.humanPlayer && globalThis.window?.cheatSystem) loss = window.cheatSystem.preventDamage(building, loss)
+    if (loss > 0) {
+      building.health = Math.max(0, building.health - loss)
+      building.destroyedCause = 'fire'
+      building.lastAttackedTime = now
+      building.needsRepairPause = true
+    }
+  }
   // The damage is a fixed arcade HP value, independent of movement, materials,
   // weapon type or terrain. Never affect aircraft or carried units.
   for (const unit of units) {
@@ -171,8 +241,27 @@ export function updateOilTrailEffects(state, grid, units, delta) {
     const y = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
     const trail = index.byTile.get(tileKey(x, y))
     if (trail?.litAt == null) continue
+    if (unit.oilLeakActive) unit.oilBurningUntil = now + OIL_GLOW_LIFETIME
     let loss = 2 * delta / 1000
     if (unit.owner === state.humanPlayer && globalThis.window?.cheatSystem) loss = window.cheatSystem.preventDamage(unit, loss)
     if (loss > 0) unit.health = Math.max(0, unit.health - loss)
   }
+}
+
+// A leaking game sprite which encounters the luminous marker gains a finite
+// visual status. If it moves away, the same small abstract HP effect continues
+// until the simulation clock expires; it is never charged twice on a marked cell.
+export function updateOilBurningUnit(unit, state, delta) {
+  if (!unit?.oilBurningUntil) return
+  const now = state.simulationTime || 0
+  if (unit.oilBurningUntil <= now || !eligible(unit) || unit.health >= unit.maxHealth) {
+    unit.oilBurningUntil = 0
+    return
+  }
+  const x = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
+  const y = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
+  if (getOilTrailAt(state, x, y)?.litAt != null) return
+  let loss = 2 * delta / 1000
+  if (unit.owner === state.humanPlayer && globalThis.window?.cheatSystem) loss = window.cheatSystem.preventDamage(unit, loss)
+  if (loss > 0) unit.health = Math.max(0, unit.health - loss)
 }

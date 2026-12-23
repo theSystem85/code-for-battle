@@ -112,6 +112,18 @@ it('[U07392] replays a patrol command with its full route and deterministic depa
   } finally { window.unitCommandsHandler = previous }
 })
 
+it('[U09672] replays the fictional board-marker stroke at recorded simulation time', () => {
+  const units = [{ id: 'flare-replay', type: 'flareTank', owner: 'player1', health: 80, x: 32, y: 32 }]
+  Object.assign(gameState, { simulationTime: 2000, gamePaused: false, replayMode: true, units, oilTrails: [],
+    mapGrid: Array.from({ length: 12 }, () => Array.from({ length: 12 }, () => ({ type: 'land' }))),
+    replay: { playbackActive: true, playbackStartedAt: 0, playbackCursor: 0, playbackCommands: [
+      { at: 0, command: { type: 'unit_command', command: 'flame_carpet', owner: 'player1', unitIds: [units[0].id], points: [{ x: 80, y: 48 }, { x: 112, y: 48 }] } }
+    ] }
+  })
+  updateReplayPlayback()
+  expect(gameState.oilTrails).toMatchObject([{ x: 2, y: 1, litAt: 2000 }, { x: 3, y: 1, litAt: 2000 }])
+  expect(units[0].flareCarpetReadyAt).toBe(10000)
+})
 it('[U07949] uses fallback placement validation only for recorded classic AI builds', () => {
   const commands = ['classic-ai', 'remote-human'].map((source, x) => ({
     at: 0,

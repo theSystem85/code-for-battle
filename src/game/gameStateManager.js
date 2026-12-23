@@ -47,6 +47,7 @@ import { advanceKeyboardCameraVelocity, CAMERA_REFERENCE_FPS } from '../input/ke
 import { computeCoopCameraFocus, coopFocusToScroll } from '../input/gamepad/coopCamera.js'
 import { computeSweepDustRadius, getDustEffectNow } from './mineSweeperBehavior.js'
 import { spawnDestructionExplosion } from './spriteSheetEffects.js'
+import { markFlareDestruction } from './oilTrails.js'
 import {
   beginMapMutationTransaction,
   commitMapMutationTransaction,
@@ -637,6 +638,7 @@ export function cleanupDestroyedUnits(units, gameState) {
         registerUnitWreck(unit, gameState)
       }
 
+      if (unit.type === 'flareTank' && !unit.c5CargoDestroyed) markFlareDestruction(unit, gameState, gameState.mapGrid)
       if (unit.type === 'tankerTruck' && !unit.c5CargoDestroyed) {
         detonateTankerTruck(unit, units, gameState.factories || [], gameState)
       }

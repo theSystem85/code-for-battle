@@ -1,5 +1,6 @@
 import { TILE_SIZE } from '../../config.js'
 import { gameState } from '../../gameState.js'
+import { FLARE_CARPET_MAX_CELLS } from '../../game/oilTrails.js'
 
 let preview = null
 
@@ -40,12 +41,49 @@ export function createMapOrderDraft({ canvas, locked, commit, resetInput, reques
     preview = draft
     canvas.dataset.mapOrderDraft = action
     overlay.hidden = false
-    hint.textContent = action === 'patrol' ? 'Add patrol points · Right-click, two-finger tap or Enter to loop · One point returns to your starting position' : 'Add route points · Right-click, two-finger tap or Enter to start · Esc to cancel'
+    hint.textContent = action === 'flameCarpet' ? 'Draw a Flame Carpet · Release to apply · Esc to cancel' : action === 'patrol' ? 'Add patrol points · Right-click, two-finger tap or Enter to loop · One point returns to your starting position' : 'Add route points · Right-click, two-finger tap or Enter to start · Esc to cancel'
   }
   function stop(event) { event.preventDefault(); event.stopImmediatePropagation() }
+  function appendStrokePoint(event) {
+    const rect = canvas.getBoundingClientRect()
+    const x = Math.floor((event.clientX - rect.left + gameState.scrollOffset.x) / TILE_SIZE)
+    const y = Math.floor((event.clientY - rect.top + gameState.scrollOffset.y) / TILE_SIZE)
+    if (!gameState.mapGrid?.[y]?.[x]) return
+    const previous = draft.points.at(-1)
+    const px = previous ? Math.floor(previous.x / TILE_SIZE) : x
+    const py = previous ? Math.floor(previous.y / TILE_SIZE) : y
+    const steps = Math.max(1, Math.abs(x - px), Math.abs(y - py))
+    for (let i = 1; i <= steps && draft.points.length < FLARE_CARPET_MAX_CELLS; i++) {
+      const tx = Math.round(px + (x - px) * i / steps)
+      const ty = Math.round(py + (y - py) * i / steps)
+      const tile = gameState.mapGrid?.[ty]?.[tx]
+      if (!tile || ['water', 'rock'].includes(tile.type)) continue
+      const wx = (tx + 0.5) * TILE_SIZE, wy = (ty + 0.5) * TILE_SIZE
+      if (!draft.points.some(point => point.x === wx && point.y === wy)) draft.points.push({ x: wx, y: wy })
+    }
+    requestRender?.()
+  }
+  function handleStroke(event) {
+    if (event.type === 'pointerdown') {
+      if (event.target !== canvas || event.button === 2) { clear(); return false }
+      if (event.button !== 0 || pointers.size) { stop(event); return true }
+      pointers.set(event.pointerId, {})
+      resetInput()
+      appendStrokePoint(event)
+    } else if (pointers.has(event.pointerId)) {
+      if (event.type === 'pointermove' || event.type === 'pointerup') appendStrokePoint(event)
+      if (event.type === 'pointerup') {
+        pointers.delete(event.pointerId)
+        if (!finish()) clear()
+      } else if (event.type === 'pointercancel') clear()
+    }
+    stop(event)
+    return true
+  }
   function handle(event) {
     if (!draft) return false
     if (locked()) { clear(); return false }
+    if (draft.action === 'flameCarpet') return handleStroke(event)
     const tracked = pointers.get(event.pointerId)
     if (event.type === 'pointerdown') {
       if (event.target !== canvas) { clear(); return false }

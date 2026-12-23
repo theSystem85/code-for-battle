@@ -4,7 +4,7 @@ import { PLANE_FACTORY_AIRCRAFT, QUADCOPTER_TYPES, HANGAR_PREREQUISITES } from '
 // These rules drive both gameplay unlocks and the cached build-card summaries.
 export const productionUnlockRules = [
   { requires: ['radarStation', 'commandCenter'], buildings: ['technologyResearchCenter'], operational: true },
-  { requires: ['vehicleFactory', 'fireDepartment'], units: ['fireEngine'] },
+  { requires: ['vehicleFactory', 'fireDepartment'], units: ['fireEngine', 'flareTank'] },
   // IMP-3615a36f89cc4002b05823a3ef2f4252
   { requires: ['vehicleFactory'], units: ['tank', 'lightTank'], buildings: ['ammunitionFactory', 'fireDepartment'] },
   { requires: ['vehicleFactory', 'oreRefinery'], units: ['harvester'] },
@@ -29,4 +29,4 @@ export const productionUnlockRules = [
 ]
 
 
-export const VEHICLE_FACTORY_UNIT_TYPES = ['tank', 'tank-v2', 'tank-v3', 'lightTank', 'rocketTank', 'howitzer', 'ambulance', 'fireEngine', 'tankerTruck', 'recoveryTank', 'mineLayer', 'mineSweeper']
+export const VEHICLE_FACTORY_UNIT_TYPES = ['tank', 'tank-v2', 'tank-v3', 'lightTank', 'rocketTank', 'howitzer', 'ambulance', 'fireEngine', 'flareTank', 'tankerTruck', 'recoveryTank', 'mineLayer', 'mineSweeper']

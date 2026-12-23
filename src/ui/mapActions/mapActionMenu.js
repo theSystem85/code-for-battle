@@ -7,6 +7,7 @@ import { getPlayableViewportWidth, getPlayableViewportHeight } from '../../utils
 import { canSetCombatStance, canUseCombatStances, COMBAT_STANCES } from '../../game/combatStanceState.js'
 import { findOwnedUnitAtPoint } from '../../input/unitHitTest.js'
 import { patrolUnitAvailable, PATROL_PERK_ID } from '../../game/patrolRoutes.js'
+import { FLARE_TANK_TYPE } from '../../game/oilTrails.js'
 import { GROUND_ACTIONS, SUPPLY_TYPES, GROUND_COMMANDS, groundSelection, buildingActionOptions, availableSupply } from './groundActions.js'
 import { createMapOrderDraft } from './mapOrderDraft.js'
 import { unitContainsPoint } from '../../input/unitHitTest.js'
@@ -46,7 +47,7 @@ const labels = {
   recoverQuadcopter: 'Recover quadcopter', deliverQuadcopters: 'Unload quadcopters',
   scoutFuelUnit: 'Supply fuel', scoutAmmoUnit: 'Supply ammo',
   attackUnit: 'Attack', forceAttackUnit: 'Force attack', guardUnit: 'Guard', serveUnit: 'Serve', followUnit: 'Follow', landOnUnit: 'Land on', embarkUnit: 'Embark',
-  stance: 'Stance', patrol: 'Patrol', retreatTo: 'Retreat to…', retreatToBase: 'Retreat to base', planPath: 'Plan path', callSupply: 'Call supply',
+  flameCarpet: 'Flame Carpet', stance: 'Stance', patrol: 'Patrol', retreatTo: 'Retreat to…', retreatToBase: 'Retreat to base', planPath: 'Plan path', callSupply: 'Call supply',
   supplyAmmo: 'Ammo', supplyRepair: 'Repair', supplyGas: 'Gas', supplyCrew: 'Crew',
   defendBuilding: 'Defend building', repairAtBuilding: 'Get repair', fuelAtBuilding: 'Get fuel', crewAtBuilding: 'Get crew', ammoAtBuilding: 'Get ammo', unloadAtBuilding: 'Unload ore',
   crewlessRetrofit: 'Retrofit crews',
@@ -104,7 +105,7 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
   function dispatch(action, point = origin, entityIds = null) {
     if (locked() || !point) return false
     const payload = { action, ...point, ...((targetUnit || targetBuilding) ? { targetId: (action === 'deliverQuadcopters' ? targetBuilding : targetUnit || targetBuilding)?.id } : {}), entityIds: entityIds || commandableSelection(selection, owner()).map(entity => entity.id) }
-    if (!payload.entityIds.length || !(entityIds ? [...GROUND_COMMANDS, 'patrol'] : [...optionsForTarget(), ...Object.keys(SUPPLY_TYPES)]).includes(action) ||
+    if (!payload.entityIds.length || !(entityIds ? [...GROUND_COMMANDS, 'patrol', 'flameCarpet'] : [...optionsForTarget(), ...Object.keys(SUPPLY_TYPES)]).includes(action) ||
       !Number.isFinite(point.x) || !Number.isFinite(point.y) || point.x < 0 || point.y < 0 ||
       point.x >= (gameState.mapGrid?.[0]?.length || 0) * TILE_SIZE || point.y >= (gameState.mapGrid?.length || 0) * TILE_SIZE) return false
     if (action === 'applyAutomationOnArrival' && !applicableAutomations(selection, owner()).some(entry => entry.policy.id === point.policyId)) return false
@@ -251,6 +252,11 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
         } else if (id === 'crewlessRetrofit') {
           if (!locked() && !requestCrewlessRetrofit(commandableSelection(selection, owner()), targetBuilding)) showOrderFailure()
           close()
+        } else if (id === 'flameCarpet') {
+          const ids = commandableSelection(selection, owner()).filter(unit => unit.type === FLARE_TANK_TYPE &&
+            (unit.owner === owner() || owner() === 'player1' && unit.owner === 'player')).map(unit => unit.id)
+          close()
+          draft.start(id, ids)
         } else if (id === 'planPath' || id === 'patrol') {
           const ids = (id === 'patrol' ? commandableSelection(selection, owner()).filter(patrolUnitAvailable) : groundSelection(selection, owner())).map(unit => unit.id)
           close()

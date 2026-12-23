@@ -1329,6 +1329,7 @@ export const UNIT_COSTS = {
   ambulance: 500,
   rescueHelicopter: 1200,
   fireEngine: 900,
+  flareTank: 1100,
   tankerTruck: 300,
   ammunitionTruck: 800,
   recoveryTank: 3000,
@@ -1660,7 +1661,8 @@ export const UNIT_PROPERTIES = {
     rotationSpeed: TANK_WAGON_ROT,
     turretRotationSpeed: 0,
     armor: 6 // 2x tank armor (tank_v1 has no explicit armor, so using base of 3 * 2)
-  }
+  },
+  flareTank: { weight: 20, airliftable: true, health: 80, maxHealth: 80, speed: 0.6, rotationSpeed: TANK_WAGON_ROT, turretRotationSpeed: 0, armor: 1 }
 }
 
 // Legacy tank is the same unit as tank_v1, not another playable roster entry.
@@ -1787,6 +1789,7 @@ export const UNIT_TYPE_COLORS = {
   rocketTank: '#800000',
   rescueHelicopter: '#A8B49B',
   ambulance: '#00FFFF',   // Dark red
+  flareTank: '#f67a22',
   tankerTruck: '#FFA500',
   recoveryTank: '#FFD700', // Gold
   howitzer: '#D2691E',    // Chocolate
@@ -2150,6 +2153,7 @@ export const UNIT_GAS_PROPERTIES = {
   howitzer: { tankSize: 1900, consumption: 450 },
   harvester: { tankSize: 2650, consumption: 30, harvestConsumption: 100 },
   ambulance: { tankSize: 75, consumption: 25 },
+  flareTank: { tankSize: 700, consumption: 150 },
   tankerTruck: { tankSize: 700, consumption: 150 },
   apache: { tankSize: 5200, consumption: 120 },
   f22Raptor: { tankSize: 8000, consumption: 200 },

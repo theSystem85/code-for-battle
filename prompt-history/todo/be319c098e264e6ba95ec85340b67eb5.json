@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "be319c098e264e6ba95ec85340b67eb5",
+  "at": "2026-12-23T02:49:00.651Z",
+  "text": "Add the fictional Zippo flame-effect game unit: factory build, drawn Flame Carpet path committed on left release, normal game-entity clicks, generic destruction visual and finite neighboring abstract HP effect, fire-engine cleanup, and a temporary burn visual status on leaking vehicle sprites. Use original provisional game artwork.",
+  "harness": "Codex",
+  "todoIds": [
+    "FEAT-ab812e8e21be481eb8d04867a3f084db"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

@@ -27,6 +27,8 @@ import {
 } from '../game/navalFleetSystem.js'
 import { unitsBasedAtSelectedAirstrips } from '../game/airWingOrders.js'
 import { canUnitTargetEntity } from '../game/unitCombat/combatHelpers.js'
+import { FLARE_TANK_TYPE } from '../game/oilTrails.js'
+import { showNotification } from '../ui/notifications.js'
 
 const DEFENSIVE_BUILDING_TYPES = new Set(['turretGunV1', 'turretGunV2', 'turretGunV3', 'rocketTurret', 'teslaCoil', 'artilleryTurret'])
 const AIRSTRIP_SUPPLY_UNIT_TYPES = new Set(['ambulance', 'tankerTruck', 'ammunitionTruck', 'recoveryTank'])
@@ -289,6 +291,17 @@ function orderAirstripWingAttack(handler, wing, target, mapGrid, unitCommands, a
   return true
 }
 
+// Shared ordinary game-click adapter: marker vehicles use a single board
+// point and the exact same UI action as a drawn Flame Carpet.
+export function dispatchFlareTileClick(markerUnits, worldX, worldY, units, unitCommands, mapGrid) {
+  const accepted = dispatchMapAction({ action: 'flameCarpet', x: worldX, y: worldY, points: [{ x: worldX, y: worldY }],
+    entityIds: markerUnits.map(unit => unit.id) }, {
+    units, buildings: gameState.buildings, commands: unitCommands, mapGrid, occupancyMap: gameState.occupancyMap
+  })
+  if (!accepted) showNotification('Flame Carpet is not available at this game tile', 2000)
+  return accepted
+}
+
 export function handleStandardCommands(handler, worldX, worldY, selectedUnits, unitCommands, mapGrid, altPressed = false) {
   const selectionManager = handler.selectionManager
   const commandableUnits = selectedUnits.filter(u => selectionManager.isCommandableUnit(u) && !u.isBuilding)
@@ -496,6 +509,17 @@ export function handleStandardCommands(handler, worldX, worldY, selectedUnits, u
     }
 
     target = findEnemyTarget(worldX, worldY, handler.gameFactories || [], handler.gameUnits || [])
+
+    // Normal game-entity click uses the same bounded abstract tile effect.
+    // The marker vehicle has no new projectile, trajectory, or target tracking.
+    const markerUnits = target && commandableUnits.filter(unit => unit.type === FLARE_TANK_TYPE)
+    if (markerUnits?.length) {
+      dispatchFlareTileClick(markerUnits, worldX, worldY, handler.gameUnits || gameState.units || [], unitCommands, mapGrid)
+      if (markerUnits.length === commandableUnits.length) return
+      for (let i = commandableUnits.length - 1; i >= 0; i--) {
+        if (commandableUnits[i].type === FLARE_TANK_TYPE) commandableUnits.splice(i, 1)
+      }
+    }
 
     if (target && commandableUnits.some(unit => !isQuadcopterType(unit.type) || canUnitTargetEntity(unit, target))) {
       if (altPressed) {

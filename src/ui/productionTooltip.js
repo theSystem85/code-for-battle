@@ -24,6 +24,7 @@ const unitDisplayNames = {
   harvester: 'Harvester',
   ambulance: 'Ambulance',
   fireEngine: 'Fire Engine',
+  flareTank: 'Zippo Flame Tank',
   tankerTruck: 'Tanker Truck',
   ammunitionTruck: 'Ammunition Truck',
   recoveryTank: 'Recovery Tank',

@@ -36,6 +36,7 @@ describe('production hover card data', () => {
     })
     expect(index.get('vehicleFactory').units).toEqual(expect.arrayContaining(['tank', 'lightTank', 'tank-v3', 'harvester', 'mineLayer']))
     expect(index.get('vehicleFactory').units).not.toContain('tank_v1')
+    expect(index.get('vehicleFactory').units).toContain('flareTank')
     expect(new Set(index.get('vehicleFactory').units).size).toBe(index.get('vehicleFactory').units.length)
     expect(index.get('ammunitionFactory').units).toEqual(['ammunitionTruck', 'mineLayer', 'supplyShip'])
     expect(index.get('planeFactory').units).toEqual(['apache', 'f22Raptor', 'f35', 'c5Galaxy'])
@@ -47,7 +48,7 @@ describe('production hover card data', () => {
     ['constructionYard', 0, ['powerPlant']],
     ['powerPlant', 0, ['oreRefinery']],
     ['oreRefinery', 1, ['vehicleFactory']],
-    ['vehicleFactory', 11, ['radarStation', 'gasStation', 'vehicleWorkshop', 'ammunitionFactory', 'fireDepartment', 'hospital', 'turretGunV1', 'concreteWall']],
+    ['vehicleFactory', 12, ['radarStation', 'gasStation', 'vehicleWorkshop', 'ammunitionFactory', 'fireDepartment', 'hospital', 'turretGunV1', 'concreteWall']],
     ['radarStation', 2, ['commandCenter', 'shipyard', 'helipad', 'airstrip', 'turretGunV2', 'turretGunV3', 'rocketTurret', 'teslaCoil', 'artilleryTurret']],
     ['vehicleWorkshop', 4, ['constructionYard']]
   ])('[U03476] attributes %s unlocks to the last normal-build-order prerequisite', (type, units, buildings) => {

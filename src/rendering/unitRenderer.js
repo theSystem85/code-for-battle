@@ -2041,6 +2041,24 @@ export class UnitRenderer {
       }
     }
 
+    if (unit.type === 'flareTank') {
+      ctx.save()
+      ctx.translate(centerX, centerY)
+      ctx.rotate(unit.direction - Math.PI / 2)
+      ctx.fillStyle = '#242b2a'
+      ctx.fillRect(-10, -14, 6, 28)
+      ctx.fillRect(4, -14, 6, 28)
+      ctx.fillStyle = '#626c58'
+      ctx.fillRect(-7, -13, 14, 26)
+      ctx.fillStyle = '#eb792f'
+      ctx.fillRect(-6, -4, 12, 8)
+      ctx.fillStyle = '#f9d56e'
+      ctx.fillRect(-2, -2, 4, 4)
+      ctx.restore()
+      this.renderSelection(ctx, unit, centerX, centerY)
+      return
+    }
+
     if (unit.type === 'fireEngine') {
       const sprite = getPreparedSprite('unit:fireEngine:base')
       if (sprite) {

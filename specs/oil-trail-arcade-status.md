@@ -76,3 +76,69 @@ ownership, movement, crew, fuel and water checks are unchanged.
 `E09590` loads a synthetic normal save with a fire engine and two ground
 markers, then uses the existing hover/click interaction and simulation to clear
 both forms of marker.
+
+## Fictional Zippo Flame Tank and Flame Carpet
+
+The provisional original olive/orange icon and in-game sprite represent an
+abstract game piece, not an engineering depiction or real-world weapon model.
+The normal Vehicle Factory / Fire Department prerequisite unlocks the game
+build card. The normal production queue and factory exit deliver the unit.
+
+Select an owned Zippo, long-press an empty map tile to open the existing
+context menu, choose **Flame Carpet**, then drag a pointer over a short map
+path. Releasing the left pointer commits the stroke; Escape cancels. The
+existing path draft supplies a preview. The action accepts at most 24
+game-board cells, limits the painted area to the nearby game-board region,
+and has a game-time cooldown. The cells contain finite orange status markers.
+An ordinary hostile game-unit or game-building click routes a single board
+point through that same action. There are no additional projectile,
+trajectory, autonomous targeting or weapon-specific physical mechanics.
+
+Existing generic simulation health handling applies the small temporary
+status to ordinary visiting ground units and game buildings; the water-service
+system clears a marker. A destroyed Zippo receives the existing generic
+destruction animation and leaves a bounded neighboring game status, using the
+same HP effect as the carpet. Normal saves retain the optional cooldown and
+board state; replay records only the ordinary human game-board action, and a
+remote guest command is checked for current party ownership by the host.
+
+- `E09591` normal-save UI: stroke on left release, ordinary entity/building
+  clicks, finite status and generic destruction.
+- `E09592` normal production card and factory spawning.
+- `E09593` actual isolated local host/guest marker command and host ownership
+  check; no public services or externally exposed test ports.
+- Unit coverage includes checked-in game prerequisites, bounded points,
+  cooldown, state restoration, abstract HP impact and actual replay dispatcher.
+
+A leaking sprite that encounters a luminous oil marker gains a short game-time
+visual burn badge and the same finite abstract HP status; moving away does not
+immediately clear that finite status, and a unit standing on a marker is not
+charged twice. Full repair or timer expiry clears it. Diagonal markers
+participate in the bounded arcade progression, so diagonal visual trails do
+not leave arbitrary gaps in the game status.
+
+Historical visual styling and final game balancing are provisional: the art is
+a deliberately original geometric placeholder rather than a physical weapon
+depiction. The two-dimensional board interaction has no real-world targeting or
+ballistics functionality.
+- `E09594` records an ordinary game-entity click from the normal QA save,
+  loads the actual replay and verifies the identical marked game-board cell.
+
+### Final repeat with sprite glow and 256-vehicle CPU sample
+
+Same verified Apple Metal adapter, DPR and 396 + 192 stress scene:
+| Pass | rAF FPS | p95 ms | p99 ms | max ms | >17.5ms | entity CPU mean ms | effects CPU mean ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline first | 59.60 | 16.7 | 16.8 | 33.3 | 1 | 0.24 | 0.37 |
+| Active first | 60.00 | 16.7 | 16.8 | 16.8 | 0 | 0.25 | 0.36 |
+| Active repeated | 60.00 | 16.8 | 16.8 | 16.8 | 0 | 0.20 | 0.31 |
+| Baseline repeated | 60.00 | 16.8 | 16.8 | 16.8 | 0 | 0.19 | 0.32 |
+
+Heap deltas +36.2, −70.2, +15.6, −11.3 MB across sequential arms. A separate
+matched synthetic CPU-only update sample within the same hardware-backed
+browser (256 game vehicles, 180 simulation updates) measured mean 0.009 ms
+with no markers, 0.049 ms with 192 marker records active; p95 both 0.1 ms,
+p99 0.1 vs 0.2 ms, max 0.1 vs 0.7 ms. The candidate adds approximately
+0.04 ms per measured update of this isolated helper sample; clock granularity
+limits interpretation. No claim of faster whole-game rendering or physical
+M1 hardware acceptance.

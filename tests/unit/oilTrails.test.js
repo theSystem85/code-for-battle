@@ -3,7 +3,7 @@ import { FIRE_EXTINGUISH_SECONDS, TILE_SIZE } from '../../src/config.js'
 import { updateFireSystem } from '../../src/game/fireSystem.js'
 import { getFireServiceTarget, findFireServiceDestination } from '../../src/input/fireEngineService.js'
 import { OIL_TRAIL_LIMIT, OIL_GLOW_DELAY, OIL_GLOW_LIFETIME, OIL_TRAIL_LIFETIME, observeOilLeak, restoreOilTrails,
-  updateOilTrailEffects, readOilLeakState, activateOilTrailEffect } from '../../src/game/oilTrails.js'
+  updateOilTrailEffects, updateOilBurningUnit, readOilLeakState, activateOilTrailEffect } from '../../src/game/oilTrails.js'
 import { consumeUnitGas } from '../../src/game/movementHelpers.js'
 import { renderOilTrails } from '../../src/rendering/oilTrailRenderer.js'
 
@@ -69,6 +69,24 @@ describe('Fictional oil trail status', () => {
     updateOilTrailEffects(state, grid, [], 16)
     expect(state.oilTrails).toHaveLength(0)
     expect(grid[1][2].type).toBe('land')
+  })
+  it('[U09673] a leaking game sprite acquires a finite visual HP status when the marker reaches its tile', () => {
+    const { grid, state } = world()
+    const unit = { ...vehicle(), oilLeakActive: true, health: 80 }
+    observeOilLeak(unit, state, grid)
+    activateOilTrailEffect(state, grid, 1, 1)
+    updateOilTrailEffects(state, grid, [unit], 1000)
+    expect(unit.oilBurningUntil).toBe(OIL_GLOW_LIFETIME)
+    expect(unit.health).toBe(78)
+    updateOilBurningUnit(unit, state, 1000)
+    expect(unit.health).toBe(78)
+    unit.x += TILE_SIZE
+    updateOilBurningUnit(unit, state, 1000)
+    expect(unit.health).toBe(76)
+    state.simulationTime = OIL_GLOW_LIFETIME
+    updateOilBurningUnit(unit, state, 1000)
+    expect(unit.oilBurningUntil).toBe(0)
+    expect(unit.health).toBe(76)
   })
   it('[U09663] caps the number of records and drops malformed, expired or water records on restore', () => {
     const { grid, state } = world()

@@ -4,6 +4,7 @@ import { orderQuadcopterRecovery, orderQuadcopterRecoveryGroup } from '../../gam
 import { canSetCombatStance, canUseCombatStances } from '../../game/combatStanceState.js'
 import { setCombatStance } from '../../game/combatStances.js'
 import { beginPatrol, patrolUnitAvailable } from '../../game/patrolRoutes.js'
+import { applyFlameCarpet, FLARE_TANK_TYPE, FLARE_CARPET_MAX_CELLS } from '../../game/oilTrails.js'
 import { isCommandPerkActive } from '../../perks/perkState.js'
 import { getSimulationTime } from '../../game/time.js'
 import { createReplayEntityReference, createReplayUnitReferences, recordReplayCommand } from '../../replaySystem.js'
@@ -41,6 +42,7 @@ export function mapActionOptions(selection, owner) {
   const options = []
   if (entities.some(entity => entity.isBuilding || MAP_COMBAT_TYPES.has(entity.type))) options.push('forceAttackAt')
   if (units) options.push('defendHoldAt')
+  if (entities.some(entity => entity.type === FLARE_TANK_TYPE && (entity.owner === owner || (owner === 'player1' && entity.owner === 'player')))) options.push('flameCarpet')
   if (entities.some(patrolUnitAvailable)) options.push('patrol')
   if (groundSelection(entities, owner).length) options.push(...GROUND_ACTIONS)
   if (entities.some(entity => entity.type === 'c5Galaxy' && !entity.c5Mission && entity.embarkedUnitIds?.length)) options.push('c5Airdrop')
@@ -166,6 +168,23 @@ export function applyMapAction(payload, owner, context) {
     if (!appliedIds.length) return false
     recordReplayCommand({ type: 'unit_command', owner, command: 'stance', stance: payload.stance,
       unitIds: appliedIds, unitRefs: createReplayUnitReferences(appliedIds) }, { source: 'human' })
+    return true
+  }
+  if (action === 'flameCarpet') {
+    // Owner-scoped, bounded virtual board marker. Never trusts a caller-supplied
+    // target entity or coordinates beyond the game's ordinary map bounds.
+    if (!owner || !Array.isArray(entityIds) || !entityIds.length || entityIds.length > 32 ||
+        !Array.isArray(payload.points) || !payload.points.length || payload.points.length > FLARE_CARPET_MAX_CELLS ||
+        !entityIds.every(id => typeof id === 'string')) return false
+    const ids = new Set(entityIds)
+    const marked = []
+    for (const unit of context.units) {
+      if (!ids.has(unit.id) || unit.type !== FLARE_TANK_TYPE || !(unit.owner === owner || owner === 'player1' && unit.owner === 'player')) continue
+      if (applyFlameCarpet(unit, payload.points, gameState, context.mapGrid)) marked.push(unit.id)
+    }
+    if (!marked.length) return false
+    recordReplayCommand({ type: 'unit_command', owner, command: 'flame_carpet', unitIds: marked,
+      unitRefs: createReplayUnitReferences(marked), points: payload.points }, { source: 'human' })
     return true
   }
   if (action === 'patrol') {

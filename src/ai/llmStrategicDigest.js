@@ -540,7 +540,8 @@ export function buildCompactStrategicInput(input, options = {}) {
     mapIntel: summarizeMapIntel(input, baseStatus, enemyIntel, options),
     techTreeCsv: buildCompactTechTreeCsv({ includeQuadcopters: buildings.some(building =>
       building.owner === input.playerId && (building.type === 'technologyResearchCenter' || building.type === 'droneFactory')),
-    includeRescueSupport: false }),
+    includeRescueSupport: false, includeFlareCarpet: buildings.some(building =>
+      building.owner === input.playerId && building.type === 'fireDepartment') }),
     productionOptions: summarizeProductionOptions(buildings, input.playerId),
     queueState: {
       llmQueue: input.snapshot?.llmQueue || { buildings: [], units: [] }

@@ -1210,6 +1210,11 @@ export class CursorManager {
         return
       }
 
+      if (this.isOverEnemy && selectedUnits.some(unit => unit.type === 'flareTank' && unit.owner === gameState.humanPlayer)) {
+        setCursor('none', 'attack-mode')
+        return
+      }
+
       if (hasSelectedTankers && this.isOverEnemy) {
         setAttackCursor()
         return

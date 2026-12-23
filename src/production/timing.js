@@ -1,6 +1,6 @@
 export const vehicleFactorySpeedUnitTypes = [
   'tank', 'tank-v2', 'rocketTank', 'tank_v1', 'tank-v3', 'lightTank', 'harvester',
-  'ambulance', 'fireEngine', 'tankerTruck', 'ammunitionTruck', 'recoveryTank', 'howitzer',
+  'ambulance', 'fireEngine', 'flareTank', 'tankerTruck', 'ammunitionTruck', 'recoveryTank', 'howitzer',
   'mineLayer', 'mineSweeper'
 ]
 

@@ -1,0 +1,1 @@
+{"description":"The fictional Zippo Flame Tank adds a bounded Flame Carpet map action: draw a nearby path and release, or use ordinary game-entity clicks. The short-lived game status affects ordinary HP and is cleared by water service. Normal production, saves, and replay share the same abstract state.","todoIds":["FEAT-ab812e8e21be481eb8d04867a3f084db"]}

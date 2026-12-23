@@ -36,6 +36,7 @@ test('[E09589] compares bounded oil-marker rendering on an actual hardware adapt
       }
       const run = async(active) => {
         gs.oilTrails = active ? oil : []
+        for (const unit of gs.units) unit.oilBurningUntil = active ? gs.simulationTime + 4500 : 0
         const { gameLoop } = window.gameInstance
         const samples = []
         const heapBefore = performance.memory?.usedJSHeapSize ?? null
@@ -53,11 +54,35 @@ test('[E09589] compares bounded oil-marker rendering on an actual hardware adapt
         const report = window.__framePhases.snapshot()
         return { ...frameStats(samples), phases: report.phases, heapDelta: heapBefore == null ? null : performance.memory.usedJSHeapSize - heapBefore }
       }
+      const { observeOilLeak, restoreOilTrails, updateOilTrailEffects, updateOilBurningUnit } = await import('/src/game/oilTrails.js')
+      const cpuSample = active => {
+        const simulation = { simulationTime: 0 }
+        const grid = Array.from({ length: 64 }, () => Array.from({ length: 64 }, () => ({ type: 'land' })))
+        const vehicles = Array.from({ length: 256 }, (_, i) => ({
+          x: (16 + i % 24) * 32, y: (16 + Math.floor(i / 24)) * 32, health: 100, maxHealth: 100, gas: 50, maxGas: 100
+        }))
+        if (active) restoreOilTrails(simulation, grid, oil.map(tile => ({ ...tile, expiresAt: 45000, litAt: tile.litAt == null ? null : 0 })))
+        const elapsed = []
+        for (let i = 0; i < 180; i++) {
+          simulation.simulationTime = i * 1000 / 60
+          const start = performance.now()
+          updateOilTrailEffects(simulation, grid, vehicles, 1000 / 60)
+          for (const unit of vehicles) {
+            observeOilLeak(unit, simulation, grid, () => 1)
+            if (unit.oilBurningUntil) updateOilBurningUnit(unit, simulation, 1000 / 60)
+          }
+          elapsed.push(performance.now() - start)
+        }
+        const summary = frameStats(elapsed)
+        return { meanMs: summary.meanMs, p95Ms: summary.p95Ms, p99Ms: summary.p99Ms, maxMs: summary.maxMs }
+      }
+      const baselineCpu = cpuSample(false)
+      const activeCpu = cpuSample(true)
       const baseline = await run(false)
       const active = await run(true)
       const repeatedActive = await run(true)
       const repeatedBaseline = await run(false)
-      return { baseline, active, repeatedActive, repeatedBaseline, fireTiles: gs.fires.length, markerCount: oil.length,
+      return { baseline, active, repeatedActive, repeatedBaseline, baselineCpu, activeCpu, fireTiles: gs.fires.length, markerCount: oil.length,
         dpr: window.devicePixelRatio, viewportWidth: window.innerWidth, viewportHeight: window.innerHeight }
     })
     console.log('OIL_TRAIL_HARDWARE ' + JSON.stringify({ adapter, ...evidence }))

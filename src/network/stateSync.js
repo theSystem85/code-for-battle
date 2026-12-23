@@ -12,7 +12,7 @@ import { showAircraftDeliveryBlock } from '../game/aircraftDelivery.js'
 import { playC5TransitionSound } from '../game/c5GalaxySystem.js'
 import { FIRE_SPREAD_PROBABILITY, FIRE_DAMAGE_PER_SECOND, setFireSpreadProbability, setFireDamagePerSecond, WIND_DIRECTION, setWindDirectionX, setWindDirectionY } from '../config.js'
 import { burnOut, restoreFires } from '../game/fireSystem.js'
-import { readOilLeakState, restoreOilTrails } from '../game/oilTrails.js'
+import { readOilLeakState, readFlareCarpetState, restoreOilTrails } from '../game/oilTrails.js'
 import { notifyBuildingFire } from '../ui/fireNotifications.js'
 import { normalizeDecorationSettings } from '../game/decorationSettings.js'
 import { getCityBuildings, applyCitySnapshot } from '../game/cityBuildings.js'
@@ -535,6 +535,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     gas: unit.gas,
     maxGas: unit.maxGas,
     ...readOilLeakState(unit),
+    ...readFlareCarpetState(unit),
     ammunition: unit.ammunition,
     maxAmmunition: unit.maxAmmunition,
     oreCarried: unit.oreCarried,
@@ -1123,6 +1124,8 @@ export function applyGameStateSnapshot(snapshot) {
       snapshotUnitIds.add(snapshotUnit.id)
       const existing = existingById.get(snapshotUnit.id)
       const contactPenaltyUntil = restoreContactPenaltyUntil(snapshotUnit, snapshot.simulationTime, simNow)
+      const oilBurningUntil = snapshotUnit.oilBurningUntil > 0 ? Math.max(0, simNow + snapshotUnit.oilBurningUntil - (Number(snapshot.simulationTime) || 0)) : 0
+      const flareReady = snapshotUnit.type === 'flareTank' ? Math.max(0, simNow + (Number(snapshotUnit.flareCarpetReadyAt) || 0) - (Number(snapshot.simulationTime) || 0)) : undefined
 
       // Convert elapsed times back to absolute start times for animations
       // This allows animations to work correctly across machines with different performance.now() bases
@@ -1154,6 +1157,8 @@ export function applyGameStateSnapshot(snapshot) {
         const offlineBefore = existing.crewlessInstalled === true && existing.crewlessActive !== true
         Object.assign(existing, nonPositionData)
         existing.contactPenaltyUntil = contactPenaltyUntil
+        existing.oilBurningUntil = oilBurningUntil
+        if (flareReady !== undefined) existing.flareCarpetReadyAt = flareReady
         if (!offlineBefore && existing.owner === localPartyId && existing.crewlessInstalled === true && existing.crewlessActive !== true) {
           ownCrewlessCapacityLost = true
         }
@@ -1186,7 +1191,7 @@ export function applyGameStateSnapshot(snapshot) {
         })
         // Create new unit with converted animation times
         const { muzzleFlashElapsed: _mfe, recoilElapsed: _re, ...unitData } = snapshotUnit
-        const unit = { ...unitData, muzzleFlashStartTime, recoilStartTime, contactPenaltyUntil }
+        const unit = { ...unitData, muzzleFlashStartTime, recoilStartTime, contactPenaltyUntil, oilBurningUntil, ...(flareReady !== undefined ? { flareCarpetReadyAt: flareReady } : {}) }
         if (unit.owner === localPartyId && unit.aircraftDelivery?.blocked) showAircraftDeliveryBlock(unit)
         return unit
       }

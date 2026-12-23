@@ -146,12 +146,14 @@ function hashUnit(unit) {
   if (unit.gas !== undefined) {
     hash = hashCombine(hash, quantize(unit.gas, 1))
     hash = hashCombine(hash, unit.oilLeakActive ? 1 : 0)
+    hash = hashCombine(hash, quantize(unit.oilBurningUntil || 0, 1))
     hash = hashCombine(hash, quantize(unit.oilLeakObservedHealth ?? unit.health, 1000))
     if (unit.oilLeakActive) {
       hash = hashCombine(hash, unit.oilLeakLastX ?? -1)
       hash = hashCombine(hash, unit.oilLeakLastY ?? -1)
     }
   }
+  if (unit.type === 'flareTank') hash = hashCombine(hash, quantize(unit.flareCarpetReadyAt || 0, 1))
   if (unit.ammunition !== undefined) {
     hash = hashCombine(hash, quantize(unit.ammunition, 1))
   }
@@ -445,6 +447,7 @@ export function computeStateHash(gameState, tick) {
     hash = hashCombine(hash, quantize(trail.expiresAt, 1))
     hash = hashCombine(hash, quantize(trail.litAt ?? -1, 1))
     hash = hashCombine(hash, quantize(trail.suppression || 0, 1000))
+    hash = hashCombine(hash, trail.kind === 'carpet' ? 1 : 0)
   }
 
   // Hash global money

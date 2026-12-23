@@ -75,6 +75,25 @@ export function renderFires(ctx, state, grid, units, scroll) {
   ctx.strokeStyle = '#9ddfff'
   ctx.lineWidth = 2
   for (const unit of units) {
+    if (unit.oilBurningUntil > now) {
+      const px = unit.x + TILE_SIZE / 2 - scroll.x
+      const py = unit.y + TILE_SIZE / 2 - scroll.y
+      const tx = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
+      const ty = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
+      if (px >= -TILE_SIZE && px <= size.width + TILE_SIZE && py >= -TILE_SIZE && py <= size.height + TILE_SIZE &&
+          (!state.shadowOfWarEnabled || state.visibilityMap?.[ty]?.[tx]?.visible)) {
+        ctx.globalAlpha = 1
+        if (sheet) {
+          const frame = (Math.floor(now / 90) + tx + ty) & 15
+          ctx.drawImage(sheet, (frame % 8) * 64, Math.floor(frame / 8) * 128, 64, 128, px - 9, py - 17, 18, 22)
+        } else {
+          ctx.fillStyle = '#ee5423'
+          ctx.fillRect(px - 5, py - 13, 10, 11)
+          ctx.fillStyle = '#ffd56b'
+          ctx.fillRect(px - 2, py - 9, 4, 7)
+        }
+      }
+    }
     if (unit.type !== 'fireEngine' || !unit.extinguishing) continue
     const x = unit.x + TILE_SIZE / 2 - scroll.x
     const y = unit.y + TILE_SIZE / 2 - scroll.y

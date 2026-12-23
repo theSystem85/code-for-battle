@@ -106,5 +106,29 @@
       "FEAT-ab812e8e21be481eb8d04867a3f084db"
     ],
     "fixture": "E09590.json.gz"
+  },
+  {
+    "id": "E09591",
+    "title": "Zippo Flame Tank: game-board marker strokes and ordinary interactions",
+    "todoIds": [
+      "FEAT-ab812e8e21be481eb8d04867a3f084db"
+    ],
+    "fixture": "E09591.json.gz"
+  },
+  {
+    "id": "E09592",
+    "title": "Zippo Flame Tank: ordinary factory build card",
+    "todoIds": [
+      "FEAT-ab812e8e21be481eb8d04867a3f084db"
+    ],
+    "fixture": "E09591.json.gz"
+  },
+  {
+    "id": "E09594",
+    "title": "Zippo Flame Tank: ordinary click replay",
+    "todoIds": [
+      "FEAT-ab812e8e21be481eb8d04867a3f084db"
+    ],
+    "fixture": "E09591.json.gz"
   }
 ]
