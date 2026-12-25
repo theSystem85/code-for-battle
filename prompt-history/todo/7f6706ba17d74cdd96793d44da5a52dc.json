@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "7f6706ba17d74cdd96793d44da5a52dc",
+  "at": "2026-12-25T01:36:52.855Z",
+  "text": "Implement ONLY DOC-d521a05a34af486d9371fd5764213eed and DOC-79fcc8ab7ce244c9a1a7aeed83a0d27c from CFB canonical TODO records. English repository docs only; no runtime source or other tickets. 1) Add a concise AGENTS.md rule for task timing: record UTC start/end and elapsed wall duration, distinguish active coding from waits/parallel overlap and approximate from measured figures, exact model/effort/harness where known, report test execution separately; never invent metrics. Follow existing repo conventions and preserve every other instruction. 2) Document verified published coding benchmark comparison, no own benchmark or extra model/provider calls: Artificial Analysis direct model comparison https://artificialanalysis.ai/models/comparisons/qwen4-35b-a3b-vs-grok-4-7 (checked 2026-12-25). Terminal-Bench 4.1: Qwen4 35B-A3B low 11.6%, high 11.1%, xhigh 21.7%; Grok 4.7 low 16.2%, high 25.8%, xhigh 25.3%. FrontierCode-AA 2.0: Qwen low 16.9%, high 15.9%, xhigh 16.1%; Grok low 21.8%, high 27.5%, xhigh 28.9%. No equivalence to locally quantized Qwen GGUF/Pi harness; comparison is published, not measured locally, no model quota spent for research. Use only these provided values, do not browse or invoke another model. Mark both tickets with correct actual state via repo tooling, run TODO validation and diff check, no unrelated tests. No remote writes: return clean candidate for root review. Keep prompts in English and redact unnecessary personal/internal machine details.",
+  "harness": "pi coding agent",
+  "todoIds": [
+    "DOC-d521a05a34af486d9371fd5764213eed",
+    "DOC-79fcc8ab7ce244c9a1a7aeed83a0d27c"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

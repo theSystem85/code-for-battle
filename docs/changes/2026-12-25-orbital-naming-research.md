@@ -1,0 +1,1 @@
+- [x] **Research civilian orbital artwork naming and trademark guidance** (DOC-9dc13dd9fe1a40cab3459470c1fac837). Record official SpaceX guidance, a relevant pending STARMIND application and lower-risk descriptive working labels; no legal clearance claim. [Research note](../civilian-orbital-artwork-naming.md). Spec: none.
