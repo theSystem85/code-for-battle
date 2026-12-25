@@ -19,6 +19,7 @@ import { uiText
 } from './uiText.js'
 import { initLlmSettingsPanel
 } from './llmSettingsPanel.js'
+import { initJevSettingsPanel } from './jevSettingsPanel.js'
 import { gameState
 } from '../gameState.js'
 import { getAutomationPerkMode, setAutomationPerkMode } from '../perks/perkState.js'
@@ -639,6 +640,7 @@ export function initSettingsModal() {
   initTodoTokenSettings(modal)
   initDiplomacySettings(modal)
   initLlmSettingsPanel()
+  initJevSettingsPanel()
 
   if (closeBtn) {
     closeBtn.addEventListener('click', () => closeModal(modal))

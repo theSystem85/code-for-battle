@@ -20,7 +20,16 @@ import { showHostNotification } from '../network/hostNotifications.js'
 import { gameState } from '../gameState.js'
 import { observeMultiplayerSession } from '../network/multiplayerSessionEvents.js'
 import { createQRCodeCanvas } from './qrCode.js'
-import { getLlmSettings } from '../ai/llmSettings.js'
+import {
+  applyDisplayOnlyJevSelection,
+  buildPartyControllerOptions,
+  clearJevSelection,
+  formatPartyControllerStatus,
+  getPartyControllerSelectValue,
+  isJevControllerValue,
+  parseJevControllerValue,
+  PARTY_CONTROLLER_VALUE
+} from './jevPartyControllerPicker.js'
 import { getStoredItem, removeStoredItem, setStoredItem } from '../storage/indexedDbStorage.js'
 import { isEffectivelyOffline } from '../pwa/offlineState.js'
 import { getOpenHostListing, setOpenHostListing, subscribeOpenHostListing } from '../network/openHostListing.js'
@@ -47,6 +56,7 @@ let partyOwnershipCleanup = null
 let reconnectTimerHandle = null
 let lastDefeatedPlayersSignature = ''
 let llmModelPoolListenerBound = false
+let jevModelPoolListenerBound = false
 
 /**
  * Get the stored player alias from IndexedDB
@@ -466,6 +476,12 @@ export function initSidebarMultiplayer() {
     })
     llmModelPoolListenerBound = true
   }
+  if (!jevModelPoolListenerBound && typeof document !== 'undefined') {
+    document.addEventListener('jevModelPoolChanged', () => {
+      refreshSidebarMultiplayer()
+    })
+    jevModelPoolListenerBound = true
+  }
   // Note: Host polling is started only when user clicks "Invite" button (handleInviteClick)
   // This prevents unnecessary polling before a user actively shares an invite link
 
@@ -659,10 +675,12 @@ function createPartyRow(partyState) {
 
     if (canManageLocalHostParty) {
       controls.appendChild(createPartyControlSelect(partyState, { includeManual: true }))
+      appendJevControllerStatus(controls, partyState)
     } else {
       const isAiParty = partyState.aiActive !== false && partyState.partyId !== localPartyId
       if (isAiParty) {
         controls.appendChild(createPartyControlSelect(partyState, { includeManual: false }))
+        appendJevControllerStatus(controls, partyState)
       }
     }
 
@@ -732,21 +750,16 @@ function getPartyBadgeTextColor(color) {
 }
 
 
-function formatModelNameForUi(providerId, model) {
-  if (providerId === 'inceptionlabs' && model === 'mercury-2') return 'Mercury 2'
-  return model
-}
-
-function getAvailableLlmModels() {
-  const settings = getLlmSettings()
-  const fallbackTick = settings.strategic?.tickSeconds || 60
-  const pool = Array.isArray(settings.strategicModelPool) ? settings.strategicModelPool : []
-  return pool
-    .filter(entry => entry?.provider && entry?.model)
-    .map(entry => ({
-      key: entry.key,
-      label: `${formatModelNameForUi(entry.provider, entry.model)} (${entry.tickSeconds || fallbackTick}s)`
-    }))
+function appendJevControllerStatus(controls, partyState) {
+  const jevStatus = document.createElement('span')
+  jevStatus.className = 'multiplayer-party-jev-status'
+  jevStatus.dataset.testid = `multiplayer-party-jev-status-${partyState.partyId}`
+  const label = formatPartyControllerStatus(partyState)
+  jevStatus.textContent = label
+  jevStatus.hidden = !label
+  if (label) {
+    controls.appendChild(jevStatus)
+  }
 }
 
 function createPartyControlSelect(partyState, { includeManual = false } = {}) {
@@ -754,57 +767,60 @@ function createPartyControlSelect(partyState, { includeManual = false } = {}) {
   select.className = 'multiplayer-llm-toggle'
   select.dataset.testid = `multiplayer-llm-select-${partyState.partyId}`
 
-  if (includeManual) {
-    const manualOption = document.createElement('option')
-    manualOption.value = 'manual'
-    manualOption.textContent = 'Take Over'
-    select.appendChild(manualOption)
-  }
-
-  const localOption = document.createElement('option')
-  localOption.value = 'local'
-  localOption.textContent = '⚙️ Local AI'
-  select.appendChild(localOption)
-
-  const llmModels = getAvailableLlmModels()
-  llmModels.forEach(model => {
+  buildPartyControllerOptions({ includeManual }).forEach(optionMeta => {
     const option = document.createElement('option')
-    option.value = model.key
-    option.textContent = `🤖 ${model.label}`
+    option.value = optionMeta.value
+    option.textContent = optionMeta.label
     select.appendChild(option)
   })
 
-  const selected = includeManual && partyState.aiActive === false
-    ? 'manual'
-    : (partyState.llmControlled === false ? 'local' : (partyState.llmModelKey || 'local'))
-  select.value = Array.from(select.options).some(opt => opt.value === selected) ? selected : 'local'
+  const selected = getPartyControllerSelectValue(partyState, { includeManual })
+  select.value = Array.from(select.options).some(opt => opt.value === selected) ? selected : PARTY_CONTROLLER_VALUE.NATIVE
 
   select.addEventListener('change', () => {
     const ps = gameState.partyStates?.find(p => p.partyId === partyState.partyId)
     if (!ps) return
 
-    if (includeManual && select.value === 'manual') {
+    if (includeManual && select.value === PARTY_CONTROLLER_VALUE.MANUAL) {
+      clearJevSelection(ps)
       setHostPartyAutomationMode('manual')
+      refreshSidebarMultiplayer()
       return
     }
 
-    if (includeManual && select.value === 'local') {
+    if (isJevControllerValue(select.value)) {
+      const modelKey = parseJevControllerValue(select.value)
+      applyDisplayOnlyJevSelection(ps, modelKey)
+      if (ps.aiActive !== false) {
+        ps.llmControlled = false
+        ps.llmModelKey = null
+      }
+      refreshSidebarMultiplayer()
+      return
+    }
+
+    clearJevSelection(ps)
+
+    if (includeManual && select.value === PARTY_CONTROLLER_VALUE.NATIVE) {
       setHostPartyAutomationMode('local')
+      refreshSidebarMultiplayer()
       return
     }
 
     if (includeManual) {
       setHostPartyAutomationMode('llm', select.value)
+      refreshSidebarMultiplayer()
       return
     }
 
-    if (select.value === 'local') {
+    if (select.value === PARTY_CONTROLLER_VALUE.NATIVE) {
       ps.llmControlled = false
       ps.llmModelKey = null
     } else {
       ps.llmControlled = true
       ps.llmModelKey = select.value
     }
+    refreshSidebarMultiplayer()
   })
 
   return select

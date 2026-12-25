@@ -153,7 +153,7 @@ test('[E09927] the separate flame overlay still appears on lit oil without chang
   expect(result.flameDifferences).toBeGreaterThan(0)
 })
 
-test('[E10025] ordinary oil follows sampled arbitrary movement and paints touching upper flames', async({ page }, testInfo) => {
+test('[E10027] ordinary oil follows sampled arbitrary movement and paints touching upper flames', async({ page }, testInfo) => {
   await page.route('**/__oil-track-fixture', route => route.fulfill({ contentType: 'text/html', body: '<html><body></body></html>' }))
   await page.goto('/__oil-track-fixture')
   const result = await page.evaluate(async() => {
