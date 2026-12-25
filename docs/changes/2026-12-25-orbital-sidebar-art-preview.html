@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orbital sidebar artwork — scale comparison</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #15191d; color: #e8eef5; }
+    body { margin: 0; padding: 22px; }
+    h1 { font-size: 24px; margin: 0 0 8px; }
+    p { color: #acb8c5; margin: 0 0 18px; font-size: 14px; }
+    .sheet { display: grid; grid-template-columns: repeat(5, 256px); gap: 16px; width: max-content; }
+    .card { display: flex; flex-direction: column; align-items: center; gap: 8px; background: #24292f; padding: 10px 0; border-radius: 6px; }
+    .card h2 { font-size: 15px; font-weight: 600; margin: 0 0 2px; min-height: 20px; }
+    .card .reference { color: #b9d6ec; }
+    .sample { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+    .sample span { font-size: 12px; color: #9caebb; }
+    img { display: block; object-fit: contain; box-shadow: 0 0 0 1px #505b65; }
+  </style>
+</head>
+<body>
+  <h1>Orbital sidebar artwork — scale comparison</h1>
+  <p>Existing approved reference alongside four new civilian art candidates. Actual 64, 96 and 256 CSS pixels; no crop or artwork alteration.</p>
+  <div class="sheet" aria-label="Five assets at three display scales">
+    <section class="card">
+      <h2 class="reference">Spaceship Factory (reference)</h2>
+      <div class="sample"><span>64 px</span><img src="../../public/images/sidebar/spaceship_factory_sidebar.webp" width="64" height="64" alt="Existing spaceship factory artwork at 64 pixels"></div>
+      <div class="sample"><span>96 px</span><img src="../../public/images/sidebar/spaceship_factory_sidebar.webp" width="96" height="96" alt="Existing spaceship factory artwork at 96 pixels"></div>
+      <div class="sample"><span>256 px</span><img src="../../public/images/sidebar/spaceship_factory_sidebar.webp" width="256" height="256" alt="Existing spaceship factory artwork at 256 pixels"></div>
+    </section>
+    <section class="card">
+      <h2>Orbital Solar Array</h2>
+      <div class="sample"><span>64 px</span><img src="../../public/images/sidebar/orbital_solar_array_sidebar.webp" width="64" height="64" alt="Orbital Solar Array at 64 pixels"></div>
+      <div class="sample"><span>96 px</span><img src="../../public/images/sidebar/orbital_solar_array_sidebar.webp" width="96" height="96" alt="Orbital Solar Array at 96 pixels"></div>
+      <div class="sample"><span>256 px</span><img src="../../public/images/sidebar/orbital_solar_array_sidebar.webp" width="256" height="256" alt="Orbital Solar Array at 256 pixels"></div>
+    </section>
+    <section class="card">
+      <h2>Orbital Broadband Relay</h2>
+      <div class="sample"><span>64 px</span><img src="../../public/images/sidebar/orbital_broadband_relay_sidebar.webp" width="64" height="64" alt="Orbital Broadband Relay at 64 pixels"></div>
+      <div class="sample"><span>96 px</span><img src="../../public/images/sidebar/orbital_broadband_relay_sidebar.webp" width="96" height="96" alt="Orbital Broadband Relay at 96 pixels"></div>
+      <div class="sample"><span>256 px</span><img src="../../public/images/sidebar/orbital_broadband_relay_sidebar.webp" width="256" height="256" alt="Orbital Broadband Relay at 256 pixels"></div>
+    </section>
+    <section class="card">
+      <h2>Orbital Compute Station</h2>
+      <div class="sample"><span>64 px</span><img src="../../public/images/sidebar/orbital_compute_station_sidebar.webp" width="64" height="64" alt="Orbital Compute Station at 64 pixels"></div>
+      <div class="sample"><span>96 px</span><img src="../../public/images/sidebar/orbital_compute_station_sidebar.webp" width="96" height="96" alt="Orbital Compute Station at 96 pixels"></div>
+      <div class="sample"><span>256 px</span><img src="../../public/images/sidebar/orbital_compute_station_sidebar.webp" width="256" height="256" alt="Orbital Compute Station at 256 pixels"></div>
+    </section>
+    <section class="card">
+      <h2>Orbital Earth Observer</h2>
+      <div class="sample"><span>64 px</span><img src="../../public/images/sidebar/orbital_earth_observation_sidebar.webp" width="64" height="64" alt="Orbital Earth Observer at 64 pixels"></div>
+      <div class="sample"><span>96 px</span><img src="../../public/images/sidebar/orbital_earth_observation_sidebar.webp" width="96" height="96" alt="Orbital Earth Observer at 96 pixels"></div>
+      <div class="sample"><span>256 px</span><img src="../../public/images/sidebar/orbital_earth_observation_sidebar.webp" width="256" height="256" alt="Orbital Earth Observer at 256 pixels"></div>
+    </section>
+  </div>
+</body>
+</html>
