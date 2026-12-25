@@ -14,6 +14,7 @@ import { TextureManager } from './textureManager.js'
 import { performanceMonitor } from '../performance/performanceMonitor.js'
 import { MapRenderer } from './mapRenderer.js'
 import { BuildingRenderer } from './buildingRenderer.js'
+import { renderCulledOrdinaryServiceCircles } from './ordinaryServiceCircleCulling.js'
 import { prepareQuadcopterDisplaySpacing } from './quadcopterDisplaySpacing.js'
 import { UnitRenderer } from './unitRenderer.js'
 import { EffectsRenderer } from './effectsRenderer.js'
@@ -779,6 +780,10 @@ export class Renderer {
       gameCtx.restore()
     }
     this.buildingRenderer.renderBases(gameCtx, visibleBuildings, mapGrid, scrollOffset, true)
+    if (entityImageAlpha > 0) {
+      renderCulledOrdinaryServiceCircles(gameCtx, buildings, visibleBuildings, scrollOffset,
+        gameState.humanPlayer, logicalCanvasWidth, logicalCanvasHeight)
+    }
     // Render initial construction yards using the same renderer
     this.buildingRenderer.renderBases(gameCtx, visibleFactories, mapGrid, scrollOffset, true)
     // BUG-afc6d88f387a4cc2b68d289e38006fd8: airfield markers belong above buildings but below unit artwork.

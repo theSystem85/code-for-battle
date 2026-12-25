@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Circular display-overlay viewport culling study</title>
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101a24; color: #e0f0f8; }
+  body { max-width: 760px; margin: auto; padding: 24px; }
+  canvas { width: 100%; height: auto; border: 1px solid #38616d; border-radius: 16px; background: #16222e; }
+  label, button { margin: 12px 10px 0 0; }
+  input { vertical-align: middle; width: min(42vw, 240px); }
+  button { padding: 8px 12px; }
+  .readout { margin-top: 10px; font-variant-numeric: tabular-nums; line-height: 1.5; }
+  .ok { color: #6be0a0; } .cull { color: #ff9b8a; }
+</style>
+<h1>Circular display overlays: bounds-based viewport culling</h1>
+<p>
+  Synthetic neutral circles (no units, weapons or gameplay). A ring stays drawn while its own
+  bounds intersect the viewport, even when its anchor centre is offscreen; it is culled only once
+  the whole ring leaves. Drag the sliders and watch the edge rings pop out exactly at the boundary.
+</p>
+<canvas width="720" height="360" aria-label="Synthetic circles culled by viewport bounds"></canvas>
+<p>
+  <label>Scroll X <input id="sx" type="range" min="-400" max="400" value="0"></label>
+  <label>Scroll Y <input id="sy" type="range" min="-400" max="400" value="0"></label>
+  <label>Zoom <input id="zoom" type="range" min="25" max="300" value="100"></label>
+  <label>Diameter <input id="dia" type="range" min="20" max="360" value="180"></label>
+</p>
+<div class="readout" id="readout"></div>
+<h2>Ordinary service circle: selected local-owner fixture</h2>
+<p>Gold ring: the fictional hospital fixture's sprite is outside the frustum. The visible ring is painted once.</p>
+<canvas id="ordinary-service" width="640" height="400" aria-label="Neutral ordinary service circle with offscreen anchor"></canvas>
+<script type="module">
+import { circleDiscIntersectsViewport, circleRingIntersectsViewport } from '../../src/rendering/circleViewport.js'
+import { renderCulledOrdinaryServiceCircles } from '../../src/rendering/ordinaryServiceCircleCulling.js'
+
+// ---------------------------------------------------------------------------
+// Deterministic fixture API used by the real-browser Canvas test. It mirrors
+// the game's camera model: screen = (world - scroll) * zoom, viewport fixed in
+// logical pixels. Everything here is plain synthetic geometry.
+// ---------------------------------------------------------------------------
+const toScreen = (wx, wy, wr, scrollX, scrollY, zoom) => ({
+  screenX: (wx - scrollX) * zoom,
+  screenY: (wy - scrollY) * zoom,
+  screenRadius: wr * zoom
+})
+
+// Independent ground truth for a stroked ring: does any point of the painted
+// annulus band [r-margin, r+margin] land inside the viewport rectangle? Dense
+// angular sampling, independent of the helper's closed-form math.
+function ringGroundTruth(vw, vh, screenX, screenY, screenRadius, margin, samples = 4096) {
+  const inner = Math.max(0, screenRadius - margin)
+  const outer = screenRadius + margin
+  const radialSteps = 3
+  for (let i = 0; i < samples; i++) {
+    const angle = (i / samples) * Math.PI * 2
+    const cos = Math.cos(angle)
+    const sin = Math.sin(angle)
+    for (let k = 0; k < radialSteps; k++) {
+      const r = inner + (outer - inner) * (k / (radialSteps - 1 || 1))
+      const x = screenX + r * cos
+      const y = screenY + r * sin
+      if (x >= 0 && x <= vw && y >= 0 && y <= vh) return true
+    }
+  }
+  return false
+}
+
+window.__circleViewportFixture = {
+  toScreen,
+  ringGroundTruth,
+  // Draw one synthetic circle gated by the real helper on a fresh canvas and
+  // count painted pixels. For rings the stroke width is tied to 2*margin so the
+  // painted annulus matches the helper's margin semantics.
+  runCase({ vw, vh, scrollX = 0, scrollY = 0, zoom = 1, wx, wy, wr, margin = 1, mode = 'ring' }) {
+    const { screenX, screenY, screenRadius } = toScreen(wx, wy, wr, scrollX, scrollY, zoom)
+    const intersects = mode === 'disc'
+      ? circleDiscIntersectsViewport(screenX, screenY, screenRadius, vw, vh, margin)
+      : circleRingIntersectsViewport(screenX, screenY, screenRadius, vw, vh, margin)
+    const canvas = document.createElement('canvas')
+    canvas.width = vw
+    canvas.height = vh
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    let pixels = 0
+    if (intersects) {
+      ctx.save()
+      ctx.strokeStyle = '#31c4f3'
+      ctx.fillStyle = '#31c4f3'
+      if (mode === 'disc') {
+        ctx.beginPath()
+        ctx.arc(screenX, screenY, screenRadius, 0, Math.PI * 2)
+        ctx.fill()
+      } else {
+        ctx.lineWidth = 2 * margin
+        ctx.beginPath()
+        ctx.arc(screenX, screenY, screenRadius, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+      ctx.restore()
+      const data = ctx.getImageData(0, 0, vw, vh).data
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 0) pixels++
+    }
+    const centerOffscreen = screenX < 0 || screenX > vw || screenY < 0 || screenY > vh
+    // Ground truth is only defined for the stroked-ring annulus; null for disc.
+    const ground = mode === 'ring'
+      ? ringGroundTruth(vw, vh, screenX, screenY, screenRadius, margin)
+      : null
+    return { screenX, screenY, screenRadius, centerOffscreen, intersects, pixels, ground }
+  },
+  // Pure decision-only sweep (no Canvas) used for the no-allocation/perf check.
+  decide({ vw, vh, scrollX = 0, scrollY = 0, zoom = 1, wx, wy, wr, margin = 1, mode = 'ring' }) {
+    const { screenX, screenY, screenRadius } = toScreen(wx, wy, wr, scrollX, scrollY, zoom)
+    return mode === 'disc'
+      ? circleDiscIntersectsViewport(screenX, screenY, screenRadius, vw, vh, margin)
+      : circleRingIntersectsViewport(screenX, screenY, screenRadius, vw, vh, margin)
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Visible interactive demo for manual review.
+// ---------------------------------------------------------------------------
+const canvas = document.querySelector('canvas')
+const ctx = canvas.getContext('2d')
+const sx = document.getElementById('sx')
+const sy = document.getElementById('sy')
+const zoomEl = document.getElementById('zoom')
+const diaEl = document.getElementById('dia')
+const readout = document.getElementById('readout')
+const VW = canvas.width
+const VH = canvas.height
+
+// A handful of synthetic anchors placed around and beyond the viewport edges.
+const anchors = [
+  { wx: -40, wy: VH / 2, label: 'left edge' },
+  { wx: VW + 40, wy: VH / 2, label: 'right edge' },
+  { wx: VW / 2, wy: -40, label: 'top edge' },
+  { wx: VW / 2, wy: VH + 40, label: 'bottom edge' },
+  { wx: -30, wy: -30, label: 'top-left corner' },
+  { wx: VW + 30, wy: VH + 30, label: 'bottom-right corner' },
+  { wx: VW / 2, wy: VH / 2, label: 'centre' }
+]
+
+function draw() {
+  const scrollX = Number(sx.value)
+  const scrollY = Number(sy.value)
+  const zoom = Number(zoomEl.value) / 100
+  const wr = Number(diaEl.value) / 2
+  ctx.clearRect(0, 0, VW, VH)
+  // Viewport frame.
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)'
+  ctx.lineWidth = 1
+  ctx.strokeRect(0.5, 0.5, VW - 1, VH - 1)
+  const lines = []
+  for (const anchor of anchors) {
+    const { screenX, screenY, screenRadius } = toScreen(anchor.wx, anchor.wy, wr, scrollX, scrollY, zoom)
+    const visible = circleRingIntersectsViewport(screenX, screenY, screenRadius, VW, VH, 1)
+    ctx.strokeStyle = visible ? 'rgba(49,196,243,0.95)' : 'rgba(255,155,138,0.5)'
+    ctx.lineWidth = 2
+    if (visible) {
+      ctx.beginPath()
+      ctx.arc(screenX, screenY, screenRadius, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+    // Anchor centre marker (drawn faintly even offscreen is impossible; mark if on-canvas).
+    if (screenX >= 0 && screenX <= VW && screenY >= 0 && screenY <= VH) {
+      ctx.fillStyle = visible ? 'rgba(49,196,243,0.9)' : 'rgba(255,155,138,0.8)'
+      ctx.beginPath()
+      ctx.arc(screenX, screenY, 3, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    lines.push(`${anchor.label}: ${visible ? 'visible' : 'culled'}`)
+  }
+  readout.innerHTML = lines.map((l, i) => {
+    const cls = l.endsWith('visible') ? 'ok' : 'cull'
+    return `<span class="${cls}">${l}</span>`
+  }).join(' &nbsp;·&nbsp; ')
+}
+
+// Separate ordinary service fixture: only synthetic building metadata, no game state.
+const serviceCanvas = document.getElementById('ordinary-service')
+const serviceCtx = serviceCanvas.getContext('2d', { willReadFrequently: true })
+const fixtureBuilding = Object.freeze({ owner: 'player1', type: 'hospital', selected: true, health: 100, x: -6, y: 5, width: 3, height: 3 })
+window.__ordinaryServiceCircleFixture = ({ included = false, x = -6 } = {}) => {
+  serviceCtx.clearRect(0, 0, 640, 400)
+  const building = Object.freeze({ ...fixtureBuilding, x })
+  renderCulledOrdinaryServiceCircles(serviceCtx, [building], included ? [building] : [], { x: 0, y: 0 }, 'player1', 640, 400)
+  const pixels = serviceCtx.getImageData(0, 0, 640, 400).data
+  let count = 0
+  let maxAlpha = 0
+  for (let i = 3; i < pixels.length; i += 4) {
+    if (pixels[i]) count++
+    maxAlpha = Math.max(maxAlpha, pixels[i])
+  }
+  return { count, maxAlpha, unchanged: !Object.hasOwn(building, 'serviceRadius') }
+}
+window.__ordinaryServiceCircleFixture()
+
+for (const el of [sx, sy, zoomEl, diaEl]) el.addEventListener('input', draw)
+draw()
+</script>
+</html>

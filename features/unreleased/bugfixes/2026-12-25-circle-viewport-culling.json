@@ -1,0 +1,1 @@
+{ "description": "Selected local-owned hospital, gas station and vehicle workshop service circles now remain visible when their sprite scrolls offscreen but the circle still crosses the viewport.", "todoIds": ["BUG-e820b6ba1d634342bdad4f1158c8c7cc"] }
