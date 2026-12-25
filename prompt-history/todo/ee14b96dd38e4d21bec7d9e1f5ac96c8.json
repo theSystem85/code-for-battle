@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "ee14b96dd38e4d21bec7d9e1f5ac96c8",
+  "at": "2026-12-25T02:04:07.723Z",
+  "text": "Verify the refuelling service-state change using nine silent ordinary service regression fixtures.",
+  "harness": "OpenAI Codex",
+  "todoIds": [
+    "IMP-69c026f4cdcc463fbd1549c9810fba19"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

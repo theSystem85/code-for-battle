@@ -164,6 +164,20 @@ export function observeOilLeak(unit, state, grid, random = gameRandom, delta = 0
   if (!unit.gas) resetSpill(unit)
 }
 
+// IMP-69c026f4cdcc463fbd1549c9810fba19. Shared ordinary service handling: one
+// successful fuel replenishment (gas station or tanker truck) clears the
+// generic resource-leak status. It never restores HP, removes existing map
+// marks or alters other statuses, and leak triggers/rates are unchanged, so a
+// later damage roll may leak again. The full-repair clear stays in observeOilLeak.
+export function clearOilLeakOnFuelService(unit) {
+  if (!unit || unit.oilLeakActive !== true) return false
+  unit.oilLeakActive = false
+  resetSpill(unit)
+  unit.oilLeakLastX = null
+  unit.oilLeakLastY = null
+  return true
+}
+
 function markLit(index, trail, now) {
   if (trail.litAt != null) return false
   trail.litAt = now

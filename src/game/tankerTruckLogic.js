@@ -12,6 +12,7 @@ import {
 } from './tankerTruckUtils.js'
 import { requestRefuelPump } from '../audio/serviceLoops.js'
 import { playSound } from '../sound.js'
+import { clearOilLeakOnFuelService } from './oilTrails.js'
 import { isReturningForSupplies, lookupServiceUnit, normalizeServiceOwner } from './serviceUnitIndex.js'
 
 function isAirborneServiceTarget(unit) {
@@ -228,6 +229,8 @@ export const updateTankerTruckLogic = logPerformance(function(units, gameState, 
         tanker.refuelTimer = (tanker.refuelTimer || 0) + delta
         target.gas += give
         tanker.supplyGas -= give
+        // IMP-69c026f4cdcc463fbd1549c9810fba19: a successful tanker fuel delivery.
+        if (give > 0) clearOilLeakOnFuelService(target)
 
         // Log refueling progress occasionally
         if (Math.floor(tanker.refuelTimer / 1000) !== Math.floor((tanker.refuelTimer - delta) / 1000)) {

@@ -104,6 +104,34 @@ ownership, movement, crew, fuel and water checks are unchanged.
 markers, then uses the existing hover/click interaction and simulation to clear
 both forms of marker.
 
+## Refuelling service clears the leak status
+
+TODO `IMP-69c026f4cdcc463fbd1549c9810fba19`
+
+The ordinary service/refuelling lifecycle clears the generic vehicle
+resource-leak status as soon as a successful fuel replenishment occurs, for
+both ordinary gas-station service and tanker-truck service. One shared helper
+(`clearOilLeakOnFuelService` in `src/game/oilTrails.js`) performs the same
+bounded field reset the existing full-repair clearance uses: the leak flag,
+the spill accumulator and the last occupied tile. It is called only after an
+actual positive fuel transfer (station delivery into `gas` or into a tanker
+truck's `supplyGas`, tanker delivery into the recipient's `gas`); a mere
+service request, a full tank, an out-of-area unit, a zero-length frame or an
+empty tanker supply transfers nothing and clears nothing.
+
+The operation never restores HP, never removes or alters existing decorative
+oil marks, and never alters other unit statuses (for example the finite burn
+badge or the emergency-fuel flags). Leak triggers and rates are unchanged: a
+later damage roll can start a new leak, and the existing full-repair clearance
+in `observeOilLeak` remains. No combat, weapon, targeting, ignition, damage,
+pathfinding or movement code is touched, and no new persisted state is added,
+so saves, host snapshots and replays keep their existing shape.
+
+- Unit tests: `tests/unit/oilLeakRefuelService.test.js` U09932–U09938, U09940–U09941 (station
+  and tanker clearance, no clearance without a transfer, unchanged HP and
+  marks, preserved repair and workshop-service clearance).
+- Manual QA pending.
+
 ## Fictional Zippo Flame Tank and Flame Carpet
 
 The provisional original olive/orange icon and in-game sprite represent an

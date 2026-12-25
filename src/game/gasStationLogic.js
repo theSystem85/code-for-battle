@@ -3,6 +3,7 @@ import { logPerformance } from '../performanceUtils.js'
 import { getServiceRadiusPixels } from '../utils/serviceRadius.js'
 import { requestRefuelPump } from '../audio/serviceLoops.js'
 import { playSound } from '../sound.js'
+import { clearOilLeakOnFuelService } from './oilTrails.js'
 
 export const updateGasStationLogic = logPerformance(function(units, buildings, gameState, delta) {
   const stations = buildings.filter(b => b.type === 'gasStation')
@@ -37,7 +38,10 @@ export const updateGasStationLogic = logPerformance(function(units, buildings, g
 
           const fillRate = unit.maxGas / GAS_REFILL_TIME
           unit.gasRefillTimer = (unit.gasRefillTimer || 0) + delta
+          const gasBefore = unit.gas
           unit.gas = Math.min(unit.maxGas, unit.gas + fillRate * delta)
+          // IMP-69c026f4cdcc463fbd1549c9810fba19: a successful station fuel delivery.
+          if (unit.gas > gasBefore) clearOilLeakOnFuelService(unit)
         }
 
         if (unit.type === 'tankerTruck' && unit.supplyGas < unit.maxSupplyGas) {
@@ -45,7 +49,10 @@ export const updateGasStationLogic = logPerformance(function(units, buildings, g
           if (!unit.refueling) unit.refueling = true
           const supplyRate = unit.maxSupplyGas / GAS_REFILL_TIME
           unit.gasRefillTimer = (unit.gasRefillTimer || 0) + delta
+          const supplyBefore = unit.supplyGas
           unit.supplyGas = Math.min(unit.maxSupplyGas, unit.supplyGas + supplyRate * delta)
+          // IMP-69c026f4cdcc463fbd1549c9810fba19: a successful station fuel delivery.
+          if (unit.supplyGas > supplyBefore) clearOilLeakOnFuelService(unit)
         }
 
         if (refilling) {
