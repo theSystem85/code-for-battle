@@ -1141,6 +1141,30 @@ body.mobile-portrait.sidebar-condensed .hud-status-cluster {
   margin: 0 0 4px;
 }
 
+/* The desktop status row keeps policy access next to Online. The update prompt
+   wraps to its own inline row when present so no control is squeezed offscreen. */
+body:not(.mobile-landscape):not(.mobile-portrait) #sidebar > .sidebar-status-row {
+  display: grid;
+  grid-template-columns: 32px 28px minmax(0, 1fr) max-content 32px;
+  gap: 4px;
+  justify-items: center;
+}
+
+body:not(.mobile-landscape):not(.mobile-portrait) .sidebar-status-row > #policiesBtn {
+  width: 32px;
+  height: 32px;
+}
+
+body:not(.mobile-landscape):not(.mobile-portrait) .sidebar-status-row > .perk-star-control {
+  margin-left: 0;
+}
+
+body:not(.mobile-landscape):not(.mobile-portrait) .sidebar-status-row > #offlineUpdatePrompt:not([hidden]) {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  justify-self: stretch;
+}
+
 .sidebar-status-row > #musicControl,
 .sidebar-status-row > #musicNextButton {
   width: 32px;

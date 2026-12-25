@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "06dc4f353f9343ca8095075c86652f62",
+  "at": "2026-12-25T17:33:26.402Z",
+  "text": "Review actual desktop and phone browser results and record the scoped visual-only fixture. Keep canonical status partial because normal terrain and gameplay remain unchanged.",
+  "harness": "dot",
+  "todoIds": [
+    "FEAT-0a09eb999bf5412eae0003d7b348e245",
+    "FEAT-4876a677595045ad8d7b27d0f6b36866"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

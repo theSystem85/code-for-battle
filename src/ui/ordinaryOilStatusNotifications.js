@@ -1,10 +1,15 @@
 // Client-only ordinary maintenance notice. This observer is deliberately not
-// part of simulation updates, damage handling, remote state or audio.
+// part of simulation updates, damage handling or remote state. The optional
+// local voice layer (FEAT-beb962fd14f443d5bfc78eb710d7019d) reads the very
+// same notice aloud and changes no simulation state.
 import { showNotification } from './notifications.js'
 import { focusCameraOnUnit } from './tutorialSystem/helpers.js'
 import { addMapReplacedListener } from '../rendering/prepared/mapMutationNotifier.js'
+import { speakOrdinaryStatusNotice } from '../audio/ordinaryStatusVoice.js'
 
-const LABELS = Object.freeze({ harvester: 'Harvester', ambulance: 'Ambulance', fireEngine: 'Fire Engine' })
+// The ordinary unarmed service fleet, identical to the oil-trail rendering
+// set in src/rendering/oilTrailRenderer.js.
+const LABELS = Object.freeze({ harvester: 'Harvester', tankerTruck: 'Tanker Truck', ambulance: 'Ambulance', fireEngine: 'Fire Engine' })
 const MESSAGE = 'I’m leaking oil!'
 const SAMPLE_INTERVAL_MS = 750
 const entityTokens = new WeakMap()
@@ -72,6 +77,11 @@ export function startOrdinaryOilStatusNotifications() {
           if (unit) focusCameraOnUnit(unit)
         }
       })
+      // FEAT-beb962fd14f443d5bfc78eb710d7019d: the voice is an audible layer
+      // of this exact text notice — same transition, same dedup, never a
+      // second notification. It follows the player's existing voice toggle
+      // and volume settings and stays silent in headless automation.
+      speakOrdinaryStatusNotice(MESSAGE)
     }
   }, SAMPLE_INTERVAL_MS)
   stopObserver = () => {

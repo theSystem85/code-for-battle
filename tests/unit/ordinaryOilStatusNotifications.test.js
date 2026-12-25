@@ -1,7 +1,12 @@
 import { expect, it, vi } from 'vitest'
 vi.mock('../../src/ui/notifications.js', () => ({ showNotification: vi.fn() }))
 vi.mock('../../src/ui/tutorialSystem/helpers.js', () => ({ focusCameraOnUnit: vi.fn() }))
-import { createOrdinaryOilStatusTracker, resolveOrdinaryOilNoticeUnit } from '../../src/ui/ordinaryOilStatusNotifications.js'
+// FEAT-beb962fd14f443d5bfc78eb710d7019d: the voice layer is mocked so the
+// wiring tests assert call counts only, never real speech.
+const speakOrdinaryStatusNotice = vi.hoisted(() => vi.fn(() => true))
+vi.mock('../../src/audio/ordinaryStatusVoice.js', () => ({ speakOrdinaryStatusNotice }))
+import { showNotification } from '../../src/ui/notifications.js'
+import { createOrdinaryOilStatusTracker, resolveOrdinaryOilNoticeUnit, startOrdinaryOilStatusNotifications } from '../../src/ui/ordinaryOilStatusNotifications.js'
 
 function fixture() {
   const unit = { id: 'resource', type: 'harvester', owner: 'player1', health: 100, x: 100, y: 120, oilLeakActive: false }
@@ -69,4 +74,52 @@ it('[U10044] stale unit references cannot focus a replacement other owner or new
   unit.owner = 'player1'
   unit.health = 0
   expect(resolveOrdinaryOilNoticeUnit(state, notice)).toBeNull()
+})
+
+it('[U11276] the voice layer reads each observed transition exactly once and rearms like the text notice', () => {
+  vi.useFakeTimers()
+  showNotification.mockClear()
+  speakOrdinaryStatusNotice.mockClear()
+  const { unit, state } = fixture()
+  window.gameState = state
+  const stop = startOrdinaryOilStatusNotifications()
+  try {
+    vi.advanceTimersByTime(750)
+    expect(showNotification).not.toHaveBeenCalled()
+    expect(speakOrdinaryStatusNotice).not.toHaveBeenCalled()
+    unit.oilLeakActive = true
+    vi.advanceTimersByTime(750)
+    expect(showNotification).toHaveBeenCalledTimes(1)
+    expect(showNotification.mock.calls[0][0]).toBe('I’m leaking oil!')
+    expect(showNotification.mock.calls[0][2].historyMessage).toBe('Harvester: I’m leaking oil!')
+    expect(speakOrdinaryStatusNotice).toHaveBeenCalledTimes(1)
+    expect(speakOrdinaryStatusNotice).toHaveBeenCalledWith('I’m leaking oil!')
+    vi.advanceTimersByTime(2250)
+    expect(showNotification).toHaveBeenCalledTimes(1)
+    expect(speakOrdinaryStatusNotice).toHaveBeenCalledTimes(1)
+    unit.oilLeakActive = false
+    vi.advanceTimersByTime(750)
+    unit.oilLeakActive = true
+    vi.advanceTimersByTime(750)
+    expect(showNotification).toHaveBeenCalledTimes(2)
+    expect(speakOrdinaryStatusNotice).toHaveBeenCalledTimes(2)
+  } finally {
+    stop()
+    vi.useRealTimers()
+    delete window.gameState
+  }
+})
+
+it('[U11277] the notice covers the whole ordinary service fleet including the tanker truck', () => {
+  const tracker = createOrdinaryOilStatusTracker()
+  const fleet = ['harvester', 'tankerTruck', 'ambulance', 'fireEngine'].map((type, index) => (
+    { id: `u${index}`, type, owner: 'player1', health: 100, x: 0, y: 0, oilLeakActive: false }
+  ))
+  const state = { gameStarted: true, gameInstanceId: 'fleet', humanPlayer: 'player1', units: fleet }
+  tracker.sample(state)
+  fleet[1].oilLeakActive = true
+  const alerts = tracker.sample(state)
+  expect(alerts).toHaveLength(1)
+  expect(alerts[0].label).toBe('Tanker Truck')
+  expect(resolveOrdinaryOilNoticeUnit(state, alerts[0])).toBe(fleet[1])
 })

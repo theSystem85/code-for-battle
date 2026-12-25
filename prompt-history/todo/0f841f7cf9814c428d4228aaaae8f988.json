@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "0f841f7cf9814c428d4228aaaae8f988",
+  "at": "2026-12-25T18:04:39.664Z",
+  "text": "Review actual ordinary status voice scope, preserve local-only speech, and record tests and unresolved delivery.",
+  "harness": "dot",
+  "todoIds": [
+    "FEAT-beb962fd14f443d5bfc78eb710d7019d"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

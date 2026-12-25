@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "c084cd5f1c114f2d82338c096e31382e",
+  "at": "2026-12-25T17:16:18.704Z",
+  "text": "CFB canonical TODO #1398 FEAT-4876a677595045ad8d7b27d0f6b36866 and related #1397 FEAT-0a09eb999bf5412eae0003d7b348e245. Implement only a pure decorative actual-map visual fixture: manually authored immutable raised/depressed patches on ordinary terrain under an explicit opt-in test query (similar concept to civilianLaunchTest); local single-player view only, not multiplayer, no network/hidden data, no actual elevation/terrain/game state or gameplay changes, no damage events/range/cover/attack/weapons/pathfinding/collision/simulation. Reuse existing map rendering style/textures where appropriate; foreground objects (roads, buildings, decorative sprites) remain above; no seams/cracks when crossing mixed tile boundaries; consistent light direction; no fixed screen overlay. Include a clear access procedure; regression IDs U11250-U11269/E11250-E11259; screenshots desktop and 390px where a browser is available; English docs and release note identify visual test only; canonical TODO partial status unless verified complete narrow acceptance.",
+  "harness": "pi coding agent",
+  "todoIds": [
+    "FEAT-4876a677595045ad8d7b27d0f6b36866",
+    "FEAT-0a09eb999bf5412eae0003d7b348e245"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

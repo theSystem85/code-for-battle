@@ -940,6 +940,18 @@ export function applyMobileSidebarLayout(mode, _options = {}) {
   const isPortrait = mode === 'portrait'
   const isMobile = isLandscape || isPortrait
 
+  // Keep the original accessible policy control in the movable action group on mobile.
+  const policiesButton = document.getElementById('policiesBtn')
+  const statusRow = document.getElementById('sidebarStatusRow')
+  const pauseButton = document.getElementById('pauseBtn')
+  if (policiesButton && actions && statusRow) {
+    if (isMobile && policiesButton.parentNode !== actions) {
+      actions.insertBefore(policiesButton, pauseButton?.parentNode === actions ? pauseButton : null)
+    } else if (!isMobile && policiesButton.parentNode !== statusRow) {
+      statusRow.appendChild(policiesButton)
+    }
+  }
+
   if (isPortrait && !mobileLayoutState.hasPortraitStateBeenSynced) {
     syncPortraitSidebarState()
     mobileLayoutState.hasPortraitStateBeenSynced = true
