@@ -40,11 +40,32 @@ describe('release digest', () => {
     expect(full.textContent).toContain('Update v0.9.0 → v0.11.0')
     const compact = createReleaseDigest(digest, { compact: true })
     compact.update(0)
-    expect(compact.root.textContent).toContain('3 new features · 1 improvements · 2 bugfixes')
+    expect(compact.root.textContent).toContain('3 new features · 1 improvement · 2 bug fixes')
     expect(compact.root.textContent).not.toContain('Faster')
     compact.update(2)
     expect(compact.root.querySelector('.release-digest__highlight').textContent).toBe('Third')
     expect(compact.root.querySelectorAll('li')).toHaveLength(0)
+  })
+
+  it('[U09923] omits empty categories and zero counts from both release digest surfaces', () => {
+    const empty = { fromVersion: '1.0.0', toVersion: '1.0.1', features: [], improvements: [], bugfixes: [] }
+    const samples = [
+      [{ ...empty, bugfixes: ['Fixed'] }, '1 bug fix', ['Bugfixes']],
+      [{ ...empty, features: ['First'] }, '1 new feature', ['New features']],
+      [{ ...empty, improvements: ['Faster', 'Smoother'] }, '2 improvements', ['Improvements']],
+      [{ ...empty, features: ['First'], bugfixes: ['Fixed'] }, '1 new feature · 1 bug fix', ['New features', 'Bugfixes']],
+      [empty, null, []]
+    ]
+    for (const [digest, summary, headings] of samples) {
+      const full = createReleaseDigest(digest).root
+      const compact = createReleaseDigest(digest, { compact: true }).root
+      expect(full.querySelector('p')?.textContent ?? null).toBe(summary)
+      expect([...full.querySelectorAll('h4')].map(node => node.textContent)).toEqual(headings)
+      expect(full.querySelectorAll('ul')).toHaveLength(headings.length)
+      expect(full.textContent).not.toContain('None in this update.')
+      if (summary) expect(compact.querySelector('p').textContent).toBe(summary)
+      else expect(compact.querySelectorAll('p')).toHaveLength(1)
+    }
   })
 
   it('[U03644] records successful device loading duration and retains the diff in the manual', () => {

@@ -278,6 +278,11 @@ describe('dev live update', () => {
     expect(bubble.querySelectorAll('.live-update-bubble__changes li')).toHaveLength(3)
     noticeUi.showApplied({ version: '0.63.0', commit: 'eeeeeee' }, digest)
     expect(bubble.querySelectorAll('.live-update-bubble__changes li')).toHaveLength(3)
+    noticeUi.showBreaking({ version: '0.63.0', commit: 'bbbbbbb' }, { multiplayer: false, onReload, digest: { ...digest, features: [], improvements: [], bugfixes: ['Only fix'] } })
+    expect(bubble.querySelector('.release-digest p').textContent).toBe('1 bug fix')
+    expect([...bubble.querySelectorAll('h4')].map(element => element.textContent)).toEqual(['Bugfixes'])
+    expect([...bubble.querySelectorAll('li')].map(element => element.textContent)).toEqual(['Only fix'])
+    expect(bubble.textContent).not.toContain('None in this update.')
     noticeUi.showSafe({ version: '0.63.0', commit: 'fffffff' }, 0, 0, { features: [], improvements: [], bugfixes: [] })
     expect(bubble.querySelector('.live-update-bubble__changes')).toBeNull()
 

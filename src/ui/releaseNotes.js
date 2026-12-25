@@ -48,8 +48,9 @@ export function createReleaseArchive(entries = releaseHistoryEntries, onScenario
       todoIds: release.todoIds,
       ...Object.fromEntries(RELEASE_CATEGORIES.map(category => [category, release[category] || []]))
     }, { headingText: releaseTitle(release), onScenarioLoad })
-    for (const [categoryIndex, category] of (release.historyUnavailable ? [] : RELEASE_CATEGORIES).entries()) {
-      const list = component.root.querySelectorAll('ul')[categoryIndex]
+    for (const category of release.historyUnavailable ? [] : RELEASE_CATEGORIES) {
+      const list = component.root.querySelector(`ul[data-release-category="${category}"]`)
+      if (!list) continue
       ;[...list.children].forEach((item, index) => {
         if (release[category]?.[index]) item.id = releaseEntryAnchor(releaseIdentity(release), category, index)
         const ids = release.todoIds?.[category]?.[index] ?? []

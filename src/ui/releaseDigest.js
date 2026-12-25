@@ -121,9 +121,17 @@ export function createReleaseDigest(digest, { compact = false, headingText = '',
     root.appendChild(message)
     return { root, update() {} }
   }
-  const summary = document.createElement('p')
-  summary.textContent = `${digest.features.length} new features · ${digest.improvements.length} improvements · ${digest.bugfixes.length} bugfixes`
-  root.appendChild(summary)
+  // IMP-dfeda557fee7428f95f5804625330d80: omit categories that contain no changes.
+  const counts = [
+    [digest.features.length, 'new feature', 'new features'],
+    [digest.improvements.length, 'improvement', 'improvements'],
+    [digest.bugfixes.length, 'bug fix', 'bug fixes']
+  ].filter(([count]) => count > 0)
+  if (counts.length) {
+    const summary = document.createElement('p')
+    summary.textContent = counts.map(([count, singular, plural]) => `${count} ${count === 1 ? singular : plural}`).join(' · ')
+    root.appendChild(summary)
+  }
   if (compact) {
     const row = document.createElement('p')
     row.className = 'release-digest__highlight'
@@ -137,20 +145,17 @@ export function createReleaseDigest(digest, { compact = false, headingText = '',
       row.textContent = highlights[index] || 'Preparing the updated game'
     } }
   }
-  for (const category of ['features', 'improvements', 'bugfixes']) {
+  for (const category of RELEASE_CATEGORIES) {
+    if (!digest[category].length) continue
     const title = document.createElement('h4')
     title.textContent = { features: 'New features', improvements: 'Improvements', bugfixes: 'Bugfixes' }[category]
     root.appendChild(title)
     const list = document.createElement('ul')
+    list.dataset.releaseCategory = category
     for (const [index, text] of digest[category].entries()) {
       const item = document.createElement('li')
       item.textContent = text
       appendScenarioButtons(item, digest.todoIds?.[category]?.[index], onScenarioLoad)
-      list.appendChild(item)
-    }
-    if (!list.childElementCount) {
-      const item = document.createElement('li')
-      item.textContent = 'None in this update.'
       list.appendChild(item)
     }
     root.appendChild(list)

@@ -39,6 +39,8 @@ describe('release notes archive', () => {
     expect(host.querySelectorAll('.release-notes__index-list ul a')).toHaveLength(3)
     expect(host.querySelectorAll('.release-digest')).toHaveLength(2)
     expect(host.querySelector('#release-1-2-0-features-1').textContent).toBe('Campaign mode')
+    expect(host.querySelector('#release-1-10-0-bugfixes-1').textContent).toBe('Stable saves')
+    expect(host.querySelectorAll('#release-1-10-0 ul')).toHaveLength(1)
   })
 
   it('[U06997] opens accessibly and switches to Releases when an index link is activated', () => {
