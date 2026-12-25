@@ -10,7 +10,7 @@ try {
     p.on('request',r=>{if(!r.url().startsWith('file:')) errors.push(r.url())})
     await p.clock.install({time:new Date('2026-01-01T00:00:00Z')})
     await p.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
-    await p.goto(new URL('index.html',import.meta.url).href)
+    await p.goto(new URL('../../public/docs/civilian-launch-study-20261225/index.html',import.meta.url).href)
     const shot=async name=>{
       const png=await p.screenshot()
       const data=await p.evaluate(async url=>{
