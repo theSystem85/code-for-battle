@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decorative compass orientation cache</title>
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #152430; color: #e4f0f7; }
+  body { max-width: 860px; padding: 20px; margin: auto; }
+  h1 { font-size: 24px; margin-bottom: 4px; }
+  h2 { font-size: 18px; margin: 18px 0 8px; }
+  p { color: #b6c8d6; }
+  canvas { display: block; width: min(100%, 840px); height: auto; background: #223b47; border: 1px solid #425e6e; border-radius: 12px; }
+</style>
+</head>
+<body>
+<h1>Decorative compass orientation cache</h1>
+<p>A neutral compass icon prepared once at each angle, then drawn with the matching cached canvas. Both sets cover a complete circle.</p>
+<h2>16 orientations — 22.5° spacing</h2>
+<canvas id="sixteen" width="840" height="180" aria-label="Sixteen cached compass icons"></canvas>
+<h2>32 orientations — 11.25° spacing</h2>
+<canvas id="thirty-two" width="840" height="360" aria-label="Thirty-two cached compass icons"></canvas>
+<script type="module">
+import { createDecorativeOrientationCache } from '../../src/rendering/decorativeOrientationCache.js'
+// A local neutral graphic for this visual demo, not a game asset.
+const source = document.createElement('canvas')
+source.width = source.height = 40
+const sourceCtx = source.getContext('2d')
+sourceCtx.strokeStyle = '#9ac2ce'; sourceCtx.lineWidth = 2
+sourceCtx.beginPath(); sourceCtx.arc(20, 20, 18, 0, Math.PI * 2); sourceCtx.stroke()
+sourceCtx.fillStyle = '#70e0df'
+sourceCtx.beginPath(); sourceCtx.moveTo(6, 14); sourceCtx.lineTo(22, 14); sourceCtx.lineTo(22, 8)
+sourceCtx.lineTo(35, 20); sourceCtx.lineTo(22, 32); sourceCtx.lineTo(22, 26); sourceCtx.lineTo(6, 26); sourceCtx.closePath(); sourceCtx.fill()
+sourceCtx.fillStyle = '#ffae47'; sourceCtx.beginPath(); sourceCtx.arc(30, 20, 3.5, 0, Math.PI * 2); sourceCtx.fill()
+for (const [id, count] of [['sixteen',16], ['thirty-two',32]]) {
+  const canvas = document.getElementById(id)
+  const ctx = canvas.getContext('2d')
+  const cache = createDecorativeOrientationCache(source, { pixelSize: 64, angleCount: count })
+  for (let i = 0; i < count; i++) {
+    const x = 52.5 + (i % 8) * 105
+    const y = 35 + Math.floor(i / 8) * 90
+    cache.draw(ctx, i * Math.PI * 2 / count, x, y)
+    ctx.fillStyle = '#c9dbe5'; ctx.textAlign = 'center'; ctx.font = '12px system-ui'
+    ctx.fillText(`${i * 360 / count}°`, x, y + 38)
+  }
+  cache.dispose()
+}
+window.decorativeCompassDemo = { source, ready: true }
+</script>
+</body>
+</html>
