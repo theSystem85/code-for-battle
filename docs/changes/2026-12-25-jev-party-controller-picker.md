@@ -1,0 +1,1 @@
+- [x] **JEV economic model identity in party controller picker** — Display-only JEV ordinary economy model names in the multiplayer party controller select, settings pool, and per-party status. Spec: `specs/jev-economic-party-controller-picker.md`

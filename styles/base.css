@@ -187,6 +187,16 @@ body.is-touch {
   color: #ff6b6b;
 }
 
+.multiplayer-party-jev-status {
+  font-size: 10px;
+  color: #c8e6ff;
+  line-height: 1.2;
+  max-width: min(190px, 100%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .multiplayer-invite-button {
   border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 4px;

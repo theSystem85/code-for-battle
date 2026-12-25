@@ -81,6 +81,8 @@ function ensurePartyStates() {
         localAutomationEnabled: false,
         llmControlled: false,
         llmModelKey: null,
+        jevEconomicModelKey: null,
+        jevEconomicPilotDisplayOnly: false,
         lastConnectedAt: null,
         unresponsiveSince: null
       }

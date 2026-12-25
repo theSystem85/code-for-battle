@@ -1514,6 +1514,32 @@
           <div class="config-modal__section">
             <h3 class="config-modal__section-title">LLM Strategic AI</h3>
             <div class="config-modal__subsection">
+              <h4 class="config-modal__section-title">JEV ordinary economy models</h4>
+              <p id="jevSupportedModesNote" class="config-modal__note"></p>
+              <label class="config-modal__field config-modal__field--inline">
+                <span>Endpoint provider:</span>
+                <select id="jevEndpointProvider" class="config-modal__select">
+                  <option value="ollama">Ollama (local)</option>
+                </select>
+              </label>
+              <label class="config-modal__field">
+                <span>Endpoint base URL:</span>
+                <input id="jevEndpointBaseUrl" class="config-modal__input" type="url" autocomplete="off">
+              </label>
+              <div class="config-modal__field config-modal__field--row">
+                <label class="config-modal__field config-modal__field--inline">
+                  <span>Model:</span>
+                  <select id="jevPoolModel" class="config-modal__select"></select>
+                </label>
+                <label class="config-modal__field config-modal__field--inline">
+                  <span>Display name:</span>
+                  <input id="jevPoolDisplayName" class="config-modal__input" type="text" placeholder="Shown in party picker">
+                </label>
+                <button id="jevPoolAddButton" class="config-modal__button" type="button">Add</button>
+              </div>
+              <div id="jevPoolList" class="config-modal__note">No JEV ordinary economy models configured yet.</div>
+            </div>
+            <div class="config-modal__subsection">
               <h4 class="config-modal__section-title">Model Pool for Party AI</h4>
               <div class="config-modal__field config-modal__field--row">
                 <label class="config-modal__field config-modal__field--inline">
