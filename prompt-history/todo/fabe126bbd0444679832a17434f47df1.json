@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "fabe126bbd0444679832a17434f47df1",
+  "at": "2026-12-25T16:31:04.749Z",
+  "text": "Read-only public ancestry/tree reconciliation after fetching Dev and Main. Preserve every worktree; classify exact public matches separately from review candidates and record active job without claiming deployment.",
+  "harness": "dot",
+  "todoIds": [
+    "IMP-ec7469f6200e4da0889ab17dcb63424e"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}
