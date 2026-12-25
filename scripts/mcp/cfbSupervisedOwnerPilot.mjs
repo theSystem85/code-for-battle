@@ -7,7 +7,7 @@ import { installSupervisedConsent, readSupervisedOwnerView } from './cfbSupervis
 
 const ORIGIN = 'http://127.0.0.1:4191'
 const permitted = new Set(['session_status', 'own_economy', 'own_production_status', 'own_service_units', 'own_notifications', 'own_yard_viewport', 'own_context'])
-const writable = new Set(['own_game_catalog', 'own_game_placement_options', 'own_game_entities', 'own_game_action'])
+const writable = new Set(['own_game_catalog', 'own_game_placement_options', 'own_game_blueprints', 'own_game_entities', 'own_game_action'])
 const fail = pilotCode => Object.assign(new Error(pilotCode), { pilotCode })
 
 // Connect only to the owner's already-started local CFB server. Launch a new
@@ -83,7 +83,7 @@ export function createSupervisedOwnerReader({ getPage, origin = ORIGIN, allowWri
         return kind === 'own_context' ? tracker.build(result, args) : kind === 'own_notifications' && result?.grant ? notifications.build(result, args) : result
       } catch (error) {
         // A rejected ordinary action does not revoke the read grant or either delta history.
-        if (kind !== 'own_game_action' || !['BUILD_NOT_AVAILABLE', 'QUEUE_ALREADY_USED', 'INVALID_ACTION', 'DUPLICATE_REQUEST', 'GRANT_LIMIT', 'RATE_LIMIT', 'GAME_PAUSED', 'INVALID_POSITION', 'OUTSIDE_BUILD_RANGE', 'PLACEMENT_BLOCKED', 'PLACE_READY_FIRST', 'QUEUE_LIMIT', 'NOT_ACCEPTED', 'REPAIR_FULL_HEALTH', 'REPAIR_UNAVAILABLE', 'GROUP_LIMIT', 'UNKNOWN_ENTITY'].includes(error?.pilotCode)) reset()
+        if (kind !== 'own_game_action' || !['BUILD_NOT_AVAILABLE', 'QUEUE_ALREADY_USED', 'INVALID_ACTION', 'DUPLICATE_REQUEST', 'GRANT_LIMIT', 'RATE_LIMIT', 'GAME_PAUSED', 'INVALID_POSITION', 'OUTSIDE_BUILD_RANGE', 'PLACEMENT_BLOCKED', 'PLACE_READY_FIRST', 'QUEUE_LIMIT', 'NOT_ACCEPTED', 'REPAIR_FULL_HEALTH', 'REPAIR_UNAVAILABLE', 'GROUP_LIMIT', 'DEPENDENT_PLANS', 'UNKNOWN_ENTITY'].includes(error?.pilotCode)) reset()
         throw error
       }
     }

@@ -8,6 +8,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { gameState } from '../../src/gameState.js'
 import { buildingData } from '../../src/data/buildingData.js'
+import { createOrdinaryBlueprintReservation } from '../../src/planning/ordinaryBlueprintReservation.js'
 import { TILE_SIZE, BUILDING_SELL_DURATION } from '../../src/config.js'
 import { createTestMapGrid, resetGameState, createTestFactory, createTestBuilding } from '../testUtils.js'
 
@@ -1290,6 +1291,19 @@ describe('Building System', () => {
       )
 
       expect(typeof result).toBe('boolean')
+    })
+
+    it('[U09758] refuses own reserved footprint but can revalidate the exact reservation', () => {
+      gameState.humanPlayer = 'player1'
+      gameState.blueprints = []
+      const anchors = [{ type: 'constructionYard', x: 10, y: 10, width: 3, height: 3, owner: 'player1', health: 100 }]
+      const validate = (x, y, options = {}) => validateBuildingPlacement('powerPlant', x, y, mapGrid, [], anchors, [], 'player1', options)
+      const blueprint = createOrdinaryBlueprintReservation('powerPlant', 14, 10, [], validate)
+      expect(blueprint).not.toBeNull()
+      gameState.blueprints = [blueprint]
+      expect(validate(14, 10)).toBe(false)
+      expect(validate(14, 10, { reservationExclude: blueprint })).toBe(true)
+      gameState.blueprints = []
     })
 
     it('[U00673] should check placement with empty buildings array', () => {

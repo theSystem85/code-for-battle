@@ -1,3 +1,4 @@
+import { isOrdinaryBlueprintReservation } from '../planning/ordinaryBlueprintPolicy.js'
 import { gameState } from '../gameState.js'
 import {
   PARTY_COLORS,
@@ -270,6 +271,7 @@ async function durableShortCode(partyId, inviteToken, payload) {
 }
 
 export async function generateInviteForParty(partyId) {
+  if ((gameState.blueprints || []).some(isOrdinaryBlueprintReservation)) throw new Error('Cancel or finish local reserved blueprints before inviting another player.')
   ensureMultiplayerState()
   const party = getPartyState(partyId)
   if (!party) {
@@ -279,6 +281,7 @@ export async function generateInviteForParty(partyId) {
   const payload = await requestServerInvite(partyId)
   const token = payload?.inviteToken || composeInviteToken(gameState.gameInstanceId, partyId)
   const durable = await durableShortCode(partyId, token, payload)
+  if ((gameState.blueprints || []).some(isOrdinaryBlueprintReservation)) throw new Error('Cancel or finish local reserved blueprints before inviting another player.')
   const shortCode = durable.shortCode
   const expiresAt = durable.expiresAt
   inviteRecords.set(token, {
@@ -374,6 +377,8 @@ export async function regenerateAllInviteTokens() {
       party.inviteToken = null
       party.shortCode = null
 
+      // Local reservation saves intentionally stay offline until all plans resolve.
+      if ((gameState.blueprints || []).some(isOrdinaryBlueprintReservation)) return
       // Generate new invite token
       try {
         await generateInviteForParty(party.partyId)
@@ -384,7 +389,9 @@ export async function regenerateAllInviteTokens() {
 
   await Promise.all(regenerationPromises)
 
-  showHostNotification('Multiplayer tokens regenerated - you are now the host')
+  showHostNotification((gameState.blueprints || []).some(isOrdinaryBlueprintReservation)
+    ? 'Local reserved blueprints restored; finish or cancel them before inviting players.'
+    : 'Multiplayer tokens regenerated - you are now the host')
 }
 
 /**

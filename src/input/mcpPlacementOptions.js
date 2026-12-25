@@ -1,7 +1,9 @@
 import { MAX_BUILDING_GAP_TILES } from '../config.js'
 import { buildingData } from '../data/buildingData.js'
 
-export const MCP_PLACEMENT_TYPES = Object.freeze(['powerPlant', 'oreRefinery', 'hospital', 'gasStation', 'vehicleFactory', 'vehicleWorkshop', 'fireDepartment'])
+import { ORDINARY_CIVILIAN_BUILDING_TYPES } from '../planning/ordinaryBlueprintReservation.js'
+
+export const MCP_PLACEMENT_TYPES = ORDINARY_CIVILIAN_BUILDING_TYPES
 export const MCP_PLACEMENT_LIMIT = 32
 export const MCP_PLACEMENT_MAX_OPTIONS = 256
 const MAX_ORIGINS = 2048
@@ -10,7 +12,10 @@ const MAX_ANCHORS = 32
 // Only the currently visible tiles consulted by the canonical civilian validator
 // may participate. In particular refinery borders and workshop waiting areas
 // can otherwise disclose a hidden blocker by changing a returned option.
-function visibleFootprint(type, x, y, width, height, mapWidth, mapHeight, isVisible) {
+export function isOrdinaryPlacementFootprintVisible(type, x, y, mapWidth, mapHeight, isVisible) {
+  const footprint = buildingData[type]
+  if (!MCP_PLACEMENT_TYPES.includes(type) || !footprint || !Number.isSafeInteger(x) || !Number.isSafeInteger(y) || x < 0 || y < 0 || x + footprint.width > mapWidth || y + footprint.height > mapHeight) return false
+  const { width, height } = footprint
   const border = type === 'oreRefinery' ? 1 : 0
   const below = type === 'vehicleWorkshop' ? 2 : type === 'vehicleFactory' || type === 'oreRefinery' ? 1 : 0
   for (let ty = Math.max(0, y - border); ty < Math.min(mapHeight, y + height + below); ty++) {
@@ -45,7 +50,7 @@ export function getMcpPlacementOptions({ type, anchors, mapWidth, mapHeight, isV
         if (visited.has(key)) continue
         if (visited.size >= MAX_ORIGINS || points.length >= MCP_PLACEMENT_MAX_OPTIONS) { truncated = true; break scan }
         visited.add(key)
-        if (visibleFootprint(type, x, y, width, height, mapWidth, mapHeight, isVisible) && isValid(x, y)) points.push([x, y])
+        if (isOrdinaryPlacementFootprintVisible(type, x, y, mapWidth, mapHeight, isVisible) && isValid(x, y)) points.push([x, y])
       }
     }
   }

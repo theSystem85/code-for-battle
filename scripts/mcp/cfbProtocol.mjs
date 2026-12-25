@@ -1,5 +1,5 @@
 import { OWNER_REVISION_PATTERN } from './cfbCompactOwnerContext.mjs'
-import { OWN_PLACEMENT_OPTIONS_SCHEMA, matchesGameSchema, OWN_GAME_ACTION_SCHEMA, OWN_ENTITIES_SCHEMA, OWN_CATALOG_SCHEMA } from '../../src/input/mcpOwnerActionSchema.js'
+import { OWN_PLANS_SCHEMA, OWN_PLACEMENT_OPTIONS_SCHEMA, matchesGameSchema, OWN_GAME_ACTION_SCHEMA, OWN_ENTITIES_SCHEMA, OWN_CATALOG_SCHEMA } from '../../src/input/mcpOwnerActionSchema.js'
 // FEAT-e00288922c92435bb8b1956bad0864da — deliberately narrow local MCP pilot.
 export const PROTOCOL_VERSION = '2025-11-25'
 const versions = new Set([PROTOCOL_VERSION, '2025-06-18', '2025-03-26', '2024-11-05'])
@@ -32,9 +32,10 @@ const supervisedTools = [
 ]
 const supervisedWriteTools = [
   { name: 'own_game_catalog', description: 'Read own production queue/options, static technology prerequisites or own purchasable perks; section is required.', inputSchema: OWN_CATALOG_SCHEMA, annotations: read },
-  { name: 'own_game_placement_options', description: 'List only legal currently visible in-range tile coordinates for a ready ordinary own civilian building. No placement; up to 32 rows per page, 256 total. Optional nextOffset is advisory and live state may change. Revalidate by normal place action.', inputSchema: OWN_PLACEMENT_OPTIONS_SCHEMA, annotations: read },
+  { name: 'own_game_placement_options', description: 'List only legal currently visible in-range tile coordinates for a ready ordinary own civilian building, or mode=plan for an unlocked local single-player civilian building. No placement; up to 32 rows per page, 256 total. Optional nextOffset is advisory and live state may change. Revalidate by normal place action.', inputSchema: OWN_PLACEMENT_OPTIONS_SCHEMA, annotations: read },
+  { name: 'own_game_blueprints', description: 'Read own local single-player civilian reservation status only. Opaque plan refs and own service blocker refs, up to 16 rows per page. Connected multiplayer and replay unsupported.', inputSchema: OWN_PLANS_SCHEMA, annotations: read },
   { name: 'own_game_entities', description: 'Read at most 64 living own units/buildings with opaque per-grant refs, tile, HP, selection, repair status and remaining cooldown (simulation seconds); optional kind or offset.', inputSchema: OWN_ENTITIES_SCHEMA, annotations: read },
-  { name: 'own_game_action', description: 'Explicitly consented game-only commands on own entities: produce, place, select, move, path, stop, repair, sell (confirm true), map jump/scroll, serviceGroup / serviceGroupArea (heal/refuel/repair) or purchasePerk. Produce count 1–8 is supported for ordinary service units only; batches may be partially accepted and are not atomic. Unique requestId required; submitted is not authoritative completion.', inputSchema: OWN_GAME_ACTION_SCHEMA, annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false, idempotentHint: false } }
+  { name: 'own_game_action', description: 'Explicitly consented game-only commands on own entities: produce, place, plan_building / retry_plan / cancel_plan (confirm true; local single-player civilian only), select, move, path, stop, repair, sell (confirm true), map jump/scroll, serviceGroup / serviceGroupArea (heal/refuel/repair) or purchasePerk. Produce count 1–8 is supported for ordinary service units only; batches may be partially accepted and are not atomic. Unique requestId required; submitted is not authoritative completion.', inputSchema: OWN_GAME_ACTION_SCHEMA, annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false, idempotentHint: false } }
 ]
 const serverInfo = { name: 'cfb-local-ui-pilot', version: '0.1.0' }
 const error = (id, code, message) => ({ jsonrpc: '2.0', id, error: { code, message } })
@@ -93,7 +94,7 @@ export function createCfbMcpProtocol({ adapter, allowCivilianBuild = false, supe
       // Only adapter-defined stable codes may leave this process; never raw errors,
       // filenames, URLs, browser logs, credentials or application messages.
       const code = typeof failure?.pilotCode === 'string' ? failure.pilotCode : 'LOCAL_UI_UNAVAILABLE'
-      const safe = ['LOCAL_UI_UNAVAILABLE', 'UNSUPPORTED_SESSION', 'NOT_READY', 'BUILD_NOT_AVAILABLE', 'QUEUE_ALREADY_USED', 'CONSENT_REQUIRED', 'SESSION_NOT_CURRENT', 'WRITE_CONSENT_REQUIRED', 'INVALID_ACTION', 'DUPLICATE_REQUEST', 'GRANT_LIMIT', 'RATE_LIMIT', 'GAME_PAUSED', 'INVALID_POSITION', 'OUTSIDE_BUILD_RANGE', 'PLACEMENT_BLOCKED', 'PLACE_READY_FIRST', 'QUEUE_LIMIT', 'NOT_ACCEPTED', 'REPAIR_FULL_HEALTH', 'REPAIR_UNAVAILABLE', 'GROUP_LIMIT', 'UNKNOWN_ENTITY'].includes(code) ? code : 'LOCAL_UI_UNAVAILABLE'
+      const safe = ['LOCAL_UI_UNAVAILABLE', 'UNSUPPORTED_SESSION', 'NOT_READY', 'BUILD_NOT_AVAILABLE', 'QUEUE_ALREADY_USED', 'CONSENT_REQUIRED', 'SESSION_NOT_CURRENT', 'WRITE_CONSENT_REQUIRED', 'INVALID_ACTION', 'DUPLICATE_REQUEST', 'GRANT_LIMIT', 'RATE_LIMIT', 'GAME_PAUSED', 'INVALID_POSITION', 'OUTSIDE_BUILD_RANGE', 'PLACEMENT_BLOCKED', 'PLACE_READY_FIRST', 'QUEUE_LIMIT', 'NOT_ACCEPTED', 'REPAIR_FULL_HEALTH', 'REPAIR_UNAVAILABLE', 'GROUP_LIMIT', 'DEPENDENT_PLANS', 'UNKNOWN_ENTITY'].includes(code) ? code : 'LOCAL_UI_UNAVAILABLE'
       return result(id, { isError: true, content: [{ type: 'text', text: JSON.stringify({ error: safe }) }] })
     }
   }

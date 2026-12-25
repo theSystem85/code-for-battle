@@ -19,6 +19,7 @@ import { assignHarvesterToOptimalRefinery } from './game/harvesterLogic.js'
 import { constructPlayerBuilding } from './game/playerBuildingLifecycle.js'
 import { broadcastUnitSpawn, isHost } from './network/gameCommandSync.js'
 import { gameRandom } from './utils/gameRandom.js'
+import { isLocalOrdinaryBlueprintReservationMode, isOrdinaryBlueprintReservation, updateOrdinaryBlueprintReservation, serializeOrdinaryBlueprint } from './planning/ordinaryBlueprintReservation.js'
 import { mapBlueprintsToFootprints } from './planning/blueprintPlanning.js'
 import { AIRCRAFT_TYPES, isQuadcopterType, aircraftProductionRequirement, findAircraftProducer, getAircraftSpawnBlock, getAircraftProductionSpeed } from './production/aircraftProduction.js'
 import { getSimulationTime } from './game/time.js'
@@ -368,13 +369,7 @@ export const productionQueue = {
         completionReceiptId: options.completionReceiptId || null,
         completionItemId: options.completionItemId || null,
         factoryId: options.factoryId || null,
-        blueprint: blueprint
-          ? {
-            type: blueprint.type,
-            x: blueprint.x,
-            y: blueprint.y
-          }
-          : null
+        blueprint: serializeOrdinaryBlueprint(blueprint)
       }, { source: options.source || 'human' })
     }
 
@@ -591,6 +586,10 @@ export const productionQueue = {
 
     const yardMultiplier = this.getConstructionYardMultiplier()
     if (yardMultiplier === 0) {
+      if (isOrdinaryBlueprintReservation(item.blueprint)) {
+        noteProductionBlocked(item.completionReceiptId, 'the reserved building is waiting for a construction yard')
+        return
+      }
       // No construction yard left - cancel this item and notify player
       failCompletionReceipt(item.completionReceiptId, 'the construction yard was lost')
       this.buildingItems.shift()
@@ -958,6 +957,23 @@ export const productionQueue = {
   completeCurrentBuildingProduction: function() {
     if (!this.currentBuilding) return
 
+    const reservedBlueprint = this.currentBuilding.blueprint
+    if (isOrdinaryBlueprintReservation(reservedBlueprint)) {
+      // Experimental local-only foundation. No guest placement is attempted
+      // until authoritative acceptance/rejection and replay are implemented.
+      if (!isLocalOrdinaryBlueprintReservationMode(gameState) || (reservedBlueprint.reservation.owner && reservedBlueprint.reservation.owner !== gameState.humanPlayer)) return
+      const planningBuildings = mapBlueprintsToFootprints(gameState.blueprints || [], gameState.humanPlayer, { exclude: new Set([reservedBlueprint]) })
+      const valid = canPlaceBuilding(this.currentBuilding.type, reservedBlueprint.x, reservedBlueprint.y, gameState.mapGrid, units, [...gameState.buildings, ...planningBuildings], factories, gameState.humanPlayer, { reservationExclude: reservedBlueprint })
+      const before = reservedBlueprint.reservation
+      const state = updateOrdinaryBlueprintReservation(reservedBlueprint, valid, getSimulationTime(gameState))
+      if (state.status !== 'ready') {
+        if (before.blockedSince === null || (!before.timedOut && state.status === 'blocked_timeout')) {
+          noteProductionBlocked(this.currentBuilding.completionReceiptId, state.status === 'blocked_timeout' ? 'reserved building placement timed out' : 'reserved building placement is waiting')
+        }
+        return
+      }
+    }
+
     clearChainBuildState()
 
     // Remove item from queue immediately when completed
@@ -969,7 +985,7 @@ export const productionQueue = {
     const blueprint = this.currentBuilding.blueprint
     if (blueprint) {
       const planningBuildings = mapBlueprintsToFootprints(gameState.blueprints || [], gameState.humanPlayer)
-      if (canPlaceBuilding(this.currentBuilding.type, blueprint.x, blueprint.y, gameState.mapGrid, units, [...gameState.buildings, ...planningBuildings], factories, gameState.humanPlayer)) {
+      if (canPlaceBuilding(this.currentBuilding.type, blueprint.x, blueprint.y, gameState.mapGrid, units, [...gameState.buildings, ...planningBuildings], factories, gameState.humanPlayer, { reservationExclude: blueprint })) {
         const constructed = constructPlayerBuilding(this.currentBuilding.type, blueprint.x, blueprint.y, gameState, gameState.mapGrid, this.productionController, this.currentBuilding.completionReceiptId)
         if (constructed?.health > 0 && constructed.owner === gameState.humanPlayer) {
           if (isHost() || !gameState.multiplayerSession?.isRemote) completeProductionItem(this.currentBuilding.completionReceiptId, `${this.currentBuilding.completionReceiptId}:building`)
@@ -1434,14 +1450,7 @@ export const productionQueue = {
       }
     }
 
-    const serializeBlueprint = (blueprint) => {
-      if (!blueprint || typeof blueprint !== 'object') return null
-      return {
-        type: blueprint.type,
-        x: Number.isFinite(blueprint.x) ? blueprint.x : 0,
-        y: Number.isFinite(blueprint.y) ? blueprint.y : 0
-      }
-    }
+    const serializeBlueprint = serializeOrdinaryBlueprint
 
     const clampProgress = (item) => {
       if (!item) return 0
@@ -1595,11 +1604,7 @@ export const productionQueue = {
       if (blueprintLookup.has(key)) {
         return blueprintLookup.get(key)
       }
-      const bp = {
-        type: blueprint.type,
-        x: Number.isFinite(blueprint.x) ? blueprint.x : 0,
-        y: Number.isFinite(blueprint.y) ? blueprint.y : 0
-      }
+      const bp = serializeOrdinaryBlueprint(blueprint)
       blueprintLookup.set(key, bp)
       gameState.blueprints.push(bp)
       return bp

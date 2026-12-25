@@ -24,8 +24,10 @@ import { RESEARCH_PERKS } from '../perks/researchCatalog.js'
 import { canPurchasePerk, getPerkLedger, requestPerkPurchase } from '../perks/perkState.js'
 import { getPlayableViewportWidth, getPlayableViewportHeight } from '../utils/layoutMetrics.js'
 import { runMcpProductionBatch, supportsMcpProductionCount } from './mcpProductionBatch.js'
-import { getMcpPlacementOptions, MCP_PLACEMENT_TYPES } from './mcpPlacementOptions.js'
-import { OWN_PLACEMENT_OPTIONS_SCHEMA, matchesGameSchema, OWN_GAME_ACTION_SCHEMA, OWN_ENTITIES_SCHEMA, OWN_CATALOG_SCHEMA } from './mcpOwnerActionSchema.js'
+import { getCascadingBlueprintCancellation } from '../planning/blueprintPlanning.js'
+import { createOrdinaryBlueprintReservation, overlapsBlueprintFootprint, ownsOrdinaryBlueprintReservation, isLocalOrdinaryBlueprintReservationMode, retryOrdinaryBlueprintReservation } from '../planning/ordinaryBlueprintReservation.js'
+import { getMcpPlacementOptions, isOrdinaryPlacementFootprintVisible, MCP_PLACEMENT_TYPES } from './mcpPlacementOptions.js'
+import { OWN_PLANS_SCHEMA, OWN_PLACEMENT_OPTIONS_SCHEMA, matchesGameSchema, OWN_GAME_ACTION_SCHEMA, OWN_ENTITIES_SCHEMA, OWN_CATALOG_SCHEMA } from './mcpOwnerActionSchema.js'
 
 const denied = error => ({ error })
 const success = (status, extra) => ({ ok: true, status, ...extra })
@@ -46,8 +48,8 @@ export function installMcpOwnerGameBridge({ units, factories, mapGrid, selectedU
   if (!Object.getOwnPropertyDescriptor(window, '__CFB_SUPERVISED_WRITE_CONSENT__')?.get || Object.hasOwn(window, '__CFB_SUPERVISED_GAME_CALL__')) return
   let sessionGrant = null
   const provisionalBuildingIds = new Set()
-  let handles = new Map(), reverse = new Map(), seen = new Set(), recent = []
-  const reset = () => { sessionGrant = null; handles = new Map(); reverse = new Map(); seen = new Set(); recent = [] }
+  let handles = new Map(), reverse = new Map(), planHandles = new WeakMap(), planReverse = new Map(), seen = new Set(), recent = []
+  const reset = () => { sessionGrant = null; handles = new Map(); reverse = new Map(); planHandles = new WeakMap(); planReverse = new Map(); seen = new Set(); recent = [] }
   const own = entity => entity?.owner === s.humanPlayer && entity.health > 0 && !entity.isBeingSold && typeof entity.id === 'string'
   const currentUnits = () => (s.units || units).filter(own)
   const currentBuildings = () => (s.buildings || []).filter(entity => own(entity) && !provisionalBuildingIds.has(entity.id))
@@ -87,17 +89,51 @@ export function installMcpOwnerGameBridge({ units, factories, mapGrid, selectedU
   }
   const buttonFor = (kind, itemType) => document.querySelector(`.production-button[data-${kind}-type="${itemType}"]`)
   const queueCount = (kind, button) => kind === 'unit' ? getUnitProductionCount(null, button) : getBuildingProductionCount(null, button)
-  const placementOptions = ({ itemType, offset, limit }) => {
+  const localPlanning = () => isLocalOrdinaryBlueprintReservationMode(s) && localRole() === 'host'
+  const ownPlans = () => (s.blueprints || []).filter(plan => ownsOrdinaryBlueprintReservation(plan, s.humanPlayer))
+  const planHandle = plan => {
+    if (!planHandles.has(plan)) {
+      if (planReverse.size >= 4096) return null
+      const alias = 'p' + crypto.randomUUID().replaceAll('-', '').slice(0, 24)
+      planHandles.set(plan, alias); planReverse.set(alias, plan)
+    }
+    return planHandles.get(plan)
+  }
+  const isVisible = (x, y) => !s.shadowOfWarEnabled || s.visibilityMap?.[y]?.[x]?.visible === true
+  const availableForPlan = (itemType, button) => button?.classList.contains('unlocked') && !button.disabled && !button.classList.contains('disabled') &&
+    !s.repairMode && !s.sellMode && !s.buildingPlacementMode && !s.draggedBuildingType && !s.chainBuildMode &&
+    !productionQueue.completedBuildings.some(item => item.type === itemType) && productionQueue.getConstructionYardMultiplier() > 0 && queueCount('building', button) < 20 && ownPlans().length < 32
+  const placementOptions = ({ itemType, offset, limit, mode = 'ready' }) => {
     const button = buttonFor('building', itemType)
     const empty = status => ({ itemType, status, columns: ['x', 'y'], rows: [], nextOffset: null, truncated: false })
+    if (mode === 'plan' && !localPlanning()) return empty('unsupported_session')
     if (s.gamePaused) return empty('paused')
-    if (!button || !productionQueue.completedBuildings.some(item => item.type === itemType && item.button === button) || s.repairMode || s.sellMode) return empty('not_ready')
+    if (mode === 'plan' ? !availableForPlan(itemType, button) : !button || !productionQueue.completedBuildings.some(item => item.type === itemType && item.button === button) || s.repairMode || s.sellMode) return empty('not_ready')
     const { units, buildings, mapGrid } = actual()
     const allFactories = s.factories || factories
     const ownedFactories = allFactories.filter(factory => factory.owner === s.humanPlayer || factory.id === s.humanPlayer)
-    return getMcpPlacementOptions({ type: itemType, offset, limit, anchors: [...currentBuildings(), ...ownedFactories], mapWidth: s.mapTilesX, mapHeight: s.mapTilesY,
-      isVisible: (x, y) => !s.shadowOfWarEnabled || s.visibilityMap?.[y]?.[x]?.visible === true,
-      isValid: (x, y) => canPlaceBuilding(itemType, x, y, mapGrid, units, buildings, allFactories, s.humanPlayer) })
+    const result = getMcpPlacementOptions({ type: itemType, offset, limit, anchors: [...currentBuildings(), ...ownedFactories], mapWidth: s.mapTilesX, mapHeight: s.mapTilesY,
+      isVisible, isValid: (x, y) => (mode !== 'plan' || !overlapsBlueprintFootprint(itemType, x, y, s.blueprints)) && canPlaceBuilding(itemType, x, y, mapGrid, units, buildings, allFactories, s.humanPlayer) })
+    return mode === 'plan' && !result.error ? { ...result, status: 'planning_available' } : result
+  }
+  const planRows = ({ offset = 0 }) => {
+    const columns = ['ref', 'type', 'x', 'y', 'status', 'reason', 'ownServiceBlockers']
+    if (!localPlanning()) return { status: 'unsupported_session', columns, rows: [], nextOffset: null }
+    const plans = ownPlans().slice(0, 32)
+    const rows = plans.slice(offset, offset + 16).map(plan => {
+      const active = productionQueue.currentBuilding?.blueprint === plan
+      const queued = productionQueue.buildingItems.some(item => item.blueprint === plan)
+      const status = !queued ? 'orphaned' : plan.reservation.timedOut ? 'blocked_timeout' : plan.reservation.blockedSince !== null ? 'waiting' : active ? 'producing' : 'queued'
+      const blocked = status === 'waiting' || status === 'blocked_timeout'
+      const footprint = buildingData[plan.type]
+      const blockers = blocked ? currentUnits().filter(unit => {
+        if (!['harvester', 'tankerTruck', 'ambulance', 'fireEngine', 'rescueHelicopter', 'recoveryTank'].includes(unit.type)) return false
+        const x = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE), y = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
+        return x >= plan.x && x < plan.x + footprint.width && y >= plan.y && y < plan.y + footprint.height
+      }).slice(0, 16).map(unit => handle(unit, 'unit')).filter(Boolean) : []
+      return [planHandle(plan), plan.type, plan.x, plan.y, status, blocked ? 'blocked' : null, blockers]
+    })
+    return { status: 'local', columns, rows, nextOffset: offset + rows.length < plans.length ? offset + rows.length : null }
   }
   const catalog = section => {
     if (section === 'tech') return { version: 1, csv: buildCompactTechTreeCsv() }
@@ -137,7 +173,7 @@ export function installMcpOwnerGameBridge({ units, factories, mapGrid, selectedU
     recent = recent.filter(time => now - time < 1000)
     if (recent.length >= 8) return denied('RATE_LIMIT')
     seen.add(a.requestId); recent.push(now)
-    if (s.gamePaused && !['select', 'jump', 'scroll'].includes(a.action)) return denied('GAME_PAUSED')
+    if (s.gamePaused && !['select', 'jump', 'scroll', 'retry_plan', 'cancel_plan'].includes(a.action)) return denied('GAME_PAUSED')
     if (a.action === 'jump') {
       if (!inMap(a.x, a.y)) return denied('INVALID_POSITION')
       const p = center(a.x, a.y)
@@ -165,6 +201,34 @@ export function installMcpOwnerGameBridge({ units, factories, mapGrid, selectedU
       if (result.accepted === 0) return denied(result.reason)
       if (a.count === undefined) return success('queued', { queued: result.queued })
       return success(result.accepted === requested ? 'queued' : 'partially_queued', result)
+    }
+    if (a.action === 'plan_building') {
+      if (!localPlanning()) return denied('UNSUPPORTED_SESSION')
+      const button = buttonFor('building', a.itemType)
+      if (!availableForPlan(a.itemType, button)) return denied('BUILD_NOT_AVAILABLE')
+      const { units, buildings, mapGrid } = actual(), allFactories = s.factories || factories
+      const ownedFactories = allFactories.filter(factory => factory.owner === s.humanPlayer || factory.id === s.humanPlayer)
+      if (!inMap(a.x, a.y) || !isOrdinaryPlacementFootprintVisible(a.itemType, a.x, a.y, s.mapTilesX, s.mapTilesY, isVisible)) return denied('PLACEMENT_BLOCKED')
+      if (!isBuildingFootprintInBuildRange(a.itemType, a.x, a.y, currentBuildings(), ownedFactories, s.humanPlayer)) return denied('OUTSIDE_BUILD_RANGE')
+      const plan = createOrdinaryBlueprintReservation(a.itemType, a.x, a.y, s.blueprints || [], (x, y) => canPlaceBuilding(a.itemType, x, y, mapGrid, units, buildings, allFactories, s.humanPlayer), s.humanPlayer)
+      if (!plan || planReverse.size >= 4096) return denied('PLACEMENT_BLOCKED')
+      if (!Array.isArray(s.blueprints)) s.blueprints = []
+      s.blueprints.push(plan)
+      productionQueue.addItem(a.itemType, button, true, plan)
+      if (!productionQueue.buildingItems.some(item => item.blueprint === plan)) {
+        s.blueprints = s.blueprints.filter(item => item !== plan)
+        return denied('NOT_ACCEPTED')
+      }
+      return success('reserved', { ref: planHandle(plan), itemType: a.itemType, x: a.x, y: a.y })
+    }
+    if (a.action === 'retry_plan' || a.action === 'cancel_plan') {
+      if (!localPlanning()) return denied('UNSUPPORTED_SESSION')
+      const plan = planReverse.get(a.ref)
+      if (!plan || !ownPlans().includes(plan)) return denied('UNKNOWN_ENTITY')
+      if (a.action === 'retry_plan') return retryOrdinaryBlueprintReservation(plan) ? success('retrying') : denied('NOT_ACCEPTED')
+      if (getCascadingBlueprintCancellation(plan, s.blueprints || [], actual().buildings, s.factories || factories, s.humanPlayer).length > 1) return denied('DEPENDENT_PLANS')
+      const cancelled = productionQueue.cancelBlueprintPlans([plan])
+      return !s.blueprints.includes(plan) ? success('cancelled', { queueItems: cancelled }) : denied('NOT_ACCEPTED')
     }
     if (a.action === 'place') {
       if (!inMap(a.x, a.y)) return denied('INVALID_POSITION')
@@ -294,6 +358,7 @@ export function installMcpOwnerGameBridge({ units, factories, mapGrid, selectedU
     const grant = window.__CFB_SUPERVISED_WRITE_CONSENT__
     if (!grantIsCurrent(grant, window.__CFB_SUPERVISED_READ_CONSENT__)) { reset(); return denied(grant ? 'SESSION_NOT_CURRENT' : 'WRITE_CONSENT_REQUIRED') }
     if (sessionGrant !== grant.contextGrant) { reset(); sessionGrant = grant.contextGrant }
+    if (kind === 'own_game_blueprints' && matchesGameSchema(OWN_PLANS_SCHEMA, args)) return planRows(args)
     if (kind === 'own_game_placement_options' && matchesGameSchema(OWN_PLACEMENT_OPTIONS_SCHEMA, args)) return placementOptions(args)
     if (kind === 'own_game_catalog' && matchesGameSchema(OWN_CATALOG_SCHEMA, args)) return catalog(args.section)
     if (kind === 'own_game_entities' && matchesGameSchema(OWN_ENTITIES_SCHEMA, args)) return entityRows(args)

@@ -163,6 +163,10 @@ test('[E09655] supervised game commands require separate trusted permission and 
     await host.locator('#pauseBtn').click()
     await guest.waitForFunction(() => window.gameState.gamePaused === false)
     const guestAction = peers[1].action
+    for (const peer of peers) {
+      expect(await peer.call('own_game_blueprints', {})).toMatchObject({ status: 'unsupported_session', rows: [] })
+      expect(await peer.call('own_game_placement_options', { itemType: 'powerPlant', mode: 'plan' })).toMatchObject({ status: 'unsupported_session', rows: [] })
+    }
     expect(await guestAction({ action: 'produce', kind: 'building', itemType: 'powerPlant', requestId: 'queuePower' })).toMatchObject({ ok: true, status: 'queued' })
     expect(await guestAction({ action: 'produce', kind: 'building', itemType: 'powerPlant', requestId: 'queuePower' })).toEqual({ error: 'DUPLICATE_REQUEST' })
     await guest.waitForFunction(() => document.querySelector('.production-button[data-building-type="powerPlant"]')?.classList.contains('ready-for-placement'), null, { timeout: 90000 })
@@ -461,4 +465,172 @@ test('[E09630] existing owner notification history deltas, linked own losses and
   } finally {
     await Promise.all(contexts.map(context => context.close()))
   }
+})
+
+test('[E09750] local ordinary blueprint foundation reserves, waits, restores and times out without cancelling @slow', async({ browser, baseURL }) => {
+  test.skip(process.env.PLAYWRIGHT_MULTIPLAYER_MODE !== 'headless', 'Requires isolated local server')
+  const context = await browser.newContext({ serviceWorkers: 'block' })
+  try {
+    await context.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort())
+    await context.addInitScript(() => {
+      localStorage.setItem('rts_tutorial_settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
+      localStorage.setItem('rts_tutorial_progress', JSON.stringify({ completed: true, stepIndex: 0 }))
+      localStorage.setItem('cfb-story-intro-v1', 'seen')
+    })
+    const page = await context.newPage()
+    await page.goto(baseURL + '/?seed=11&size=100&players=2', { waitUntil: 'domcontentloaded' })
+    await page.waitForFunction(() => window.gameState?.gameStarted === true && document.getElementById('loadingScreen')?.classList.contains('loading-screen--hidden'))
+    if (await page.evaluate(() => window.gameState.gamePaused)) await page.locator('#pauseBtn').click()
+    const result = await page.evaluate(async() => {
+      const { createOrdinaryBlueprintReservation, serializeOrdinaryBlueprint, retryOrdinaryBlueprintReservation } = await import('/src/planning/ordinaryBlueprintReservation.js')
+      const { canPlaceBuilding } = await import('/src/buildings.js')
+      const { productionQueue } = await import('/src/productionQueue.js')
+      const state = window.gameState
+      const yard = state.buildings.find(b => b.owner === state.humanPlayer && b.type === 'constructionYard')
+      const validate = (x, y) => canPlaceBuilding('powerPlant', x, y, state.mapGrid, state.units, state.buildings, state.factories, state.humanPlayer)
+      let plan = null
+      for (let y = Math.max(0, yard.y - 5); y < yard.y + yard.height + 5 && !plan; y++) {
+        for (let x = Math.max(0, yard.x - 5); x < yard.x + yard.width + 5 && !plan; x++) plan = createOrdinaryBlueprintReservation('powerPlant', x, y, state.blueprints, validate)
+      }
+      if (!plan) throw new Error('No legal local test placement')
+      const button = document.querySelector('.production-button[data-building-type="powerPlant"]')
+      state.blueprints.push(plan)
+      const reserves = !validate(plan.x, plan.y)
+      productionQueue.addItem('powerPlant', button, true, plan)
+      const tile = state.mapGrid[plan.y][plan.x]
+      const old = tile.buildOnlyOccupied
+      tile.buildOnlyOccupied = true
+      const finish = productionQueue.currentBuilding.startTime + productionQueue.currentBuilding.duration
+      state.simulationTime = finish
+      productionQueue.updateProgress(finish)
+      const paid = productionQueue.buildingPaid, money = state.money
+      const waiting = state.blueprints.includes(plan) && productionQueue.currentBuilding?.blueprint === plan && plan.reservation.blockedSince === finish
+      const saved = JSON.parse(JSON.stringify(productionQueue.getSerializableState()))
+      state.blueprints = state.blueprints.map(serializeOrdinaryBlueprint)
+      productionQueue.restoreFromSerializableState(saved)
+      const restored = productionQueue.currentBuilding.blueprint
+      const persisted = restored === state.blueprints[0] && restored.reservation.blockedSince === finish && productionQueue.buildingPaid === paid
+      state.simulationTime = finish + 10000
+      productionQueue.updateProgress(state.simulationTime)
+      tile.buildOnlyOccupied = old
+      productionQueue.updateProgress(state.simulationTime + 1)
+      const timeoutHeld = restored.reservation.timedOut && state.blueprints.includes(restored) && productionQueue.currentBuilding?.blueprint === restored && state.money === money
+      const retried = retryOrdinaryBlueprintReservation(restored)
+      productionQueue.updateProgress(state.simulationTime + 2)
+      const placed = state.buildings.some(b => b.owner === state.humanPlayer && b.type === 'powerPlant' && b.x === plan.x && b.y === plan.y)
+      return { reserves, waiting, persisted, timeoutHeld, retried, placed, oncePaid: state.money === money, reservationRemoved: !state.blueprints.includes(restored) }
+    })
+    expect(result).toEqual({ reserves: true, waiting: true, persisted: true, timeoutHeld: true, retried: true, placed: true, oncePaid: true, reservationRemoved: true })
+  } finally { await context.close() }
+})
+
+test('[E09751] supervised local MCP plans complete, retain timeout, retry and cancel exactly once @slow', async({ browser, baseURL }) => {
+  test.skip(process.env.PLAYWRIGHT_MULTIPLAYER_MODE !== 'headless', 'Requires isolated local server')
+  const context = await browser.newContext({ serviceWorkers: 'block' })
+  try {
+    await context.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort())
+    await context.addInitScript(installSupervisedConsent, { allowWrite: true })
+    await context.addInitScript(() => {
+      localStorage.setItem('rts_tutorial_settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
+      localStorage.setItem('rts_tutorial_progress', JSON.stringify({ completed: true, stepIndex: 0 }))
+      localStorage.setItem('cfb-story-intro-v1', 'seen')
+    })
+    const page = await context.newPage()
+    await page.goto(baseURL + '/?seed=11&size=100&players=2', { waitUntil: 'domcontentloaded' })
+    await page.waitForFunction(() => window.gameState?.gameStarted === true && document.getElementById('loadingScreen')?.classList.contains('loading-screen--hidden'))
+    await page.locator('#cfbSupervisedReadConsent').click()
+    await page.locator('#cfbSupervisedWriteConsent').click()
+    if (await page.evaluate(() => window.gameState.gamePaused)) await page.locator('#pauseBtn').click()
+    const reader = createSupervisedOwnerReader({ getPage: () => page, origin: baseURL, allowWrite: true })
+    const handle = createCfbMcpProtocol({ adapter: reader, supervised: true, allowWrite: true })
+    await handle({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25' } })
+    await handle({ jsonrpc: '2.0', method: 'notifications/initialized' })
+    const call = async(name, args) => JSON.parse((await handle({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name, arguments: args } })).result.content[0].text)
+    const action = args => call('own_game_action', args)
+    const create = async(requestId) => {
+      await page.evaluate(() => { window.gameState.gamePaused = false })
+      const options = await call('own_game_placement_options', { itemType: 'powerPlant', mode: 'plan', limit: 3 })
+      expect(options).toMatchObject({ status: 'planning_available', columns: ['x', 'y'] })
+      expect(options.rows.length).toBeGreaterThan(0)
+      const [x, y] = options.rows[0]
+      const args = { action: 'plan_building', itemType: 'powerPlant', x, y, requestId }
+      const plan = await action(args)
+      expect(plan).toMatchObject({ ok: true, status: 'reserved', x, y })
+      expect(await action(args)).toEqual({ error: 'DUPLICATE_REQUEST' })
+      return plan
+    }
+    const blockAndFinish = async(plan, ownService) => page.evaluate(async({ plan, ownService }) => {
+      const { productionQueue } = await import('/src/productionQueue.js')
+      const { createUnit } = await import('/src/units.js')
+      const state = window.gameState
+      const tile = state.mapGrid[plan.y][plan.x]
+      if (ownService) {
+        const unit = createUnit({ id: state.humanPlayer }, 'harvester', plan.x, plan.y)
+        state.units.push(unit)
+        window.__localPlanBlocker = unit
+      } else tile.buildOnlyOccupied = true
+      const finish = productionQueue.currentBuilding.startTime + productionQueue.currentBuilding.duration
+      state.simulationTime = finish
+      productionQueue.updateProgress(finish)
+      state.gamePaused = true
+      return { finish, money: state.money, paid: productionQueue.buildingPaid }
+    }, { plan, ownService })
+    const release = async(plan, at) => page.evaluate(async({ plan, at }) => {
+      const { productionQueue } = await import('/src/productionQueue.js')
+      const state = window.gameState
+      if (window.__localPlanBlocker) {
+        state.units.splice(state.units.indexOf(window.__localPlanBlocker), 1)
+        delete window.__localPlanBlocker
+      }
+      state.mapGrid[plan.y][plan.x].buildOnlyOccupied = false
+      state.gamePaused = false
+      state.simulationTime = at
+      productionQueue.updateProgress(at)
+      state.gamePaused = true
+      return { money: state.money, placed: state.buildings.some(b => b.owner === state.humanPlayer && b.type === 'powerPlant' && b.x === plan.x && b.y === plan.y) }
+    }, { plan, at })
+    const first = await create('reserveFirst')
+    const firstPaid = await blockAndFinish(first, true)
+    const waiting = (await call('own_game_blueprints', {})).rows[0]
+    expect(waiting.slice(0, 6)).toEqual([first.ref, 'powerPlant', first.x, first.y, 'waiting', 'blocked'])
+    expect(waiting[6]).toHaveLength(1)
+    const ownUnits = await call('own_game_entities', { kind: 'unit' })
+    expect(ownUnits.rows.some(row => row[0] === waiting[6][0] && row[2] === 'harvester')).toBe(true)
+    expect(await release(first, firstPaid.finish + 1000)).toEqual({ money: firstPaid.money, placed: true })
+    expect((await call('own_game_blueprints', {})).rows).toEqual([])
+    expect(await action({ action: 'cancel_plan', ref: first.ref, confirm: true, requestId: 'staleFirst' })).toEqual({ error: 'UNKNOWN_ENTITY' })
+    await page.waitForTimeout(1100)
+    const second = await create('reserveSecond')
+    const secondPaid = await blockAndFinish(second, false)
+    await page.evaluate(async(at) => {
+      const { productionQueue } = await import('/src/productionQueue.js')
+      const { serializeOrdinaryBlueprint } = await import('/src/planning/ordinaryBlueprintReservation.js')
+      const state = window.gameState
+      // Actual queue save/restore representation, with a cloned saved plan.
+      const saved = JSON.parse(JSON.stringify(productionQueue.getSerializableState()))
+      state.blueprints = state.blueprints.map(serializeOrdinaryBlueprint)
+      productionQueue.restoreFromSerializableState(saved)
+      state.gamePaused = false; state.simulationTime = at; productionQueue.updateProgress(at); state.gamePaused = true
+    }, secondPaid.finish + 10000)
+    const held = (await call('own_game_blueprints', {})).rows[0]
+    expect(held.slice(1, 6)).toEqual(['powerPlant', second.x, second.y, 'blocked_timeout', 'blocked'])
+    expect(held[0]).not.toBe(second.ref)
+    expect(held[6]).toEqual([])
+    expect(await release(second, secondPaid.finish + 11000)).toEqual({ money: secondPaid.money, placed: false })
+    expect(await action({ action: 'retry_plan', ref: held[0], requestId: 'retrySecond' })).toMatchObject({ ok: true, status: 'retrying' })
+    expect(await release(second, secondPaid.finish + 12000)).toEqual({ money: secondPaid.money, placed: true })
+    await page.waitForTimeout(1100)
+    const third = await create('reserveThird')
+    const thirdPaid = await blockAndFinish(third, false)
+    await page.evaluate(async(at) => {
+      const { productionQueue } = await import('/src/productionQueue.js')
+      const state = window.gameState
+      state.gamePaused = false; state.simulationTime = at; productionQueue.updateProgress(at); state.gamePaused = true
+    }, thirdPaid.finish + 10000)
+    expect((await call('own_game_blueprints', {})).rows[0][4]).toBe('blocked_timeout')
+    expect(await action({ action: 'cancel_plan', ref: third.ref, confirm: true, requestId: 'cancelThird' })).toMatchObject({ ok: true, status: 'cancelled' })
+    expect(await action({ action: 'cancel_plan', ref: third.ref, confirm: true, requestId: 'cancelThird' })).toEqual({ error: 'DUPLICATE_REQUEST' })
+    expect(await page.evaluate(() => window.gameState.money)).toBe(thirdPaid.money + thirdPaid.paid)
+    expect((await call('own_game_blueprints', {})).rows).toEqual([])
+  } finally { await context.close() }
 })

@@ -305,6 +305,25 @@ describe('saveGame.js', () => {
     localStorage.clear()
   })
 
+  it('[U09762] round-trips the exact owner and continuous timeout of a local reserved blueprint', async() => {
+    const { gameState } = await import('../../src/gameState.js')
+    const { createOrdinaryBlueprintReservation, updateOrdinaryBlueprintReservation, ownsOrdinaryBlueprintReservation } = await import('../../src/planning/ordinaryBlueprintReservation.js')
+    const previous = gameState.blueprints, previousTime = gameState.simulationTime
+    try {
+      const plan = createOrdinaryBlueprintReservation('powerPlant', 4, 4, [], () => true, 'player1')
+      updateOrdinaryBlueprintReservation(plan, false, 5000)
+      updateOrdinaryBlueprintReservation(plan, false, 15000)
+      gameState.blueprints = [plan]
+      gameState.simulationTime = 15000
+      saveGameModule.saveGame('LocalReservedBlueprint')
+      gameState.blueprints = []
+      expect(saveGameModule.loadGame('rts_save_LocalReservedBlueprint')).toBe(true)
+      expect(gameState.blueprints).toEqual([plan])
+      expect(ownsOrdinaryBlueprintReservation(gameState.blueprints[0], 'player1')).toBe(true)
+      expect(ownsOrdinaryBlueprintReservation(gameState.blueprints[0], 'player2')).toBe(false)
+    } finally { gameState.blueprints = previous; gameState.simulationTime = previousTime }
+  })
+
   it('[U07415] restores production automation and publishes loaded perks after restoring its Command Center', async() => {
     const { gameState } = await import('../../src/gameState.js')
     const { subscribePerks, applyPerkPurchase, adjustPerkStars, getPolicyLock, resetPerkState, isItemUnlocked } = await import('../../src/perks/perkState.js')

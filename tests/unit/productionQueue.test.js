@@ -103,6 +103,7 @@ vi.mock('../../src/utils/gameRandom.js', () => ({
 
 // Import after mocking
 import { productionQueue } from '../../src/productionQueue.js'
+import { createOrdinaryBlueprintReservation, retryOrdinaryBlueprintReservation } from '../../src/planning/ordinaryBlueprintReservation.js'
 import { createCompletionReceipt, getCompletionReceipt, applyProductionCompletionAck } from '../../src/policies/completionReceipts.js'
 import { isHost, broadcastUnitSpawn } from '../../src/network/gameCommandSync.js'
 import { isNearExistingBuilding, canPlaceBuilding } from '../../src/buildings.js'
@@ -362,6 +363,84 @@ describe('Production Queue System', () => {
     expect(productionQueue.completedBuildings[0].completionReceiptId).toBe(receiptId)
     productionQueue.cancelReadyBuilding('powerPlant', mockButton)
     expect(getCompletionReceipt(receiptId).status).toBe('failed')
+  })
+
+  it('[U09753] holds a fully paid local reservation until a temporary blocker clears without charging again', () => {
+    gameState.multiplayerSession = { status: 'idle', isRemote: false, localRole: 'host' }
+    gameState.partyStates = [{ partyId: 'player1', owner: 'You', aiActive: false }, { partyId: 'player2', owner: 'AI', aiActive: true }]
+    gameState.simulationTime = 1000
+    const blueprint = createOrdinaryBlueprintReservation('powerPlant', 10, 10, [], () => true)
+    gameState.blueprints = [blueprint]
+    productionQueue.currentBuilding = { type: 'powerPlant', button: mockButton, blueprint, progress: 1 }
+    productionQueue.buildingItems = [productionQueue.currentBuilding]
+    productionQueue.buildingPaid = 500
+    const money = gameState.money
+    canPlaceBuilding.mockReturnValueOnce(false)
+    productionQueue.completeCurrentBuildingProduction()
+    expect(productionQueue.currentBuilding.blueprint).toBe(blueprint)
+    expect(gameState.blueprints).toEqual([blueprint])
+    expect(productionQueue.completedBuildings).toHaveLength(0)
+    expect(gameState.money).toBe(money)
+    gameState.simulationTime = 8000
+    productionQueue.completeCurrentBuildingProduction()
+    expect(gameState.blueprints).toHaveLength(0)
+    expect(gameState.buildings.at(-1)).toMatchObject({ type: 'powerPlant', owner: 'player' })
+    expect(gameState.money).toBe(money)
+  })
+
+  it('[U09754] holds timed-out reservation until explicit retry or cancellation; never finalizes remotely', () => {
+    gameState.multiplayerSession = { status: 'idle', isRemote: false, localRole: 'host' }
+    gameState.partyStates = [{ partyId: 'player1', owner: 'You', aiActive: false }, { partyId: 'player2', owner: 'AI', aiActive: true }]
+    gameState.simulationTime = 1000
+    const blueprint = createOrdinaryBlueprintReservation('powerPlant', 10, 10, [], () => true)
+    gameState.blueprints = [blueprint]
+    productionQueue.currentBuilding = { type: 'powerPlant', button: mockButton, blueprint, progress: 1 }
+    productionQueue.buildingItems = [productionQueue.currentBuilding]
+    productionQueue.buildingPaid = 500
+    const money = gameState.money
+    canPlaceBuilding.mockReturnValueOnce(false)
+    productionQueue.completeCurrentBuildingProduction()
+    gameState.simulationTime = 11000
+    canPlaceBuilding.mockReturnValueOnce(false)
+    productionQueue.completeCurrentBuildingProduction()
+    expect(blueprint.reservation.timedOut).toBe(true)
+    productionQueue.completeCurrentBuildingProduction()
+    expect(gameState.blueprints).toEqual([blueprint])
+    expect(productionQueue.buildingItems).toHaveLength(1)
+    expect(gameState.money).toBe(money)
+    expect(retryOrdinaryBlueprintReservation(blueprint)).toBe(true)
+    gameState.multiplayerSession.status = 'connected'
+    productionQueue.completeCurrentBuildingProduction()
+    expect(productionQueue.buildingItems).toHaveLength(1)
+    gameState.multiplayerSession.status = 'idle'
+    expect(productionQueue.cancelBlueprintPlans([blueprint])).toBe(1)
+    expect(gameState.blueprints).toHaveLength(0)
+    expect(gameState.money).toBe(money + 500)
+  })
+
+  it('[U09759] restores the same held reservation with its original timeout clock and fully paid state', () => {
+    gameState.multiplayerSession = { status: 'idle', isRemote: false, localRole: 'host' }
+    gameState.partyStates = [{ partyId: 'player1', owner: 'You', aiActive: false }, { partyId: 'player2', owner: 'AI', aiActive: true }]
+    gameState.simulationTime = 5000
+    const blueprint = createOrdinaryBlueprintReservation('powerPlant', 10, 10, [], () => true)
+    gameState.blueprints = [blueprint]
+    productionQueue.currentBuilding = { type: 'powerPlant', button: mockButton, blueprint, progress: 1, duration: 1000, startTime: 4000, isBuilding: true }
+    productionQueue.buildingItems = [productionQueue.currentBuilding]
+    productionQueue.buildingPaid = 500
+    canPlaceBuilding.mockReturnValueOnce(false)
+    productionQueue.completeCurrentBuildingProduction()
+    const saved = JSON.parse(JSON.stringify(productionQueue.getSerializableState()))
+    gameState.blueprints = []
+    productionQueue.productionController = { buildingButtons: new Map([['powerPlant', mockButton]]) }
+    productionQueue.restoreFromSerializableState(saved)
+    expect(productionQueue.currentBuilding.blueprint).toBe(gameState.blueprints[0])
+    expect(productionQueue.currentBuilding.blueprint.reservation.blockedSince).toBe(5000)
+    expect(productionQueue.buildingPaid).toBe(500)
+    gameState.simulationTime = 15000
+    canPlaceBuilding.mockReturnValueOnce(false)
+    productionQueue.completeCurrentBuildingProduction()
+    expect(gameState.blueprints[0].reservation.timedOut).toBe(true)
+    productionQueue.productionController = null
   })
 
   describe('Policy blueprint construction lifecycle', () => {

@@ -54,9 +54,10 @@ export {
 import { canPlaceBuilding as canPlaceBuildingBase } from './validation/buildingPlacement.js'
 
 // Wrapper for canPlaceBuilding that passes gameState.mapEditMode for backwards compatibility
-export function canPlaceBuilding(type, tileX, tileY, mapGrid, units, buildings, factories, owner = 'player') {
+export function canPlaceBuilding(type, tileX, tileY, mapGrid, units, buildings, factories, owner = 'player', options = {}) {
   return canPlaceBuildingBase(type, tileX, tileY, mapGrid, units, buildings, factories, owner, {
-    mapEditMode: gameState.mapEditMode
+    mapEditMode: gameState.mapEditMode,
+    reservationExclude: options.reservationExclude
   })
 }
 

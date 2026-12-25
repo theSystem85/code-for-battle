@@ -14,6 +14,7 @@ import { hasResearchCenterPrerequisites } from '../production/researchCenterRequ
 import { buildingData } from '../data/buildingData.js'
 import { getRegisteredDecorationLayout } from '../game/decorationLayoutRegistry.js'
 import { gameState } from '../gameState.js'
+import { overlapsOrdinaryBlueprintReservation } from '../planning/ordinaryBlueprintReservation.js'
 import { hasMovableOccupancy, movableOccupancyCount } from '../game/occupancyTags.js'
 import { getValidDecorationCell } from '../rendering/decorationLayout.js'
 
@@ -215,6 +216,7 @@ export function isBuildingFootprintInBuildRange(type, tileX, tileY, buildings, f
  */
 export function canPlaceBuilding(type, tileX, tileY, mapGrid, units, buildings, factories, owner = 'player', options = {}) {
   if (!buildingData[type]) return false
+  if (!options.mapEditMode && owner === gameState.humanPlayer && overlapsOrdinaryBlueprintReservation(type, tileX, tileY, (gameState.blueprints || []).filter(plan => !plan.reservation?.owner || plan.reservation.owner === owner), options.reservationExclude)) return false
   if (type === 'technologyResearchCenter' && !options.mapEditMode && !hasResearchCenterPrerequisites(buildings, owner)) return false
   if (!options.mapEditMode && getAdvancedBuildingRequirement(type, buildings, owner)) return false
   const limit = buildingData[type].limit

@@ -1,3 +1,4 @@
+import { isOrdinaryBlueprintReservation } from './planning/ordinaryBlueprintPolicy.js'
 import { applyFlameCarpet } from './game/oilTrails.js'
 import { parkQuadcopter, resumeParkedQuadcopter } from './game/quadcopterBattery.js'
 import { cancelRescueSupport, orderRescueGroup, setRescueAuto } from './game/rescueSupport.js'
@@ -924,6 +925,10 @@ export function completeFinishedReplaySession() {
 export function startReplayRecording() {
   const replay = ensureReplayState()
   if (replay.recordingActive) return
+  if ((gameState.blueprints || []).some(isOrdinaryBlueprintReservation)) {
+    showNotification('Replay recording is unavailable while a local reserved blueprint is active.')
+    return
+  }
   ensureReplayDeterminism()
   const baselineState = captureBaselineState()
   if (!baselineState) {

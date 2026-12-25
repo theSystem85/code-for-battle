@@ -1,3 +1,4 @@
+import { serializeOrdinaryBlueprint } from './planning/ordinaryBlueprintReservation.js'
 import { readContactPenaltyUntil } from './game/passiveContactPenalty.js'
 import { beginResumableHostFromSave, clearResumableRuntimeForFreshLoad, invalidateResumableSaveBinding, rememberActiveResumableSave, resumableFeatureEnabled, waitForResumableSaveBinding } from './network/resumableGameRuntime.js'
 import { hashResumeMapData } from './network/resumeWorldTransfer.js'
@@ -1023,11 +1024,7 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       buildingPlacementMode: Boolean(gameState.buildingPlacementMode),
       currentBuildingType: gameState.currentBuildingType || null,
       blueprints: Array.isArray(gameState.blueprints)
-        ? gameState.blueprints.map(bp => ({
-          type: bp.type,
-          x: Number.isFinite(bp.x) ? bp.x : 0,
-          y: Number.isFinite(bp.y) ? bp.y : 0
-        }))
+        ? gameState.blueprints.map(serializeOrdinaryBlueprint).filter(Boolean)
         : [],
       mines: Array.isArray(gameState.mines)
         ? gameState.mines.map(mine => ({
@@ -1396,11 +1393,7 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
     const legacyEnemyMoney = loaded.enemyMoney
 
     if (Array.isArray(loaded.gameState?.blueprints)) {
-      gameState.blueprints = loaded.gameState.blueprints.map(bp => ({
-        type: bp.type,
-        x: Number.isFinite(bp.x) ? bp.x : 0,
-        y: Number.isFinite(bp.y) ? bp.y : 0
-      }))
+      gameState.blueprints = loaded.gameState.blueprints.map(serializeOrdinaryBlueprint).filter(Boolean)
     } else {
       gameState.blueprints = []
     }

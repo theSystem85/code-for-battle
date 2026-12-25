@@ -7,6 +7,7 @@ const integer = (minimum, maximum) => ({ type: 'integer', minimum, maximum })
 const array = (items, maxItems, minItems = 1) => ({ type: 'array', items, minItems, maxItems })
 const object = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false })
 const choice = (...values) => ({ type: 'string', enum: values })
+const planRef = string('^p[0-9a-f]{24}$', 25)
 const ref = string('^e[0-9a-f]{24}$', 25)
 const refs = array(ref, 32)
 const coord = integer(0, 4095)
@@ -15,6 +16,9 @@ const type = string('^[a-zA-Z0-9_-]{1,48}$', 48)
 const actionFields = Object.freeze({
   produce: object({ kind: choice('unit', 'building'), itemType: type, count: integer(1, MAX_MCP_PRODUCTION_BATCH) }, ['kind', 'itemType']),
   place: object({ itemType: type, x: coord, y: coord }, ['itemType', 'x', 'y']),
+  plan_building: object({ itemType: choice(...MCP_PLACEMENT_TYPES), x: coord, y: coord }, ['itemType', 'x', 'y']),
+  retry_plan: object({ ref: planRef }, ['ref']),
+  cancel_plan: object({ ref: planRef, confirm: { type: 'boolean', const: true } }, ['ref', 'confirm']),
   select: object({ refs: array(ref, 32, 0) }, ['refs']),
   move: object({ refs, x: coord, y: coord }, ['refs', 'x', 'y']),
   path: object({ refs, points: array(point, 16) }, ['refs', 'points']),
@@ -31,7 +35,8 @@ const requestId = string('^[A-Za-z0-9_-]{8,64}$', 64)
 export const OWN_GAME_ACTION_SCHEMA = { type: 'object', oneOf: Object.entries(actionFields).map(([action, schema]) => object({
   action: choice(action), requestId, ...schema.properties
 }, ['action', 'requestId', ...schema.required])) }
-export const OWN_PLACEMENT_OPTIONS_SCHEMA = object({ itemType: choice(...MCP_PLACEMENT_TYPES), offset: integer(0, MCP_PLACEMENT_MAX_OPTIONS - 1), limit: integer(1, MCP_PLACEMENT_LIMIT) }, ['itemType'])
+export const OWN_PLACEMENT_OPTIONS_SCHEMA = object({ itemType: choice(...MCP_PLACEMENT_TYPES), mode: choice('ready', 'plan'), offset: integer(0, MCP_PLACEMENT_MAX_OPTIONS - 1), limit: integer(1, MCP_PLACEMENT_LIMIT) }, ['itemType'])
+export const OWN_PLANS_SCHEMA = object({ offset: integer(0, 31) })
 export const OWN_ENTITIES_SCHEMA = object({ offset: integer(0, 4096), kind: choice('unit', 'building') })
 export const OWN_CATALOG_SCHEMA = object({ section: choice('production', 'tech', 'perks') }, ['section'])
 export function matchesGameSchema(schema, value) {
