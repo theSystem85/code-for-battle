@@ -1,0 +1,4 @@
+{
+  "description": "Harden cached terrain page boundaries against the reported one-pixel black lines during loading and scrolling, with native-resolution edge bleed.",
+  "todoIds": ["BUG-49a6d11da6814285a1da05031574f83e"]
+}

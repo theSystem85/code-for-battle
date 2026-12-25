@@ -1088,6 +1088,49 @@ export class MapRenderer {
     else ctx.drawImage(image, x, y, (chunk.endX - chunk.startX) * TILE_SIZE + chunk.padding * 2 + 1, (chunk.endY - chunk.startY) * TILE_SIZE + chunk.padding * 2 + 1)
   }
 
+  // BUG-49a6d11da6814285a1da05031574f83e — generic terrain page seam hardening.
+  // Ground pages carry a transparent padding ring so neighbouring pages can
+  // overlap without painting over each other. The flat fallback tile art
+  // keeps its own 1px overlap (TILE_SIZE + 1 draws), but prepared organic /
+  // textured ground fills tiles at exactly TILE_SIZE, so two pages meet only
+  // at their exact content boundary. Any subpixel rounding of a page draw in
+  // a real browser (fractional camera, DPR, GPU page rects) can then leave a
+  // one-pixel band of uncovered background — the reported black lines on
+  // cached terrain page boundaries. Duplicating the outermost opaque ground
+  // column/row into the first right/bottom padding column/row guarantees that
+  // band shows adjacent ground colour instead of black.
+  //
+  // This never changes ordinary pixels: in the covered case the neighbour's
+  // opaque content is drawn over the bleed afterwards. Left/top padding stays
+  // transparent, so a page never paints over its neighbour's content, and the
+  // decoration pass still composites above every ground page. The bleed runs
+  // once per page bake (never per frame): copy adjacent 1px strips with
+  // native-resolution drawImage, avoiding synchronous GPU readback and
+  // changes to Chromium's canvas backing mode after repeated bakes.
+  bleedTerrainPageEdges(chunk, width, height, density) {
+    const ctx = chunk.ctx
+    if (!ctx || !chunk.canvas || typeof ctx.drawImage !== 'function' || typeof ctx.setTransform !== 'function') return
+    const tileWidth = (chunk.endX - chunk.startX) * TILE_SIZE
+    const tileHeight = (chunk.endY - chunk.startY) * TILE_SIZE
+    // First padding column/row in raster pixels (content spans [padding, padding + tiles]).
+    const bleedX = Math.ceil((chunk.padding + tileWidth) * density)
+    const bleedY = Math.ceil((chunk.padding + tileHeight) * density)
+    if (bleedX <= 0 || bleedY <= 0 || bleedX >= width || bleedY >= height) return
+    ctx.save()
+    try {
+      // Native-resolution, source-over self-copy: transparent edge texels do
+      // not erase existing valid padding (e.g. shoreline blends). No readback.
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.imageSmoothingEnabled = false
+      ctx.globalAlpha = 1
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.drawImage(chunk.canvas, bleedX - 1, 0, 1, height, bleedX, 0, 1, height)
+      ctx.drawImage(chunk.canvas, 0, bleedY - 1, width, 1, 0, bleedY, width, 1)
+    } finally {
+      ctx.restore()
+    }
+  }
+
   evictOldChunks(activeChunkKeys = this.activeChunkKeys) {
     while (this.chunkCache.size > this.maxCachedChunks) {
       if (!this.evictOneOldestChunk(activeChunkKeys)) break
@@ -1801,6 +1844,11 @@ export class MapRenderer {
         chunk.everRendered = false
         return null
       }
+      // BUG-49a6d11da6814285a1da05031574f83e: keep a 1px opaque ground bleed inside the
+      // page padding so a subpixel rounding gap at a page boundary can never
+      // expose the black canvas background. Invisible in the normal case:
+      // the neighbouring page's opaque content overdraws the bleed.
+      this.bleedTerrainPageEdges(chunk, width, height, density)
       if (chunk.preparedRaster) {
         const previous = chunk.preparedRaster.image
         if (previous && previous !== chunk.canvas) previous.close?.()

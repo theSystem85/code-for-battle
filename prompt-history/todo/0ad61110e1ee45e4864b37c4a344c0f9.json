@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "0ad61110e1ee45e4864b37c4a344c0f9",
+  "at": "2026-12-25T23:02:54.747Z",
+  "text": "High-priority rendering regression reported by the owner on the normal Dev build (explicitly unrelated to the private audio preview): one-pixel black horizontal/vertical lines appear along cached terrain-page boundaries. Owner screenshots show vertical lines exactly 512 px apart (one 16-tile chunk at 32 px tiles) on ordinary grass and beach/road maps, plus crossing horizontal and vertical lines that stop at some terrain layers. Flicker is worst on load/reload and recurs intermittently while scrolling.\n\nTask: reproduce on neutral synthetic terrain first (no real user saves), then fix only the generic graphic seam. Do not assume a cause. Inspect the static terrain GPU/CPU page cache, fractional cameras, DPR, warm/reload/scroll paths, and the transparent padding ring. Keep continuity with entities and roads, avoid one-pixel jitter, and never draw padding over decorations. Add focused regression tests with unique IDs, run lint and the relevant existing suites, record a distinct canonical TODO with acceptance criteria and evidence, and add an English release-note description. Do not push or deploy; the parent reviews and integrates. Report timestamps, the exact source commit, actual tests run, and unresolved cases, and do not claim real-hardware verification that was not performed.",
+  "harness": "pi coding agent; model Qwen4 35B-A3B (Splash)",
+  "todoIds": [
+    "BUG-49a6d11da6814285a1da05031574f83e"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

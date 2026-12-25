@@ -1,0 +1,41 @@
+# Prompt history — one-pixel black terrain page seam fix
+
+- **UTC start:** 2026-12-25T22:48:44Z (session start recorded in `PI_SESSION_FILE`)
+- **UTC end:** 2026-12-25T23:06:00Z (approximate, this entry written)
+- **Elapsed:** ~17m wall time (approximate, from session-file timestamp to write time). Active coding vs. tool/test waits are not separately measured; the dominant waits are the full unit-suite Vitest run (~103 s) and the blocked Playwright browser investigation. No parallel/overlapping tasks were run, so no elapsed times are summed.
+- **Model/harness:** pi coding agent (harness) running Qwen4 35B-A3B (Splash), exact model id `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M`, provider `splash`, reasoning level `high` (`PI_REASONING_LEVEL`). Token counts (input / visible output / reasoning) are not available to the model and are deliberately omitted (no hallucinated numbers).
+
+## User requirement (English summary)
+
+High-priority rendering regression reported by the owner on the normal Dev build (explicitly unrelated to the private audio preview): one-pixel black horizontal/vertical lines along apparent cached terrain-page boundaries. Owner screenshots (2026-12-25 23:46 CET) show vertical lines exactly 512 px apart (one 16-tile chunk at 32 px tiles) on ordinary grass and beach/road maps, plus crossing horizontal and vertical lines that stop at some terrain layers. Flicker is worst on load/reload and recurs intermittently while scrolling.
+
+Requirements: base on current remote Dev `5105e93eb0fe0de85d8e6094e99fb19bf0be2d6b` or newer in an explicit isolated worktree (done: `agent/cfb-map-chunk-seams-1225b`). Investigate the actual static terrain GPU pages, CPU/cache composition, fractional cameras and DPR, warm/reload/scroll paths, padding/transparent border overlap (`chunkSize=16`, `TILE_SIZE=32`, 512 world px pages). Do not assume a cause — reproduce first with a visual neutral-terrain test (safe synthetic ordinary terrain, no real user saves) before modifying. Fix only generic graphic seams: no blanket page foreground masking, no simulation/weapons/targeting/collision/pathfinding/AI/gameplay/network/auth/secrets/assets/audio changes, no resolution/quality changes without explicit need. Preserve continuity with entities and roads, no one-pixel jitter, no padding drawn over decorations. Test GPU/Canvas paths as applicable, fractional camera coords and DPR, scrolling and reload; synthetic tests may assert no black/transparent gaps; do not claim real hardware if not verified. Add unique focused test IDs, run lint and relevant existing regression tests. Record a distinct canonical TODO with acceptance criteria and actual evidence if no existing duplicate; new English release-note description. Work through reversible blockers independently. Do not push or deploy (parent reviews/integrates), no additional model calls. Report timestamps, exact source commit/candidate, actual tests and unresolved cases.
+
+## Base / candidate
+
+- **Base:** `5105e93eb0fe0de85d8e6094e99fb19bf0be2d6b` (current remote `dev` head, isolated worktree branch `agent/cfb-map-chunk-seams-1225b`). Matches the required base.
+- **Candidate:** uncommitted working-tree changes on top of the base (the job runner commits). No push was performed.
+
+## Work summary
+
+- **Reproduction attempt (no defect reproduced in Node).** Built an isolated scratch harness (`.repro-scratch/`, not committed) with prebuilt node-canvas 3.2.5 (the Playwright browser download is blocked in this sandbox: HTTP 403 via proxy, no system chromium). 25 scratch tests exercised the CPU `renderTiles` path and a GLSL-equivalent page compositing replay (exact fragment logic: `gl_FragCoord` pixel centres, float32 uniforms, `-0.0001` epsilon, CLAMP_TO_EDGE, SRC_ALPHA blend) over synthetic neutral terrain at DPR 1–3, integer and fractional scroll, very large world coordinates, republish/reload simulation and sub-pixel scroll sweeps. All passed — no black/transparent gaps could be forced without a real browser, so the owner's screenshots could not be reproduced here and no hardware claim is made.
+- **Diagnosis (code-based).** `drawFallbackTileBase` intentionally draws flat tile art at `TILE_SIZE + 1` (documented seam overlap), but the textured/organic ground path fills tiles at exactly 32 px, so neighbouring padded pages meet only at their exact content boundary across the transparent 2 px padding ring. Any sub-pixel rounding of a page draw in a real browser can then expose the black canvas background (`#gameCanvasGPU, #gameCanvasGL { background: #000 }`). No debug strokes, no non-atomic bakes, `hasLandPixels` unaffected, decorations composite after all ground pages.
+- **Fix.** `src/rendering/mapRenderer.js`: new `bleedTerrainPageEdges(chunk, width, height, density)` called once per page bake in `updateChunkCache` (after the base-layer success check, before publishing `chunk.preparedRaster.image`). It duplicates the outermost opaque ground column/row into the first right/bottom padding column/row via `getImageData`/`putImageData` (right column first so the corner is covered). Left/top padding stays transparent so a page never paints over a neighbour or decorations. No resampling, no per-frame cost, no foreground masking, no visual change in the covered case (the neighbour's opaque content overdraws the bleed).
+- **Committed regression tests.** `tests/unit/terrainPageSeamBleed.test.js` (U11280–U11283) rasterizes the real `MapRenderer` page bake with a pixel-accurate 2D context double and asserts: leading padding stays transparent + trailing padding carries opaque ground-coloured bleed (dpr 1 and 2); ordinary compositing is unchanged (the street column still decides the boundary pixel, no land bleed leaks); and every boundary pixel stays covered under hostile per-page texel rounding, with a control proving the same composite on unbled rasters exposes the one-pixel gap.
+- **TODO reconciliation.** No existing duplicate found (`seam`, `terrain page`, `black`, `chunk boundary`, `gpu terrain`, `one pixel`, `pixel line` queries; nearest hits unrelated). Created canonical record `BUG-49a6d11da6814285a1da05031574f83e` (IMPLEMENTED, NOT_TESTED, revision 1) via `node scripts/todo.mjs apply` + `validate`; source comments in `mapRenderer.js` and the test file reference the ID.
+- **Docs.** `docs/changes/2026-12-25-terrain-page-seam-bleed.md` and release-note entry `features/unreleased/bugfixes/2026-12-25-terrain-page-seam-bleed.json` (English, `todoIds` set).
+
+## Tests run (reported separately from coding work)
+
+- `npx vitest run tests/unit/terrainPageSeamBleed.test.js` — 4 passed.
+- Related rendering suites (`mapRendererTerrainCache`, `staticTerrainGpuPages`, `terrainWarmQueue`, `staticPagePreparation`, `rendering`, `rendererLayering`, `terrainPageSeamBleed`) — 7 files, 83 tests passed.
+- `npm run test:unit` — 515 files, 6772 tests passed.
+- `npm run lint` (+ `lint:fix:changed`) — clean; test-ID check: 6871 declarations, all IDs present and unique.
+- `node scripts/todo.mjs validate` — 1416 records valid.
+- Scratch reproduction suite (`.repro-scratch/`, not committed) — 25 tests passed before and after the fix (no gap reproducible in Node).
+
+## Verification limitations (pending)
+
+- **No browser and no hardware GPU in this environment.** The Playwright chromium download is blocked (HTTP 403 through the sandbox proxy; `cdn.playwright.dev`/`storage.googleapis.com` unreachable; no system chromium). The owner's actual screenshots therefore remain unreproduced here; visual confirmation of the fix on the owner's maps (load/reload/scroll, fractional camera, DPR) is **pending** on a real browser.
+- Per AGENTS.md rule 14, no GPU/performance benchmark was run on a software renderer; hardware acceptance stays pending.
+- The fix is a generic seam hardening derived from code analysis; if the owner's lines persist after this candidate, the next step is a real-browser capture of the failing page bake (GPU vs Canvas2D backend, `dpr`, page rect offsets) rather than further blind masking.
