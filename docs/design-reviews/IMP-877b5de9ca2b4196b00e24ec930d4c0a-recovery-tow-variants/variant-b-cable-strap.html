@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Variant B — cable/strap · IMP-877b5de9ca2b4196b00e24ec930d4c0a</title>
+<style>
+  body { margin: 0; background: #14161a; color: #e8eaed; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 20px 56px; }
+  h1 { font-size: 21px; margin: 0 0 4px; }
+  .meta { color: #9aa2ad; font-size: 13px; margin: 0 0 18px; }
+  figure { margin: 0 0 22px; }
+  svg { display: block; width: 100%; height: auto; max-width: 1024px; border: 1px solid #2c313a; border-radius: 6px; }
+  figcaption { color: #9aa2ad; font-size: 13px; margin-top: 8px; max-width: 900px; }
+  h2 { font-size: 15px; margin: 26px 0 8px; color: #c3c9d1; }
+  ul { margin: 0 0 12px; padding-left: 20px; color: #c3c9d1; font-size: 14px; }
+  li { margin-bottom: 4px; }
+  code { background: #232730; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  .swatch { display: inline-block; width: 11px; height: 11px; border-radius: 2px; border: 1px solid #444; vertical-align: -1px; margin-right: 5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Variant B — neutral cable/strap</h1>
+  <p class="meta">TODO: IMP-877b5de9ca2b4196b00e24ec930d4c0a · design-review mockup, not an implementation · 2026-12-25</p>
+
+  <figure>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 96" role="img" aria-label="Recovery tank towing a tanker truck with a sagging neutral webbing strap">
+      <title>Variant B: neutral sagging cable/strap</title>
+      <rect x="0" y="0" width="256" height="96" fill="#98a189"/>
+      <g stroke="#000000" stroke-opacity="0.10" stroke-width="0.5">
+        <path d="M32 0V96 M64 0V96 M96 0V96 M128 0V96 M160 0V96 M192 0V96 M224 0V96"/>
+        <path d="M0 32H256 M0 64H256"/>
+      </g>
+      <image href="../../../public/images/map/units/tanker_truck.webp" x="80" y="32" width="32" height="32" transform="rotate(-90 96 48)"/>
+      <image href="../../../public/images/map/units/recovery_tank.webp" x="128" y="32" width="32" height="32" transform="rotate(-90 144 48)"/>
+      <g fill="none" stroke-linecap="round">
+        <path d="M110 53 Q120 59.5 130 53" stroke="#3d3a30" stroke-width="3.6"/>
+        <path d="M110 53 Q120 59.5 130 53" stroke="#6b6353" stroke-width="2.2"/>
+        <circle cx="110" cy="53" r="2" stroke="#6b6353" stroke-width="1.3"/>
+        <circle cx="130" cy="53" r="2" stroke="#6b6353" stroke-width="1.3"/>
+      </g>
+      <g stroke="#000" stroke-opacity="0.45" stroke-width="0.7">
+        <line x1="112" y1="72" x2="128" y2="72"/>
+        <line x1="112" y1="70" x2="112" y2="74"/>
+        <line x1="128" y1="70" x2="128" y2="74"/>
+      </g>
+      <text x="120" y="80" text-anchor="middle" font-size="5" fill="#000" fill-opacity="0.5">16 px gap</text>
+    </svg>
+    <figcaption>Rendered at 4× the in-game pixel scale (identical relative zoom for all variants). A soft webbing strap
+    sags gently between two loop attachments on the recovery tank's rear and the tanker truck's front. Convoy travels to
+    the right (east).</figcaption>
+  </figure>
+
+  <h2>Design intent</h2>
+  <ul>
+    <li>Neutral olive-grey webbing with a slight catenary sag: the lowest-contrast, least mechanical option.</li>
+    <li>The sag communicates a flexible, towed (not rigidly linked) connection at a glance.</li>
+    <li>Loop endpoints keep the attachment points visible without heavy hardware.</li>
+    <li>Palette: <span class="swatch" style="background:#3d3a30"></span><code>#3d3a30</code> underside shadow,
+    <span class="swatch" style="background:#6b6353"></span><code>#6b6353</code> strap/loops.</li>
+    <li>Trade-off: the sag can obscure the exact attachment angle at very small zoom.</li>
+  </ul>
+
+  <h2>Source assets (used unchanged)</h2>
+  <ul>
+    <li>Towing vehicle: <code>public/images/map/units/recovery_tank.webp</code> (256×256 source, drawn at 32×32 like the game).</li>
+    <li>Towed vehicle: <code>public/images/map/units/tanker_truck.webp</code> (64×64 source, drawn at 32×32 like the game).</li>
+    <li>Both face south in the asset files (<code>src/rendering/unitSpriteFacing.js</code>) and are rotated −90° here,
+    matching the renderer's <code>direction − π/2</code> for an eastbound unit.</li>
+  </ul>
+  <p class="meta">Ground color and 32 px grid are placeholders (in-game terrain is procedural). No runtime code, gameplay,
+  or assets were modified. See <code>README.md</code> in this folder for the full note.</p>
+</main>
+</body>
+</html>

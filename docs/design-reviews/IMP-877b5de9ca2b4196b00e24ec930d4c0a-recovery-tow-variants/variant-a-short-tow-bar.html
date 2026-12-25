@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Variant A — short tow bar · IMP-877b5de9ca2b4196b00e24ec930d4c0a</title>
+<style>
+  body { margin: 0; background: #14161a; color: #e8eaed; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 20px 56px; }
+  h1 { font-size: 21px; margin: 0 0 4px; }
+  .meta { color: #9aa2ad; font-size: 13px; margin: 0 0 18px; }
+  figure { margin: 0 0 22px; }
+  svg { display: block; width: 100%; height: auto; max-width: 1024px; border: 1px solid #2c313a; border-radius: 6px; }
+  figcaption { color: #9aa2ad; font-size: 13px; margin-top: 8px; max-width: 900px; }
+  h2 { font-size: 15px; margin: 26px 0 8px; color: #c3c9d1; }
+  ul { margin: 0 0 12px; padding-left: 20px; color: #c3c9d1; font-size: 14px; }
+  li { margin-bottom: 4px; }
+  code { background: #232730; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  .swatch { display: inline-block; width: 11px; height: 11px; border-radius: 2px; border: 1px solid #444; vertical-align: -1px; margin-right: 5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Variant A — short tow bar</h1>
+  <p class="meta">TODO: IMP-877b5de9ca2b4196b00e24ec930d4c0a · design-review mockup, not an implementation · 2026-12-25</p>
+
+  <figure>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 96" role="img" aria-label="Recovery tank towing a tanker truck with a short rigid tow bar">
+      <title>Variant A: short rigid tow bar with hitch pins</title>
+      <rect x="0" y="0" width="256" height="96" fill="#98a189"/>
+      <g stroke="#000000" stroke-opacity="0.10" stroke-width="0.5">
+        <path d="M32 0V96 M64 0V96 M96 0V96 M128 0V96 M160 0V96 M192 0V96 M224 0V96"/>
+        <path d="M0 32H256 M0 64H256"/>
+      </g>
+      <image href="../../../public/images/map/units/tanker_truck.webp" x="80" y="32" width="32" height="32" transform="rotate(-90 96 48)"/>
+      <image href="../../../public/images/map/units/recovery_tank.webp" x="128" y="32" width="32" height="32" transform="rotate(-90 144 48)"/>
+      <g>
+        <rect x="127.4" y="50.4" width="3.6" height="5.2" rx="0.9" fill="#4a4f57" stroke="#26292e" stroke-width="0.6"/>
+        <line x1="130" y1="53" x2="110" y2="53" stroke="#26292e" stroke-width="4.4" stroke-linecap="round"/>
+        <line x1="130" y1="53" x2="110" y2="53" stroke="#8b929b" stroke-width="2.4" stroke-linecap="round"/>
+        <line x1="129.4" y1="52.3" x2="110.6" y2="52.3" stroke="#ccd1d7" stroke-width="0.8" stroke-linecap="round" opacity="0.85"/>
+        <circle cx="130" cy="53" r="2.3" fill="#33373d" stroke="#b9bfc7" stroke-width="0.7"/>
+        <circle cx="110" cy="53" r="2.3" fill="#33373d" stroke="#b9bfc7" stroke-width="0.7"/>
+      </g>
+      <g stroke="#000" stroke-opacity="0.45" stroke-width="0.7">
+        <line x1="112" y1="72" x2="128" y2="72"/>
+        <line x1="112" y1="70" x2="112" y2="74"/>
+        <line x1="128" y1="70" x2="128" y2="74"/>
+      </g>
+      <text x="120" y="80" text-anchor="middle" font-size="5" fill="#000" fill-opacity="0.5">16 px gap</text>
+    </svg>
+    <figcaption>Rendered at 4× the in-game pixel scale (identical relative zoom for all variants). The bar runs from a
+    small hitch bracket on the recovery tank's rear to a tow eye on the tanker truck's front bumper; round hitch pins
+    mark both attachment points. Convoy travels to the right (east).</figcaption>
+  </figure>
+
+  <h2>Design intent</h2>
+  <ul>
+    <li>Rigid, straight drawbar: an unambiguous mechanical force path, closest to real recovery equipment.</li>
+    <li>Attachment is anchored to visible hardware (bracket + pins), not to sprite centers like the current black line.</li>
+    <li>Palette: <span class="swatch" style="background:#26292e"></span><code>#26292e</code> outline,
+    <span class="swatch" style="background:#8b929b"></span><code>#8b929b</code> steel core,
+    <span class="swatch" style="background:#ccd1d7"></span><code>#ccd1d7</code> highlight,
+    <span class="swatch" style="background:#33373d"></span><code>#33373d</code> pins.</li>
+    <li>Trade-off: the most graphic elements of the three variants (bracket, two pins, highlight line).</li>
+  </ul>
+
+  <h2>Source assets (used unchanged)</h2>
+  <ul>
+    <li>Towing vehicle: <code>public/images/map/units/recovery_tank.webp</code> (256×256 source, drawn at 32×32 like the game).</li>
+    <li>Towed vehicle: <code>public/images/map/units/tanker_truck.webp</code> (64×64 source, drawn at 32×32 like the game).</li>
+    <li>Both face south in the asset files (<code>src/rendering/unitSpriteFacing.js</code>) and are rotated −90° here,
+    matching the renderer's <code>direction − π/2</code> for an eastbound unit.</li>
+  </ul>
+  <p class="meta">Ground color and 32 px grid are placeholders (in-game terrain is procedural). No runtime code, gameplay,
+  or assets were modified. See <code>README.md</code> in this folder for the full note.</p>
+</main>
+</body>
+</html>
