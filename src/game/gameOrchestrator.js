@@ -1,3 +1,4 @@
+import { createScopedProductionLedger } from './scopedProductionLedger.js'
 import { getResumableHostProof } from '../network/resumableContext.js'
 import { canHostProposeRound, runHostRoundChange } from '../network/roundTransition.js'
 import { createDiplomacy } from './diplomacy.js'
@@ -820,6 +821,7 @@ class Game {
   }
 
   setupGameWorld() {
+    gameState.scopedProductionLedger = createScopedProductionLedger(gameState.humanPlayer)
     deactivateMapEditMode()
     gameState.gameStarted = true
 
@@ -1846,6 +1848,7 @@ class Game {
   }
 
   resetMatchProgression() {
+    gameState.scopedProductionLedger = createScopedProductionLedger(gameState.humanPlayer)
     gameState.diplomacy = createDiplomacy(gameState.diplomacy?.settings)
     productionQueue.restoreFromSerializableState(null)
     milestoneSystem.reset()

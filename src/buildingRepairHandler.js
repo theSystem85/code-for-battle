@@ -1,3 +1,4 @@
+import { recordScopedProductionCompletion } from './game/scopedProductionLedger.js'
 import { getSimulationTime } from './game/time.js'
 import { isHost, broadcastGameCommand } from './network/gameCommandSync.js'
 import { COMMAND_TYPES } from './network/commandTypes.js'
@@ -150,7 +151,9 @@ export function buildingRepairHandler(e, gameState, gameCanvas, mapGrid, units, 
     try {
       // Check if placement is valid - pass buildings and factories arrays
       if (canPlaceBuilding(buildingType, tileX, tileY, mapGrid, units, gameState.buildings, factories, gameState.humanPlayer)) {
-        constructPlayerBuilding(buildingType, tileX, tileY, gameState, mapGrid, productionQueue.productionController, productionQueue.completedBuildings.find(item => item.type === buildingType)?.completionReceiptId)
+        const completedItem = productionQueue.completedBuildings.find(item => item.type === buildingType)
+        const constructed = constructPlayerBuilding(buildingType, tileX, tileY, gameState, mapGrid, productionQueue.productionController, completedItem?.completionReceiptId)
+        if (completedItem) recordScopedProductionCompletion(gameState, 'building', constructed)
 
         // Exit placement mode
         gameState.buildingPlacementMode = false

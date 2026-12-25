@@ -1,3 +1,4 @@
+import { getScopedProductionStatistics } from '../game/scopedProductionLedger.js'
 import { getHangarStreetPreview } from '../planning/hangarStreetPreview.js'
 // rendering/uiRenderer.js
 import { TILE_SIZE, MAX_BUILDING_GAP_TILES } from '../config.js'
@@ -649,6 +650,10 @@ export class UIRenderer {
         { icon: '💰', label: 'Total Money Earned', value: `$${(gameState.totalMoneyEarned || 0).toLocaleString()}` }
       ]
 
+      const scoped = getScopedProductionStatistics(gameState)
+      if (scoped && layout.stats.startY + 6 * layout.stats.spacing < layout.buttons.startY) {
+        statsLines.push({ icon: '', label: 'Own ordinary completions (U/B)', value: `${scoped.ownUnits}/${scoped.ownBuildings}` })
+      }
       statsLines.forEach((stat, index) => {
         const lineY = layout.stats.startY + index * layout.stats.spacing
         // Icon and label

@@ -37,7 +37,7 @@ export function readSupervisedOwnerView({ kind, state, selected, bindings, ui } 
   if (kind === 'session_status') {
     const receipt = !state ? page?.__CFB_OWN_TERMINAL_RECEIPT__ : null
     if (receipt && receipt.instance === s?.gameInstanceId && receipt.party === s?.humanPlayer && ['victory', 'defeat'].includes(receipt.outcome) && receipt.outcome === s.gameResult && !s.replayMode && !s.mapEditMode) {
-      return { role: receipt.role, connection: 'game_ended', ready: false, paused: null, consent: 'not_current', rejoin: null, terminal: receipt.outcome }
+      return { role: receipt.role, connection: 'game_ended', ready: false, paused: null, consent: 'not_current', rejoin: null, terminal: receipt.outcome, ...(receipt.statistics ? { statistics: receipt.statistics } : {}) }
     }
     if (identityMatches && !s.replayMode && !s.mapEditMode && (s.gameOver || s.localPlayerDefeated) && ['victory', 'defeat'].includes(s.gameResult)) {
       return { role: binding.role, connection: 'game_ended', ready: false, paused: null, consent: 'not_current', rejoin: null, terminal: s.gameResult }

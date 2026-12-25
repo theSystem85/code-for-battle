@@ -1,3 +1,4 @@
+import { recordScopedProductionCompletion } from './game/scopedProductionLedger.js'
 import { offerHangarStreet } from './ui/hangarStreetPrompt.js'
 import { getAssemblySpeedMultiplier, getConstructionAssemblySpeedMultiplier } from './production/assemblyBonuses.js'
 import { getAdvancedBuildingRequirement } from './production/advancedBuildingAccess.js'
@@ -884,6 +885,7 @@ export const productionQueue = {
         if (newUnit) {
           newUnit.productionCompletedAt = getSimulationTime(gameState)
           units.push(newUnit)
+          recordScopedProductionCompletion(gameState, 'unit', newUnit)
           itemSpawned = true
           completeProductionItem(completionReceiptId, this.currentUnit.completionItemId)
           applyUnitBuildDelivery(newUnit, this.currentUnit.automationDelivery)
@@ -988,6 +990,7 @@ export const productionQueue = {
       if (canPlaceBuilding(this.currentBuilding.type, blueprint.x, blueprint.y, gameState.mapGrid, units, [...gameState.buildings, ...planningBuildings], factories, gameState.humanPlayer, { reservationExclude: blueprint })) {
         const constructed = constructPlayerBuilding(this.currentBuilding.type, blueprint.x, blueprint.y, gameState, gameState.mapGrid, this.productionController, this.currentBuilding.completionReceiptId)
         if (constructed?.health > 0 && constructed.owner === gameState.humanPlayer) {
+          recordScopedProductionCompletion(gameState, 'building', constructed)
           if (isHost() || !gameState.multiplayerSession?.isRemote) completeProductionItem(this.currentBuilding.completionReceiptId, `${this.currentBuilding.completionReceiptId}:building`)
           offerHangarStreet(constructed, gameState, units, factories, this)
         }

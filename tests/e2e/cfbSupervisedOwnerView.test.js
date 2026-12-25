@@ -632,5 +632,20 @@ test('[E09751] supervised local MCP plans complete, retain timeout, retry and ca
     expect(await action({ action: 'cancel_plan', ref: third.ref, confirm: true, requestId: 'cancelThird' })).toEqual({ error: 'DUPLICATE_REQUEST' })
     expect(await page.evaluate(() => window.gameState.money)).toBe(thirdPaid.money + thirdPaid.paid)
     expect((await call('own_game_blueprints', {})).rows).toEqual([])
+    expect(await call('session_status', {})).not.toHaveProperty('statistics')
+    const terminal = await page.evaluate(async() => {
+      const { recordOwnTerminalNotification } = await import('/src/ui/notificationHistory.js')
+      const s = window.gameState
+      s.gamePaused = true
+      s.gameOver = true
+      s.gameResult = 'victory'
+      recordOwnTerminalNotification(s, 'victory')
+      return window.__CFB_OWN_TERMINAL_RECEIPT__?.statistics
+    })
+    expect(terminal).toEqual({ scope: 'ownOrdinaryEconomyServiceV1', ownUnits: 0, ownBuildings: 2 })
+    expect(await call('session_status', {})).toMatchObject({ ready: false, terminal: 'victory', statistics: terminal })
+    expect(await call('own_game_catalog', { section: 'production' })).toHaveProperty('error')
+    await page.evaluate(() => { window.gameState.gameInstanceId += '-different-instance' })
+    expect(await call('session_status', {})).not.toHaveProperty('statistics')
   } finally { await context.close() }
 })

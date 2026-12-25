@@ -1,4 +1,5 @@
 import { serializeOrdinaryBlueprint } from './planning/ordinaryBlueprintReservation.js'
+import { restoreScopedProductionLedger, serializeScopedProductionLedger } from './game/scopedProductionLedger.js'
 import { readContactPenaltyUntil } from './game/passiveContactPenalty.js'
 import { beginResumableHostFromSave, clearResumableRuntimeForFreshLoad, invalidateResumableSaveBinding, rememberActiveResumableSave, resumableFeatureEnabled, waitForResumableSaveBinding } from './network/resumableGameRuntime.js'
 import { hashResumeMapData } from './network/resumeWorldTransfer.js'
@@ -975,6 +976,7 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       playerBuildingsDestroyed: gameState.playerBuildingsDestroyed,
       enemyBuildingsDestroyed: gameState.enemyBuildingsDestroyed,
       totalMoneyEarned: gameState.totalMoneyEarned,
+      scopedProductionLedger: serializeScopedProductionLedger(gameState),
       scrollOffset: gameState.scrollOffset,
       mapTilesX: gameState.mapTilesX,
       mapTilesY: gameState.mapTilesY,
@@ -1308,6 +1310,7 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
     if (!loaded.automationSession) resetPolicyStore() // Old saves/replays cannot execute unrelated local automations.
     const previousTopologyFingerprint = gameState.mapTopologyFingerprint
     Object.assign(gameState, loaded.gameState)
+    gameState.scopedProductionLedger = restoreScopedProductionLedger(loaded.gameState?.scopedProductionLedger)
     gameState.diplomacy = loaded.gameState?.diplomacy ?? null
 
     gameState.speedMultiplier = Number.isFinite(loaded.gameState?.speedMultiplier)

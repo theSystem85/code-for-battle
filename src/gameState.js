@@ -22,6 +22,7 @@ export const gameState = {
   gameResult: null, // 'victory' or 'defeat'
 
   // Statistics tracking for game over screen
+  scopedProductionLedger: null, // Unknown until a fresh match or validated saved ledger
   playerUnitsDestroyed: 0,
   enemyUnitsDestroyed: 0,
   playerBuildingsDestroyed: 0,

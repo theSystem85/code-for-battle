@@ -1,3 +1,4 @@
+import { getScopedProductionStatistics } from '../game/scopedProductionLedger.js'
 import { projectOwnRepairs } from '../game/buildingRepairStatus.js'
 
 // notificationHistory.js
@@ -86,7 +87,11 @@ export function recordOwnTerminalNotification(state, outcome) {
   if (sameScope(lastTerminalScope, state)) return
   lastTerminalScope = { instance: state.gameInstanceId, party: state.humanPlayer }
   const binding = globalThis.window?.__CFB_SUPERVISED_READ_CONSENT__
-  if (sameScope(binding, state) && binding.contextGrant) terminalReceipt = Object.freeze({ instance: binding.instance, party: binding.party, role: binding.role, outcome })
+  if (sameScope(binding, state) && binding.contextGrant) {
+    const statistics = binding.role === 'host' ? getScopedProductionStatistics(state) : null
+    terminalReceipt = Object.freeze({ instance: binding.instance, party: binding.party, role: binding.role, outcome,
+      ...(statistics ? { statistics } : {}) })
+  }
   pushNotification(outcome === 'victory' ? 'Victory' : 'Defeat', { ownerEvent: { state, kind: 'terminal', value: outcome } })
 }
 
@@ -95,7 +100,7 @@ function installMcpNotificationProjection() {
   if (!page || !Object.getOwnPropertyDescriptor(page, '__CFB_SUPERVISED_READ_CONSENT__')?.get || Object.hasOwn(page, '__CFB_OWN_NOTIFICATIONS__')) return
   Object.defineProperty(page, '__CFB_OWN_REPAIRS__', { configurable: false, value: () => projectOwnRepairs(page.gameState, page.__CFB_SUPERVISED_READ_CONSENT__) })
   Object.defineProperty(page, '__CFB_OWN_NOTIFICATIONS__', { configurable: false, value: () => projectOwnNotifications(page.gameState, page.__CFB_SUPERVISED_READ_CONSENT__) })
-  Object.defineProperty(page, '__CFB_OWN_TERMINAL_RECEIPT__', { configurable: false, get: () => sameScope(terminalReceipt, page.gameState) && terminalReceipt.outcome === page.gameState.gameResult ? terminalReceipt : null })
+  Object.defineProperty(page, '__CFB_OWN_TERMINAL_RECEIPT__', { configurable: false, get: () => sameScope(terminalReceipt, page.gameState) && (page.gameState.gameOver || page.gameState.localPlayerDefeated) && terminalReceipt.outcome === page.gameState.gameResult ? terminalReceipt : null })
 }
 
 function formatTimestamp(ts) {

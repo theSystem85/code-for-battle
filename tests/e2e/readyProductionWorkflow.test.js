@@ -72,7 +72,9 @@ test('[E00214] defaults automatically enter placement and continue through diffe
   await expect(page.locator('#settingsAutoActivatePlacement')).toBeChecked()
   await expect(page.locator('#settingsAutoAdvancePlacement')).toBeChecked()
   await page.locator('#configModalCloseBtn').click()
+  expect(await page.evaluate(() => window.gameState.scopedProductionLedger.building)).toBe(0)
   await page.evaluate(() => window.__finishBuilding('powerPlant'))
+  expect(await page.evaluate(() => window.gameState.scopedProductionLedger.building)).toBe(0)
   // Automatic placement must still allow queuing another unlocked build.
   await page.locator('[data-building-type="street"]').click({ position: { x: 20, y: 10 } })
   await expect.poll(() => page.evaluate(() => window.__readyQueue.currentBuilding?.type)).toBe('street')
@@ -89,6 +91,27 @@ test('[E00214] defaults automatically enter placement and continue through diffe
   expect(await page.evaluate(({ x, y }) => window.gameState.mapGrid[y][x].type, street)).toBe('street')
   expect(await page.evaluate(() => window.gameState.buildingPlacementMode)).toBe(false)
   await expect(page.locator('[data-tab="buildings"]')).not.toHaveClass(/has-ready-buildings/)
+  // The actual paid, placed power plant increments once; the excluded street
+  // and starting yard are not represented in this experimental narrow count.
+  expect(await page.evaluate(() => window.gameState.scopedProductionLedger.building)).toBe(1)
+  const rendered = await page.evaluate(async() => {
+    const { UIRenderer } = await import('/src/rendering/uiRenderer.js')
+    const s = window.gameState
+    const canvas = document.getElementById('gameCanvas')
+    const context = canvas.getContext('2d')
+    const lines = []
+    const original = context.fillText
+    context.fillText = function(text, ...args) { lines.push(String(text)); return original.call(this, text, ...args) }
+    try {
+      s.gameOver = true
+      s.gameOverMessage = 'VICTORY'
+      s.gameResult = 'victory'
+      new UIRenderer().renderGameOver(context, canvas, s)
+      return lines
+    } finally { context.fillText = original }
+  })
+  expect(rendered.some(line => line.includes('Own ordinary completions'))).toBe(true)
+  expect(rendered).toContain('0/1')
 })
 
 // TEST-49e7edcb55be48d18fb16d5dbfee0dbf
@@ -169,4 +192,39 @@ test('[E00217] active Units tab smoothly focuses produced units newest first and
   })
   await tab.click()
   expect(await page.evaluate(() => window.__latestFocusUnit.selected)).toBe(true)
+})
+
+test('[E09631] scoped service-unit ledger increments only after an ordinary queue actually spawns a harvester', async({ page }) => {
+  await page.evaluate(() => window.__finishBuilding('vehicleFactory'))
+  await placeCurrentBuilding(page)
+  const result = await page.evaluate(() => {
+    const s = window.gameState
+    const queue = window.__readyQueue
+    const button = document.querySelector('[data-unit-type="harvester"]')
+    button.classList.add('unlocked')
+    button.classList.remove('disabled')
+    s.availableUnitTypes.add('harvester')
+    const before = s.scopedProductionLedger.unit
+    queue.addItem('harvester', button, false)
+    const queued = s.scopedProductionLedger.unit
+    const pending = queue.currentUnit?.type
+    queue.completeCurrentUnitProduction()
+    const after = s.scopedProductionLedger.unit
+    queue.completeCurrentUnitProduction()
+    return { before, queued, pending, after, repeated: s.scopedProductionLedger.unit,
+      actual: s.units.some(u => u.owner === s.humanPlayer && u.type === 'harvester') }
+  })
+  expect(result).toEqual({ before: 0, queued: 0, pending: 'harvester', after: 1, repeated: 1, actual: true })
+  const restored = await page.evaluate(async() => {
+    const { saveGame, loadGame, waitForSavedGamePreparation } = await import('/src/saveGame.js')
+    const s = window.gameState
+    s.gamePaused = true
+    saveGame('Scoped ordinary production test')
+    s.scopedProductionLedger.unit = 0
+    if (!loadGame('rts_save_Scoped ordinary production test')) throw new Error('Normal save rejected')
+    await waitForSavedGamePreparation()
+    window.gameInstance.gameLoop.stop()
+    return s.scopedProductionLedger.unit
+  })
+  expect(restored).toBe(1)
 })

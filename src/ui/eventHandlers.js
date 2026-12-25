@@ -1,3 +1,4 @@
+import { recordScopedProductionCompletion } from '../game/scopedProductionLedger.js'
 import { isRoundTransitionActive } from '../network/roundTransitionGuard.js'
 import { isResumableHostActive, startResumableHost } from '../network/resumableGameRuntime.js'
 import { getHangarStreetPreview, setHangarStreetPreview } from '../planning/hangarStreetPreview.js'
@@ -703,6 +704,7 @@ export class EventHandlers {
 
           // Update power supply
           updatePowerSupply(gameState.buildings, gameState)
+          if (productionQueue.completedBuildings.some(item => item.type === buildingType)) recordScopedProductionCompletion(gameState, 'building', newBuilding)
 
           // Broadcast building placement to other players in multiplayer
           broadcastBuildingPlace(buildingType, tileX, tileY, gameState.humanPlayer, (() => {
