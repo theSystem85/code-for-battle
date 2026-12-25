@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decorative pond ripple study</title>
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #102430; color: #e0f3f8; }
+  body { max-width: 720px; margin: auto; padding: 24px; }
+  canvas { width: 100%; height: auto; border: 1px solid #38616d; border-radius: 16px; background: #152f3b; }
+  label, button { margin: 12px 8px 0 0; }
+  input { vertical-align: middle; width: min(45vw, 260px); }
+  button { padding: 8px 12px; }
+</style>
+<h1>Decorative pond ripples</h1>
+<p>A lightweight Canvas study for full rings and stylized directional arcs. The same renderer can draw at different display scales and stroke widths.</p>
+<canvas width="720" height="280" aria-label="Three stylized water ripple examples"></canvas>
+<p><label>Animation sample <input id="progress" type="range" min="0" max="100" value="45"></label> <button id="play" type="button">Animate once</button></p>
+<script type="module">
+import { drawDecorativeRipple } from '../../src/rendering/decorativeRipple.js'
+const canvas = document.querySelector('canvas')
+const ctx = canvas.getContext('2d')
+const progress = document.getElementById('progress')
+const play = document.getElementById('play')
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+const ripples = [
+  { x: 120, y: 120, startRadius: 16, endRadius: 92, strokeWidth: 3, color: '#b7ebff' },
+  { x: 360, y: 120, startRadius: 25, endRadius: 100, span: Math.PI * 0.8, direction: -Math.PI / 3, strokeWidth: 6, color: '#6be0d5' },
+  { x: 600, y: 120, startRadius: 8, endRadius: 62, span: Math.PI * 1.4, direction: Math.PI, strokeWidth: 2, color: '#d3b8ff' }
+]
+let frame = null
+function draw(value) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  for (const ripple of ripples) {
+    ripple.progress = value
+    drawDecorativeRipple(ctx, ripple)
+  }
+  ctx.fillStyle = '#e0f3f8'
+  ctx.font = '17px system-ui'
+  ctx.textAlign = 'center'
+  ctx.fillText('Full ring', 120, 252)
+  ctx.fillText('Directional arc', 360, 252)
+  ctx.fillText('Compact arc', 600, 252)
+}
+function stop() {
+  if (frame !== null) cancelAnimationFrame(frame)
+  frame = null
+}
+progress.addEventListener('input', () => { stop(); draw(Number(progress.value) / 100) })
+play.addEventListener('click', () => {
+  stop()
+  if (reducedMotion.matches) { progress.value = 45; draw(0.45); return }
+  const start = performance.now()
+  const next = now => {
+    const value = Math.min(1, (now - start) / 1600)
+    progress.value = Math.round(value * 100)
+    draw(value)
+    frame = value < 1 ? requestAnimationFrame(next) : null
+  }
+  frame = requestAnimationFrame(next)
+})
+reducedMotion.addEventListener('change', () => { if (reducedMotion.matches) { stop(); progress.value = 45; draw(0.45) } })
+draw(0.45)
+</script>
+</html>
