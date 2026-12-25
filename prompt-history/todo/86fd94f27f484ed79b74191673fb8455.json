@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "86fd94f27f484ed79b74191673fb8455",
+  "at": "2026-12-25T15:03:21.558Z",
+  "text": "Job CFB-JEV-LABEL-2512: reconcile FEAT-513cea415cf245ca8a967b10455817b6 after the display-only JEV economic model identity party picker slice.",
+  "harness": "composer-2.5 · Cursor Cloud Agent",
+  "todoIds": [
+    "FEAT-513cea415cf245ca8a967b10455817b6"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}
