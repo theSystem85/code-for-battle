@@ -20,6 +20,35 @@ const links = [[1, 0], [0, 1], [1, 1], [-1, 1]]
 const TRACK_INK = 'rgba(12, 11, 19, 0.83)'
 const TRACK_SHEEN = 'rgba(124, 150, 188, 0.28)'
 const TRACK_WIDTH = 4
+// Client-local art positions. Tile records remain unchanged and continue to be
+// the authoritative lifecycle. For newly observed, visible ordinary service
+// marks, retain the actual sub-tile centre sampled at rendering time.
+const ordinaryTypes = new Set(['harvester', 'tankerTruck', 'ambulance', 'fireEngine'])
+const visualPositions = new WeakMap()
+
+function sampleVisualPositions(state, visibleUnits, grid, layout, now) {
+  let cache = visualPositions.get(state)
+  if (!cache) {
+    cache = { seen: new WeakSet(), centres: new WeakMap() }
+    visualPositions.set(state, cache)
+  }
+  if (state.humanPlayer) for (const unit of visibleUnits || []) {
+    if (unit?.owner !== state.humanPlayer || !ordinaryTypes.has(unit.type) || unit.oilLeakActive !== true ||
+      !Number.isFinite(unit.x) || !Number.isFinite(unit.y)) continue
+    const x = unit.x + TILE_SIZE / 2, y = unit.y + TILE_SIZE / 2
+    const tx = Math.floor(x / TILE_SIZE), ty = Math.floor(y / TILE_SIZE)
+    if (state.shadowOfWarEnabled && !state.visibilityMap?.[ty]?.[tx]?.visible) continue
+    const mark = getOilTrailAt(state, tx, ty)
+    if (!mark || mark.kind === 'carpet' || mark.expiresAt <= now || cache.seen.has(mark) || covered(grid, layout, tx, ty)) continue
+    cache.centres.set(mark, [x, y])
+  }
+  for (const mark of state.oilTrails) cache.seen.add(mark)
+  return cache.centres
+}
+
+function centre(mark, positions) {
+  return positions.get(mark) || [(mark.x + 0.5) * TILE_SIZE, (mark.y + 0.5) * TILE_SIZE]
+}
 
 function pool(ctx, seed, burning) {
   // Local seed only. Preparing artwork must never advance the match RNG.
@@ -127,7 +156,7 @@ function covered(grid, layout, x, y) {
 // At 60 Hz and 192 visible marks, <= 46,080 indexed neighbour checks/s.
 // IMP-6b8dce91b2744f5fa7171525c30b058f. One pool stamp and one bounded
 // centre-to-centre stroke path (at most four segments) per visible mark.
-export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid) {
+export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibleUnits = []) {
   if (!state.oilTrails?.length) return
   const { width, height, pixelRatio } = getCanvasLogicalSize(ctx.canvas)
   const density = Math.max(1, Math.min(3, Math.round(pixelRatio || 1)))
@@ -137,12 +166,15 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid) {
   const layout = getRegisteredDecorationLayout(grid)
   const sheet = FIRE_DETAIL === 'high' ? getFireSprites() : null
   const now = state.simulationTime || 0
+  const positions = sampleVisualPositions(state, visibleUnits, grid, layout, now)
+  const flames = []
   ctx.save()
   for (const trail of state.oilTrails) {
     if (trail.kind === 'carpet' || trail.expiresAt <= now) continue
     if (state.shadowOfWarEnabled && !state.visibilityMap?.[trail.y]?.[trail.x]?.visible) continue
-    const x = (trail.x + 0.5) * TILE_SIZE - scroll.x
-    const y = (trail.y + 0.5) * TILE_SIZE - scroll.y
+    const [cx, cy] = centre(trail, positions)
+    const x = cx - scroll.x
+    const y = cy - scroll.y
     if (x < -40 || x > width + 40 || y < -40 || y > height + 40) continue
     if (covered(grid, layout, trail.x, trail.y)) continue
     const variant = (Math.imul(trail.x, 73856093) ^ Math.imul(trail.y, 19349663)) >>> 5 & 7
@@ -157,7 +189,7 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid) {
     for (let i = 0; i < links.length; i++) {
       const dx = links[i][0], dy = links[i][1]
       const next = getOilTrailAt(state, trail.x + dx, trail.y + dy)
-      if (!next || next.kind === 'carpet' || (state.shadowOfWarEnabled && !state.visibilityMap?.[next.y]?.[next.x]?.visible)) continue
+      if (!next || next.kind === 'carpet' || next.expiresAt <= now || (state.shadowOfWarEnabled && !state.visibilityMap?.[next.y]?.[next.x]?.visible)) continue
       if (covered(grid, layout, next.x, next.y)) continue
       if (dx && dy && (getOilTrailAt(state, trail.x + dx, trail.y) || getOilTrailAt(state, trail.x, trail.y + dy))) continue
       if (!track) {
@@ -165,7 +197,28 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid) {
         track = true
       }
       ctx.moveTo(x, y)
-      ctx.lineTo(x + dx * TILE_SIZE, y + dy * TILE_SIZE)
+      const [nx, ny] = centre(next, positions)
+      ctx.lineTo(nx - scroll.x, ny - scroll.y)
+      // Every small decorative stamp belongs to the existing mark in its
+      // visual tile, not a new fire record. Geometry crossing an unrelated
+      // tile contributes no flame there. A grid fire still renders later;
+      // skip only its centre stamp below, not the small path decorations.
+      if (lit || next.litAt != null) {
+        const distance = Math.hypot(nx - cx, ny - cy)
+        const steps = Math.max(1, Math.ceil(distance / 4))
+        const nextAlpha = Math.min(1, (next.expiresAt - now) / 550) *
+          Math.max(0.15, 1 - (next.suppression || 0) / FIRE_EXTINGUISH_SECONDS)
+        for (let step = 1; step < steps; step++) {
+          const fraction = step / steps
+          const worldX = cx + (nx - cx) * fraction, worldY = cy + (ny - cy) * fraction
+          const tx = Math.floor(worldX / TILE_SIZE), ty = Math.floor(worldY / TILE_SIZE)
+          const currentTile = tx === trail.x && ty === trail.y
+          const nextTile = tx === next.x && ty === next.y
+          if (!(currentTile && lit || nextTile && next.litAt != null)) continue
+          flames.push({ x: worldX - scroll.x, y: worldY - scroll.y,
+            variant: (variant + step) & 7, alpha: currentTile ? ctx.globalAlpha : nextAlpha })
+        }
+      }
     }
     if (track) {
       ctx.lineCap = 'round'
@@ -181,16 +234,22 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid) {
     // The ink spans roughly half the transparent stamp, about one 4 px tread.
     ctx.drawImage(atlas, variant * size, 0, size, size, x - 5, y - 5, 10, 10)
     if (!lit || grid?.[trail.y]?.[trail.x]?.fire) continue
+    flames.push({ x, y, variant, alpha: ctx.globalAlpha })
+  }
+  // Complete every dark ground stroke and pool before any flame sprite.
+  // Adjacent marks can overlap the flame of an earlier mark.
+  for (const { x, y, variant, alpha } of flames) {
+    ctx.globalAlpha = alpha
     const frame = (Math.floor(now / 70) + variant * 3) & 15
     if (sheet) {
       const col = (frame % 8) * 64, row = (frame >> 3) * 128
-      ctx.drawImage(sheet, col, row, 64, 128, x - 6, y - 15, 12, 19)
+      ctx.drawImage(sheet, col, row, 64, 128, x - 4, y - 10, 8, 13)
       ctx.globalAlpha *= 0.45
-      ctx.drawImage(sheet, col, row + 256, 64, 128, x - 7, y - 26, 14, 22)
+      ctx.drawImage(sheet, col, row + 256, 64, 128, x - 5, y - 17, 10, 15)
     } else {
       ctx.fillStyle = '#ffae19'
       ctx.beginPath()
-      ctx.ellipse(x, y - 3, 2, 4 + Math.sin(frame), 0, 0, Math.PI * 2)
+      ctx.ellipse(x, y - 3, 2.2, 4 + Math.sin(frame), 0, 0, Math.PI * 2)
       ctx.fill()
     }
   }

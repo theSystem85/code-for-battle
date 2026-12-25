@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { Buffer } from 'node:buffer'
+import { writeFile } from 'node:fs/promises'
 
 test('[E09921] lit oil keeps its dark base pixels and adds the flame artwork', async({ page }) => {
   await page.route('**/__oil-artwork-fixture', route => route.fulfill({ contentType: 'text/html', body: '<html><body></body></html>' }))
@@ -45,8 +46,8 @@ test('[E09926] diagonal, horizontal, vertical and turn oil marks render as one c
     prepareOilSprites()
     const TILE = 32
     const DENSITY = 2
-    // Fire tiles keep the flame overlay out of the base-ink comparison; the
-    // overlay itself is verified separately below.
+    // Isolate base-ink pixels by suppressing the low-detail fixture's flame
+    // ellipses; the overlay and tile ownership are separately verified.
     const grid = Array.from({ length: 8 }, () => Array.from({ length: 8 }, () => ({ type: 'land', fire: true })))
     const patterns = {
       horizontal: [[1, 1], [2, 1], [3, 1]],
@@ -62,6 +63,7 @@ test('[E09926] diagonal, horizontal, vertical and turn oil marks render as one c
       publishCanvasViewport(canvas, { logicalWidth: 160, logicalHeight: 160, density: DENSITY })
       const ctx = canvas.getContext('2d', { willReadFrequently: true })
       ctx.scale(DENSITY, DENSITY)
+      ctx.ellipse = () => {}
       const state = { simulationTime: 100, oilTrails: cells.map(([x, y]) => ({ x, y, litAt: lit ? 0 : null, expiresAt: 5000 })) }
       renderOilTrails(ctx, state, scroll || { x: 0, y: 0 }, grid)
       const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data
@@ -118,7 +120,7 @@ test('[E09927] the separate flame overlay still appears on lit oil without chang
     prepareOilSprites()
     const grid = Array.from({ length: 4 }, () => Array.from({ length: 4 }, () => ({ type: 'land', fire: true })))
     const state = { simulationTime: 100, oilTrails: [{ x: 1, y: 1, litAt: null, expiresAt: 2000 }, { x: 2, y: 2, litAt: null, expiresAt: 2000 }] }
-    const paint = () => {
+    const paint = (baseOnly = false) => {
       // Compare equivalent fresh contexts: on this Chromium build the first
       // readback of a reused Canvas can switch raster backends, affecting even
       // two identical unlit paints. Fresh contexts avoid that confounder.
@@ -127,13 +129,14 @@ test('[E09927] the separate flame overlay still appears on lit oil without chang
       canvas.height = 128
       publishCanvasViewport(canvas, { logicalWidth: 128, logicalHeight: 128, density: 1 })
       const ctx = canvas.getContext('2d', { willReadFrequently: true })
+      if (baseOnly) ctx.ellipse = () => {}
       renderOilTrails(ctx, state, { x: 0, y: 0 }, grid)
       return [...ctx.getImageData(0, 0, 128, 128).data]
     }
     const unlit = paint()
     state.oilTrails.forEach(t => { t.litAt = 0 })
-    // Fire tiles suppress the overlay, so this isolates the base artwork.
-    const lit = paint()
+    // Isolate the base artwork while allowing tile-owned flames on fire tiles.
+    const lit = paint(true)
     grid[1][1].fire = false
     grid[2][2].fire = false
     const withFlames = paint()
@@ -148,4 +151,70 @@ test('[E09927] the separate flame overlay still appears on lit oil without chang
   // The diagonal pair keeps its dark track when lit; only the flame overlay changes.
   expect(result.baseDifferences).toBe(0)
   expect(result.flameDifferences).toBeGreaterThan(0)
+})
+
+test('[E10025] ordinary oil follows sampled arbitrary movement and paints touching upper flames', async({ page }, testInfo) => {
+  await page.route('**/__oil-track-fixture', route => route.fulfill({ contentType: 'text/html', body: '<html><body></body></html>' }))
+  await page.goto('/__oil-track-fixture')
+  const result = await page.evaluate(async() => {
+    const { prepareOilSprites, renderOilTrails } = await import('/src/rendering/oilTrailRenderer.js')
+    const { publishCanvasViewport } = await import('/src/rendering/prepared/canvasViewportRegistry.js')
+    prepareOilSprites()
+    const grid = Array.from({ length: 5 }, () => Array.from({ length: 5 }, () => ({ type: 'land' })))
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 256
+    publishCanvasViewport(canvas, { logicalWidth: 128, logicalHeight: 128, density: 2 })
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    ctx.scale(2, 2)
+    document.body.append(canvas)
+    const a = { x: 1, y: 1, litAt: null, expiresAt: 5000 }, b = { x: 2, y: 1, litAt: null, expiresAt: 5000 }
+    const state = { simulationTime: 100, humanPlayer: 'player1', oilTrails: [a] }
+    const unit = { owner: 'player1', type: 'harvester', oilLeakActive: true, x: 22, y: 24 }
+    renderOilTrails(ctx, state, { x: 0, y: 0 }, grid, [unit])
+    state.oilTrails = [a, b]
+    unit.x = 53; unit.y = 37
+    function paint() {
+      ctx.clearRect(0, 0, 128, 128)
+      renderOilTrails(ctx, state, { x: 0, y: 0 }, grid, [unit])
+    }
+    paint()
+    const pixels = (x, y) => Array.from(ctx.getImageData(Math.round(x * 2), Math.round(y * 2), 1, 1).data)
+    const samples = Array.from({ length: 21 }, (_, i) => pixels(38 + 31 * i / 20, 40 + 13 * i / 20))
+    const wrongAngle = pixels(54, 40)[3]
+    const base = canvas.toDataURL()
+    a.litAt = b.litAt = 0
+    paint()
+    const flames = Array.from({ length: 31 }, (_, i) => pixels(38 + 31 * i / 30, 37 + 13 * i / 30))
+    const lit = canvas.toDataURL()
+    grid[1][1].fire = grid[1][2].fire = true
+    paint()
+    const gridFireBefore = canvas.toDataURL()
+    a.litAt = null
+    grid[1][1].fire = false
+    paint()
+    const gridFireAfter = canvas.toDataURL()
+    const leftChildGone = pixels(48.33, 41.33)[0] < 100
+    const rightChildRemains = pixels(65.55, 48.55)[0] > 150
+    a.litAt = 0
+    grid[1][1].fire = grid[1][2].fire = false
+    const { prepareFireSprites } = await import('/src/rendering/fireSprites.js')
+    await prepareFireSprites()
+    paint()
+    const high = canvas.toDataURL()
+    return { darkContinuous: samples.every(p => p[3] > 64), wrongAngle, flameContinuous: flames.every(p => p[0] > 150 && p[1] > 70), base, lit, high, gridFireBefore, gridFireAfter, leftChildGone, rightChildRemains }
+  })
+  await writeFile(testInfo.outputPath('arbitrary-angle.png'), Buffer.from(result.base.split(',')[1], 'base64'))
+  await testInfo.attach('arbitrary-angle', { path: testInfo.outputPath('arbitrary-angle.png'), contentType: 'image/png' })
+  await writeFile(testInfo.outputPath('burning-arbitrary-angle.png'), Buffer.from(result.lit.split(',')[1], 'base64'))
+  await testInfo.attach('burning-arbitrary-angle', { path: testInfo.outputPath('burning-arbitrary-angle.png'), contentType: 'image/png' })
+  await writeFile(testInfo.outputPath('burning-arbitrary-angle-high.png'), Buffer.from(result.high.split(',')[1], 'base64'))
+  await testInfo.attach('high-detail-flames', { path: testInfo.outputPath('burning-arbitrary-angle-high.png'), contentType: 'image/png' })
+  await writeFile(testInfo.outputPath('grid-fired-oil.png'), Buffer.from(result.gridFireBefore.split(',')[1], 'base64'))
+  await writeFile(testInfo.outputPath('one-grid-fire-extinguished.png'), Buffer.from(result.gridFireAfter.split(',')[1], 'base64'))
+  expect(result.leftChildGone).toBe(true)
+  expect(result.rightChildRemains).toBe(true)
+  expect(result.high).not.toBe(result.base)
+  expect(result.darkContinuous).toBe(true)
+  expect(result.wrongAngle).toBe(0)
+  expect(result.flameContinuous).toBe(true)
 })

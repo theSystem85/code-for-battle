@@ -732,7 +732,7 @@ export class Renderer {
     const entityBasesSpan = renderProfiler.startSpan(PROFILER_SPAN_IDS.ENTITY_BASES)
     gameCtx.save()
     // Oil and its small flames are ground decals, beneath shadows and every entity.
-    renderOilTrails(gameCtx, gameState, scrollOffset, mapGrid)
+    renderOilTrails(gameCtx, gameState, scrollOffset, mapGrid, visibleGroundedUnits)
     const landingMarkerAlpha = gameCtx.globalAlpha
     gameCtx.globalAlpha *= entityImageAlpha
     const exitRegistry = this.buildingRenderer.preparedSpriteRegistry

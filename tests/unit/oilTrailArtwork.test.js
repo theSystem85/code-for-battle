@@ -102,3 +102,72 @@ it('[U09931] omits tracks toward covered marks while keeping the visible ones', 
   expect(ctx.drawImage).toHaveBeenCalledTimes(2)
   expect(segments(ctx)).toEqual([[TILE_SIZE * 1.5, TILE_SIZE * 1.5, TILE_SIZE * 2.5, TILE_SIZE * 1.5]])
 }))
+
+it('[U10085] samples new ordinary oil artwork positions at sub-tile vehicle centres', () => withSprites(() => {
+  const grid = landGrid()
+  const markA = { x: 1, y: 1, expiresAt: 5000 }, markB = { x: 2, y: 1, expiresAt: 5000 }
+  const state = { simulationTime: 100, humanPlayer: 'player1', oilTrails: [markA] }
+  const unit = { owner: 'player1', type: 'harvester', oilLeakActive: true, x: 22, y: 24 }
+  const ctx = trackContext()
+  renderOilTrails(ctx, state, { x: 0, y: 0 }, grid, [unit])
+  state.oilTrails.push(markB)
+  unit.x = 53; unit.y = 37
+  clear(ctx)
+  renderOilTrails(ctx, state, { x: 0, y: 0 }, grid, [unit])
+  expect(segments(ctx)).toEqual([[38, 40, 69, 53]])
+  // Render observation does not alter tile records, or follow the vehicle later.
+  expect(markA).toEqual({ x: 1, y: 1, expiresAt: 5000 })
+  expect(markB).toEqual({ x: 2, y: 1, expiresAt: 5000 })
+  unit.x = 60; unit.y = 40
+  clear(ctx)
+  renderOilTrails(ctx, state, { x: 0, y: 0 }, grid, [unit])
+  expect(segments(ctx)).toEqual([[38, 40, 69, 53]])
+}))
+
+it('[U10086] draws every oil stroke and pool before a dense lit-only flame chain', () => withSprites(() => {
+  const grid = landGrid(), ctx = trackContext(), order = []
+  ctx.drawImage.mockImplementation((...args) => order.push(args.at(-1) === 10 ? 'pool' : 'flame'))
+  ctx.stroke.mockImplementation(() => order.push('stroke'))
+  ctx.fill.mockImplementation(() => order.push('flame'))
+  const state = { simulationTime: 100, oilTrails: [{ x: 1, y: 1, litAt: 0, expiresAt: 5000 }, { x: 2, y: 1, litAt: 0, expiresAt: 5000 }, { x: 3, y: 1, litAt: null, expiresAt: 5000 }] }
+  renderOilTrails(ctx, state, { x: 0, y: 0 }, grid)
+  expect(order.indexOf('flame')).toBeGreaterThan(order.lastIndexOf('pool'))
+  expect(order.indexOf('flame')).toBeGreaterThan(order.lastIndexOf('stroke'))
+  const xs = ctx.ellipse.mock.calls.map(call => call[0]).sort((a, b) => a - b)
+  expect(xs.length).toBeGreaterThan(6)
+  expect(xs.at(-1)).toBeLessThan(TILE_SIZE * 3)
+  expect(Math.max(...xs.slice(1).map((x, i) => x - xs[i]))).toBeLessThanOrEqual(5)
+}))
+
+it('[U10087] all child flame artwork from extinguished marks disappears immediately', () => withSprites(() => {
+  const grid = landGrid(), ctx = trackContext()
+  const a = { x: 1, y: 1, litAt: 0, expiresAt: 5000 }, b = { x: 2, y: 1, litAt: 0, expiresAt: 5000 }
+  const state = { simulationTime: 100, oilTrails: [a, b] }
+  renderOilTrails(ctx, state, { x: 0, y: 0 }, grid)
+  expect(ctx.ellipse.mock.calls.length).toBeGreaterThan(2)
+  a.litAt = null
+  ctx.ellipse.mockClear()
+  renderOilTrails(ctx, state, { x: 0, y: 0 }, grid)
+  expect(ctx.ellipse.mock.calls.length).toBeGreaterThan(1)
+  expect(ctx.ellipse.mock.calls.every(call => call[0] >= 64 && call[0] < 96)).toBe(true)
+  b.expiresAt = 100
+  ctx.ellipse.mockClear()
+  renderOilTrails(ctx, state, { x: 0, y: 0 }, grid)
+  expect(ctx.ellipse).not.toHaveBeenCalled()
+}))
+
+
+it('[U10088] grid-fired oil keeps tile-owned child stamps and no duplicate centre', () => withSprites(() => {
+  const grid = landGrid(), ctx = trackContext()
+  grid[1][1].fire = true; grid[1][2].fire = true
+  const first = { x: 1, y: 1, litAt: 0, expiresAt: 5000 }, second = { x: 2, y: 1, litAt: 0, expiresAt: 5000 }
+  const state = { simulationTime: 100, oilTrails: [first, second] }
+  renderOilTrails(ctx, state, { x: 0, y: 0 }, grid)
+  const positions = ctx.ellipse.mock.calls.map(call => call[0])
+  expect(positions).toEqual([52, 56, 60, 64, 68, 72, 76])
+  first.litAt = null
+  grid[1][1].fire = false
+  ctx.ellipse.mockClear()
+  renderOilTrails(ctx, state, { x: 0, y: 0 }, grid)
+  expect(ctx.ellipse.mock.calls.map(call => call[0])).toEqual([64, 68, 72, 76])
+}))
