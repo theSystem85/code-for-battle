@@ -37,6 +37,12 @@ import {
   setTrackMarksFade,
   setTrackMarksFadeDelay
 } from '../game/trackMarks.js'
+import {
+  loadContrailTrailSettings,
+  contrailTrailSettings,
+  setContrailTrailsEnabled,
+  setContrailTrailLengthTiles
+} from '../rendering/contrailTrails.js'
 
 const RADAR_OFFLINE_ANIMATION_SETTINGS_KEY = 'rts_radar_offline_animation'
 const DYNAMIC_WATER_LAND_BLEND_KEY = 'rts_dynamic_water_land_blend'
@@ -389,6 +395,7 @@ function openModal(modal, defaultTab = 'keybindings') {
   refreshGraphicsTunerControls()
   syncNavalShadowControls(modal)
   syncTrackMarkControls(modal)
+  syncContrailControls(modal)
   bindMixBalanceControl(modal)
   if (keybindingsPanel) {
     renderKeybindingsEditor(keybindingsPanel)
@@ -456,6 +463,31 @@ function bindTrackMarkControls(modal) {
     syncTrackMarkControls(modal)
   })
   syncTrackMarkControls(modal)
+}
+
+function syncContrailControls(modal) {
+  const enabledToggle = modal.querySelector('#settingsContrailTrailsToggle')
+  const lengthRange = modal.querySelector('#settingsContrailTrailLengthRange')
+  const lengthValue = modal.querySelector('#settingsContrailTrailLengthValue')
+  if (enabledToggle) enabledToggle.checked = contrailTrailSettings.enabled
+  if (lengthRange) {
+    lengthRange.value = String(contrailTrailSettings.lengthTiles)
+    lengthRange.disabled = !contrailTrailSettings.enabled
+  }
+  if (lengthValue) lengthValue.textContent = `${contrailTrailSettings.lengthTiles} tiles`
+}
+
+function bindContrailControls(modal) {
+  loadContrailTrailSettings()
+  modal.querySelector('#settingsContrailTrailsToggle')?.addEventListener('change', event => {
+    setContrailTrailsEnabled(event.target.checked)
+    syncContrailControls(modal)
+  })
+  modal.querySelector('#settingsContrailTrailLengthRange')?.addEventListener('input', event => {
+    setContrailTrailLengthTiles(Number(event.target.value))
+    syncContrailControls(modal)
+  })
+  syncContrailControls(modal)
 }
 
 // "Equal" at 50; otherwise how much each side keeps, e.g. "SFX 100% / Music 40%".
@@ -717,6 +749,7 @@ export function initSettingsModal() {
   }
 
   bindTrackMarkControls(modal)
+  bindContrailControls(modal)
   bindMixBalanceControl(modal)
   refreshRendererBackendControls(modal)
 }

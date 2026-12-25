@@ -11,6 +11,7 @@ import { trackBootProgress } from './ui/loadingScreen.js'
 import { bootMark } from './ui/bootTiming.js'
 import { beginBootProgress, getBootProgress } from './ui/bootProgress.js'
 import { initializeGameStorage } from './storage/indexedDbStorage.js'
+import { loadContrailTrailSettings } from './rendering/contrailTrails.js'
 import { UNIT_COSTS, RENDERER_BACKEND, loadMapActionLongPressSetting, loadUnitPickerSettings, loadSwipeMiniListSettings, loadGraphicsSettingsFromIndexedDb, resolveRendererBackendAvailability } from './config.js'
 import './ui/mobileJoysticks.js'
 import './ui/mobileControlGroups.js'
@@ -114,6 +115,9 @@ export async function initializeApp() {
   boot.finish('storage')
   bootMark('storage-ready')
   loadGraphicsSettingsFromIndexedDb()
+  // FEAT-9477cb920f3d4ce88a415cbda99849ca: decorative jet contrail preference
+  // applies from the first rendered frame after a reload.
+  loadContrailTrailSettings()
   loadMapActionLongPressSetting()
   loadUnitPickerSettings()
   loadSwipeMiniListSettings()

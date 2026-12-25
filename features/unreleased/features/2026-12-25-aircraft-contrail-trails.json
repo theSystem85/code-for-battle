@@ -1,0 +1,4 @@
+{
+  "description": "The local player's visible jet map sprites have configurable decorative condensation trails in Graphics Settings, with a persistent switch and length control.",
+  "todoIds": ["FEAT-9477cb920f3d4ce88a415cbda99849ca"]
+}

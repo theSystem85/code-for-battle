@@ -1,6 +1,8 @@
 import { prepareFireSprites } from './fireSprites.js'
 import { renderFires } from './fireRenderer.js'
 import { prepareOilSprites, renderOilTrails } from './oilTrailRenderer.js'
+import { updateContrailTrails, renderContrailTrails } from './contrailTrails.js'
+import { getSimulationTime } from '../game/time.js'
 import { withTimeout } from '../utils/assetLoading.js'
 import { renderCityOverhangs } from './cityOverhangs.js'
 import { renderCityHealthBars } from '../game/cityBuildings.js'
@@ -854,6 +856,14 @@ export class Renderer {
     this.unitRenderer.renderOverlays(gameCtx, visibleGroundedUnits, scrollOffset, this.frameEntityIndex, units, true)
     gameCtx.save()
     gameCtx.globalAlpha *= entityImageAlpha
+    // FEAT-9477cb920f3d4ce88a415cbda99849ca: decorative contrails sample the
+    // rendered jet poses into a bounded presentation history and paint beneath
+    // the aircraft artwork. Presentation-only; no gameplay state changes.
+    const contrailTime = getSimulationTime(gameState)
+    updateContrailTrails(entityImageAlpha > 0 ? visibleAirborneUnits : null, contrailTime, gameState.humanPlayer)
+    if (entityImageAlpha > 0) {
+      renderContrailTrails(gameCtx, scrollOffset, logicalCanvasWidth, logicalCanvasHeight, contrailTime)
+    }
     // Cargo and canopies paint before the aircraft, so a release at the tail stays behind the fuselage.
     this.unitRenderer.renderBases(gameCtx, visibleDescendingUnits, scrollOffset, true)
     this.unitRenderer.renderC5Canopies(gameCtx, visibleDescendingUnits, scrollOffset)
