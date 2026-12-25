@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "de18805dc815446f8c3affdbb4a8556c",
+  "at": "2026-12-25T17:02:50.167Z",
+  "text": "Review completed local broker evidence and retain unfinished work without claiming deployment; record the next visual-only job.",
+  "harness": "dot",
+  "todoIds": [
+    "FEAT-dacf90eb0ea04068ba06db44f771563c",
+    "IMP-ec7469f6200e4da0889ab17dcb63424e"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}
