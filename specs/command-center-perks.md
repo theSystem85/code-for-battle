@@ -540,8 +540,10 @@ Single source of truth:
 - **Node:** a `<button>` with the badge (96 px desktop, 72 px phone), the name, and N SVG stars (#FFD700/#FFA500, about 16 px). States:
   - **locked:** grayscale, 45% opacity, gray stars, padlock
   - **unaffordable:** colour at 70%, the missing stars tinted red
-  - **available:** animated conic-gradient ring in the branch colour (no box-shadow)
-  - **owned:** gold stars, shimmer, lit connectors
+  - **available:** full colour, no ring overlay
+  - **owned:** gold stars, lit connectors
+
+  No decorative ring overlay is drawn on the badge (BUG-8026023c409a44949822f87a87841ebb, 2026-12-25): the earlier double-ring overlay (badge border ring plus its state colors and pulse) was removed, and the original badge artwork with its own rim is the only ring. States rely on the filters, stars, lock glyph, hold-progress ring and tooltip above; the hold-progress ring stays functional.
 
   `prefers-reduced-motion` is respected.
 - **Tooltip** (hover/focus on desktop; first tap opens a bottom sheet with a Buy button on phones). It shows:

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "165e9206de1b4489ab521ad8ff43386f",
+  "at": "2026-12-25T01:17:26.890Z",
+  "text": "Remove double-ring decoration overlays from Perks and Tech Center cards. Implement only ticket BUG-8026023c409a44949822f87a87841ebb. Find the existing decorative double-ring overlay in the Perks and Tech Center panels and remove only that overlay; preserve original art bytes, layout, selection and states. Scope exclusively to generic UI/presentation. Work in a separate local candidate, follow AGENTS.md. Run targeted relevant UI unit/browser tests on desktop/mobile and lint of touched files, unique test IDs, preserve artwork. Update canonical ticket in the candidate only. Do not fetch media, use other machines or publish remote branches.",
+  "harness": "pi coding agent · Qwen4 35B-A3B (Splash) (unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M)",
+  "todoIds": [
+    "BUG-8026023c409a44949822f87a87841ebb"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

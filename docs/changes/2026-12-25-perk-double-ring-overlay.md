@@ -1,0 +1,9 @@
+# Perk double-ring overlay
+
+- [x] **Remove the double-ring decoration overlay from the Perks and Tech Center cards** (BUG-8026023c409a44949822f87a87841ebb). Drop the decorative circular ring drawn over the badge art in both perk panels; the original badge artwork keeps its own rim and the layout, labels, selection and unlock states stay intact. Spec: [Command Center, Stars Ledger, Veterancy and Automation Perk Tree](../../specs/command-center-perks.md)
+
+The Perks (Automation) and Tech Center (Research) panels render the same `.perk-node__badge` card art. On top of the original artwork — which already carries its own rim — a second concentric ring was painted by the badge's 3px CSS border, and that border also carried the state colors (branch color pulse for available, gold for owned). Removing the border ring leaves the untouched original artwork as the only ring; badge size, positions, names, star costs, lock/unlock, affordability and tooltip states are unchanged. Only `styles/perks.css` changed; no image bytes were touched or regenerated.
+
+Verification: unit test U09922 (regression on the stylesheet and on both trees' badge structure) plus the existing perk suite (U07291, U07292, U07293, U07302, U07304, U07305, U07390, U07397, catalog and state tests) pass. Browser screenshot checks on desktop and mobile could not run in the build sandbox: no system Chromium is installed and the Playwright CDN download is network-blocked. Recorded as pending for verification on a machine with a browser.
+
+Independent Mac Studio verification: 17 focused unit tests passed (1.90 s); Chromium E09924 passed (1.6 s), opening both real tree components with their actual artwork and stylesheet at viewport widths 1440 and 390. Browser computed zero border and no ring animation; loaded original art and retained hold-progress element in all four cases. The broker recorded Qwen execution from 02:11:10 to 02:19:42 CET (8m32s wall time, not measured active compute).

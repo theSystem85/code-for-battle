@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { PERKS } from '../../src/perks/perkCatalog.js'
 import { RESEARCH_PERKS } from '../../src/perks/researchCatalog.js'
 import { gameState } from '../../src/gameState.js'
@@ -81,6 +83,27 @@ describe('perk tree overlay', () => {
   it('[U07397] draws every available research dependency', () => {
     openPerkTree('research')
     expect(document.querySelectorAll('.perk-tree__connectors path')).toHaveLength(RESEARCH_PERKS.flatMap(perk => perk.requires.all).length)
+  })
+  it('[U09922] keeps the card badge artwork and functional marks without the double-ring decoration overlay', () => {
+    // BUG-8026023c409a44949822f87a87841ebb: the decorative ring overlay on the Perks and Tech Center cards is removed.
+    const css = readFileSync(resolve('styles/perks.css'), 'utf8')
+    const badgeRule = css.match(/\.perk-node__badge\{[^}]*\}/)?.[0] ?? ''
+    expect(badgeRule).toContain('width:96px')
+    expect(badgeRule).toContain('border-radius:50%')
+    expect(badgeRule).not.toMatch(/border:|box-shadow|outline/)
+    expect(css).not.toMatch(/@keyframes perk-ring/)
+    expect(css).not.toMatch(/\.perk-node__badge\{border-color/)
+    expect(css).not.toMatch(/is-available \.perk-node__badge\{[^}]*animation/)
+    for (const [tree, perkId] of [['command', 'cc.base.start'], ['research', 'tc.foundation']]) {
+      if (tree === 'research') gameState.buildings.push({ type: 'technologyResearchCenter', owner: 'player1', health: 100 })
+      openPerkTree(tree)
+      const badge = document.querySelector(`[data-perk-id="${perkId}"] .perk-node__badge`)
+      expect(badge.querySelector('img')?.getAttribute('src'), tree).toBe(`/images/perks/${perkId}.webp`)
+      expect(badge.querySelector('.perk-node__lock'), tree).toBeTruthy()
+      expect(badge.querySelector('.perk-node__progress'), tree).toBeTruthy()
+      expect(document.querySelectorAll('.perk-node__badge img'), tree).toHaveLength(tree === 'command' ? 40 : RESEARCH_PERKS.length)
+      closePerkTree()
+    }
   })
   it('[U07302] draws every command perk dependency and cancels interrupted touch holds', () => {
     vi.useFakeTimers()
