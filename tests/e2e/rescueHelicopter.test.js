@@ -3,6 +3,7 @@ import { loadSharedScenario } from './helpers/loadSharedScenario.js'
 
 
 test('[E08952] rescue helicopter serves an ordered friendly group with one allotment per hospital visit', async({ page }) => {
+  await page.route(/\.(?:mp3|ogg|wav)(?:\?|$)/i, route => route.abort())
   // The actual QA fixture is the same normal save available in Dev Release Notes.
   await loadSharedScenario(page, 'E08952', 'rescue-fixture', true)
   await page.evaluate(() => {
@@ -47,6 +48,7 @@ test('[E08952] rescue helicopter serves an ordered friendly group with one allot
 })
 
 test('[E08953] mixed ground and airborne service drag assigns each crew job once and restores separate queues', async({ page }) => {
+  await page.route(/\.(?:mp3|ogg|wav)(?:\?|$)/i, route => route.abort())
   await loadSharedScenario(page, 'E08953', 'mixed-rescue')
   await page.evaluate(() => {
     const selected = ['mixed-rescue', 'mixed-ambulance', 'mixed-rescue-2'].map(id => window.gameState.units.find(u => u.id === id))
@@ -246,4 +248,53 @@ test('[E09925] rescue helicopter map body renders at least 30 percent larger wit
   // The lift anchor is unchanged: the enlarged body stays centred on the airborne visual centre.
   expect(result.anchor[0]).toBe(128)
   expect(result.anchor[1]).toBeCloseTo(128 - 32 * 0.4, 2)
+})
+
+test('[E10002] unarmed rescue helicopter replenishes exactly on the existing Hospital roof artwork pad', async({ page }, testInfo) => {
+  await page.route(/\.(?:mp3|ogg|wav)(?:\?|$)/i, route => route.abort())
+  await loadSharedScenario(page, 'E08952', 'rescue-fixture')
+  const canvas = page.locator('#gameCanvas')
+  const capture = async(name) => {
+    const clip = await page.evaluate(() => {
+      const state = window.gameState
+      const hospital = state.buildings.find(b => b.id === 'rescue-fixture-hospital')
+      const bounds = document.getElementById('gameCanvas').getBoundingClientRect()
+      return { x: Math.max(0, bounds.left + hospital.x * 32 - state.scrollOffset.x - 25),
+        y: Math.max(0, bounds.top + hospital.y * 32 - state.scrollOffset.y - 25), width: 146, height: 146 }
+    })
+    const path = testInfo.outputPath(name)
+    await page.screenshot({ path, clip })
+    await testInfo.attach(name, { path, contentType: 'image/png' })
+  }
+  await capture('hospital-pad-before.png')
+  await page.evaluate(() => {
+    const state = window.gameState
+    const rescue = state.units.find(unit => unit.id === 'rescue-fixture')
+    rescue.selected = true
+    window.selectedUnitsRef.splice(0, window.selectedUnitsRef.length, rescue)
+    state.gamePaused = false
+  })
+  const box = await canvas.boundingBox()
+  const point = (x, y) => page.evaluate(({ x, y }) => ({
+    x: x * 32 + 16 - window.gameState.scrollOffset.x, y: y * 32 + 16 - window.gameState.scrollOffset.y
+  }), { x, y })
+  const a = await point(23, 21), b = await point(25, 23)
+  await page.mouse.move(box.x + a.x, box.y + a.y)
+  await page.mouse.down()
+  await page.mouse.move(box.x + b.x, box.y + b.y, { steps: 12 })
+  await page.mouse.up()
+  const read = () => page.evaluate(() => {
+    const state = window.gameState
+    const rescue = state.units.find(unit => unit.id === 'rescue-fixture')
+    const hospital = state.buildings.find(b => b.id === 'rescue-fixture-hospital')
+    return { allotment: rescue.rescueSupport.allotment, phase: rescue.rescueSupport.phase, flightState: rescue.flightState,
+      first: state.units.find(unit => unit.id === 'first-fixture').crew.driver,
+      second: state.units.find(unit => unit.id === 'second-fixture').crew.driver,
+      localX: rescue.x + 16 - hospital.x * 32, localY: rescue.y + 16 - hospital.y * 32,
+      tileOffsetX: rescue.tileX - hospital.x, tileOffsetY: rescue.tileY - hospital.y }
+  })
+  await expect.poll(read, { timeout: 20000 }).toMatchObject({ first: true, second: false, allotment: 0 })
+  await expect.poll(read, { timeout: 30000 }).toMatchObject({ allotment: 1, phase: 'idle', flightState: 'grounded', localX: 27.5, localY: 21.5, tileOffsetX: 0, tileOffsetY: 0 })
+  await page.evaluate(() => { window.gameState.gamePaused = true })
+  await capture('hospital-pad-landed.png')
 })

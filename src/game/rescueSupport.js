@@ -2,8 +2,9 @@
 import { planServiceAssignments } from './serviceTaskAllocation.js'
 import { TILE_SIZE } from '../config.js'
 import { isCommandPerkActive } from '../perks/perkState.js'
-import { addMovableOccupancy, hasFixedOccupancy, hasMovableOccupancy } from './occupancyTags.js'
+import { addMovableOccupancy, hasFixedOccupancy, hasMovableOccupancy, movableOccupancyCount } from './occupancyTags.js'
 import { hasBlockingBuilding } from '../utils/buildingPassability.js'
+import { getHospitalLandingCenter } from '../utils/hospitalLandingUtils.js'
 
 export const RESCUE_HELICOPTER = 'rescueHelicopter'
 export const RESCUE_AUTO_PERK = 'cc.unit.do.service'
@@ -152,6 +153,65 @@ function flyToTile(unit, tile, occupancy, deltaMs) {
   return true
 }
 
+// Reserve only the unarmed hospital return point. Fixed occupancy on the owned
+// roof is intentional; a different movable occupant must never be overwritten.
+function flyToHospitalPad(unit, hospital, unitsById, mapGrid, occupancy, deltaMs) {
+  const pad = getHospitalLandingCenter(hospital)
+  if (!pad) return false
+  const tileX = Math.floor(pad.x / TILE_SIZE), tileY = Math.floor(pad.y / TILE_SIZE)
+  if (!mapGrid?.[tileY]?.[tileX] || !occupancy?.[tileY]) return false
+  const selfCount = unit.groundedOccupancyApplied && unit.tileX === tileX && unit.tileY === tileY ? 1 : 0
+  if (movableOccupancyCount(occupancy[tileY][tileX]) > selfCount) return false
+  for (const other of unitsById.values()) {
+    if (other !== unit && other?.type === RESCUE_HELICOPTER && other.health > 0 && other.flightState === 'grounded' &&
+      Math.abs(other.x + TILE_SIZE / 2 - pad.x) < 1 && Math.abs(other.y + TILE_SIZE / 2 - pad.y) < 1) return false
+  }
+  const x = pad.x - TILE_SIZE / 2, y = pad.y - TILE_SIZE / 2
+  const dx = x - unit.x, dy = y - unit.y
+  const distance = Math.hypot(dx, dy)
+  if (distance > 0.001) {
+    // Release the prior occupied tile before changing its coordinates, including
+    // when the entire final approach fits inside one update tick.
+    setGrounded(unit, false, occupancy)
+    unit.direction = Math.atan2(dy, dx)
+    const step = Math.min(distance, (unit.speed || 2.5) * deltaMs / (1000 / 60))
+    if (step < distance) {
+      unit.x += dx / distance * step
+      unit.y += dy / distance * step
+      unit.tileX = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
+      unit.tileY = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
+      return false
+    }
+  } else if (unit.groundedOccupancyApplied && (unit.tileX !== tileX || unit.tileY !== tileY)) {
+    setGrounded(unit, false, occupancy)
+  }
+  unit.x = x
+  unit.y = y
+  unit.tileX = tileX
+  unit.tileY = tileY
+  setGrounded(unit, true, occupancy)
+  return true
+}
+
+// A full, idle helicopter may remain parked for inspection, but must give up
+// its one-place roof pad for another empty owned medical helicopter. Use the
+// existing legal adjacent-parking helper and normal idle movement path; no
+// additional persistent reservation state is required.
+function findHospitalParkingForWaitingRescue(unit, unitsById, state, mapGrid, occupancy, hospitalsById) {
+  if (unit.flightState !== 'grounded' || !unit.groundedOccupancyApplied) return null
+  for (const other of unitsById.values()) {
+    if (other === unit || other?.type !== RESCUE_HELICOPTER || other.health <= 0 || !sameOwner(other.owner, unit.owner) ||
+      other.rescueSupport?.allotment !== 0 || !other.rescueSupport.hospitalId) continue
+    const hospitalId = other.rescueSupport.hospitalId
+    const hospital = hospitalsById?.get(hospitalId) || state.buildings?.find(b => b.id === hospitalId)
+    if (!isRescueHospital(hospital, unit.owner)) continue
+    const pad = getHospitalLandingCenter(hospital)
+    if (!pad || Math.abs(unit.x + TILE_SIZE / 2 - pad.x) >= 1 || Math.abs(unit.y + TILE_SIZE / 2 - pad.y) >= 1) continue
+    return adjacentTile(unit, hospital, mapGrid, occupancy)
+  }
+  return null
+}
+
 export function updateRescueSupport(unit, unitsById, state, mapGrid, occupancy, deltaMs, now, hospitalsById = null) {
   if (unit.health <= 0 || deltaMs <= 0) return
   const service = unit.rescueSupport ||= createRescueSupportState()
@@ -175,8 +235,7 @@ export function updateRescueSupport(unit, unitsById, state, mapGrid, occupancy, 
       }
       service.hospitalId = hospital?.id || null
     }
-    const landing = hospital && adjacentTile(unit, hospital, mapGrid, occupancy)
-    if (landing && flyToTile(unit, landing, occupancy, deltaMs)) {
+    if (hospital && flyToHospitalPad(unit, hospital, unitsById, mapGrid, occupancy, deltaMs)) {
       service.serviceMs += deltaMs
       if (service.serviceMs >= RESCUE_SERVICE_MS) {
         service.allotment = 1
@@ -212,6 +271,10 @@ export function updateRescueSupport(unit, unitsById, state, mapGrid, occupancy, 
     service.phase = 'idle'
     service.targetId = null
     service.serviceMs = 0
+    if (!unit.moveTarget) {
+      const parking = findHospitalParkingForWaitingRescue(unit, unitsById, state, mapGrid, occupancy, hospitalsById)
+      if (parking) unit.moveTarget = parking
+    }
     if (unit.moveTarget && legalTile(unit, mapGrid, occupancy, unit.moveTarget.x, unit.moveTarget.y) &&
       flyToTile(unit, unit.moveTarget, occupancy, deltaMs)) unit.moveTarget = null
     return

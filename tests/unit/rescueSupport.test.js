@@ -78,3 +78,64 @@ describe('unarmed fictional rescue support', () => {
   })
 
 })
+
+it('[U10007] replenishes on the image pad and releases the previous occupancy on a short final flight', () => {
+  const { rescue, hospital, tick, occupancy } = fixture()
+  hospital.width = hospital.height = 3
+  rescue.rescueSupport.allotment = 0
+  rescue.groundedOccupancyApplied = true
+  rescue.flightState = 'grounded'
+  occupancy[1][1] = 65536
+  occupancy[2][2] = 1 // Hospital footprint's fixed occupancy is preserved.
+  for (let i = 0; i < 80 && !rescue.rescueSupport.allotment; i++) tick()
+  expect(rescue.rescueSupport.allotment).toBe(1)
+  expect([rescue.x + 16, rescue.y + 16]).toEqual([91.5, 85.5])
+  expect([rescue.tileX, rescue.tileY]).toEqual([2, 2])
+  expect(occupancy[1][1]).toBe(0)
+  expect(occupancy[2][2]).toBe(65537)
+})
+
+it('[U10008] waits for a movable pad occupant and never replenishes at a foreign hospital', () => {
+  const { rescue, hospital, tick, occupancy } = fixture()
+  hospital.width = hospital.height = 3
+  rescue.rescueSupport.allotment = 0
+  occupancy[2][2] = 65537
+  tick(30)
+  expect(rescue.rescueSupport.allotment).toBe(0)
+  expect(occupancy[2][2]).toBe(65537)
+  occupancy[2][2] = 1
+  hospital.owner = 'player2'
+  tick(30)
+  expect(rescue.rescueSupport.allotment).toBe(0)
+  hospital.owner = rescue.owner
+  tick(30)
+  expect(rescue.rescueSupport.allotment).toBe(1)
+})
+
+it('[U10009] a refilled idle rescue vacates its roof for another empty friendly rescue', () => {
+  const { rescue, hospital, tick, occupancy, mapGrid, unitsById } = fixture()
+  hospital.width = hospital.height = 3
+  for (let y = 2; y < 5; y++) for (let x = 2; x < 5; x++) occupancy[y][x] = 1
+  rescue.rescueSupport.allotment = 0
+  tick(30)
+  expect(rescue.rescueSupport.allotment).toBe(1)
+  expect([rescue.x + 16, rescue.y + 16]).toEqual([91.5, 85.5])
+  // With no empty friendly request the parked unit remains visible on its pad.
+  tick(10)
+  expect([rescue.x + 16, rescue.y + 16]).toEqual([91.5, 85.5])
+  const other = { ...rescue, id: 'second-rescue', x: 8 * TILE_SIZE, y: 8 * TILE_SIZE, tileX: 8, tileY: 8,
+    flightState: 'airborne', groundedOccupancyApplied: false, rescueSupport: { ...createRescueSupportState(), allotment: 0 } }
+  unitsById.set(other.id, other)
+  const state = { buildings: [hospital] }
+  for (let i = 0; i < 80 && !other.rescueSupport.allotment; i++) {
+    tick()
+    updateRescueSupport(other, unitsById, state, mapGrid, occupancy, 100, i * 100)
+  }
+  expect(other.rescueSupport.allotment).toBe(1)
+  expect([other.x + 16, other.y + 16]).toEqual([91.5, 85.5])
+  expect(rescue.rescueSupport.allotment).toBe(1)
+  expect(rescue.flightState).toBe('grounded')
+  expect([rescue.x + 16, rescue.y + 16]).not.toEqual([91.5, 85.5])
+  expect(rescue.tileX < 2 || rescue.tileX >= 5 || rescue.tileY < 2 || rescue.tileY >= 5).toBe(true)
+  expect(occupancy[2][2]).toBe(65537)
+})
