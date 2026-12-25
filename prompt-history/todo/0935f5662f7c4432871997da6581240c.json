@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "0935f5662f7c4432871997da6581240c",
+  "at": "2026-12-25T22:37:22.092Z",
+  "text": "Owner cutover decision: ElevenLabs remains default; compare both playable variants before removing approved ElevenLabs assets from the repo. Use authorized Blob-backed game playback under separate audio terms, keep rights/acceptance gate and private backups.",
+  "harness": "Dot",
+  "todoIds": [
+    "IMP-a03c64209bdf40c8938d234aa27414c3"
+  ],
+  "operation": "refine",
+  "previousPromptIds": []
+}
