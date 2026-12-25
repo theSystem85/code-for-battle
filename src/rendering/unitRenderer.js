@@ -1,3 +1,4 @@
+import { drawTowStrap } from './towStrapVisual.js'
 import { getRescueHelicopterVisual, RESCUE_HELICOPTER_MAP_RENDER_SCALE } from './rescueHelicopterVisual.js'
 import { getQuadcopterDisplayOffset } from './quadcopterDisplaySpacing.js'
 import { getQuadcopterBattery, getQuadcopterBatteryPercent, QUADCOPTER_BATTERY_DISTANCE } from '../game/quadcopterBattery.js'
@@ -2483,14 +2484,7 @@ export class UnitRenderer {
     const endX = wreck.x + TILE_SIZE / 2 - scrollOffset.x
     const endY = wreck.y + TILE_SIZE / 2 - scrollOffset.y
 
-    ctx.save()
-    ctx.strokeStyle = '#000'
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.moveTo(startX, startY)
-    ctx.lineTo(endX, endY)
-    ctx.stroke()
-    ctx.restore()
+    drawTowStrap(ctx, startX, startY, endX, endY, TILE_SIZE)
   }
 
   renderRecoveryProgressBar(ctx, unit, scrollOffset) {
