@@ -3,6 +3,7 @@ import { diplomacyOwner, diplomacyPartyIds, diplomacyScore } from '../game/diplo
 // rendering/buildingRenderer.js
 import { TILE_SIZE, TURRET_RECOIL_DISTANCE, RECOIL_DURATION, MUZZLE_FLASH_DURATION, MUZZLE_FLASH_SIZE, ATTACK_TARGET_INDICATOR_SIZE, ATTACK_TARGET_BOUNCE_SPEED, PARTY_COLORS, WIND_DIRECTION, BUILDING_SELL_DURATION, VIEW_FRUSTUM_MARGIN } from '../config.js'
 import { getBuildingImage } from '../buildingImageMap.js'
+import { drawCivilianLaunch, installCivilianLaunchTest } from './civilianLaunch.js'
 import { gameState } from '../gameState.js'
 import { selectedUnits } from '../inputHandler.js'
 import { renderTurretWithImages, turretImagesAvailable } from './turretImageRenderer.js'
@@ -18,6 +19,10 @@ import { DEFENCE_VETERANCY_TYPES, drawLevelStars } from '../game/veterancy.js'
 
 const AMMO_TURRET_TYPES = new Set(['turretGunV1', 'turretGunV2', 'turretGunV3', 'rocketTurret', 'artilleryTurret'])
 const VETERAN_TURRET_TYPES = new Set(DEFENCE_VETERANCY_TYPES)
+
+if (typeof window !== 'undefined' && new URLSearchParams(window.location?.search).has('civilianLaunchTest')) {
+  installCivilianLaunchTest(gameState)
+}
 
 export class BuildingRenderer {
   constructor() {
@@ -172,7 +177,7 @@ export class BuildingRenderer {
           ctx.restore()
         } else if (building.type === 'teslaCoil') {
           this.drawTeslaCoilImage(ctx, img, building, screenX, screenY, width, height)
-        } else {
+        } else if (building.type !== 'rocketLaunchBase' || !drawCivilianLaunch(ctx, building, gameState, screenX, screenY)) {
           this.drawBuildingImageNatural(ctx, img, screenX, screenY, width, height)
         }
       }
