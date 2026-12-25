@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ordinary civilian delivery parking — isolated fixture</title>
+<style>
+:root { color-scheme: dark; font-family: system-ui,sans-serif; background:#14232d; color:#e4edf4 }
+body { max-width:860px; padding:24px; margin:auto } h1 { font-size:25px; margin:0 0 8px } h2 { font-size:18px }
+p { font-size:14px; color:#c6d6df } canvas { display:block; max-width:100%; height:auto; border:1px solid #536e79; border-radius:8px; }
+pre { background:#212f37; padding:12px; border-radius:6px; white-space:pre-wrap }
+</style>
+</head>
+<body>
+<h1>Ordinary supply-ship delivery — isolated parking study</h1>
+<p>Neutral local-owned civilian fixture only. Green circles show own ordinary hull-space footprints; lines show an existing ordinary route in this fixture. This is not a production-queue or live-game integration.</p>
+<h2>Fixture A — three separate ordinary waiting spots</h2>
+<canvas id="parking" width="650" height="370" aria-label="Neutral coastline with three distinct ordinary parking spots"></canvas>
+<h2>Fixture B — single idle ordinary vessel follows an existing route</h2>
+<canvas id="clearing" width="650" height="370" aria-label="Separate neutral single-vessel route fixture"></canvas>
+<pre id="receipt">Checking...</pre>
+<script type="module">
+import { TILE_SIZE } from '../../src/config.js'
+import { findPath, createUnit } from '../../src/units.js'
+import { updateUnitMovement } from '../../src/game/unitMovement.js'
+import { createNavalClearanceCheck } from '../../src/game/navalClearance.js'
+import { getNavalHullDimensions, getNavalPathOptions, getShipyardLaunchTile, isTileInShipyardServiceArea, isWaterPassableTile } from '../../src/utils/navalUtils.js'
+import { planOrdinarySupplyDelivery, planOrdinarySupplyClearing, ORDINARY_DELIVERY_GAP } from '../../src/game/ordinaryShipyardDeliveryPlan.js'
+
+const yard = { id:'yard',type:'shipyard',owner:'player1',x:12,y:10,width:5,height:5,health:100,constructionFinished:true }
+const grid = Array.from({length:34},(_,y)=>Array.from({length:34},()=>({ type:y>=12?'water':'land',building:null,seedCrystal:false })))
+for(let y=yard.y;y<yard.y+yard.height;y++) for(let x=yard.x;x<yard.x+yard.width;x++) grid[y][x].building=yard
+const owner='player1'; const units=[]
+const launch=getShipyardLaunchTile(yard,grid)
+const gap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+const minGap=getNavalHullDimensions('supplyShip').length+ORDINARY_DELIVERY_GAP
+const clearance=createNavalClearanceCheck(grid,'supplyShip').isSafeDestination
+const initialSpots=[]
+const legal=spot=>isWaterPassableTile(grid,spot.x,spot.y)&&isTileInShipyardServiceArea(yard,spot.x,spot.y,grid)&&clearance(spot.x,spot.y)
+for(let i=0;i<3;i++) {
+  const result=planOrdinarySupplyDelivery({yard,owner,grid,units})
+  if(result.status!=='ready') throw Error('ordinary fixture parking blocked')
+  initialSpots.push(result.spot)
+  units.push(createUnit(yard,'supplyShip',result.spot.x,result.spot.y,{id:`s${i}`}))
+}
+const repeatGaps=[]; for(let i=0;i<units.length;i++) for(let j=i+1;j<units.length;j++) repeatGaps.push(gap(units[i],units[j]))
+const rally={x:25,y:24}
+const explicit=planOrdinarySupplyDelivery({yard,owner,grid,units,rallyPoint:rally})
+const idle=createUnit(yard,'supplyShip',launch.x,launch.y,{id:'idle'})
+const commanded=createUnit(yard,'supplyShip',launch.x,launch.y,{id:'directed'})
+commanded.moveTarget={...rally}
+const origin={x:idle.x,y:idle.y,moveTarget:idle.moveTarget,path:JSON.stringify(idle.path)}
+const routeTo=(unit,spot)=>findPath({x:unit.tileX,y:unit.tileY,owner:unit.owner,type:unit.type},spot,grid,null,undefined,getNavalPathOptions(unit))
+const planned=planOrdinarySupplyClearing({yard,owner,grid,units:[idle],pathTo:routeTo})
+const preserved=planOrdinarySupplyClearing({yard,owner,grid,units:[commanded],pathTo:routeTo})
+if(planned.length!==1) throw Error('no reachable ordinary exit parking')
+const p=planned[0]
+const unchanged=idle.x===origin.x&&idle.y===origin.y&&JSON.stringify(idle.path)===origin.path&&idle.moveTarget===origin.moveTarget
+// Only this isolated fixture applies the offered existing ordinary path. No live production or state.
+idle.path=p.path.slice(); idle.moveTarget={...p.spot}; idle.pathComputedWithOccupancy=true
+const state={humanPlayer:owner,buildings:[],units:[idle],unitWrecks:[],mapGrid:grid}
+let steps=0
+for(;steps<3000&&idle.path.length;steps++) updateUnitMovement([idle],grid,null,state,steps*16)
+const final={x:idle.tileX,y:idle.tileY}
+const moved=gap(idle,origin)>TILE_SIZE*2
+const finalLegal=isWaterPassableTile(grid,final.x,final.y)&&isTileInShipyardServiceArea(yard,final.x,final.y,grid)
+const blockedGrid=grid.map(row=>row.map(tile=>({...tile,type:'land'})))
+const blocked=planOrdinarySupplyDelivery({yard,owner,grid:blockedGrid,units})
+const receipt={initialSpots,legal:initialSpots.every(legal),repeatGaps,minGap,explicit,preservedCommands:preserved.length===0&&commanded.moveTarget.x===rally.x&&commanded.moveTarget.y===rally.y,unchangedBeforeApply:unchanged,route:p.path,plannedSpot:p.spot,final,moved,finalLegal,steps,blocked}
+window.__ordinaryDeliveryReceipt=receipt
+const scale=28, offX=4,offY=7
+const mapX=x=>(x-offX)*scale, mapY=y=>(y-offY)*scale
+function backdrop(canvas) {
+const ctx=canvas.getContext('2d')
+ctx.fillStyle='#254b58';ctx.fillRect(0,0,canvas.width,canvas.height)
+ctx.fillStyle='#526e44';ctx.fillRect(0,0,canvas.width,mapY(12))
+ctx.strokeStyle='#7fa0a122';ctx.lineWidth=1
+for(let x=0;x<canvas.width;x+=scale){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,canvas.height);ctx.stroke()}
+for(let y=0;y<canvas.height;y+=scale){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.width,y);ctx.stroke()}
+ctx.fillStyle='#b9a489';ctx.fillRect(mapX(yard.x),mapY(yard.y),yard.width*scale,yard.height*scale)
+ctx.fillStyle='#1f3038';ctx.font='15px system-ui';ctx.fillText('Own shipyard',mapX(yard.x)+12,mapY(yard.y)+24)
+return ctx
+}
+const ctx=backdrop(document.getElementById('parking'))
+for(let i=0;i<initialSpots.length;i++){
+ const s=initialSpots[i],x=mapX(s.x+.5),y=mapY(s.y+.5)
+ ctx.strokeStyle='#8de4a9';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,minGap/(2*TILE_SIZE)*scale,0,Math.PI*2);ctx.stroke()
+ ctx.fillStyle='#8de4a9';ctx.fillText(`Park ${i+1}`,x-19,y+6)
+}
+const routeCtx=backdrop(document.getElementById('clearing'))
+routeCtx.strokeStyle='#f9b86a';routeCtx.lineWidth=3;routeCtx.beginPath();routeCtx.moveTo(mapX(launch.x+.5),mapY(launch.y+.5));for(const tile of p.path)routeCtx.lineTo(mapX(tile.x+.5),mapY(tile.y+.5));routeCtx.stroke()
+routeCtx.fillStyle='#f9b86a';routeCtx.fillText('Ordinary route',mapX(p.spot.x+.5)+8,mapY(p.spot.y+.5))
+routeCtx.strokeStyle='#8de4a9';routeCtx.beginPath();routeCtx.arc(mapX(final.x+.5),mapY(final.y+.5),minGap/(2*TILE_SIZE)*scale,0,Math.PI*2);routeCtx.stroke()
+routeCtx.fillStyle='#8de4a9';routeCtx.fillText('Final',mapX(final.x+.5)-18,mapY(final.y+.5)+8)
+document.getElementById('receipt').textContent=JSON.stringify({spots:initialSpots,allLegal:receipt.legal,distinctHullGaps:repeatGaps.map(v=>Math.round(v)),requiredGap:Math.round(minGap),rally:explicit.status,existingOrdersPreserved:receipt.preservedCommands,positionUnchangedBeforeFixtureApply:unchanged,routeMoved:moved,finalLegal,steps,blocked:blocked.status},null,2)
+</script>
+</body>
+</html>
