@@ -45,6 +45,8 @@ export function createReleaseArchive(entries = releaseHistoryEntries, onScenario
       fromVersion: release.previousVersion || null,
       toVersion: release.version,
       historyUnavailable: release.historyUnavailable,
+      description: typeof release.description === 'string' && release.description.trim() ? release.description :
+        (!RELEASE_CATEGORIES.some(category => release[category]?.length) ? 'This deployment has no recorded categorized change details.' : undefined),
       todoIds: release.todoIds,
       ...Object.fromEntries(RELEASE_CATEGORIES.map(category => [category, release[category] || []]))
     }, { headingText: releaseTitle(release), onScenarioLoad })
@@ -81,6 +83,12 @@ export function createReleaseIndex(entries = releaseHistoryEntries, onScenarioLo
     releaseLink.href = `#${releaseAnchor(releaseIdentity(release))}`
     releaseLink.textContent = releaseTitle(release)
     item.appendChild(releaseLink)
+    if (!RELEASE_CATEGORIES.some(category => release[category]?.length)) {
+      const description = document.createElement('p')
+      description.className = 'release-digest__description'
+      description.textContent = (typeof release.description === 'string' && release.description.trim()) || 'This deployment has no recorded categorized change details.'
+      item.appendChild(description)
+    }
     const entryList = document.createElement('ul')
     for (const category of RELEASE_CATEGORIES) {
       for (const [index, description] of (release[category] || []).entries()) {

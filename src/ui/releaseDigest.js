@@ -115,6 +115,14 @@ export function createReleaseDigest(digest, { compact = false, headingText = '',
   const heading = document.createElement('h3')
   heading.textContent = headingText || (digest.fromVersion ? `Update v${digest.fromVersion} → v${digest.toVersion}` : `What’s new through v${digest.toVersion}`)
   root.appendChild(heading)
+  // Dev deployments without a categorized delta still have a real summary.
+  const deploymentDescription = typeof digest.description === 'string' ? digest.description.trim() : ''
+  if (deploymentDescription && !RELEASE_CATEGORIES.some(category => digest[category]?.length) && (!compact || digest.historyUnavailable)) {
+    const description = document.createElement('p')
+    description.className = 'release-digest__description'
+    description.textContent = deploymentDescription
+    root.appendChild(description)
+  }
   if (digest.historyUnavailable) {
     const message = document.createElement('p')
     message.textContent = 'Previous Dev deployment details unavailable.'
@@ -137,12 +145,12 @@ export function createReleaseDigest(digest, { compact = false, headingText = '',
     row.className = 'release-digest__highlight'
     row.setAttribute('aria-live', 'polite')
     root.appendChild(row)
-    let lastIndex = -1
+    let lastIndex = null
     const highlights = getLoadingHighlights(digest)
     return { root, update(index) {
       if (index === lastIndex) return
       lastIndex = index
-      row.textContent = highlights[index] || 'Preparing the updated game'
+      row.textContent = highlights[index] || deploymentDescription || 'Preparing the updated game'
     } }
   }
   for (const category of RELEASE_CATEGORIES) {

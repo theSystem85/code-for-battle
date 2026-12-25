@@ -129,7 +129,7 @@ In main mode a release works the same way, except the release commit goes throug
 
 Never edit the version by hand. `package.json` holds the **last released** version and changes only through `npm run release`. There is no committed generated version file any more: `src/version.js` reads `__APP_VERSION__`, which `vite.config.js` (and `vitest.config.js`) compute at build time with `scripts/versioning.mjs`.
 
-Every PR that changes behaviour adds one small file per change under `features/unreleased/<category>/`, where category is `features`, `improvements` or `bugfixes`:
+Every PR or direct Dev commit that changes behaviour adds one small file per change under `features/unreleased/<category>/`, where category is `features`, `improvements` or `bugfixes`:
 
 ```json
 { "description": "One short, user-facing line that fits the loading screen.", "todoIds": ["FEAT-77361c9a334540aebba139bd2302efb5"] }

@@ -1,0 +1,1 @@
+- BUG-86200b4f9e4c4f5580fc3aa612fa2d94: Restore meaningful descriptions for previously blank Dev deployment notes and keep future empty-category deployments descriptive without inventing feature counts.

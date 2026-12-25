@@ -3,6 +3,7 @@
 // IMP-ca2df82a374d45358b1eef6a0c852ceb
 import process from 'node:process'
 import { execFileSync } from 'node:child_process'
+import { fillMissingDeploymentDescriptions } from './dev-release-descriptions.mjs'
 import { appendReleaseNote, buildUnreleasedRelease, mergeReleaseEntries, RELEASE_CATEGORIES } from '../src/ui/releaseData.js'
 
 const DEV_MANIFEST = 'https://dev--code-for-battle.netlify.app/build-info.json'
@@ -129,7 +130,15 @@ export async function prepareDevReleaseHistory(current, env = process.env, fetch
   }
   if (!validManifest(previous)) previous = readVerifiedBootstrap(env, root)
   if (!validManifest(previous)) console.warn('Dev release history: previous deployment could not be verified; delta unavailable.')
-  return buildDevHistory(previous, current)
+  const history = buildDevHistory(previous, current)
+  return fillMissingDeploymentDescriptions(history, commit => {
+    if (!validCommit(commit)) return null
+    try {
+      const subject = execFileSync('git', ['show', '-s', '--format=%s', commit], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+      const text = subject.replace(/^[a-z]+(?:\([^)]*\))?!?:\s*/i, '').replace(/\s+/g, ' ').slice(0, 240)
+      return text ? `Deployment commit: ${text[0].toUpperCase()}${text.slice(1)}` : null
+    } catch { return null }
+  })
 }
 
 // The release-history payload changes independently of runtime logic. Give it
