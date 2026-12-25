@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Approved civilian spacecraft artwork — matched-scale review</title>
+<style>
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101e28; color: #e4edf4; }
+body { max-width: 1244px; padding: 18px; margin: auto; }
+h1 { font-size: 25px; margin: 0 0 8px; }
+h2 { font-size: 18px; margin: 18px 0 5px; }
+p { font-size: 14px; color: #bccdd6; margin: 6px 0 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 20px; }
+.card { flex: 1 1 560px; min-width: 0; background: #19313b; padding: 12px; border: 1px solid #36505c; border-radius: 8px; }
+.card h3 { font-size: 15px; margin: 0 0 10px; }
+canvas { display: block; max-width: 100%; height: auto; }
+.note { border-left: 3px solid #f1b96d; padding-left: 10px; }
+</style>
+</head>
+<body>
+<h1>Civilian spacecraft artwork: 3×3 vs 4×4 scale</h1>
+<p>Actual approved map artwork, drawn onto tile-aligned squares in the browser. The factory stays 3×3. The second launch-base size is a visual mock-up, not a construction or gameplay change.</p>
+<h2>1× matched display — 32 px per tile</h2>
+<div class="row">
+<section class="card"><h3>Current: factory 3×3 · launch base 3×3</h3><canvas id="current" width="288" height="192" aria-label="Current two 3 by 3 building images"></canvas></section>
+<section class="card"><h3>Study: factory 3×3 · launch base 4×4</h3><canvas id="proposed" width="288" height="192" aria-label="Proposed 4 by 4 display study"></canvas></section>
+</div>
+<h2>2× matched enlargement — 64 px per tile</h2>
+<div class="row">
+<section class="card"><h3>Current</h3><canvas id="current2" width="576" height="384" aria-label="Current enlarged display"></canvas></section>
+<section class="card"><h3>4×4 visual study</h3><canvas id="proposed2" width="576" height="384" aria-label="Proposed enlarged display"></canvas></section>
+</div>
+<p class="note">The approved art depicts a shorter, broader factory rocket and a taller, narrower launch-base rocket. Enlarging the entire second image increases the discrepancy in height. No original, prepared variant, manifest or runtime dimension was changed.</p>
+<script type="module">
+const paths = ['/images/map/buildings/spaceship_factory_map.webp','/images/map/buildings/rocket_launch_base_map.webp']
+const images = await Promise.all(paths.map(async src => {
+  const image = new Image(); image.src = src; await image.decode(); return image
+}))
+const recorded = Object.freeze({ width: 3, height: 3 })
+const layouts = Object.freeze({ current: recorded, proposed: Object.freeze({ width: 4, height: 4 }) })
+
+function render(canvas, label, zoom) {
+  const tile = 32 * zoom
+  const width = canvas.width, height = canvas.height
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#5c6e46'; ctx.fillRect(0,0,width,height)
+  ctx.lineWidth = 1; ctx.strokeStyle = '#7f8e6e'
+  for (let x = 0; x <= width; x += tile) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, height); ctx.stroke() }
+  for (let y = 0; y <= height; y += tile) { ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(width, y + 0.5); ctx.stroke() }
+  const second = layouts[label]
+  const firstRect = { x: 0, y: tile, width: tile * recorded.width, height: tile * recorded.height }
+  const secondRect = { x: 4 * tile, y: tile, width: tile * second.width, height: tile * second.height }
+  ctx.imageSmoothingEnabled = true
+  for (const [image, rect] of [[images[0], firstRect], [images[1], secondRect]]) {
+    ctx.drawImage(image, rect.x, rect.y, rect.width, rect.height)
+    ctx.strokeStyle = '#b7cc8e'; ctx.strokeRect(rect.x + 0.5, rect.y + 0.5, rect.width - 1, rect.height - 1)
+  }
+  return { firstRect, secondRect }
+}
+const layoutsDrawn = {}
+for (const [id,label,zoom] of [['current','current',1],['proposed','proposed',1],['current2','current',2],['proposed2','proposed',2]]) {
+  layoutsDrawn[id] = render(document.getElementById(id),label,zoom)
+}
+function spriteBounds(image, side) {
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = side
+  const ctx = canvas.getContext('2d', { willReadFrequently: true }); ctx.drawImage(image,0,0,side,side)
+  const pixels = ctx.getImageData(0,0,side,side).data
+  let minX = side, minY = side, maxX = -1, maxY = -1
+  for (let i=3;i<pixels.length;i+=4) if (pixels[i]>16) {
+    const n=(i-3)/4, x=n%side, y=Math.floor(n/side)
+    minX=Math.min(minX,x); minY=Math.min(minY,y); maxX=Math.max(maxX,x); maxY=Math.max(maxY,y)
+  }
+  return { minX,minY,maxX,maxY,width:maxX-minX+1,height:maxY-minY+1 }
+}
+window.__launchScaleFixture = {
+  imageSizes: images.map(img => [img.naturalWidth,img.naturalHeight]),
+  layoutsDrawn,
+  recorded,
+  artworkBounds: { factory: spriteBounds(images[0],96), current: spriteBounds(images[1],96), proposed: spriteBounds(images[1],128) }
+}
+</script>
+</body>
+</html>
