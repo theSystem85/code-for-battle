@@ -29,9 +29,10 @@ the visual progression, which uses simulation time only.
 The simulation adds a constant-time health check in an existing unit pass (at
 60 simulation ticks/s, one check per eligible unit per tick). When markers are
 present the status loop examines no more than 192 markers with bounded direct
-tile lookups. The renderer submits at most two compact opaque 14x8 stamps per
-visible marker per frame, no large translucent areas, gradients, or texture
-caches. No baseline quality settings are changed.
+tile lookups. The renderer submits one compact opaque pool stamp per visible
+marker plus at most one bounded centre-to-centre stroke path (four segments
+or fewer), no large translucent areas, gradients, or texture caches. No
+baseline quality settings are changed.
 
 - Unit tests: `tests/unit/oilTrails.test.js`
 - Actual browser: `E09588`; a synthetic normal save with a damaged tanker
@@ -40,6 +41,32 @@ caches. No baseline quality settings are changed.
   is treated as hardware evidence.
 - Multiplayer wire state uses existing host snapshot flow; live two-browser
   fixture acceptance and complete replay comparison remain to be verified.
+
+## Smooth single-track connector artwork
+
+TODO `IMP-6b8dce91b2744f5fa7171525c30b058f`
+
+Connected decorative markers are linked by one smooth visual track through
+the mark centres, in the style of the sand/dirt ground track renderer
+(`src/game/trackMarks.js` / `src/rendering/trackMarksRenderer.js`), instead of
+stair-stepped per-tile connector stamps. Each visible edge is drawn once as a
+straight centre-to-centre segment with round caps and joins; diagonal edges
+use the same connectivity rules as before (one edge per canonical direction,
+diagonal edges omitted when an orthogonal neighbour exists), so the displayed
+path is unchanged. The dark ink matches the stamps it replaces and is identical
+for lit and unlit marks; ignition only adds the existing separate flame
+overlay. Carpet marks, fog, trees, buildings and viewport culling behave as
+before. Only rendering changed: no oil placement/state, ignition, damage,
+movement, pathfinding, targeting, weapons, AI or simulation code, and no new
+asset. No shared visual path interpolator existed, so the renderer draws the
+bounded segments directly like the ground track renderer.
+
+- Unit: `tests/unit/oilTrailArtwork.test.js` U09921, U09929–U09931.
+- Browser: `tests/e2e/oilTrailArtwork.test.js` E09926 (continuity probes for
+  horizontal, vertical, diagonal and turn patterns with attached image
+evidence, camera-scroll shift) and E09927 (unchanged flame overlay);
+  `tests/e2e/oilTrailGame.test.js` E09863 covers linked pixels and band
+  width at all prepared densities.
 
 ## 2026-12-23 local reference measurement
 

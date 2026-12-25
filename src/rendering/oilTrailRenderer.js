@@ -5,11 +5,21 @@ import { FIRE_DETAIL, FIRE_EXTINGUISH_SECONDS, TILE_SIZE } from '../config.js'
 import { getOilTrailAt } from '../game/oilTrails.js'
 import { getCanvasLogicalSize } from './renderingUtils.js'
 
-// FEAT-ab812e8e21be481eb8d04867a3f084db. Eight irregular oil pools, their
-// burning counterparts and four directional drips. All DPRs total <3 MiB.
+// FEAT-ab812e8e21be481eb8d04867a3f084db. Eight irregular oil pools and their
+// burning counterparts. All DPRs total <2 MiB.
 const CELL = 48
 const sheets = []
+// IMP-6b8dce91b2744f5fa7171525c30b058f. Canonical connector directions: each
+// visible edge between two marks is drawn once. Diagonal edges keep the old
+// guard so an orthogonal turn never adds a shortcut segment.
 const links = [[1, 0], [0, 1], [1, 1], [-1, 1]]
+// IMP-6b8dce91b2744f5fa7171525c30b058f. One continuous stroke through the
+// mark centres replaces the per-tile connector stamps. The ink matches the
+// dark stamps it replaces (#0c0b13d4) plus a faint cool sheen line; lit and
+// unlit marks share exactly the same base artwork.
+const TRACK_INK = 'rgba(12, 11, 19, 0.83)'
+const TRACK_SHEEN = 'rgba(124, 150, 188, 0.28)'
+const TRACK_WIDTH = 4
 
 function pool(ctx, seed, burning) {
   // Local seed only. Preparing artwork must never advance the match RNG.
@@ -86,7 +96,7 @@ function pool(ctx, seed, burning) {
 function prepareDensity(dpr) {
   const canvas = document.createElement('canvas')
   canvas.width = CELL * 8 * dpr
-  canvas.height = CELL * 3 * dpr
+  canvas.height = CELL * 2 * dpr
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
   for (let i = 0; i < 8; i++) {
@@ -95,40 +105,6 @@ function prepareDensity(dpr) {
       ctx.setTransform(dpr, 0, 0, dpr, x * dpr, (row + 0.5) * CELL * dpr)
       pool(ctx, (i + 1) * 653, row === 1)
     }
-    const [dx, dy] = links[i % 4]
-    ctx.setTransform(dpr, 0, 0, dpr, x * dpr, CELL * 2.5 * dpr)
-    ctx.rotate(Math.atan2(dy, dx))
-    const length = Math.hypot(dx, dy) * TILE_SIZE / 2
-    ctx.fillStyle = i < 4 ? '#0c0b13d4' : '#922804'
-    // Jagged margins, pinched sections and satellite drops at tread scale.
-    ctx.beginPath()
-    for (let side = -1; side <= 1; side += 2) {
-      for (let n = 0; n <= 40; n++) {
-        const x = side * length * (1 - n / 20)
-        const drift = 0.55 * Math.sin(x * 0.42 + i)
-        const edge = 1.65 + 0.48 * Math.sin(x * 0.67 + side) + 0.4 * Math.cos(x * 2.5)
-        ctx.lineTo(x, drift + side * edge)
-      }
-    }
-    ctx.fill()
-    for (let n = 0; n < 9; n++) {
-      const x = (n - 4) * length / 5
-      const r = 0.38 + 0.31 * Math.cos(n * 4 + i)
-      ctx.beginPath()
-      ctx.ellipse(x, (n % 2 ? 1 : -1) * (2.1 + Math.cos(x) * 0.8), r * 1.4, r, 0, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    const sheen = ctx.createLinearGradient(-length, 0, length, 0)
-    sheen.addColorStop(0, '#65779600')
-    sheen.addColorStop(0.3, i < 4 ? '#78b9c898' : '#ffae16')
-    sheen.addColorStop(0.6, i < 4 ? '#8569a980' : '#ffda72')
-    sheen.addColorStop(1, '#65779600')
-    ctx.strokeStyle = sheen
-    ctx.lineWidth = 0.85
-    ctx.beginPath()
-    ctx.moveTo(-length, -1)
-    ctx.bezierCurveTo(-6, -2, 4, 1.2, length, -1)
-    ctx.stroke()
   }
   return canvas
 }
@@ -149,7 +125,8 @@ function covered(grid, layout, x, y) {
 }
 
 // At 60 Hz and 192 visible marks, <= 46,080 indexed neighbour checks/s.
-// One pool stamp and at most four short connectors per visible mark.
+// IMP-6b8dce91b2744f5fa7171525c30b058f. One pool stamp and one bounded
+// centre-to-centre stroke path (at most four segments) per visible mark.
 export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid) {
   if (!state.oilTrails?.length) return
   const { width, height, pixelRatio } = getCanvasLogicalSize(ctx.canvas)
@@ -172,14 +149,33 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid) {
     const lit = trail.litAt != null
     ctx.globalAlpha = Math.min(1, (trail.expiresAt - now) / 550) *
       Math.max(0.15, 1 - (trail.suppression || 0) / FIRE_EXTINGUISH_SECONDS)
+    // IMP-6b8dce91b2744f5fa7171525c30b058f: a single smooth track through
+    // the visible mark centres, in the style of the ground track renderer,
+    // instead of stair-stepped per-tile connector stamps. Same connectivity
+    // rules as before, so the displayed path is unchanged.
+    let track = false
     for (let i = 0; i < links.length; i++) {
       const dx = links[i][0], dy = links[i][1]
       const next = getOilTrailAt(state, trail.x + dx, trail.y + dy)
       if (!next || next.kind === 'carpet' || (state.shadowOfWarEnabled && !state.visibilityMap?.[next.y]?.[next.x]?.visible)) continue
       if (covered(grid, layout, next.x, next.y)) continue
       if (dx && dy && (getOilTrailAt(state, trail.x + dx, trail.y) || getOilTrailAt(state, trail.x, trail.y + dy))) continue
-      ctx.drawImage(atlas, i * size, size * 2, size, size,
-        x + dx * TILE_SIZE / 2 - 24, y + dy * TILE_SIZE / 2 - 24, CELL, CELL)
+      if (!track) {
+        ctx.beginPath()
+        track = true
+      }
+      ctx.moveTo(x, y)
+      ctx.lineTo(x + dx * TILE_SIZE, y + dy * TILE_SIZE)
+    }
+    if (track) {
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.lineWidth = TRACK_WIDTH
+      ctx.strokeStyle = TRACK_INK
+      ctx.stroke()
+      ctx.lineWidth = 0.9
+      ctx.strokeStyle = TRACK_SHEEN
+      ctx.stroke()
     }
     // BUG-a4fca5d8b35f40fbad3923f5c43bf8b5: ignition changes only the flame overlay.
     // The ink spans roughly half the transparent stamp, about one 4 px tread.
