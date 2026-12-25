@@ -1,0 +1,72 @@
+import { expect, it, vi } from 'vitest'
+vi.mock('../../src/ui/notifications.js', () => ({ showNotification: vi.fn() }))
+vi.mock('../../src/ui/tutorialSystem/helpers.js', () => ({ focusCameraOnUnit: vi.fn() }))
+import { createOrdinaryOilStatusTracker, resolveOrdinaryOilNoticeUnit } from '../../src/ui/ordinaryOilStatusNotifications.js'
+
+function fixture() {
+  const unit = { id: 'resource', type: 'harvester', owner: 'player1', health: 100, x: 100, y: 120, oilLeakActive: false }
+  const state = { gameStarted: true, gameInstanceId: 'match', humanPlayer: 'player1', units: [unit] }
+  return { unit, state, tracker: createOrdinaryOilStatusTracker() }
+}
+
+it('[U10040] reports a single ordinary owned status transition, then rearms only on clear', () => {
+  const { unit, state, tracker } = fixture()
+  expect(tracker.sample(state)).toEqual([])
+  unit.oilLeakActive = true
+  expect(tracker.sample(state)).toEqual([{ instance: 'match', owner: 'player1', id: 'resource', type: 'harvester', label: 'Harvester', token: expect.any(Object) }])
+  expect(tracker.sample(state)).toEqual([])
+  unit.oilLeakActive = false
+  expect(tracker.sample(state)).toEqual([])
+  unit.oilLeakActive = true
+  expect(tracker.sample(state)).toHaveLength(1)
+})
+
+it('[U10041] does not inspect status on unrelated or non-owned entities', () => {
+  const { state, tracker } = fixture()
+  const forbidden = { id: 'other', owner: 'player2', type: 'harvester', health: 100, get oilLeakActive() { throw new Error('not owner') } }
+  const unrelated = { id: 'unrelated', owner: 'player1', type: 'other', health: 100, get oilLeakActive() { throw new Error('not an ordinary service unit') } }
+  state.units.push(forbidden, unrelated)
+  expect(tracker.sample(state)).toEqual([])
+  expect(tracker.sample(state)).toEqual([])
+})
+
+it('[U10042] initial active imports, replacement identity, map reset and match changes establish a baseline', () => {
+  const { unit, state, tracker } = fixture()
+  unit.oilLeakActive = true
+  expect(tracker.sample(state)).toEqual([])
+  unit.oilLeakActive = false
+  tracker.sample(state)
+  state.units = [{ ...unit, oilLeakActive: true }]
+  expect(tracker.sample(state)).toEqual([])
+  tracker.reset()
+  expect(tracker.sample(state)).toEqual([])
+  state.gameInstanceId = 'next'
+  expect(tracker.sample(state)).toEqual([])
+})
+
+it('[U10043] disables observation and click-through in replay, remote, spectator or terminal scope', () => {
+  const { unit, state, tracker } = fixture()
+  tracker.sample(state)
+  unit.oilLeakActive = true
+  const [notice] = tracker.sample(state)
+  expect(resolveOrdinaryOilNoticeUnit(state, notice)).toBe(unit)
+  for (const change of [{ replayMode: true }, { replay: { recordingActive: true } }, { mapEditMode: true }, { isSpectator: true }, { gameOver: true }, { multiplayerSession: { localRole: 'guest', status: 'connected', isRemote: true } }]) {
+    const inactive = { ...state, ...change }
+    expect(tracker.sample(inactive)).toEqual([])
+    expect(resolveOrdinaryOilNoticeUnit(inactive, notice)).toBeNull()
+  }
+})
+
+it('[U10044] stale unit references cannot focus a replacement other owner or new match', () => {
+  const { unit, state, tracker } = fixture()
+  tracker.sample(state)
+  unit.oilLeakActive = true
+  const [notice] = tracker.sample(state)
+  expect(resolveOrdinaryOilNoticeUnit({ ...state, gameInstanceId: 'next' }, notice)).toBeNull()
+  expect(resolveOrdinaryOilNoticeUnit({ ...state, units: [{ ...unit }] }, notice)).toBeNull()
+  unit.owner = 'player2'
+  expect(resolveOrdinaryOilNoticeUnit(state, notice)).toBeNull()
+  unit.owner = 'player1'
+  unit.health = 0
+  expect(resolveOrdinaryOilNoticeUnit(state, notice)).toBeNull()
+})
