@@ -178,11 +178,12 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid) {
       if (!next || next.kind === 'carpet' || (state.shadowOfWarEnabled && !state.visibilityMap?.[next.y]?.[next.x]?.visible)) continue
       if (covered(grid, layout, next.x, next.y)) continue
       if (dx && dy && (getOilTrailAt(state, trail.x + dx, trail.y) || getOilTrailAt(state, trail.x, trail.y + dy))) continue
-      ctx.drawImage(atlas, (i + (lit && next.litAt != null ? 4 : 0)) * size, size * 2, size, size,
+      ctx.drawImage(atlas, i * size, size * 2, size, size,
         x + dx * TILE_SIZE / 2 - 24, y + dy * TILE_SIZE / 2 - 24, CELL, CELL)
     }
+    // BUG-a4fca5d8b35f40fbad3923f5c43bf8b5: ignition changes only the flame overlay.
     // The ink spans roughly half the transparent stamp, about one 4 px tread.
-    ctx.drawImage(atlas, variant * size, lit ? size : 0, size, size, x - 5, y - 5, 10, 10)
+    ctx.drawImage(atlas, variant * size, 0, size, size, x - 5, y - 5, 10, 10)
     if (!lit || grid?.[trail.y]?.[trail.x]?.fire) continue
     const frame = (Math.floor(now / 70) + variant * 3) & 15
     if (sheet) {
