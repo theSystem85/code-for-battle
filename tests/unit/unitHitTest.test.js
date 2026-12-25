@@ -41,4 +41,17 @@ describe('naval source alpha hit masks', () => {
     expect(unitContainsPoint(unit, x, y)).toBe(true)
   })
 
+  it('[U09928] keeps the rescue helicopter hit radius independent of the enlarged map artwork', () => {
+    // IMP-64c22f17a8dc47d9b06e74eb64cee375 scales only the rendered body/rotor. The pointer
+    // hit radius must stay at the previous tile-based value so collision and selection are unchanged.
+    const unit = { type: 'rescueHelicopter', x: 640, y: 640, health: 40, flightState: 'airborne', altitude: 32, direction: 0 }
+    const centerX = unit.x + TILE_SIZE / 2
+    const centerY = unit.y + TILE_SIZE / 2 - 32 * 0.4 // airborne visual lift
+    // A point just inside the previous default radius still hits; the enlarged artwork does not widen it.
+    expect(unitContainsPoint(unit, centerX + TILE_SIZE / 2 - 1, centerY)).toBe(true)
+    expect(unitContainsPoint(unit, centerX + TILE_SIZE / 2 + 1, centerY)).toBe(false)
+    // An explicit larger radius still expands the query area, independent of the render scale.
+    expect(unitContainsPoint(unit, centerX + TILE_SIZE, centerY, TILE_SIZE * 1.2)).toBe(true)
+  })
+
 })

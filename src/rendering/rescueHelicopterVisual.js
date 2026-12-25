@@ -1,5 +1,12 @@
 // Presentation only: interpolate the existing game state and the generic removal delay.
 // A bounded WeakMap keeps one object per visible helicopter, with no simulation mutation.
+
+// IMP-64c22f17a8dc47d9b06e74eb64cee375: render-only enlargement of the map artwork. The unit
+// renderer multiplies the body and the independent rotor draw scale by this constant together,
+// so both grow around the shared pivot while pose.scale, altitudeLift, hit testing, collision,
+// service, movement and combat logic stay untouched. Build button artwork is unaffected.
+export const RESCUE_HELICOPTER_MAP_RENDER_SCALE = 1.32
+
 const poses = new WeakMap()
 const TRANSITION_MS = 260
 const REMOVAL_VISUAL_MS = 2000

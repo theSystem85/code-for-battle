@@ -1,4 +1,4 @@
-import { getRescueHelicopterVisual } from './rescueHelicopterVisual.js'
+import { getRescueHelicopterVisual, RESCUE_HELICOPTER_MAP_RENDER_SCALE } from './rescueHelicopterVisual.js'
 import { getQuadcopterDisplayOffset } from './quadcopterDisplaySpacing.js'
 import { getQuadcopterBattery, getQuadcopterBatteryPercent, QUADCOPTER_BATTERY_DISTANCE } from '../game/quadcopterBattery.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
@@ -118,7 +118,10 @@ export class UnitRenderer {
     const liftedY = centerY - pose.altitudeLift
     const body = getPreparedSprite('aircraft:rescueHelicopter:body')
     const rotor = getPreparedSprite('aircraft:rescueHelicopter:rotor')
-    const scale = pose.scale
+    // IMP-64c22f17a8dc47d9b06e74eb64cee375: render-only enlargement. The constant scales the
+    // body and the independent rotor together around the shared pivot; the pose scale, lift,
+    // hit testing and every gameplay rule keep their previous values.
+    const scale = pose.scale * RESCUE_HELICOPTER_MAP_RENDER_SCALE
     ctx.save()
     ctx.translate(centerX, liftedY)
     ctx.rotate(pose.heading - Math.PI / 2 + pose.fallRotation)
@@ -126,7 +129,8 @@ export class UnitRenderer {
     else {
       // Neutral local fallback until prepared assets are available.
       ctx.fillStyle = '#A8B49B'
-      ctx.fillRect(-8, -14, 16, 28)
+      ctx.fillRect(-8 * RESCUE_HELICOPTER_MAP_RENDER_SCALE, -14 * RESCUE_HELICOPTER_MAP_RENDER_SCALE,
+        16 * RESCUE_HELICOPTER_MAP_RENDER_SCALE, 28 * RESCUE_HELICOPTER_MAP_RENDER_SCALE)
     }
     if (rotor) {
       ctx.translate(0, 0.02 * (body?.logicalHeight || TILE_SIZE * 1.5) * scale)
@@ -138,7 +142,8 @@ export class UnitRenderer {
     this.renderAlertMode(ctx, unit, centerX, liftedY)
     if (unit.selected) {
       ctx.fillStyle = unit.rescueSupport?.allotment ? '#63DCA0' : '#E5B15C'
-      ctx.fillRect(centerX - 8, liftedY + 18, 16, 3)
+      // Keep the allotment chip at its previous offset relative to the enlarged body.
+      ctx.fillRect(centerX - 8, liftedY + 18 * RESCUE_HELICOPTER_MAP_RENDER_SCALE, 16, 3)
     }
   }
 

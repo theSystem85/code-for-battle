@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "ceb798a01d324d6695e998f881789b30",
+  "at": "2026-12-25T01:34:11.559Z",
+  "text": "Increase the Rescue Helicopter map artwork by at least 30%, with body and rotor scaled consistently. Preserve the existing build button artwork and all gameplay behavior. Verify both artwork and alignment with matched-zoom evidence.",
+  "harness": "pi coding agent (Qwen4-35B-A3B-GGUF:UD-Q4_K_M, provider splash, reasoning low)",
+  "todoIds": [
+    "IMP-64c22f17a8dc47d9b06e74eb64cee375"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

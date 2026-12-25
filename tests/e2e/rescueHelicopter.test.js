@@ -185,3 +185,65 @@ test('[E09225] rescue helicopter displays intermediate heading in the paused gam
   expect(result.after).toBeCloseTo(0)
   expect(result.direction).toBe(Math.PI / 2)
 })
+
+test('[E09925] rescue helicopter map body renders at least 30 percent larger with the rotor scaled consistently', async({ page }) => {
+  // IMP-64c22f17a8dc47d9b06e74eb64cee375: the shared QA fixture exposes the enlarged artwork
+  // through the normal Dev Release Notes loading flow.
+  await loadSharedScenario(page, 'E09925', 'rescue-fixture')
+  const result = await page.evaluate(async() => {
+    const { UnitRenderer } = await import('/src/rendering/unitRenderer.js')
+    const { getPreparedSprite } = await import('/src/rendering/prepared/preparedSpritePipeline.js')
+    const { RESCUE_HELICOPTER_MAP_RENDER_SCALE } = await import('/src/rendering/rescueHelicopterVisual.js')
+    const state = window.gameState
+    const wasPaused = state.gamePaused
+    state.gamePaused = true
+    const body = getPreparedSprite('aircraft:rescueHelicopter:body')
+    const rotor = getPreparedSprite('aircraft:rescueHelicopter:rotor')
+    if (!body || !rotor) { state.gamePaused = wasPaused; return { artReady: false } }
+    const renderer = new UnitRenderer()
+    const canvas = document.createElement('canvas')
+    canvas.width = 256
+    canvas.height = 256
+    const ctx = canvas.getContext('2d')
+    const originalScale = ctx.scale
+    const originalTranslate = ctx.translate
+    const scaleCalls = []
+    const translateCalls = []
+    ctx.scale = function(x, y) { scaleCalls.push([x, y]); return originalScale.call(this, x, y) }
+    ctx.translate = function(x, y) { translateCalls.push([x, y]); return originalTranslate.call(this, x, y) }
+    // A fresh airborne probe has a settled visual pose (scale 1), the pre-enlargement baseline.
+    const probe = { type: 'rescueHelicopter', flightState: 'airborne', altitude: 32, health: 40, direction: 0, selected: false }
+    try {
+      renderer.renderRescueHelicopter(ctx, probe, 128, 128)
+    } finally {
+      ctx.scale = originalScale
+      ctx.translate = originalTranslate
+      state.gamePaused = wasPaused
+    }
+    if (scaleCalls.length < 2) return { artReady: true, scaleCalls: scaleCalls.length }
+    // drawPreparedSpriteCentered scales by logicalWidth * scale / backingWidth; invert it.
+    const bodyScale = scaleCalls[0][0] * body.backingWidth / body.logicalWidth
+    const rotorScale = scaleCalls[1][0] * rotor.backingWidth / rotor.logicalWidth
+    return {
+      artReady: true,
+      renderScale: RESCUE_HELICOPTER_MAP_RENDER_SCALE,
+      bodyLogicalWidth: body.logicalWidth,
+      bodyScale,
+      rotorScale,
+      pivotY: translateCalls[2] ? translateCalls[2][1] : null,
+      anchor: translateCalls[0]
+    }
+  })
+  expect(result.artReady).toBe(true)
+  expect(result.renderScale).toBeGreaterThanOrEqual(1.3)
+  // The settled airborne baseline scale is 1, so the rendered body must be at least 1.30x larger.
+  expect(result.bodyScale).toBeGreaterThanOrEqual(1.3)
+  expect(result.bodyScale).toBeCloseTo(result.renderScale, 2)
+  // The independent rotor is scaled with exactly the same factor as the body.
+  expect(result.rotorScale).toBeCloseTo(result.bodyScale, 6)
+  // The rotor pivot offset grows proportionally, keeping the rotor aligned on the larger body.
+  expect(result.pivotY).toBeCloseTo(0.02 * 48 * result.renderScale, 2)
+  // The lift anchor is unchanged: the enlarged body stays centred on the airborne visual centre.
+  expect(result.anchor[0]).toBe(128)
+  expect(result.anchor[1]).toBeCloseTo(128 - 32 * 0.4, 2)
+})

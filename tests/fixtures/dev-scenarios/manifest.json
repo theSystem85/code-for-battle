@@ -138,5 +138,13 @@
       "IMP-68b867fc5169434cb0c3c4eb42967307"
     ],
     "fixture": "E09591.json.gz"
+  },
+  {
+    "id": "E09925",
+    "title": "Rescue helicopter: enlarged map artwork",
+    "todoIds": [
+      "IMP-64c22f17a8dc47d9b06e74eb64cee375"
+    ],
+    "fixture": "E08952.json.gz"
   }
 ]

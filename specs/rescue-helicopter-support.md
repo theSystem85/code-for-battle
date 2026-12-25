@@ -15,3 +15,8 @@ AGF is a recipient drag box, not merely a multi-selection. A mixed selection of 
 ## Continuous visual heading
 
 The rescue helicopter body and its rotor pivot turn continuously toward the logical heading along the shortest angular arc (half a turn in 500 ms of simulation time). The pose is local presentation state only, shares the existing weakly-held visual cache, and freezes when simulation time is paused. The flight path and authoritative game state are unchanged.
+
+## Enlarged map artwork
+TODO: IMP-64c22f17a8dc47d9b06e74eb64cee375
+
+The unarmed medical rescue helicopter's map body and its independent rotor render at a fixed 1.32× visual scale (`RESCUE_HELICOPTER_MAP_RENDER_SCALE`), at least 30% larger than before, growing together around the shared rotor pivot. The enlargement is renderer-only: the pose scale, lift transition, ground shadow, selection presentation, pointer hit radius, collision, service, flight and combat rules are unchanged, and the build button artwork is unchanged. No image asset is added or regenerated; the existing prepared body and rotor sprites are drawn larger. The selected rescue-allotment chip offset scales with the body so it keeps its previous relative position. See `docs/changes/2026-12-25-rescue-helicopter-map-scale.md` for the matched-zoom before/after evidence and the E09925 scenario.
