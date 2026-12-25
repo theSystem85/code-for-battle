@@ -1,0 +1,1 @@
+- **Live TODO job reports:** Show validated job metadata in the shared list. Automatic runner reporting and live store verification remain open.

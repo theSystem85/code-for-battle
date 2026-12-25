@@ -2543,6 +2543,35 @@ body.mobile-portrait .tutorial-card {
 .todo-panel__description { white-space: pre-wrap; }
 .todo-panel__canonical-id { font-family: monospace; font-size: 13px; }
 
+/* FEAT-3864dc2b77ce4d40af0c6ecce2860ff0 — inert live agent job reports. */
+.todo-panel__job {
+  margin: 10px 0;
+  padding: 9px 10px;
+  border: 1px solid #3d5c5a;
+  border-radius: 8px;
+  background: #0c1e26;
+}
+.todo-panel__job h4 { margin: 0 0 6px; }
+.todo-panel__job-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 7px; }
+.todo-panel__job-chip {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid #507876;
+  border-radius: 999px;
+  font-size: 12px;
+  color: #c3dedf;
+  background: #10232c;
+}
+.todo-panel__job-chip--active, .todo-panel__job-chip--verified { border-color: #4f9f74; color: #80efad; }
+.todo-panel__job-chip--candidate-tested, .todo-panel__job-chip--deploy { border-color: #5a8fa8; color: #9fd4ee; }
+.todo-panel__job-chip--blocked { border-color: #a86a4f; color: #f0b080; }
+.todo-panel__job-chip--stale { border-color: #8f8a4f; color: #e8df9f; }
+.todo-panel__job-chip--partial { border-color: #8f6a8a; color: #e0a8d8; }
+.todo-panel__job-facts { font-size: 13px; overflow-wrap: anywhere; }
+.todo-panel__job-remaining { white-space: pre-line; overflow-wrap: anywhere; }
+.todo-panel__job-note { margin: 0; color: #a9c7ca; font-size: 12px; }
+.todo-panel__job--empty { margin: 10px 0; color: #7fa3a6; font-size: 13px; }
+
 @media (max-height: 480px) {
   .release-notes__header { padding-top: 6px; padding-bottom: 6px; }
   .release-notes__tabs { padding-top: 1px; }

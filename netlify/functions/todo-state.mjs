@@ -3,6 +3,7 @@ import { readRuntimeRedisEnv, upstashPipeline } from '../../src/network/multipla
 import { readStorageKeyPrefix } from '../../src/network/storageKeyPrefix.js'
 import { loadTodos } from '../../src/todo/publication.js'
 import { ID_PATTERN } from '../../src/todo/schema.js'
+import { parseJobMetadata } from '../../src/todo/jobMetadata.js'
 import { canApprove, isStructuredQuestion, QA_NOTE_LIMIT, requirementAnswers, todoQuestions, validAnswer } from '../../src/todo/requirements.js'
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -52,6 +53,22 @@ async function recordsFromDev() {
 
 function nextFeedback(record, current, input, implemented) {
   const { action } = input
+  // FEAT-3864dc2b77ce4d40af0c6ecce2860ff0 — opt-in live agent job reports.
+  // Validated metadata only; requirements/approvals and QA stay untouched so
+  // job data can never grant approval or imply canonical completion.
+  if (action === 'job') {
+    if (record.status === 'CANCELLED') return null
+    if (input.spec !== record.updatedAt) return null
+    const parsed = parseJobMetadata(input.job)
+    if (!parsed.ok) return null
+    if (parsed.clear) {
+      if (current.job === undefined) return { ...current }
+      const removed = { ...current }
+      delete removed.job
+      return removed
+    }
+    return { ...current, job: { ...parsed.job, spec: record.updatedAt, at: new Date().toISOString() } }
+  }
   if (['answer', 'approve', 'withdraw'].includes(action)) {
     if (!['NEEDS_CLARIFICATION', 'READY', 'PARTIALLY_IMPLEMENTED', 'BLOCKED', 'IN_PROGRESS'].includes(record.status)) return null
     if (input.spec !== record.updatedAt) return null

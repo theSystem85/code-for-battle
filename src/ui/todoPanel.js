@@ -9,6 +9,7 @@ import {
   approvedForImplementation, canApprove, hasEnoughSpecification, isStructuredQuestion, QA_NOTE_LIMIT,
   questionText, requirementAnswers, todoQuestions, unansweredQuestions
 } from '../todo/requirements.js'
+import { describeJob, jobDeployLabel } from '../todo/jobMetadata.js'
 import { createTodoQuestionDialog } from './todoQuestionDialog.js'
 
 const pageSize = 35
@@ -158,7 +159,39 @@ function addTestPlan(parent, plan) {
   if (plan.scenario) parent.append(element('p', `Scenario: ${plan.scenario}`))
 }
 
-function details(record, titles, revisions) {
+/** FEAT-3864dc2b77ce4d40af0c6ecce2860ff0 — render inert live agent job reports. */
+function addJobSection(body, record, feedbackEntry) {
+  const job = feedbackEntry?.job
+  const described = describeJob(job, record)
+  if (described.kind === 'none') {
+    if (isNotImplemented(record)) body.append(element('p', 'No live agent job data.', 'todo-panel__job todo-panel__job--empty'))
+    return
+  }
+  const chip = (text, tone) => element('span', text, `todo-panel__job-chip todo-panel__job-chip--${tone}`)
+  const chips = element('p', '', 'todo-panel__job-chips')
+  chips.append(chip(described.stateLabel, described.state ? described.state.toLowerCase().replaceAll('_', '-') : 'unknown'))
+  if (job.deploy !== undefined) chips.append(chip(`Dev deploy: ${jobDeployLabel(job.deploy)}`, 'deploy'))
+  if (record.verificationStatus === 'PASSED') chips.append(chip('Verified', 'verified'))
+  if (described.stale) chips.append(chip('Stale', 'stale'))
+  if (described.partial) chips.append(chip('Partial', 'partial'))
+  const section = element('div', '', 'todo-panel__job')
+  section.append(element('h4', 'Live agent job'), chips)
+  const facts = [
+    job.model && `Model: ${job.model}`,
+    job.worktree && `Worktree: ${job.worktree}`,
+    job.commit && `Commit: ${job.commit}`,
+    job.tests && `Tests: ${job.tests}`,
+    typeof job.openQuestions === 'number' && `Open questions: ${job.openQuestions}`
+  ].filter(Boolean)
+  if (facts.length) section.append(element('p', facts.join(' · '), 'todo-panel__job-facts'))
+  if (job.remaining) section.append(element('p', `Remaining: ${job.remaining}`, 'todo-panel__job-remaining'))
+  if (described.stale) section.append(element('p', 'The repository specification changed after this report.', 'todo-panel__job-note'))
+  const reported = typeof job.at === 'string' ? `Reported ${job.at.slice(0, 16).replace('T', ' ')} UTC · ` : ''
+  section.append(element('p', `${reported}Agent report only; canonical status, approvals and QA are unaffected.`, 'todo-panel__job-note'))
+  body.append(section)
+}
+
+function details(record, titles, revisions, feedbackEntry) {
   const body = element('div', '', 'todo-panel__details')
   body.append(element('p', record.description, 'todo-panel__description'),
     element('p', [...(record.legacyIds ?? []), label(record.type), `${label(record.priority)} priority`, record.complexity].filter(Boolean).join(' · ')),
@@ -170,6 +203,7 @@ function details(record, titles, revisions) {
     body.append(element('p', `Revision ${record.revision} · ${availability}`))
   }
   if (record.blocker) body.append(element('p', `Blocked: ${record.blocker}`))
+  addJobSection(body, record, feedbackEntry)
   listSection(body, 'Acceptance criteria', record.acceptanceCriteria)
   listSection(body, 'Dependencies', record.dependencies.map(id => titles.has(id) ? `${titles.get(id)} (${id})` : id))
   if (record.manualTestPlan) addTestPlan(body, record.manualTestPlan)
@@ -422,7 +456,7 @@ export function createTodoPanel(panel, {
       entry.open = expanded.has(record.id)
       const renderDetails = () => {
         if (entry.open && entry.childElementCount === 1) {
-          const body = details(record, titles, revisions)
+          const body = details(record, titles, revisions, feedbackFor(record.id))
           renderFeedbackControls(body, record)
           entry.append(body)
         }

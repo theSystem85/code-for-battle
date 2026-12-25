@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { ID_PATTERN, PROMPT_PATTERN, SCHEMA_VERSION, SHARDS, TYPES, PRIORITIES, isText, isTimestamp, shardFor, parseRecords, validateRecord } from '../src/todo/schema.js'
 import { approvedForImplementation, isStructuredQuestion, requirementAnswers, todoQuestions } from '../src/todo/requirements.js'
+import { parseJobMetadata } from '../src/todo/jobMetadata.js'
 import { isNotImplemented } from '../src/todo/views.js'
 import { todoPathsOnly } from './todo-paths.mjs'
 
@@ -261,8 +262,8 @@ function validateRepository(promptNames) {
 
 const feedbackUrl = 'https://dev--code-for-battle.netlify.app/api/todo-state'
 
-async function readFeedback() {
-  const token = process.env['TODO_READ_TOKEN'] || process.env['TODO_ACCESS_TOKEN']
+async function readFeedback(env = process.env) {
+  const token = env['TODO_READ_TOKEN'] || env['TODO_ACCESS_TOKEN']
   if (!token) throw new Error('Set TODO_READ_TOKEN in the runner’s secret environment.')
   const response = await fetch(feedbackUrl, {
     headers: { Authorization: `Bearer ${token}` },
@@ -274,6 +275,88 @@ async function readFeedback() {
   const { records } = await response.json()
   if (!records || typeof records !== 'object' || Array.isArray(records)) throw new Error('Invalid TODO feedback response')
   return records
+}
+
+const jobFlagNames = {
+  '--state': 'state', '--worktree': 'worktree', '--model': 'model', '--commit': 'commit',
+  '--tests': 'tests', '--remaining': 'remaining', '--open-questions': 'openQuestions', '--deploy': 'deploy'
+}
+
+export function jobUpdate(args) {
+  const [id, ...rest] = args
+  const fields = {}
+  let clear = false
+  for (let index = 0; index < rest.length; index++) {
+    const flag = rest[index]
+    if (flag === '--clear') {
+      clear = true
+      continue
+    }
+    const field = jobFlagNames[flag]
+    if (!field) throw new Error(`Unknown job flag ${flag}`)
+    const value = rest[++index]
+    if (value === undefined) throw new Error(`Missing value for ${flag}`)
+    fields[field] = field === 'openQuestions' ? Number(value) : value
+  }
+  if (clear && Object.keys(fields).length) throw new Error('Cannot combine --clear with field flags')
+  return { id, job: clear ? null : fields }
+}
+
+/** FEAT-3864dc2b77ce4d40af0c6ecce2860ff0 — report one validated live agent job. */
+export async function reportJob(id, job, { env = process.env, loadRecord } = {}) {
+  if (!ID_PATTERN.test(id)) throw new Error(`Unknown TODO ${id}`)
+  const record = loadRecord ? loadRecord(id) : readShard(shardFor(id)).find(item => item.id === id)
+  if (!record) throw new Error(`Unknown TODO ${id}`)
+  const parsed = parseJobMetadata(job)
+  if (!parsed.ok) throw new Error(parsed.error)
+  if (!env['TODO_READ_TOKEN'] && !env['TODO_ACCESS_TOKEN']) {
+    throw new Error('Set TODO_READ_TOKEN in the runner’s secret environment.')
+  }
+  if (!env['TODO_ACCESS_TOKEN']) throw new Error('Set TODO_ACCESS_TOKEN in the runner’s secret environment to report jobs.')
+  const write = async version => {
+    const response = await fetch(feedbackUrl, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env['TODO_ACCESS_TOKEN']}`, 'Content-Type': 'application/json' },
+      redirect: 'error',
+      cache: 'no-store',
+      body: JSON.stringify({ action: 'job', id, version, spec: record.updatedAt, job }),
+      signal: AbortSignal.timeout(15000)
+    })
+    if (!response.ok) {
+      throw Object.assign(new Error(`Could not report the job (HTTP ${response.status})`), { status: response.status })
+    }
+    return response.json()
+  }
+  const records = await readFeedback(env)
+  try {
+    return (await write(records[id]?.version ?? 0)).feedback?.job ?? null
+  } catch (error) {
+    if (error.status !== 409) throw error
+    // Only retry if unrelated feedback changed. Never overwrite another job's
+    // newly published report in an automatic retry.
+    const refreshed = await readFeedback(env)
+    if (JSON.stringify(refreshed[id]?.job ?? null) !== JSON.stringify(records[id]?.job ?? null)) {
+      throw new Error('Another job report changed. Refresh and reconcile before reporting again.')
+    }
+    return (await write(refreshed[id]?.version ?? 0)).feedback?.job ?? null
+  }
+}
+
+/** List the current live job reports, newest first. Read-only. */
+export async function listJobs({ env = process.env, records = null } = {}) {
+  const feedback = await readFeedback(env)
+  const todos = new Map((records ?? readTodos()).map(record => [record.id, record]))
+  return Object.entries(feedback).flatMap(([id, entry]) => {
+    const job = entry?.job
+    const record = todos.get(id)
+    if (!job || !record) return []
+    return [{
+      id, index: record.index ?? null, title: record.title, status: record.status,
+      state: job.state, worktree: job.worktree ?? null, model: job.model ?? null,
+      deploy: job.deploy ?? null, openQuestions: job.openQuestions ?? null,
+      stale: job.spec !== record.updatedAt, at: job.at ?? null
+    }]
+  }).sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''))
 }
 
 export function implementationQueue(records, feedback) {
@@ -317,7 +400,12 @@ function run([command, ...args]) {
     case 'prompt': return readPrompt(args[0])
     case 'validate': return { records: validateRepository(allPromptNames()) }
     case 'staged': return { records: validateRepository(verifyStaged()) }
-    default: throw new Error('Usage: node scripts/todo.mjs id|query|get|queue|failed-qa|prompt|apply|validate|staged')
+    case 'job': {
+      const { id, job } = jobUpdate(args)
+      return reportJob(id, job)
+    }
+    case 'jobs': return listJobs()
+    default: throw new Error('Usage: node scripts/todo.mjs id|query|get|queue|failed-qa|prompt|apply|validate|staged|job|jobs')
   }
 }
 

@@ -1,0 +1,7 @@
+# Shared live agent job reports
+
+The existing in-game TODO remains the canonical list. Its existing authenticated Dev-only feedback endpoint now supports an inert, bounded job report for each ticket. The owner and agents can see the latest reported state, model, relative worktree alias, commit, test summary, open questions, deployment state, and remaining scope. A report against an older canonical revision is marked stale; partial reports are clearly distinguished. The original owner approvals, question answers, canonical status and QA remain independent. No new access rights, secrets, or separate tracker are introduced.
+
+Use the existing authorized runner's secret environment, never paste tokens into a report. `node scripts/todo.mjs jobs` reads reports; `node scripts/todo.mjs job ID --state ACTIVE --worktree agent/example --model Qwen --remaining 'Focused tests pending'` reports metadata; report the tested candidate and actual deployed commit separately when verified. The CLI retries concurrent unrelated feedback once, but refuses to overwrite a changed report automatically. No absolute machine paths, credentials, private URLs or logs belong in reports.
+
+Local validation covers authorization, metadata, compare-and-set conflict handling, and actual desktop/390px Chrome rendering against isolated mock feedback. Live authorized runner reporting, periodic lifecycle synchronization and worktree reconciliation remain open. No real store writes were performed during tests. A report is an agent assertion, not an independent deploy receipt.
