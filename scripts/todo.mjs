@@ -262,7 +262,7 @@ function validateRepository(promptNames) {
 
 const feedbackUrl = 'https://dev--code-for-battle.netlify.app/api/todo-state'
 
-async function readFeedback(env = process.env) {
+export async function readFeedback(env = process.env) {
   const token = env['TODO_READ_TOKEN'] || env['TODO_ACCESS_TOKEN']
   if (!token) throw new Error('Set TODO_READ_TOKEN in the runner’s secret environment.')
   const response = await fetch(feedbackUrl, {
@@ -303,7 +303,7 @@ export function jobUpdate(args) {
 }
 
 /** FEAT-3864dc2b77ce4d40af0c6ecce2860ff0 — report one validated live agent job. */
-export async function reportJob(id, job, { env = process.env, loadRecord } = {}) {
+export async function reportJob(id, job, { env = process.env, loadRecord, expectedJob } = {}) {
   if (!ID_PATTERN.test(id)) throw new Error(`Unknown TODO ${id}`)
   const record = loadRecord ? loadRecord(id) : readShard(shardFor(id)).find(item => item.id === id)
   if (!record) throw new Error(`Unknown TODO ${id}`)
@@ -328,6 +328,9 @@ export async function reportJob(id, job, { env = process.env, loadRecord } = {})
     return response.json()
   }
   const records = await readFeedback(env)
+  if (expectedJob !== undefined && JSON.stringify(records[id]?.job ?? null) !== JSON.stringify(expectedJob)) {
+    throw new Error('Another job report changed. Refresh and reconcile before reporting again.')
+  }
   try {
     return (await write(records[id]?.version ?? 0)).feedback?.job ?? null
   } catch (error) {

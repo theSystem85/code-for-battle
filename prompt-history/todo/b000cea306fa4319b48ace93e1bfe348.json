@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "b000cea306fa4319b48ace93e1bfe348",
+  "at": "2026-12-25T15:48:28.250Z",
+  "text": "FEAT-3864 lifecycle tracking: added the scheduler lifecycle sync adapter (scripts/todoJobSync.mjs + src/todo/jobSync.js) that reports actual broker states through the existing reportJob/listJobs path with explicit ticket/alias mappings, evidence-gated stages, verified-receipt-only deployment confirmation and idempotent CAS conflict handling. 17 unit tests with mocked API and synthetic metadata passed; no real store writes. Live tokenized runner reporting and the first verified Dev deployment receipt remain open.",
+  "harness": "pi",
+  "todoIds": [
+    "FEAT-3864dc2b77ce4d40af0c6ecce2860ff0"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}
