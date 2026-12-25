@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:">
+<title>Astra · Civilian launch study</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090f23;color:#fff7ec;font:16px system-ui}
+main{position:relative;height:100svh;min-height:640px;display:flex;flex-direction:column;justify-content:space-between}
+canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+header{background:linear-gradient(#080e28df,transparent 105px)}header,footer{padding:3vh 5vw}
+nav,.row,.tools{display:flex;align-items:center;justify-content:space-between;gap:12px}
+b,small,time,label,button{font:600 12px monospace;letter-spacing:.13em;text-transform:uppercase}
+b{font:700 19px system-ui;letter-spacing:.27em}
+b::before{content:'✦';color:#ffb889;margin-right:10px;font-size:26px}
+label,small{color:#ffc19b}
+select,button{border:1px solid #ffffff47;background:#101932ab;color:inherit;padding:0 15px;height:44px;border-radius:24px;cursor:pointer}
+select{font:500 15px system-ui;margin-left:12px;text-transform:none;color:white}
+h1{font:400 clamp(50px,6.6vw,112px)/1 Georgia;letter-spacing:-.055em;margin:12px 0}
+section{margin-top:11vh}
+footer{background:linear-gradient(transparent,#070f23ed 48%);padding-top:48px}
+h2{font:400 27px Georgia;margin:5px 0}
+input{width:100%;accent-color:#ffc296;cursor:pointer;margin:12px 0;height:22px}
+#toggle{background:#ffca9e;color:#171730;min-width:106px}
+button:hover,select:hover{border-color:white}
+:focus-visible{outline:3px solid #91faff;outline-offset:3px}
+#chapters{display:flex;justify-content:space-between}
+#chapters button{border:0;background:none;color:#b9bfd7;padding:0;letter-spacing:.07em}
+#chapters button[aria-current=true],#chapters button:hover{color:#ffc19b}
+@media(max-aspect-ratio:1/1),(max-width:740px){
+section{margin-top:4vh}h1{font-size:44px;margin:6px 0}
+label span{display:none}select{font-size:14px;margin:0;padding:0 9px}
+small,time,button{font-size:10px}h2{font-size:21px}
+.tools{gap:6px}button{padding:0 10px}#toggle{min-width:74px}
+footer{padding-bottom:1vh}input{margin:6px 0}
+}
+</style>
+<main>
+<canvas role="img" aria-label="An ivory launch ship above a twilight bay. The lower and upper sections return separately to the tower."></canvas>
+<header><nav><b>ASTRA</b><label><span>Payload</span><select aria-label="Civilian payload"><option>Earth observation</option><option>Broadband</option><option>Compute</option><option>Solar</option></select></label></nav>
+<section><small>Civilian launch &nbsp; / &nbsp; 01</small><h1>Afterglow</h1></section></header>
+<footer>
+<div class="row"><div><small id="number"></small><h2 aria-live="polite"></h2></div>
+<div class="tools"><button id="replay">↺ Replay</button><button id="toggle">Ⅱ Pause</button></div></div>
+<input type="range" aria-label="Scene time in seconds" min="0" max="24" step=".01" value="0">
+<div class="row"><time></time><small id="mode">Visual study</small></div>
+<div id="chapters"></div>
+</footer></main>
+<script src="study.js"></script>
+</html>
