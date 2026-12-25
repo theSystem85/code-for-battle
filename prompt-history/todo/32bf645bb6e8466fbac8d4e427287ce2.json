@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "32bf645bb6e8466fbac8d4e427287ce2",
+  "at": "2026-12-25T23:07:56.362Z",
+  "text": "Owner rejected the expanded-sidebar redesign in PR #815 and instructed closing it without merge. Keep the ticket entirely in To-do, not In Progress; a new design must be reviewed before implementation or merge.",
+  "harness": "Dot",
+  "todoIds": [
+    "IMP-fe12540b6e794995867dba84339c8931"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}
