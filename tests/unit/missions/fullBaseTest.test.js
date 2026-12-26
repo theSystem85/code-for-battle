@@ -74,7 +74,7 @@ describe('Full Base Test locked save', () => {
     expect(power.supply).toBeGreaterThanOrEqual(0)
     expect(power.supply - buildingData.powerPlant.power).toBeLessThan(0)
     expect(playerBuildings.find(building => building.type === 'constructionYard').id).toBe(PLAYER)
-    expect(state.gameState.availableBuildingTypes).toEqual(expect.arrayContaining(Object.keys(buildingData)))
+    expect(state.gameState.availableBuildingTypes).toEqual(expect.arrayContaining(Object.keys(buildingData).filter(type => !isCivilianOrbitalPayloadType(type))))
   })
 
   it('[U02959] places a coastal shipyard and an airstrip on a map that has open water', () => {

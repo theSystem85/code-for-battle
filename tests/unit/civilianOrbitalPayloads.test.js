@@ -39,8 +39,8 @@ function freshState(overrides = {}) {
 }
 
 describe('civilian orbital payload registry', () => {
-  it('[U13022] registers both payload types with independent categories and distinct perks', () => {
-    expect([...CIVILIAN_ORBITAL_PAYLOAD_TYPES]).toEqual(['civilianSolarArray', 'civilianComputeStation'])
+  it('[U13022] registers all four payload types with independent categories and distinct perks', () => {
+    expect([...CIVILIAN_ORBITAL_PAYLOAD_TYPES]).toEqual(['civilianSolarArray', 'civilianComputeStation', 'civilianEarthObservation', 'civilianBroadbandRelay'])
     const solar = getCivilianOrbitalPayloadInfo('civilianSolarArray')
     const compute = getCivilianOrbitalPayloadInfo('civilianComputeStation')
     expect(solar.category).toBe('solar')
@@ -91,7 +91,9 @@ describe('civilian orbital volume pricing', () => {
     expect(quoteNextCivilianOrbitalPrice(state, 'civilianSolarArray', queueItems, currentBuilding)).toBe(1280)
     expect(getCivilianOrbitalCommittedCounts(state, queueItems, currentBuilding)).toEqual({
       solar: 2,
-      compute: 0
+      compute: 0,
+      observation: 0,
+      broadband: 0
     })
   })
 
@@ -112,7 +114,7 @@ describe('civilian orbital owned-count ledger', () => {
   })
 
   it('[U13028] returns zero counts without a ledger instead of crashing', () => {
-    expect(getCivilianOrbitalOwnedCounts({})).toEqual({ solar: 0, compute: 0 })
+    expect(getCivilianOrbitalOwnedCounts({})).toEqual({ solar: 0, compute: 0, observation: 0, broadband: 0 })
     expect(quoteNextCivilianOrbitalPrice({}, 'civilianSolarArray')).toBe(2000)
     expect(recordCivilianOrbitalPayloadCompletion({}, 'civilianSolarArray', 'k')).toBe(false)
     expect(restoreCivilianOrbitalHoldings(null)).toBeNull()
@@ -223,4 +225,24 @@ it('[U13127] permits dormant AI invitation metadata on ordinary save load withou
   local.partyStates[1].lastConnectedAt = 1
   expect(getCivilianOrbitalBuildBlock(local)).toBeTruthy()
   expect(recordCivilianOrbitalPayloadCompletion(local, 'civilianSolarArray', 'guest-key')).toBe(false)
+})
+
+it('[U13351] keeps new observation fixed-price and broadband volume pricing independent', () => {
+  const state = freshState()
+  const observation = 'civilianEarthObservation'
+  const broadband = 'civilianBroadbandRelay'
+  expect(quoteNextCivilianOrbitalPrice(state, observation)).toBe(10000)
+  expect(quoteNextCivilianOrbitalPrice(state, broadband)).toBe(2000)
+  expect(recordCivilianOrbitalPayloadCompletion(state, observation, 'obs-1')).toBe(true)
+  expect(recordCivilianOrbitalPayloadCompletion(state, observation, 'obs-1')).toBe(false)
+  expect(recordCivilianOrbitalPayloadCompletion(state, broadband, 'broadband-1')).toBe(true)
+  expect(quoteNextCivilianOrbitalPrice(state, observation)).toBe(10000)
+  expect(quoteNextCivilianOrbitalPrice(state, broadband)).toBe(1600)
+  expect(quoteNextCivilianOrbitalPrice(state, 'civilianSolarArray')).toBe(2000)
+  expect(getCivilianOrbitalInvestedTotal(observation, 2)).toBe(20000)
+  expect(getCivilianOrbitalInvestedTotal(broadband, 2)).toBe(3600)
+  expect(getCivilianOrbitalOwnedCounts(state)).toEqual({ solar: 0, compute: 0, observation: 1, broadband: 1 })
+  expect(restoreCivilianOrbitalHoldings(serializeCivilianOrbitalHoldings(state))).toMatchObject({ observation: 1, broadband: 1 })
+  expect(restoreCivilianOrbitalHoldings({ ...serializeCivilianOrbitalHoldings(state), broadband: -1 })).toBeNull()
+  expect(restoreCivilianOrbitalHoldings({ scope: 'civilianOrbitalHoldingsV1', owner: OWNER, solar: 4, compute: 2, purchaseSequence: 6 })).toMatchObject({ solar: 4, compute: 2, observation: 0, broadband: 0, purchaseSequence: 6 })
 })

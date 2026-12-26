@@ -192,6 +192,26 @@ export const buildingData = {
     health: 100,
     smokeSpots: []
   },
+  civilianEarthObservation: {
+    ...buildingPrerequisites.civilianEarthObservation,
+    width: 1,
+    height: 1,
+    cost: 10000,
+    power: 0,
+    displayName: 'Civilian Earth Observation',
+    health: 100,
+    smokeSpots: []
+  },
+  civilianBroadbandRelay: {
+    ...buildingPrerequisites.civilianBroadbandRelay,
+    width: 1,
+    height: 1,
+    cost: 2000,
+    power: 0,
+    displayName: 'Civilian Broadband Relay',
+    health: 100,
+    smokeSpots: []
+  },
   planeFactory: {
     ...buildingPrerequisites.planeFactory,
     width: 3,

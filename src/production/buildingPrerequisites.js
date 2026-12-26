@@ -11,6 +11,8 @@ export const buildingPrerequisites = {
   // Rocket Launch Base AND Spaceship Factory (ordinary civilian prerequisites).
   civilianSolarArray: { researchPerk: 'tc.orbit.solar', operationalPrerequisiteAll: ['rocketLaunchBase', 'spaceshipFactory'] },
   civilianComputeStation: { researchPerk: 'tc.orbit.compute', operationalPrerequisiteAll: ['rocketLaunchBase', 'spaceshipFactory'] },
+  civilianEarthObservation: { researchPerk: 'tc.orbit.observation', operationalPrerequisiteAll: ['rocketLaunchBase', 'spaceshipFactory'] },
+  civilianBroadbandRelay: { researchPerk: 'tc.orbit.broadband', operationalPrerequisiteAll: ['rocketLaunchBase', 'spaceshipFactory'] },
   planeFactory: { operationalPrerequisite: ['helipad', 'airstrip'] },
   helipad: { requiresRadar: true },
   airstrip: { requiresRadar: true },

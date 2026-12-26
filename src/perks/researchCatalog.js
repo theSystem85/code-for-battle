@@ -9,7 +9,7 @@ const projects = [
     ['spaceshipFactory', 'Spaceship Factory', 'spaceship_factory_sidebar']
   ]],
   // FEAT-36d89a5c21d244fe85edf2ac2c19b292 (#1405) / FEAT-c95624c1df0b4e4191cb9a3ac31edec0 (#1406):
-  // the two purely abstract civilian orbital payloads unlock individually under
+  // the purely abstract civilian orbital payloads unlock individually under
   // Orbital Engineering. They reuse the existing tc.orbit badge art; no new or
   // regenerated images. Descriptive, non-brand names per
   // docs/civilian-orbital-artwork-naming.md.
@@ -18,6 +18,12 @@ const projects = [
   ], 'images/perks/tc.orbit.webp'],
   ['tc.orbit.compute', 'Civilian Compute Station', 2, ['tc.orbit'], 'Unlock the fictional civilian compute-station orbital payload. Abstract display-only capacity; no combat, reconnaissance or engineering linkage.', [
     ['civilianComputeStation', 'Civilian Compute Station', 'orbital_compute_station_sidebar']
+  ], 'images/perks/tc.orbit.webp'],
+  ['tc.orbit.observation', 'Civilian Earth Observation', 3, ['tc.orbit'], 'Unlock a fictional civilian Earth observation payload. Owned count and abstract observation capacity are display only; no map visibility or operational surveillance.', [
+    ['civilianEarthObservation', 'Civilian Earth Observation', 'orbital_earth_observation_sidebar']
+  ], 'images/perks/tc.orbit.webp'],
+  ['tc.orbit.broadband', 'Civilian Broadband Relay', 2, ['tc.orbit'], 'Unlock a fictional civilian broadband relay payload. Owned count and abstract bandwidth are display only; no operational command or control linkage.', [
+    ['civilianBroadbandRelay', 'Civilian Broadband Relay', 'orbital_broadband_relay_sidebar']
   ], 'images/perks/tc.orbit.webp'],
   ['tc.aerospace', 'Aerospace Engineering', 3, ['tc.foundation'], 'Reserved for flight drones.', []]
 ]

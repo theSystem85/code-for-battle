@@ -13,14 +13,14 @@
 // - Owned counts persist only on the ordinary local game path, following the
 //   scopedProductionLedger owner-storage contract; multiplayer, replay and
 //   editor sessions are explicitly gated instead of diverging.
-import { CIVILIAN_VOLUME_PRICING, quoteCivilianVolumePrice } from './civilianVolumePricing.js'
+import { CIVILIAN_VOLUME_PRICING, createCivilianVolumeCounts, quoteCivilianVolumePrice } from './civilianVolumePricing.js'
 import { isOrdinaryLocalGameScope } from './scopedProductionLedger.js'
 import { isMultiplayerActive } from '../pwa/liveUpdate.js'
 
 const HOLDINGS_SCOPE = 'civilianOrbitalHoldingsV1'
 
-// Each payload type maps to one independent volume-pricing category. The
-// research perks unlock the two Buildings-menu entries individually.
+// Each payload type maps to one independent civilian purchase category. The
+// research perks unlock all four Buildings-menu entries individually.
 export const CIVILIAN_ORBITAL_PAYLOADS = Object.freeze({
   civilianSolarArray: Object.freeze({
     category: 'solar',
@@ -33,6 +33,19 @@ export const CIVILIAN_ORBITAL_PAYLOADS = Object.freeze({
     researchPerk: 'tc.orbit.compute',
     abstractCapacityPerPurchase: 25,
     capacityUnit: 'abstract compute units'
+  }),
+  civilianEarthObservation: Object.freeze({
+    category: 'observation',
+    researchPerk: 'tc.orbit.observation',
+    fixedPrice: 10000,
+    abstractCapacityPerPurchase: 1,
+    capacityUnit: 'abstract observation units'
+  }),
+  civilianBroadbandRelay: Object.freeze({
+    category: 'broadband',
+    researchPerk: 'tc.orbit.broadband',
+    abstractCapacityPerPurchase: 1,
+    capacityUnit: 'abstract bandwidth units'
   })
 })
 
@@ -78,14 +91,17 @@ export function createCivilianOrbitalHoldings(owner) {
   // counts in place, exactly like scopedProductionLedger. Only the display
   // snapshot returned by getCivilianOrbitalOwnedCounts is frozen.
   return ['player1', 'player2', 'player3', 'player4'].includes(normalized)
-    ? { scope: HOLDINGS_SCOPE, owner: normalized, solar: 0, compute: 0, purchaseSequence: 0 }
+    ? { scope: HOLDINGS_SCOPE, owner: normalized, solar: 0, compute: 0, observation: 0, broadband: 0, purchaseSequence: 0 }
     : null
 }
 
 export function restoreCivilianOrbitalHoldings(value) {
   if (value?.scope !== HOLDINGS_SCOPE || !['player1', 'player2', 'player3', 'player4'].includes(normalizeOwner(value.owner)) ||
-      !safeCount(value.solar) || !safeCount(value.compute)) return null
+      !safeCount(value.solar) || !safeCount(value.compute) ||
+      (value.observation !== undefined && !safeCount(value.observation)) ||
+      (value.broadband !== undefined && !safeCount(value.broadband))) return null
   return { scope: HOLDINGS_SCOPE, owner: normalizeOwner(value.owner), solar: value.solar, compute: value.compute,
+    observation: value.observation ?? 0, broadband: value.broadband ?? 0,
     purchaseSequence: safeCount(value.purchaseSequence) ? value.purchaseSequence : 0 }
 }
 
@@ -143,10 +159,12 @@ export function recordCivilianOrbitalPayloadCompletion(state, type, purchaseKey)
 /** Display-only owned counts per category; never gameplay state. */
 export function getCivilianOrbitalOwnedCounts(state) {
   const ledger = state?.civilianOrbitalHoldings
-  if (ledger?.scope !== HOLDINGS_SCOPE || (state?.humanPlayer && ledger.owner !== normalizeOwner(state.humanPlayer)) || !safeCount(ledger.solar) || !safeCount(ledger.compute)) {
-    return Object.freeze({ solar: 0, compute: 0 })
+  if (ledger?.scope !== HOLDINGS_SCOPE || (state?.humanPlayer && ledger.owner !== normalizeOwner(state.humanPlayer)) || !safeCount(ledger.solar) || !safeCount(ledger.compute) ||
+      (ledger.observation !== undefined && !safeCount(ledger.observation)) ||
+      (ledger.broadband !== undefined && !safeCount(ledger.broadband))) {
+    return Object.freeze({ solar: 0, compute: 0, observation: 0, broadband: 0 })
   }
-  return Object.freeze({ solar: ledger.solar, compute: ledger.compute })
+  return Object.freeze({ solar: ledger.solar, compute: ledger.compute, observation: ledger.observation ?? 0, broadband: ledger.broadband ?? 0 })
 }
 
 /**
@@ -175,6 +193,7 @@ export function getCivilianOrbitalCommittedCounts(state, buildingItems, currentB
 export function quoteNextCivilianOrbitalPrice(state, type, buildingItems, currentBuilding = null) {
   const info = getCivilianOrbitalPayloadInfo(type)
   if (!info) return null
+  if (info.fixedPrice !== undefined) return info.fixedPrice
   return quoteCivilianVolumePrice(info.category, getCivilianOrbitalCommittedCounts(state, buildingItems, currentBuilding))
 }
 
@@ -182,9 +201,10 @@ export function quoteNextCivilianOrbitalPrice(state, type, buildingItems, curren
 export function getCivilianOrbitalInvestedTotal(type, count) {
   const info = getCivilianOrbitalPayloadInfo(type)
   if (!info || !safeCount(count)) return 0
+  if (info.fixedPrice !== undefined) return Math.min(Number.MAX_SAFE_INTEGER, info.fixedPrice * count)
   let total = 0
   for (let index = 0; index < count; index++) {
-    const price = quoteCivilianVolumePrice(info.category, { solar: info.category === 'solar' ? index : 0, compute: info.category === 'compute' ? index : 0 })
+    const price = quoteCivilianVolumePrice(info.category, { ...createCivilianVolumeCounts(), [info.category]: index })
     if (price === CIVILIAN_VOLUME_PRICING.minimum) {
       // The floor makes all remaining prices equal; never loop over an
       // enormous count loaded from a malformed or very old local save.

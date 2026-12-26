@@ -267,6 +267,7 @@ export function openPerkTree(tree = 'command', perkId = null) {
   cleanupViewport = attachAutomationViewport(overlay, overlay.querySelector('.perk-tree'))
   const viewport = overlay.querySelector('.perk-tree__viewport')
   const canvas = overlay.querySelector('.perk-tree__canvas')
+  if (research) canvas.style.setProperty('--research-perk-count', String(RESEARCH_PERKS.length - 1))
   const initialX = Math.max(0, (canvas.offsetWidth - viewport.clientWidth) / 2)
   cleanupPan = createPanSurface(viewport, { content: canvas, initialX, speed: 1.2, inertia: true })
   overlay.querySelector('.perk-tree__close').addEventListener('click', closePerkTree)

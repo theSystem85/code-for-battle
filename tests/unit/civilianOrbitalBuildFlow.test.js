@@ -21,6 +21,8 @@ vi.mock('../../src/main.js', () => ({
   buildingCosts: {
     civilianSolarArray: 2000,
     civilianComputeStation: 2000,
+    civilianEarthObservation: 10000,
+    civilianBroadbandRelay: 2000,
     powerPlant: 500,
     constructionYard: 5000,
     technologyResearchCenter: 3000,
@@ -35,6 +37,8 @@ vi.mock('../../src/buildings.js', () => ({
   buildingData: {
     civilianSolarArray: { width: 1, height: 1, cost: 2000, power: 0, health: 100, displayName: 'Civilian Solar Array' },
     civilianComputeStation: { width: 1, height: 1, cost: 2000, power: 0, health: 100, displayName: 'Civilian Compute Station' },
+    civilianEarthObservation: { width: 1, height: 1, cost: 10000, power: 0, health: 100, displayName: 'Civilian Earth Observation' },
+    civilianBroadbandRelay: { width: 1, height: 1, cost: 2000, power: 0, health: 100, displayName: 'Civilian Broadband Relay' },
     powerPlant: { width: 2, height: 2, cost: 500, power: 200, health: 200, displayName: 'Power Plant' },
     constructionYard: { width: 3, height: 3, cost: 5000, power: 50, health: 400, displayName: 'Construction Yard' },
     technologyResearchCenter: { width: 3, height: 3, cost: 3000, power: -100, health: 250, displayName: 'Technology Research Center' },
@@ -279,7 +283,7 @@ describe('civilian orbital payload production and completion', () => {
     productionQueue.addItem('civilianComputeStation', mockButton, true)
     expect(productionQueue.currentBuilding.civilianPrice).toBe(2000)
     runToCompletion()
-    expect(getCivilianOrbitalOwnedCounts(gameState)).toEqual({ solar: 1, compute: 1 })
+    expect(getCivilianOrbitalOwnedCounts(gameState)).toEqual({ solar: 1, compute: 1, observation: 0, broadband: 0 })
     expect(getCivilianOrbitalRecentPayloadCompletions()).toHaveLength(2)
   })
 
@@ -350,4 +354,26 @@ describe('civilian orbital payload production and completion', () => {
     expect(getCivilianOrbitalRecentPayloadCompletions()).toHaveLength(1)
     productionQueue.productionController = null
   })
+})
+
+it('[U13350] builds the two independently unlocked civilian entries and emits one completion each', () => {
+  unlockCivilianPerks('tc.orbit.observation')
+  productionQueue.addItem('civilianBroadbandRelay', mockButton, true)
+  expect(productionQueue.currentBuilding).toBeNull()
+  const before = gameState.money
+  productionQueue.addItem('civilianEarthObservation', mockButton, true)
+  expect(productionQueue.currentBuilding.civilianPrice).toBe(10000)
+  runToCompletion()
+  expect(gameState.money).toBe(before - 10000)
+  expect(applyPerkPurchase(OWNER, 'tc.orbit.broadband').ok).toBe(true)
+  productionQueue.addItem('civilianBroadbandRelay', mockButton, true)
+  expect(productionQueue.currentBuilding.civilianPrice).toBe(2000)
+  runToCompletion()
+  expect(gameState.money).toBe(before - 12000)
+  expect(getCivilianOrbitalOwnedCounts(gameState)).toMatchObject({ observation: 1, broadband: 1 })
+  expect(getCivilianOrbitalRecentPayloadCompletions().map(event => [event.type, event.launchBase?.id])).toEqual([
+    ['civilianEarthObservation', 'rocketLaunchBase-1'], ['civilianBroadbandRelay', 'rocketLaunchBase-1']
+  ])
+  expect(gameState.buildings.some(b => ['civilianEarthObservation','civilianBroadbandRelay'].includes(b.type))).toBe(false)
+  expect(gameState.buildingPlacementMode).toBeFalsy()
 })

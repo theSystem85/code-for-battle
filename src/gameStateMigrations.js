@@ -211,6 +211,18 @@ migrations[23] = state => ({
   } : unit) : state.units
 })
 
+// Existing civilian holdings preserve their owner, original counts and sequence.
+// New purchase categories start empty; validation remains in the save restore path.
+migrations[24] = state => ({
+  ...state,
+  gameState: {
+    ...state.gameState,
+    civilianOrbitalHoldings: state.gameState?.civilianOrbitalHoldings
+      ? { observation: 0, broadband: 0, ...state.gameState.civilianOrbitalHoldings }
+      : null
+  }
+})
+
 export function migrateLiveState(state, fromVersion, toVersion) {
   assertSchemaVersion(fromVersion, 'source version')
   assertSchemaVersion(toVersion, 'target version')

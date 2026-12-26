@@ -12,8 +12,18 @@ import { expect, test } from '@playwright/test'
 import { waitForLoadingScreenHidden } from './helpers/loadingScreen.js'
 
 const SAVE_LABEL = 'Civilian Orbital E2E'
+const OLDER_PAYLOADS = [
+  { type: 'civilianSolarArray', perk: 'tc.orbit.solar', category: 'solar', image: 'orbital_solar_array_sidebar.webp', firstPrice: 2000, secondPrice: 1600, thirdPrice: 1280, capacity: 100, unit: 'abstract power units' },
+  { type: 'civilianComputeStation', perk: 'tc.orbit.compute', category: 'compute', image: 'orbital_compute_station_sidebar.webp', firstPrice: 2000, secondPrice: 1600, thirdPrice: 1280, capacity: 25, unit: 'abstract compute units' }
+]
+const NEW_PAYLOADS = [
+  { type: 'civilianEarthObservation', perk: 'tc.orbit.observation', category: 'observation', image: 'orbital_earth_observation_sidebar.webp', firstPrice: 10000, secondPrice: 10000, thirdPrice: 10000, capacity: 1, unit: 'abstract observation units' },
+  { type: 'civilianBroadbandRelay', perk: 'tc.orbit.broadband', category: 'broadband', image: 'orbital_broadband_relay_sidebar.webp', firstPrice: 2000, secondPrice: 1600, thirdPrice: 1280, capacity: 1, unit: 'abstract bandwidth units' }
+]
+const counter = (payload, count) => `${count} owned · ${count * payload.capacity} ${payload.unit}`
 
-async function runCivilianOrbitalFlow(browser, width) {
+
+async function runCivilianOrbitalFlow(browser, width, [first, second] = OLDER_PAYLOADS) {
   const isMobile = width === 390
   const context = await browser.newContext({
     viewport: { width, height: 844 },
@@ -81,14 +91,21 @@ async function runCivilianOrbitalFlow(browser, width) {
     await openResearch()
 
     // Both civilian perks exist under Orbital Engineering and start locked.
-    const solarNode = page.locator('[data-perk-id="tc.orbit.solar"]')
-    const computeNode = page.locator('[data-perk-id="tc.orbit.compute"]')
+    const solarNode = page.locator(`[data-perk-id="${first.perk}"]`)
+    const computeNode = page.locator(`[data-perk-id="${second.perk}"]`)
     await expect(solarNode).toBeVisible()
     await expect(computeNode).toBeVisible()
     await expect(solarNode).not.toHaveClass(/is-owned/)
     await expect(computeNode).not.toHaveClass(/is-owned/)
+    if (first.category === 'observation') {
+      await expect(solarNode.locator('.perk-node__cost .perk-star')).toHaveCount(3)
+      await expect(computeNode.locator('.perk-node__cost .perk-star')).toHaveCount(2)
+    }
 
     const holdUnlock = async nodeId => {
+      // Focus the existing tree at the requested node through its public UI
+      // entry point, so all siblings are reachable on a narrow phone canvas.
+      await page.evaluate(async id => (await import('/src/ui/perks/perkTree.js')).openPerkTree('research', id), nodeId)
       const node = page.locator(`[data-perk-id="${nodeId}"]`)
       const badge = node.locator('.perk-node__badge')
       if (isMobile) {
@@ -108,29 +125,30 @@ async function runCivilianOrbitalFlow(browser, width) {
     await holdUnlock('tc.foundation')
     await holdUnlock('tc.orbit')
     // Individual unlock: only the solar payload blueprint opens up.
-    await holdUnlock('tc.orbit.solar')
+    await holdUnlock(first.perk)
     await expect(solarNode).toHaveClass(/is-owned/)
     await expect(computeNode).not.toHaveClass(/is-owned/)
+    await page.screenshot({ path: test.info().outputPath(`research-${first.category}-${width}.png`) })
     await page.getByRole('button', { name: 'Close perk tree' }).click()
 
     await page.evaluate(() => window.gameInstance.productionController.activateTab('buildings'))
-    const solarButton = page.locator('[data-building-type="civilianSolarArray"]')
-    const computeButton = page.locator('[data-building-type="civilianComputeStation"]')
+    const solarButton = page.locator(`[data-building-type="${first.type}"]`)
+    const computeButton = page.locator(`[data-building-type="${second.type}"]`)
     await expect(solarButton).toBeVisible()
     await expect(solarButton).not.toHaveClass(/disabled/)
     // The compute entry stays locked until its own perk is researched.
     await expect(computeButton).toBeHidden()
     // Original sidebar artwork, not copies of the button art as map sprites.
     await solarButton.scrollIntoViewIfNeeded()
-    await expect(solarButton.locator('img')).toHaveAttribute('data-src', /orbital_solar_array_sidebar\.webp$/)
-    await expect.poll(() => solarButton.locator('img').evaluate(img => img.complete && img.naturalWidth > 0 && img.src.includes('orbital_solar_array_sidebar.webp'))).toBe(true)
-    await expect(solarButton.locator('.building-cost')).toHaveText('$2000')
-    await expect(solarButton.locator('.building-power')).toHaveText('0 owned · 0 abstract power units')
+    await expect(solarButton.locator('img')).toHaveAttribute('data-src', `images/sidebar/${first.image}`)
+    await expect.poll(() => solarButton.locator('img').evaluate((img, image) => img.complete && img.naturalWidth > 0 && img.src.includes(image), first.image)).toBe(true)
+    await expect(solarButton.locator('.building-cost')).toHaveText(`$${first.firstPrice}`)
+    await expect(solarButton.locator('.building-power')).toHaveText(counter(first, 0))
 
-    const ownedSolar = () => page.evaluate(async() => {
+    const ownedSolar = () => page.evaluate(async category => {
       const mod = await import('/src/game/civilianOrbitalPayloads.js')
-      return mod.getCivilianOrbitalOwnedCounts(window.gameState).solar
-    })
+      return mod.getCivilianOrbitalOwnedCounts(window.gameState)[category]
+    }, first.category)
 
     // Real queue: clicking queues the abstract payload. It never enters a
     // placement mode and never becomes a map building.
@@ -144,16 +162,19 @@ async function runCivilianOrbitalFlow(browser, width) {
       state.scrollOffset.y = Math.max(0, (base.y + base.height / 2) * 32 - 180)
     })
     await solarButton.click()
-    await expect(solarButton).toHaveClass(/active/)
+    // At 5× the queue may finish before Playwright returns from clicking.
+    // Observe either an active real queue item or its completed owned count;
+    // the exact once completion feed below still proves the real purchase.
+    await expect.poll(async() => (await solarButton.evaluate(button => button.classList.contains('active'))) || await ownedSolar() === 1).toBe(true)
     expect(await page.evaluate(() => window.gameState.buildingPlacementMode)).toBeFalsy()
     expect(await page.evaluate(() => window.gameState.currentBuildingType)).toBeFalsy()
 
     // Real completion timing through the ordinary Buildings queue.
     await expect.poll(ownedSolar, { timeout: 60000 }).toBe(1)
     await expect(solarButton).not.toHaveClass(/active/)
-    await expect(solarButton.locator('.building-cost')).toHaveText('$1600')
-    await expect(solarButton.locator('.building-power')).toHaveText('1 owned · 100 abstract power units')
-    expect(await page.evaluate(() => window.gameState.buildings.some(building => building.type === 'civilianSolarArray'))).toBe(false)
+    await expect(solarButton.locator('.building-cost')).toHaveText(`$${first.secondPrice}`)
+    await expect(solarButton.locator('.building-power')).toHaveText(counter(first, 1))
+    expect(await page.evaluate(type => window.gameState.buildings.some(building => building.type === type), first.type)).toBe(false)
     expect(await page.evaluate(() => window.gameState.buildingPlacementMode)).toBeFalsy()
     expect(await page.locator('.ready-for-placement').count()).toBe(0)
 
@@ -166,7 +187,7 @@ async function runCivilianOrbitalFlow(browser, width) {
       }))
     })
     expect(feed).toHaveLength(1)
-    expect(feed[0]).toMatchObject({ kind: 'civilian-orbital-payload-completed', type: 'civilianSolarArray', category: 'solar' })
+    expect(feed[0]).toMatchObject({ kind: 'civilian-orbital-payload-completed', type: first.type, category: first.category })
     const ownBaseId = await page.evaluate(() => window.gameState.buildings.find(building =>
       building.type === 'rocketLaunchBase' && building.owner === window.gameState.humanPlayer && building.health > 0)?.id)
     expect(feed[0].launchBaseId).toBe(ownBaseId)
@@ -175,8 +196,11 @@ async function runCivilianOrbitalFlow(browser, width) {
     // Volume pricing: the second purchase costs 1600 and commits the ladder.
     await solarButton.click()
     await expect.poll(ownedSolar, { timeout: 60000 }).toBe(2)
-    await expect(solarButton.locator('.building-cost')).toHaveText('$1280')
-    await expect(solarButton.locator('.building-power')).toHaveText('2 owned · 200 abstract power units')
+    await expect(solarButton.locator('.building-cost')).toHaveText(`$${first.thirdPrice}`)
+    await expect(solarButton.locator('.building-power')).toHaveText(counter(first, 2))
+    const firstFeed = await page.evaluate(async() => (await import('/src/game/civilianOrbitalCompletionEvents.js')).getCivilianOrbitalRecentPayloadCompletions())
+    expect(firstFeed).toHaveLength(2)
+    expect(firstFeed.every(event => event.type === first.type && event.launchBase?.id === ownBaseId)).toBe(true)
 
     // Persistence: save, reload and load the ordinary save again.
     await page.evaluate(async label => {
@@ -193,30 +217,35 @@ async function runCivilianOrbitalFlow(browser, width) {
     await expect.poll(ownedSolar, { timeout: 30000 }).toBe(2)
     await page.evaluate(() => window.gameInstance.productionController.syncTechTreeWithBuildings())
     await expect(solarButton).toBeVisible()
-    await expect(solarButton.locator('.building-cost')).toHaveText('$1280')
-    await expect(solarButton.locator('.building-power')).toHaveText('2 owned · 200 abstract power units')
+    await expect(solarButton.locator('.building-cost')).toHaveText(`$${first.thirdPrice}`)
+    await expect(solarButton.locator('.building-power')).toHaveText(counter(first, 2))
 
     // The second perk unlocks independently with its own 2000 first price.
     await openResearch()
-    await holdUnlock('tc.orbit.compute')
+    await holdUnlock(second.perk)
     await page.getByRole('button', { name: 'Close perk tree' }).click()
     await expect(computeButton).toBeVisible()
     await expect(computeButton).not.toHaveClass(/disabled/)
     await computeButton.scrollIntoViewIfNeeded()
-    await expect(computeButton.locator('img')).toHaveAttribute('data-src', /orbital_compute_station_sidebar\.webp$/)
-    await expect.poll(() => computeButton.locator('img').evaluate(img => img.complete && img.naturalWidth > 0 && img.src.includes('orbital_compute_station_sidebar.webp'))).toBe(true)
-    await expect(computeButton.locator('.building-cost')).toHaveText('$2000')
-    await expect(computeButton.locator('.building-power')).toHaveText('0 owned · 0 abstract compute units')
+    await expect(computeButton.locator('img')).toHaveAttribute('data-src', `images/sidebar/${second.image}`)
+    await expect.poll(() => computeButton.locator('img').evaluate((img, image) => img.complete && img.naturalWidth > 0 && img.src.includes(image), second.image)).toBe(true)
+    await expect(computeButton.locator('.building-cost')).toHaveText(`$${second.firstPrice}`)
+    await expect(computeButton.locator('.building-power')).toHaveText(counter(second, 0))
 
     await page.evaluate(() => {
       const slider = document.getElementById('speedMultiplier')
       if (slider) { slider.value = '5'; slider.dispatchEvent(new Event('input',{ bubbles:true })); slider.dispatchEvent(new Event('change',{ bubbles:true })) }
     })
     await computeButton.click()
-    await expect.poll(() => page.evaluate(async() => (await import('/src/game/civilianOrbitalPayloads.js')).getCivilianOrbitalOwnedCounts(window.gameState).compute), { timeout: 60000 }).toBe(1)
-    await expect(computeButton.locator('.building-cost')).toHaveText('$1600')
-    await expect(computeButton.locator('.building-power')).toHaveText('1 owned · 25 abstract compute units')
-    expect(await page.evaluate(() => window.gameState.buildings.some(b => b.type === 'civilianComputeStation'))).toBe(false)
+    await expect.poll(() => page.evaluate(async category => (await import('/src/game/civilianOrbitalPayloads.js')).getCivilianOrbitalOwnedCounts(window.gameState)[category], second.category), { timeout: 60000 }).toBe(1)
+    await expect(computeButton.locator('.building-cost')).toHaveText(`$${second.secondPrice}`)
+    await expect(computeButton.locator('.building-power')).toHaveText(counter(second, 1))
+    expect(await page.evaluate(type => window.gameState.buildings.some(b => b.type === type), second.type)).toBe(false)
+    const secondFeed = await page.evaluate(async() => (await import('/src/game/civilianOrbitalCompletionEvents.js')).getCivilianOrbitalRecentPayloadCompletions())
+    expect(secondFeed).toHaveLength(1)
+    expect(secondFeed[0]).toMatchObject({ type: second.type, category: second.category, launchBase: { id: ownBaseId } })
+    await expect.poll(() => page.evaluate(() => window.civilianOrbitalLaunchDraws), { timeout: 15000 }).toBeGreaterThan(0)
+    await page.screenshot({ path: test.info().outputPath(`orbital-${first.category}-${width}.png`) })
     expect(errors).toEqual([])
   } finally {
     await context.close()
@@ -233,4 +262,14 @@ test.describe('civilian orbital payloads', () => {
     test.setTimeout(240000)
     await runCivilianOrbitalFlow(browser, 390)
   })
+})
+
+test('[E13342] builds civilian Earth observation and broadband relay through the normal desktop UI', async({ browser }) => {
+  test.setTimeout(240000)
+  await runCivilianOrbitalFlow(browser, 1280, NEW_PAYLOADS)
+})
+
+test('[E13343] builds civilian Earth observation and broadband relay through the normal phone UI', async({ browser }) => {
+  test.setTimeout(240000)
+  await runCivilianOrbitalFlow(browser, 390, NEW_PAYLOADS)
 })

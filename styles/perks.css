@@ -62,16 +62,21 @@
 
 .research-perk-overlay .perk-tree__canvas {
   display: block;
-  --perk-canvas-width: min(740px, max(330px, 100%));
+  --research-perk-slot: 168px;
+  --perk-canvas-width: calc(var(--research-perk-count, 4) * var(--research-perk-slot) + (var(--research-perk-count, 4) - 1) * 12px + 44px);
   min-height: 650px;
   padding: 24px 12px 210px;
 }
 .perk-branch--research { --branch: #48d8f1; }
+@media (max-width: 600px), (pointer: coarse) {
+  .research-perk-overlay .perk-tree__canvas { --research-perk-slot: 136px; }
+}
 .research-perk-lanes {
   display: flex;
   justify-content: center;
   gap: 12px;
 }
+.research-perk-lanes > .perk-node { flex-shrink: 0; }
 @media (min-width: 601px) and (pointer: fine) {
   .research-perk-lanes .perk-tooltip {
     top: 100%;

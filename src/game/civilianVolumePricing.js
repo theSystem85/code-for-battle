@@ -1,10 +1,10 @@
 // Pure fictional civilian volume-pricing policy. No runtime registry, balance,
 // capacity, production, save-game, or control-system integration.
 export const CIVILIAN_VOLUME_PRICING = Object.freeze({ initial: 2000, multiplier: 0.8, minimum: 500 })
-const CATEGORIES = Object.freeze(['solar', 'compute'])
+const CATEGORIES = Object.freeze(['solar', 'compute', 'broadband'])
 
 export function createCivilianVolumeCounts() {
-  return Object.freeze({ solar: 0, compute: 0 })
+  return Object.freeze({ solar: 0, compute: 0, broadband: 0 })
 }
 
 function assertCategory(category) {
@@ -31,5 +31,5 @@ export function recordCivilianVolumePurchase(category, counts) {
   assertCategory(category)
   assertCounts(counts)
   if (counts[category] === Number.MAX_SAFE_INTEGER) throw new RangeError('Civilian purchase count limit reached')
-  return Object.freeze({ solar: counts.solar + (category === 'solar' ? 1 : 0), compute: counts.compute + (category === 'compute' ? 1 : 0) })
+  return Object.freeze(Object.fromEntries(CATEGORIES.map(key => [key, counts[key] + (category === key ? 1 : 0)])))
 }

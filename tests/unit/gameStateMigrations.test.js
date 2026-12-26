@@ -170,3 +170,11 @@ it('[U09869] upgrades legacy Zippos without restoring a lost gunner or spent rou
   expect(units[1]).toMatchObject({ crew: { gunner: false }, ammunition: 0 })
   expect(legacy.crew.gunner).toBeUndefined()
 })
+
+it('[U13352] migrates schema 23 civilian holdings without losing original counts or ownership', () => {
+  const ledger = Object.freeze({ scope: 'civilianOrbitalHoldingsV1', owner: 'player2', solar: 3, compute: 4, purchaseSequence: 7 })
+  const save = Object.freeze({ schemaVersion: 23, gameState: Object.freeze({ civilianOrbitalHoldings: ledger }) })
+  expect(migrateLiveState(save, 23, 24)).toEqual({ schemaVersion: 24, gameState: { civilianOrbitalHoldings: { ...ledger, observation: 0, broadband: 0 } } })
+  expect(save.gameState.civilianOrbitalHoldings).toBe(ledger)
+  expect(migrateLiveState({ schemaVersion: 23, gameState: {} }, 23, 24).gameState.civilianOrbitalHoldings).toBeNull()
+})

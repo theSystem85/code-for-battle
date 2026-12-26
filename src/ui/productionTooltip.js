@@ -11,9 +11,9 @@ import {
   getCivilianOrbitalInvestedTotal,
   getCivilianOrbitalOwnedCounts,
   getCivilianOrbitalPayloadInfo,
-  isCivilianOrbitalPayloadType
+  isCivilianOrbitalPayloadType,
+  quoteNextCivilianOrbitalPrice
 } from '../game/civilianOrbitalPayloads.js'
-import { quoteCivilianVolumePrice } from '../game/civilianVolumePricing.js'
 
 let tooltipOpen = false
 let tooltipListenersAttached = false
@@ -80,7 +80,9 @@ const buildingDescriptions = {
   // FEAT-36d89a5c21d244fe85edf2ac2c19b292 (#1405) / FEAT-c95624c1df0b4e4191cb9a3ac31edec0 (#1406):
   // fictional civilian orbital payloads with abstract, display-only counters.
   civilianSolarArray: 'Fictional civilian solar infrastructure with an abstract, display-only capacity counter. Not connected to the power grid or any weapon system.',
-  civilianComputeStation: 'Fictional civilian compute infrastructure with an abstract, display-only capacity counter. Not connected to combat, reconnaissance or engineering systems.'
+  civilianComputeStation: 'Fictional civilian compute infrastructure with an abstract, display-only capacity counter. Not connected to combat, reconnaissance or engineering systems.',
+  civilianEarthObservation: 'Fictional civilian Earth observation payload. Owned count and abstract capacity are display-only; no map visibility or operational surveillance.',
+  civilianBroadbandRelay: 'Fictional civilian broadband relay payload. Owned count and abstract bandwidth are display-only; no operational command or control linkage.'
 }
 
 function ensureProductionTooltip() {
@@ -316,7 +318,7 @@ function renderBuildingTooltipContent(buildingType) {
     const info = getCivilianOrbitalPayloadInfo(buildingType)
     const counts = getCivilianOrbitalOwnedCounts(gameState)
     const count = counts[info.category]
-    const unitPrice = quoteCivilianVolumePrice(info.category, counts)
+    const unitPrice = quoteNextCivilianOrbitalPrice(gameState, buildingType)
     const description = buildingDescriptions[buildingType] || 'Abstract civilian orbital payload.'
     content.innerHTML = `
       <div class="money-tooltip__section">
