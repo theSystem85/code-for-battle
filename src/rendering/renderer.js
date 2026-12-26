@@ -786,6 +786,7 @@ export class Renderer {
       this.unitRenderer.renderBases(gameCtx, this.singleExitingUnit, scrollOffset, true)
       gameCtx.restore()
     }
+    this.buildingRenderer.beginOverhangs()
     this.buildingRenderer.renderBases(gameCtx, visibleBuildings, mapGrid, scrollOffset, true)
     if (entityImageAlpha > 0) {
       renderCulledOrdinaryServiceCircles(gameCtx, buildings, visibleBuildings, scrollOffset,
@@ -814,6 +815,7 @@ export class Renderer {
     this.effectsRenderer.renderDepthCharges?.(gameCtx, gameState, scrollOffset)
     this.wreckRenderer.render(gameCtx, gameState.unitWrecks || [], scrollOffset, frameEntityIndex)
     this.unitRenderer.renderBases(gameCtx, visibleGroundedUnits, scrollOffset, true)
+    this.buildingRenderer.renderOverhangs(gameCtx)
     if (this.textureManager.integratedSpriteSheetMode) {
       renderCityOverhangs(gameCtx, mapGrid, scrollOffset, logicalCanvasWidth, logicalCanvasHeight, gameState)
     }

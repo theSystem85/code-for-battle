@@ -7,6 +7,7 @@ import path from 'node:path'
 import os from 'node:os'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
+import { buildingPerspective } from '../src/rendering/buildingPerspective.js'
 import { buildingDamagedImageMap } from '../src/buildingDamagedImageMap.js'
 import {
   analyzeExteriorBakedPixels,
@@ -180,7 +181,10 @@ export async function qaPreparedDamagedTiers() {
     for (const variant of entry.variants) {
       const file = path.join(ROOT, 'public', variant.path)
       const metadata = await sharp(file).metadata()
-      const expected = await sharp(path.join(ROOT, 'public', entry.source))
+      const source = sharp(path.join(ROOT, 'public', entry.source))
+      const crop = buildingPerspective[entry.id.split(':')[1]]?.crop
+      if (crop) source.extract(crop)
+      const expected = await source
         .resize(variant.backingWidth, variant.backingHeight, { fit: 'fill', kernel: sharp.kernel.lanczos3 })
         .ensureAlpha().raw().toBuffer()
       const actual = await sharp(file).ensureAlpha().raw().toBuffer()

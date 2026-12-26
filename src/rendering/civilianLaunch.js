@@ -1,3 +1,4 @@
+import { buildingPerspective } from './buildingPerspective.js'
 // FEAT-e011701c0c9e413aa30ac08afd441cd1, IMP-f5f6568459694eb793967f938a9757dc
 // Local authored visual test. No gameplay or actual rocket guidance.
 import { getSimulationTime } from '../game/time.js'
@@ -119,8 +120,19 @@ function resetPreview() {
   launchAudio.clear()
 }
 
+// The atlas uses the original 96px scene. Scale every layer, pivot and
+// world-to-scene projection together, including the captured camera edge.
+const tower = buildingPerspective.rocketLaunchBase
+const sceneScale = tower.width
+const originX = 96 * tower.x
+const originY = 48 + 96 * tower.y
+
+export function hasLaunchPreview(building) {
+  return preview?.base === building
+}
+
 function pixelRatio() {
-  return Math.min(4, getDevicePixelRatio())
+  return Math.min(4, getDevicePixelRatio()) * sceneScale
 }
 
 // Trimmed atlas cells and authored map dimensions. Every animated size is
@@ -205,7 +217,7 @@ function phaseTop(current, t, viewportTop) {
 
 function flightEndY(phase, top, baseY) {
   const dockY = phase === 2 ? 33 : 69
-  return Math.min(dockY - 20, top - baseY - 14)
+  return Math.min(dockY - 20, (top - baseY - originY) / sceneScale - 14)
 }
 
 function arm(ctx, image, ratio, y, angle, height) {
@@ -286,7 +298,7 @@ function paint(ctx, layers, t, ratio, top, baseY, pass) {
   // Fade at the original boundary, measured in world pixels rather than
   // extending the movement when the player pans upwards.
   const aircraftAlpha = alpha * ease((y - endY) / 36)
-  ctx.scale(1 / ratio, 1 / ratio)
+  ctx.scale(sceneScale / ratio, sceneScale / ratio)
   if (pass !== 'foreground') {
     ctx.drawImage(layers.pad, 19 * ratio, 2 * ratio)
     arm(ctx, layers.rear, ratio, rail + 3, open * 0.88, 14)
@@ -298,7 +310,7 @@ function paint(ctx, layers, t, ratio, top, baseY, pass) {
     if (returningShip || (!outbound && t >= BOOSTER)) {
       ctx.drawImage(layers.lower[0], 39 * ratio, 29 * ratio)
     }
-    if (pass === 'base') return
+    if (pass.startsWith('base')) return
   }
   // The burn envelopes follow the doubled flight windows: the climb burn
   // fades with the exit, and each arrival brakes under its plume.
@@ -337,8 +349,9 @@ export function isCivilianLaunchArtworkVisible(building, state, scrollOffset, wi
   const screenX = baseX - scrollOffset.x
   const screenY = baseY - scrollOffset.y
   // Conservative small sprite bounds; never extend to unrelated buildings.
-  return screenX + 150 > 0 && screenX - 40 < width &&
-    screenY + 110 > 0 && baseY + flightEndY(phase, top, baseY) - 110 - scrollOffset.y < height
+  return screenX + originX + 150 * sceneScale > 0 && screenX + originX - 40 * sceneScale < width &&
+    screenY + originY + 110 * sceneScale > 0 &&
+    screenY + originY + (flightEndY(phase, top, baseY) - 110) * sceneScale < height
 }
 
 export function drawCivilianLaunch(ctx, building, state, x, y, pass = 'all') {
@@ -352,16 +365,26 @@ export function drawCivilianLaunch(ctx, building, state, x, y, pass = 'all') {
   // is client-local and happens once per phase, not on every draw.
   const baseY = building.y * TILE_SIZE
   const soundX = building.x * TILE_SIZE + 48, soundY = baseY + 48
-  if (t >= 1.3 && t < LAUNCH_END) launchAudio.cue('departure', soundX, soundY)
-  else if (t >= BOOSTER - DESCENT && t <= BOOSTER) launchAudio.cue('booster', soundX, soundY)
-  else if (t >= SHIP_APPROACH && t <= SHIP) launchAudio.cue('ship', soundX, soundY)
-  else launchAudio.clear()
+  if (pass !== 'base-upper') {
+    if (t >= 1.3 && t < LAUNCH_END) launchAudio.cue('departure', soundX, soundY)
+    else if (t >= BOOSTER - DESCENT && t <= BOOSTER) launchAudio.cue('booster', soundX, soundY)
+    else if (t >= SHIP_APPROACH && t <= SHIP) launchAudio.cue('ship', soundX, soundY)
+    else launchAudio.clear()
+  }
   const top = phaseTop(preview, t, baseY - y)
   ctx.save()
-  ctx.translate(x, y)
+  if (pass === 'base-lower' || pass === 'base-upper') {
+    // One authored scene, two non-overlapping visual regions. Clip only the
+    // bounded sprite/particle area, not the viewport or a gameplay footprint.
+    const extent = 300 * sceneScale
+    ctx.beginPath()
+    ctx.rect(x + originX - extent, pass === 'base-upper' ? y - extent : y, extent * 2, extent)
+    ctx.clip()
+  }
+  ctx.translate(x + originX, y + originY)
   paint(ctx, preview.layers, t, preview.ratio, top, baseY, pass)
   ctx.restore()
-  if (pass === 'base') preview.foregroundFrame = { state, x, y, t, top, baseY }
+  if (pass === 'base' || pass === 'base-lower') preview.foregroundFrame = { state, x, y, t, top, baseY }
   return true
 }
 
@@ -375,7 +398,7 @@ export function drawCivilianLaunchForeground(ctx, state) {
   preview.foregroundFrame = null
   if (frame.state !== state || !usableBase(preview.base, state)) return false
   ctx.save()
-  ctx.translate(frame.x, frame.y)
+  ctx.translate(frame.x + originX, frame.y + originY)
   paint(ctx, preview.layers, frame.t, preview.ratio, frame.top, frame.baseY, 'foreground')
   ctx.restore()
   return true

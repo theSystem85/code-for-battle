@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "assetVersion": "32fd7d4fafda9c11",
+  "assetVersion": "49baf970a02cdac4",
   "generatedBy": "scripts/build-prepared-sprites.mjs",
   "webpQuality": 85,
   "unitWebpQuality": 95,
@@ -13,7 +13,7 @@
     "entryCount": 370,
     "sourceCount": 115,
     "generatedVariantCount": 1110,
-    "decodedVariantBytes": 79366128
+    "decodedVariantBytes": 81756480
   },
   "entries": [
     {
@@ -15465,8 +15465,8 @@
       "source": "/images/map/buildings/ai_center_map.webp",
       "sourceWidth": 192,
       "sourceHeight": 192,
-      "logicalWidth": 96,
-      "logicalHeight": 96,
+      "logicalWidth": 98.15730337078652,
+      "logicalHeight": 97.61797752808988,
       "hasAlpha": true,
       "alphaMode": "straight",
       "anchorSpace": "logical-pixels",
@@ -15476,8 +15476,8 @@
           "y": 0
         },
         "center": {
-          "x": 48,
-          "y": 48
+          "x": 49.07865168539326,
+          "y": 48.80898876404494
         }
       },
       "states": [
@@ -15489,23 +15489,23 @@
         {
           "density": 1,
           "path": "/images/prepared/building/aiCenter/base@1x.webp",
-          "backingWidth": 96,
-          "backingHeight": 96,
-          "decodedBytes": 36864
+          "backingWidth": 98,
+          "backingHeight": 98,
+          "decodedBytes": 38416
         },
         {
           "density": 2,
           "path": "/images/prepared/building/aiCenter/base@2x.webp",
-          "backingWidth": 192,
-          "backingHeight": 192,
-          "decodedBytes": 147456
+          "backingWidth": 196,
+          "backingHeight": 195,
+          "decodedBytes": 152880
         },
         {
           "density": 3,
           "path": "/images/prepared/building/aiCenter/base@3x.webp",
-          "backingWidth": 288,
-          "backingHeight": 288,
-          "decodedBytes": 331776
+          "backingWidth": 294,
+          "backingHeight": 293,
+          "decodedBytes": 344568
         }
       ]
     },
@@ -15515,8 +15515,8 @@
       "source": "/images/map/buildings/damaged/ai_center_map_damaged.webp",
       "sourceWidth": 192,
       "sourceHeight": 192,
-      "logicalWidth": 96,
-      "logicalHeight": 96,
+      "logicalWidth": 98.15730337078652,
+      "logicalHeight": 97.61797752808988,
       "hasAlpha": true,
       "alphaMode": "straight",
       "anchorSpace": "logical-pixels",
@@ -15526,8 +15526,8 @@
           "y": 0
         },
         "center": {
-          "x": 48,
-          "y": 48
+          "x": 49.07865168539326,
+          "y": 48.80898876404494
         }
       },
       "states": [
@@ -15537,23 +15537,23 @@
         {
           "density": 1,
           "path": "/images/prepared/building/aiCenter/damaged@1x.webp",
-          "backingWidth": 96,
-          "backingHeight": 96,
-          "decodedBytes": 36864
+          "backingWidth": 98,
+          "backingHeight": 98,
+          "decodedBytes": 38416
         },
         {
           "density": 2,
           "path": "/images/prepared/building/aiCenter/damaged@2x.webp",
-          "backingWidth": 192,
-          "backingHeight": 192,
-          "decodedBytes": 147456
+          "backingWidth": 196,
+          "backingHeight": 195,
+          "decodedBytes": 152880
         },
         {
           "density": 3,
           "path": "/images/prepared/building/aiCenter/damaged@3x.webp",
-          "backingWidth": 288,
-          "backingHeight": 288,
-          "decodedBytes": 331776
+          "backingWidth": 294,
+          "backingHeight": 293,
+          "decodedBytes": 344568
         }
       ]
     },
@@ -15661,8 +15661,8 @@
       "source": "/images/map/buildings/ammunition_factory_map.webp",
       "sourceWidth": 192,
       "sourceHeight": 192,
-      "logicalWidth": 96,
-      "logicalHeight": 96,
+      "logicalWidth": 106.54335260115606,
+      "logicalHeight": 106.54335260115606,
       "hasAlpha": true,
       "alphaMode": "straight",
       "anchorSpace": "logical-pixels",
@@ -15672,8 +15672,8 @@
           "y": 0
         },
         "center": {
-          "x": 48,
-          "y": 48
+          "x": 53.27167630057803,
+          "y": 53.27167630057803
         }
       },
       "states": [
@@ -15685,23 +15685,23 @@
         {
           "density": 1,
           "path": "/images/prepared/building/ammunitionFactory/base@1x.webp",
-          "backingWidth": 96,
-          "backingHeight": 96,
-          "decodedBytes": 36864
+          "backingWidth": 107,
+          "backingHeight": 107,
+          "decodedBytes": 45796
         },
         {
           "density": 2,
           "path": "/images/prepared/building/ammunitionFactory/base@2x.webp",
-          "backingWidth": 192,
-          "backingHeight": 192,
-          "decodedBytes": 147456
+          "backingWidth": 213,
+          "backingHeight": 213,
+          "decodedBytes": 181476
         },
         {
           "density": 3,
           "path": "/images/prepared/building/ammunitionFactory/base@3x.webp",
-          "backingWidth": 288,
-          "backingHeight": 288,
-          "decodedBytes": 331776
+          "backingWidth": 320,
+          "backingHeight": 320,
+          "decodedBytes": 409600
         }
       ]
     },
@@ -15711,8 +15711,8 @@
       "source": "/images/map/buildings/damaged/ammunition_factory_map_damaged.webp",
       "sourceWidth": 192,
       "sourceHeight": 192,
-      "logicalWidth": 96,
-      "logicalHeight": 96,
+      "logicalWidth": 106.54335260115606,
+      "logicalHeight": 106.54335260115606,
       "hasAlpha": true,
       "alphaMode": "straight",
       "anchorSpace": "logical-pixels",
@@ -15722,8 +15722,8 @@
           "y": 0
         },
         "center": {
-          "x": 48,
-          "y": 48
+          "x": 53.27167630057803,
+          "y": 53.27167630057803
         }
       },
       "states": [
@@ -15733,23 +15733,23 @@
         {
           "density": 1,
           "path": "/images/prepared/building/ammunitionFactory/damaged@1x.webp",
-          "backingWidth": 96,
-          "backingHeight": 96,
-          "decodedBytes": 36864
+          "backingWidth": 107,
+          "backingHeight": 107,
+          "decodedBytes": 45796
         },
         {
           "density": 2,
           "path": "/images/prepared/building/ammunitionFactory/damaged@2x.webp",
-          "backingWidth": 192,
-          "backingHeight": 192,
-          "decodedBytes": 147456
+          "backingWidth": 213,
+          "backingHeight": 213,
+          "decodedBytes": 181476
         },
         {
           "density": 3,
           "path": "/images/prepared/building/ammunitionFactory/damaged@3x.webp",
-          "backingWidth": 288,
-          "backingHeight": 288,
-          "decodedBytes": 331776
+          "backingWidth": 320,
+          "backingHeight": 320,
+          "decodedBytes": 409600
         }
       ]
     },
@@ -15857,8 +15857,8 @@
       "source": "/images/map/buildings/civilian_receiver_station_map.webp",
       "sourceWidth": 192,
       "sourceHeight": 192,
-      "logicalWidth": 96,
-      "logicalHeight": 96,
+      "logicalWidth": 99.42857142857144,
+      "logicalHeight": 101.14285714285714,
       "hasAlpha": true,
       "alphaMode": "straight",
       "anchorSpace": "logical-pixels",
@@ -15868,8 +15868,8 @@
           "y": 0
         },
         "center": {
-          "x": 48,
-          "y": 48
+          "x": 49.71428571428572,
+          "y": 50.57142857142857
         }
       },
       "states": [
@@ -15881,23 +15881,23 @@
         {
           "density": 1,
           "path": "/images/prepared/building/civilianReceiverStation/base@1x.webp",
-          "backingWidth": 96,
-          "backingHeight": 96,
-          "decodedBytes": 36864
+          "backingWidth": 99,
+          "backingHeight": 101,
+          "decodedBytes": 39996
         },
         {
           "density": 2,
           "path": "/images/prepared/building/civilianReceiverStation/base@2x.webp",
-          "backingWidth": 192,
-          "backingHeight": 192,
-          "decodedBytes": 147456
+          "backingWidth": 199,
+          "backingHeight": 202,
+          "decodedBytes": 160792
         },
         {
           "density": 3,
           "path": "/images/prepared/building/civilianReceiverStation/base@3x.webp",
-          "backingWidth": 288,
-          "backingHeight": 288,
-          "decodedBytes": 331776
+          "backingWidth": 298,
+          "backingHeight": 303,
+          "decodedBytes": 361176
         }
       ]
     },
@@ -15907,8 +15907,8 @@
       "source": "/images/map/buildings/damaged/civilian_receiver_station_map_damaged.webp",
       "sourceWidth": 192,
       "sourceHeight": 192,
-      "logicalWidth": 96,
-      "logicalHeight": 96,
+      "logicalWidth": 99.42857142857144,
+      "logicalHeight": 101.14285714285714,
       "hasAlpha": true,
       "alphaMode": "straight",
       "anchorSpace": "logical-pixels",
@@ -15918,8 +15918,8 @@
           "y": 0
         },
         "center": {
-          "x": 48,
-          "y": 48
+          "x": 49.71428571428572,
+          "y": 50.57142857142857
         }
       },
       "states": [
@@ -15929,23 +15929,23 @@
         {
           "density": 1,
           "path": "/images/prepared/building/civilianReceiverStation/damaged@1x.webp",
-          "backingWidth": 96,
-          "backingHeight": 96,
-          "decodedBytes": 36864
+          "backingWidth": 99,
+          "backingHeight": 101,
+          "decodedBytes": 39996
         },
         {
           "density": 2,
           "path": "/images/prepared/building/civilianReceiverStation/damaged@2x.webp",
-          "backingWidth": 192,
-          "backingHeight": 192,
-          "decodedBytes": 147456
+          "backingWidth": 199,
+          "backingHeight": 202,
+          "decodedBytes": 160792
         },
         {
           "density": 3,
           "path": "/images/prepared/building/civilianReceiverStation/damaged@3x.webp",
-          "backingWidth": 288,
-          "backingHeight": 288,
-          "decodedBytes": 331776
+          "backingWidth": 298,
+          "backingHeight": 303,
+          "decodedBytes": 361176
         }
       ]
     },
@@ -16347,8 +16347,8 @@
       "source": "/images/map/buildings/construction_yard.webp",
       "sourceWidth": 192,
       "sourceHeight": 192,
-      "logicalWidth": 96,
-      "logicalHeight": 96,
+      "logicalWidth": 113.73248407643311,
+      "logicalHeight": 102.72611464968153,
       "hasAlpha": true,
       "alphaMode": "straight",
       "anchorSpace": "logical-pixels",
@@ -16358,8 +16358,8 @@
           "y": 0
         },
         "center": {
-          "x": 48,
-          "y": 48
+          "x": 56.866242038216555,
+          "y": 51.36305732484077
         }
       },
       "states": [
@@ -16371,23 +16371,23 @@
         {
           "density": 1,
           "path": "/images/prepared/building/constructionYard/base@1x.webp",
-          "backingWidth": 96,
-          "backingHeight": 96,
-          "decodedBytes": 36864
+          "backingWidth": 114,
+          "backingHeight": 103,
+          "decodedBytes": 46968
         },
         {
           "density": 2,
           "path": "/images/prepared/building/constructionYard/base@2x.webp",
-          "backingWidth": 192,
-          "backingHeight": 192,
-          "decodedBytes": 147456
+          "backingWidth": 227,
+          "backingHeight": 205,
+          "decodedBytes": 186140
         },
         {
           "density": 3,
           "path": "/images/prepared/building/constructionYard/base@3x.webp",
-          "backingWidth": 288,
-          "backingHeight": 288,
-          "decodedBytes": 331776
+          "backingWidth": 341,
+          "backingHeight": 308,
+          "decodedBytes": 420112
         }
       ]
     },
@@ -16397,8 +16397,8 @@
       "source": "/images/map/buildings/damaged/construction_yard_damaged.webp",
       "sourceWidth": 192,
       "sourceHeight": 192,
-      "logicalWidth": 96,
-      "logicalHeight": 96,
+      "logicalWidth": 113.73248407643311,
+      "logicalHeight": 102.72611464968153,
       "hasAlpha": true,
       "alphaMode": "straight",
       "anchorSpace": "logical-pixels",
@@ -16408,8 +16408,8 @@
           "y": 0
         },
         "center": {
-          "x": 48,
-          "y": 48
+          "x": 56.866242038216555,
+          "y": 51.36305732484077
         }
       },
       "states": [
@@ -16419,23 +16419,23 @@
         {
           "density": 1,
           "path": "/images/prepared/building/constructionYard/damaged@1x.webp",
-          "backingWidth": 96,
-          "backingHeight": 96,
-          "decodedBytes": 36864
+          "backingWidth": 114,
+          "backingHeight": 103,
+          "decodedBytes": 46968
         },
         {
           "density": 2,
           "path": "/images/prepared/building/constructionYard/damaged@2x.webp",
-          "backingWidth": 192,
-          "backingHeight": 192,
-          "decodedBytes": 147456
+          "backingWidth": 227,
+          "backingHeight": 205,
+          "decodedBytes": 186140
         },
         {
           "density": 3,
           "path": "/images/prepared/building/constructionYard/damaged@3x.webp",
-          "backingWidth": 288,
-          "backingHeight": 288,
-          "decodedBytes": 331776
+          "backingWidth": 341,
+          "backingHeight": 308,
+          "decodedBytes": 420112
         }
       ]
     },
@@ -17327,8 +17327,8 @@
       "source": "/images/map/buildings/radar_station.webp",
       "sourceWidth": 192,
       "sourceHeight": 192,
-      "logicalWidth": 64,
-      "logicalHeight": 64,
+      "logicalWidth": 81.77777777777777,
+      "logicalHeight": 108.44444444444444,
       "hasAlpha": true,
       "alphaMode": "straight",
       "anchorSpace": "logical-pixels",
@@ -17338,8 +17338,8 @@
           "y": 0
         },
         "center": {
-          "x": 32,
-          "y": 32
+          "x": 40.888888888888886,
+          "y": 54.22222222222222
         }
       },
       "states": [
@@ -17351,23 +17351,23 @@
         {
           "density": 1,
           "path": "/images/prepared/building/radarStation/base@1x.webp",
-          "backingWidth": 64,
-          "backingHeight": 64,
-          "decodedBytes": 16384
+          "backingWidth": 82,
+          "backingHeight": 108,
+          "decodedBytes": 35424
         },
         {
           "density": 2,
           "path": "/images/prepared/building/radarStation/base@2x.webp",
-          "backingWidth": 128,
-          "backingHeight": 128,
-          "decodedBytes": 65536
+          "backingWidth": 164,
+          "backingHeight": 217,
+          "decodedBytes": 142352
         },
         {
           "density": 3,
           "path": "/images/prepared/building/radarStation/base@3x.webp",
-          "backingWidth": 192,
-          "backingHeight": 192,
-          "decodedBytes": 147456
+          "backingWidth": 245,
+          "backingHeight": 325,
+          "decodedBytes": 318500
         }
       ]
     },
@@ -17377,8 +17377,8 @@
       "source": "/images/map/buildings/damaged/radar_station_damaged.webp",
       "sourceWidth": 192,
       "sourceHeight": 192,
-      "logicalWidth": 64,
-      "logicalHeight": 64,
+      "logicalWidth": 81.77777777777777,
+      "logicalHeight": 108.44444444444444,
       "hasAlpha": true,
       "alphaMode": "straight",
       "anchorSpace": "logical-pixels",
@@ -17388,8 +17388,8 @@
           "y": 0
         },
         "center": {
-          "x": 32,
-          "y": 32
+          "x": 40.888888888888886,
+          "y": 54.22222222222222
         }
       },
       "states": [
@@ -17399,23 +17399,23 @@
         {
           "density": 1,
           "path": "/images/prepared/building/radarStation/damaged@1x.webp",
-          "backingWidth": 64,
-          "backingHeight": 64,
-          "decodedBytes": 16384
+          "backingWidth": 82,
+          "backingHeight": 108,
+          "decodedBytes": 35424
         },
         {
           "density": 2,
           "path": "/images/prepared/building/radarStation/damaged@2x.webp",
-          "backingWidth": 128,
-          "backingHeight": 128,
-          "decodedBytes": 65536
+          "backingWidth": 164,
+          "backingHeight": 217,
+          "decodedBytes": 142352
         },
         {
           "density": 3,
           "path": "/images/prepared/building/radarStation/damaged@3x.webp",
-          "backingWidth": 192,
-          "backingHeight": 192,
-          "decodedBytes": 147456
+          "backingWidth": 245,
+          "backingHeight": 325,
+          "decodedBytes": 318500
         }
       ]
     },
@@ -17425,8 +17425,8 @@
       "source": "/images/map/buildings/rocket_launch_base_map.webp",
       "sourceWidth": 192,
       "sourceHeight": 192,
-      "logicalWidth": 96,
-      "logicalHeight": 96,
+      "logicalWidth": 102.46153846153845,
+      "logicalHeight": 168,
       "hasAlpha": true,
       "alphaMode": "straight",
       "anchorSpace": "logical-pixels",
@@ -17436,8 +17436,8 @@
           "y": 0
         },
         "center": {
-          "x": 48,
-          "y": 48
+          "x": 51.230769230769226,
+          "y": 84
         }
       },
       "states": [
@@ -17449,23 +17449,23 @@
         {
           "density": 1,
           "path": "/images/prepared/building/rocketLaunchBase/base@1x.webp",
-          "backingWidth": 96,
-          "backingHeight": 96,
-          "decodedBytes": 36864
+          "backingWidth": 102,
+          "backingHeight": 168,
+          "decodedBytes": 68544
         },
         {
           "density": 2,
           "path": "/images/prepared/building/rocketLaunchBase/base@2x.webp",
-          "backingWidth": 192,
-          "backingHeight": 192,
-          "decodedBytes": 147456
+          "backingWidth": 205,
+          "backingHeight": 336,
+          "decodedBytes": 275520
         },
         {
           "density": 3,
           "path": "/images/prepared/building/rocketLaunchBase/base@3x.webp",
-          "backingWidth": 288,
-          "backingHeight": 288,
-          "decodedBytes": 331776
+          "backingWidth": 307,
+          "backingHeight": 504,
+          "decodedBytes": 618912
         }
       ]
     },
@@ -17475,8 +17475,8 @@
       "source": "/images/map/buildings/damaged/rocket_launch_base_map_damaged.webp",
       "sourceWidth": 192,
       "sourceHeight": 192,
-      "logicalWidth": 96,
-      "logicalHeight": 96,
+      "logicalWidth": 102.46153846153845,
+      "logicalHeight": 168,
       "hasAlpha": true,
       "alphaMode": "straight",
       "anchorSpace": "logical-pixels",
@@ -17486,8 +17486,8 @@
           "y": 0
         },
         "center": {
-          "x": 48,
-          "y": 48
+          "x": 51.230769230769226,
+          "y": 84
         }
       },
       "states": [
@@ -17497,23 +17497,23 @@
         {
           "density": 1,
           "path": "/images/prepared/building/rocketLaunchBase/damaged@1x.webp",
-          "backingWidth": 96,
-          "backingHeight": 96,
-          "decodedBytes": 36864
+          "backingWidth": 102,
+          "backingHeight": 168,
+          "decodedBytes": 68544
         },
         {
           "density": 2,
           "path": "/images/prepared/building/rocketLaunchBase/damaged@2x.webp",
-          "backingWidth": 192,
-          "backingHeight": 192,
-          "decodedBytes": 147456
+          "backingWidth": 205,
+          "backingHeight": 336,
+          "decodedBytes": 275520
         },
         {
           "density": 3,
           "path": "/images/prepared/building/rocketLaunchBase/damaged@3x.webp",
-          "backingWidth": 288,
-          "backingHeight": 288,
-          "decodedBytes": 331776
+          "backingWidth": 307,
+          "backingHeight": 504,
+          "decodedBytes": 618912
         }
       ]
     },
@@ -17719,8 +17719,8 @@
       "source": "/images/map/buildings/spaceship_factory_map.webp",
       "sourceWidth": 192,
       "sourceHeight": 192,
-      "logicalWidth": 96,
-      "logicalHeight": 96,
+      "logicalWidth": 101.11999999999999,
+      "logicalHeight": 116.48,
       "hasAlpha": true,
       "alphaMode": "straight",
       "anchorSpace": "logical-pixels",
@@ -17730,8 +17730,8 @@
           "y": 0
         },
         "center": {
-          "x": 48,
-          "y": 48
+          "x": 50.559999999999995,
+          "y": 58.24
         }
       },
       "states": [
@@ -17743,23 +17743,23 @@
         {
           "density": 1,
           "path": "/images/prepared/building/spaceshipFactory/base@1x.webp",
-          "backingWidth": 96,
-          "backingHeight": 96,
-          "decodedBytes": 36864
+          "backingWidth": 101,
+          "backingHeight": 116,
+          "decodedBytes": 46864
         },
         {
           "density": 2,
           "path": "/images/prepared/building/spaceshipFactory/base@2x.webp",
-          "backingWidth": 192,
-          "backingHeight": 192,
-          "decodedBytes": 147456
+          "backingWidth": 202,
+          "backingHeight": 233,
+          "decodedBytes": 188264
         },
         {
           "density": 3,
           "path": "/images/prepared/building/spaceshipFactory/base@3x.webp",
-          "backingWidth": 288,
-          "backingHeight": 288,
-          "decodedBytes": 331776
+          "backingWidth": 303,
+          "backingHeight": 349,
+          "decodedBytes": 422988
         }
       ]
     },
@@ -17769,8 +17769,8 @@
       "source": "/images/map/buildings/damaged/spaceship_factory_map_damaged.webp",
       "sourceWidth": 192,
       "sourceHeight": 192,
-      "logicalWidth": 96,
-      "logicalHeight": 96,
+      "logicalWidth": 101.11999999999999,
+      "logicalHeight": 116.48,
       "hasAlpha": true,
       "alphaMode": "straight",
       "anchorSpace": "logical-pixels",
@@ -17780,8 +17780,8 @@
           "y": 0
         },
         "center": {
-          "x": 48,
-          "y": 48
+          "x": 50.559999999999995,
+          "y": 58.24
         }
       },
       "states": [
@@ -17791,23 +17791,23 @@
         {
           "density": 1,
           "path": "/images/prepared/building/spaceshipFactory/damaged@1x.webp",
-          "backingWidth": 96,
-          "backingHeight": 96,
-          "decodedBytes": 36864
+          "backingWidth": 101,
+          "backingHeight": 116,
+          "decodedBytes": 46864
         },
         {
           "density": 2,
           "path": "/images/prepared/building/spaceshipFactory/damaged@2x.webp",
-          "backingWidth": 192,
-          "backingHeight": 192,
-          "decodedBytes": 147456
+          "backingWidth": 202,
+          "backingHeight": 233,
+          "decodedBytes": 188264
         },
         {
           "density": 3,
           "path": "/images/prepared/building/spaceshipFactory/damaged@3x.webp",
-          "backingWidth": 288,
-          "backingHeight": 288,
-          "decodedBytes": 331776
+          "backingWidth": 303,
+          "backingHeight": 349,
+          "decodedBytes": 422988
         }
       ]
     },
@@ -17817,8 +17817,8 @@
       "source": "/images/map/buildings/technology_research_center_map.webp",
       "sourceWidth": 192,
       "sourceHeight": 192,
-      "logicalWidth": 96,
-      "logicalHeight": 96,
+      "logicalWidth": 100.19999999999999,
+      "logicalHeight": 94.80000000000001,
       "hasAlpha": true,
       "alphaMode": "straight",
       "anchorSpace": "logical-pixels",
@@ -17828,8 +17828,8 @@
           "y": 0
         },
         "center": {
-          "x": 48,
-          "y": 48
+          "x": 50.099999999999994,
+          "y": 47.400000000000006
         }
       },
       "states": [
@@ -17841,23 +17841,23 @@
         {
           "density": 1,
           "path": "/images/prepared/building/technologyResearchCenter/base@1x.webp",
-          "backingWidth": 96,
-          "backingHeight": 96,
-          "decodedBytes": 36864
+          "backingWidth": 100,
+          "backingHeight": 95,
+          "decodedBytes": 38000
         },
         {
           "density": 2,
           "path": "/images/prepared/building/technologyResearchCenter/base@2x.webp",
-          "backingWidth": 192,
-          "backingHeight": 192,
-          "decodedBytes": 147456
+          "backingWidth": 200,
+          "backingHeight": 190,
+          "decodedBytes": 152000
         },
         {
           "density": 3,
           "path": "/images/prepared/building/technologyResearchCenter/base@3x.webp",
-          "backingWidth": 288,
-          "backingHeight": 288,
-          "decodedBytes": 331776
+          "backingWidth": 301,
+          "backingHeight": 284,
+          "decodedBytes": 341936
         }
       ]
     },
@@ -17867,8 +17867,8 @@
       "source": "/images/map/buildings/damaged/technology_research_center_map_damaged.webp",
       "sourceWidth": 192,
       "sourceHeight": 192,
-      "logicalWidth": 96,
-      "logicalHeight": 96,
+      "logicalWidth": 100.19999999999999,
+      "logicalHeight": 94.80000000000001,
       "hasAlpha": true,
       "alphaMode": "straight",
       "anchorSpace": "logical-pixels",
@@ -17878,8 +17878,8 @@
           "y": 0
         },
         "center": {
-          "x": 48,
-          "y": 48
+          "x": 50.099999999999994,
+          "y": 47.400000000000006
         }
       },
       "states": [
@@ -17889,23 +17889,23 @@
         {
           "density": 1,
           "path": "/images/prepared/building/technologyResearchCenter/damaged@1x.webp",
-          "backingWidth": 96,
-          "backingHeight": 96,
-          "decodedBytes": 36864
+          "backingWidth": 100,
+          "backingHeight": 95,
+          "decodedBytes": 38000
         },
         {
           "density": 2,
           "path": "/images/prepared/building/technologyResearchCenter/damaged@2x.webp",
-          "backingWidth": 192,
-          "backingHeight": 192,
-          "decodedBytes": 147456
+          "backingWidth": 200,
+          "backingHeight": 190,
+          "decodedBytes": 152000
         },
         {
           "density": 3,
           "path": "/images/prepared/building/technologyResearchCenter/damaged@3x.webp",
-          "backingWidth": 288,
-          "backingHeight": 288,
-          "decodedBytes": 331776
+          "backingWidth": 301,
+          "backingHeight": 284,
+          "decodedBytes": 341936
         }
       ]
     },

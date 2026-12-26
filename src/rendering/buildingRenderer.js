@@ -1,10 +1,11 @@
+import { buildingPerspective } from './buildingPerspective.js'
 import { isCrewlessCenterOperational, RETROFIT_DURATION_MS } from '../game/crewlessRetrofits.js'
 import { diplomacyOwner, diplomacyPartyIds, diplomacyScore } from '../game/diplomacy.js'
 // rendering/buildingRenderer.js
 import { TILE_SIZE, TURRET_RECOIL_DISTANCE, RECOIL_DURATION, MUZZLE_FLASH_DURATION, MUZZLE_FLASH_SIZE, ATTACK_TARGET_INDICATOR_SIZE, ATTACK_TARGET_BOUNCE_SPEED, PARTY_COLORS, WIND_DIRECTION, BUILDING_SELL_DURATION, VIEW_FRUSTUM_MARGIN } from '../config.js'
 import { getBuildingImage } from '../buildingImageMap.js'
 import { isBuildingHeavilyDamagedForCosmetics } from './buildingCosmeticDamage.js'
-import { drawCivilianLaunch, installCivilianLaunchTest, isCivilianLaunchArtworkVisible, registerCivilianLaunchPlayback } from './civilianLaunch.js'
+import { hasLaunchPreview, drawCivilianLaunch, installCivilianLaunchTest, isCivilianLaunchArtworkVisible, registerCivilianLaunchPlayback } from './civilianLaunch.js'
 import { gameState } from '../gameState.js'
 import { selectedUnits } from '../inputHandler.js'
 import { renderTurretWithImages, turretImagesAvailable } from './turretImageRenderer.js'
@@ -14,7 +15,7 @@ import { ROCKET_TURRET_IMAGE_COORDS_SIZE, ROCKET_TURRET_MUZZLE_OFFSETS } from '.
 import { getSimulationTime } from '../game/time.js'
 import { getCanvasLogicalSize } from './renderingUtils.js'
 import { getShipyardServiceWaterTiles } from '../utils/navalUtils.js'
-import { getPreparedSprite as getPublishedPreparedSprite } from './prepared/preparedSpritePipeline.js'
+import { getPreparedBuildingLayer, getPreparedSprite as getPublishedPreparedSprite } from './prepared/preparedSpritePipeline.js'
 import { drawStatusBar, fillStatusBar, paintStatusBarOutline, paintStatusBarTrack } from '../utils/statusBarGradient.js'
 import { DEFENCE_VETERANCY_TYPES, drawLevelStars } from '../game/veterancy.js'
 import { isPowerDisconnectEligible } from '../game/buildingPowerDisconnect.js'
@@ -34,6 +35,10 @@ export class BuildingRenderer {
     this.repairBadgeImage = this.loadStatusBadge('/icons/building-status/repair.svg')
     this.powerBadgeImage = this.loadStatusBadge('/icons/building-status/power-off.svg')
     this.preparedSpriteRegistry = null
+    this.upperSlices = []
+    this.upperOrder = []
+    this.compareUpperDepth = (a, b) => this.upperSlices[a + 10] - this.upperSlices[b + 10] || this.upperSlices[a + 5] - this.upperSlices[b + 5]
+    this.splitBuildings = false
   }
 
   setPreparedSpriteRegistry(registry) {
@@ -124,14 +129,24 @@ export class BuildingRenderer {
     const heavilyDamaged = isBuildingHeavilyDamagedForCosmetics(building)
     const spriteType = building.type === 'concreteWall' ? imageKey : building.type
     const layer = heavilyDamaged ? 'damaged' : 'base'
-    const img = this.getPreparedSprite(`building:${spriteType}:${layer}`)
-      || getBuildingImage(spriteType, heavilyDamaged)
+    const layout = buildingPerspective[building.type]
+    // Keep the handle (with calibrated crop) if the globally prepared layer
+    // is available but the renderer's publication is between generations.
+    const prepared = this.getPreparedSprite(`building:${spriteType}:${layer}`)
+      || (layout && getPreparedBuildingLayer(spriteType, layer))
+    const img = prepared || getBuildingImage(spriteType, heavilyDamaged)
 
     if (img) {
+      const art = prepared ? layout?.prepared : layout
+      const x = art ? screenX + width * art.x : screenX
+      const y = art ? screenY + height / 2 + width * art.y : screenY
+      const w = art ? width * art.width : width
+      const h = art ? width * art.height : height
+      const split = this.splitBuildings && art ? screenY : y
       if (building.isBeingSold) {
         const progress = Math.min((getSimulationTime(gameState) - building.sellStartTime) / BUILDING_SELL_DURATION, 1)
         const heightProgress = 1 - progress
-        this.drawBuildingUnderConstruction(ctx, img, screenX, screenY, width, height, heightProgress, 1)
+        this.drawBuildingUnderConstruction(ctx, img, x, y, w, h, heightProgress, 1, split, screenY + height)
         return
       }
 
@@ -144,12 +159,7 @@ export class BuildingRenderer {
         this.drawBuildingUnderConstruction(
           ctx,
           img,
-          screenX,
-          screenY,
-          width,
-          height,
-          heightProgress,
-          colorProgress
+          x, y, w, h, heightProgress, colorProgress, split, screenY + height
         )
       } else {
         if (building.type === 'artilleryTurret') {
@@ -196,8 +206,14 @@ export class BuildingRenderer {
           ctx.restore()
         } else if (building.type === 'teslaCoil') {
           this.drawTeslaCoilImage(ctx, img, building, screenX, screenY, width, height)
+        } else if (building.type === 'rocketLaunchBase' && this.splitBuildings && hasLaunchPreview(building) &&
+          drawCivilianLaunch(ctx, building, gameState, screenX, screenY, 'base-lower')) {
+          // Retain pad pixels under ground units; replay only its upper pixels after.
+          this.launchBuilding = building
+          this.launchX = screenX
+          this.launchY = screenY
         } else if (building.type !== 'rocketLaunchBase' || !drawCivilianLaunch(ctx, building, gameState, screenX, screenY, 'base')) {
-          this.drawBuildingImageNatural(ctx, img, screenX, screenY, width, height)
+          this.drawBuildingImageNatural(ctx, img, x, y, w, h, split, 1, '', screenY + height)
         }
       }
     } else {
@@ -270,35 +286,64 @@ export class BuildingRenderer {
     this.renderFactoryPowerStatus(ctx, building, screenX, screenY, width, height)
   }
 
-  drawBuildingImageNatural(ctx, img, screenX, screenY, maxWidth, maxHeight) {
-    // Save canvas state to isolate our rendering
+  // Split the prepared bitmap at the footprint's north edge. Queue only
+  // its raised pixels, never a second blended copy of the ground artwork.
+  drawBuildingImageNatural(ctx, img, x, y, width, height, split = y, visible = 1, filter = '', depth = split) {
+    if (visible <= 0) return
+    const image = img.image || img.canvas || img
+    const rect = img.sourceRect
+    const sx = rect?.x || 0
+    const sy = rect?.y || 0
+    const sw = rect?.width || image.naturalWidth || image.width
+    const sh = rect?.height || image.naturalHeight || image.height
+    const top = 1 - visible
+    const cut = Math.min(1, Math.max(top, (split - y) / height))
+    if (cut > top) {
+      this.upperOrder.push(this.upperSlices.length)
+      this.upperSlices.push(image, sx, sy + sh * top, sw, sh * (cut - top),
+        x, y + height * top, width, height * (cut - top), filter, depth)
+    }
+    if (cut >= 1) return
     ctx.save()
-
-    // Don't reset transforms - use the existing canvas state to maintain proper coordinate system
     ctx.globalCompositeOperation = 'source-over'
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
-
-    // Draw the image to fill the entire building grid space
-    // This ensures buildings appear at the correct size and position
-    const descriptor = this.getSpriteDescriptor(img)
-    if (descriptor) {
-      const { image, sourceRect } = descriptor
-      ctx.drawImage(
-        image,
-        sourceRect.x,
-        sourceRect.y,
-        sourceRect.width,
-        sourceRect.height,
-        screenX,
-        screenY,
-        maxWidth,
-        maxHeight
-      )
-    }
-
-    // Restore canvas state
+    if (filter) ctx.filter = filter
+    ctx.drawImage(image, sx, sy + sh * cut, sw, sh * (1 - cut),
+      x, y + height * cut, width, height * (1 - cut))
     ctx.restore()
+  }
+
+  beginOverhangs() {
+    this.upperSlices.length = 0
+    this.upperOrder.length = 0
+    this.launchBuilding = null
+    this.splitBuildings = true
+  }
+
+  renderOverhangs(ctx) {
+    this.splitBuildings = false
+    if (this.launchBuilding) {
+      drawCivilianLaunch(ctx, this.launchBuilding, gameState, this.launchX, this.launchY, 'base-upper')
+      this.launchBuilding = null
+    }
+    const q = this.upperSlices
+    if (!q.length) return
+    ctx.save()
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
+    // Same rear-to-front order as city artwork. Reuse an index list; no
+    // per-entity slice objects or per-frame comparator allocations.
+    this.upperOrder.sort(this.compareUpperDepth)
+    for (const i of this.upperOrder) {
+      if (q[i + 9]) ctx.filter = q[i + 9]
+      ctx.drawImage(q[i], q[i + 1], q[i + 2], q[i + 3], q[i + 4],
+        q[i + 5], q[i + 6], q[i + 7], q[i + 8])
+      if (q[i + 9]) ctx.filter = 'none'
+    }
+    ctx.restore()
+    q.length = 0
+    this.upperOrder.length = 0
   }
 
   drawTeslaCoilImage(ctx, img, building, screenX, screenY, maxWidth, maxHeight) {
@@ -343,31 +388,8 @@ export class BuildingRenderer {
     ctx.restore()
   }
 
-  drawBuildingUnderConstruction(
-    ctx,
-    img,
-    screenX,
-    screenY,
-    maxWidth,
-    maxHeight,
-    heightProgress,
-    colorProgress
-  ) {
-    ctx.save()
-
-    // Apply grayscale filter that decreases as colorProgress increases
-    const grayscale = 100 - colorProgress * 100
-    ctx.filter = `grayscale(${grayscale}%)`
-
-    // Clip the image from bottom to top according to heightProgress
-    const clipHeight = maxHeight * heightProgress
-    ctx.beginPath()
-    ctx.rect(screenX, screenY + maxHeight - clipHeight, maxWidth, clipHeight)
-    ctx.clip()
-
-    this.drawBuildingImageNatural(ctx, img, screenX, screenY, maxWidth, maxHeight)
-
-    ctx.restore()
+  drawBuildingUnderConstruction(ctx, img, x, y, width, height, progress, color, split, depth) {
+    this.drawBuildingImageNatural(ctx, img, x, y, width, height, split, progress, `grayscale(${100 - color * 100}%)`, depth)
   }
 
   drawFallbackBuilding(ctx, building, screenX, screenY, width, height) {
@@ -1468,13 +1490,18 @@ export class BuildingRenderer {
       const buildingHeightPx = (building.height || 1) * TILE_SIZE
       const screenX = building.x * TILE_SIZE - scrollOffset.x
       const screenY = building.y * TILE_SIZE - scrollOffset.y
+      const art = buildingPerspective[building.type]
+      const artX = art ? screenX + art.x * buildingWidthPx : screenX
+      const artY = art ? screenY + buildingHeightPx / 2 + art.y * buildingWidthPx : screenY
+      const artWidth = art ? art.width * buildingWidthPx : buildingWidthPx
+      const artHeight = art ? art.height * buildingWidthPx : buildingHeightPx
       const margin = VIEW_FRUSTUM_MARGIN
 
       if (
-        screenX + buildingWidthPx < -margin ||
-        screenY + buildingHeightPx < -margin ||
-        screenX > viewportWidth + margin ||
-        screenY > viewportHeight + margin
+        Math.max(screenX + buildingWidthPx, artX + artWidth) < -margin ||
+        Math.max(screenY + buildingHeightPx, artY + artHeight) < -margin ||
+        Math.min(screenX, artX) > viewportWidth + margin ||
+        Math.min(screenY, artY) > viewportHeight + margin
       ) {
         if (building.type !== 'rocketLaunchBase' ||
           !isCivilianLaunchArtworkVisible(building, gameState, scrollOffset, viewportWidth, viewportHeight)) return false

@@ -29,7 +29,7 @@ test('[E10020] draws approved artwork at equal camera scales in non-overlapping 
   }
 })
 
-test('[E10021] decodes the unchanged prepared launch-base tiers at their recorded 3×3 size', async({ page }) => {
+test('[E10021] decodes the prepared launch-base tiers at the calibrated width of the 3×3 pad', async({ page }) => {
   await page.route(/\.(?:mp3|ogg|wav)(?:\?|$)/i, route => route.abort())
   await page.goto(preview)
   const receipt = await page.evaluate(async() => {
@@ -41,7 +41,13 @@ test('[E10021] decodes the unchanged prepared launch-base tiers at their recorde
     }))
     return { logical: [entry.logicalWidth, entry.logicalHeight], center: entry.anchors.center, sizes }
   })
-  expect(receipt.logical).toEqual([96,96])
-  expect(receipt.center).toEqual({ x: 48, y: 48 })
-  expect(receipt.sizes).toEqual([[96,96,96,96],[192,192,192,192],[288,288,288,288]])
+  // The offline crop includes the full alpha fringe around the 104px pad.
+  const width = 96 * (111 / 104)
+  const height = 96 * (182 / 104)
+  expect(receipt.logical).toEqual([width, height])
+  expect(receipt.center).toEqual({ x: width / 2, y: height / 2 })
+  expect(receipt.sizes).toEqual([1, 2, 3].map(density => {
+    const pair = [Math.round(width * density), Math.round(height * density)]
+    return [...pair, ...pair]
+  }))
 })

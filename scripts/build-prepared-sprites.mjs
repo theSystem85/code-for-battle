@@ -1,3 +1,4 @@
+import { buildingPerspective } from '../src/rendering/buildingPerspective.js'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -257,7 +258,10 @@ const definitions = [
     ['droneFactory', 'drone_factory_map.webp', 3, 3],
     ['civilianReceiverStation', 'civilian_receiver_station_map.webp', 3, 3]
   ].flatMap(([type, filename, widthTiles, heightTiles]) => {
-    const target = { width: widthTiles * TILE_SIZE, height: heightTiles * TILE_SIZE }
+    const art = buildingPerspective[type]?.prepared
+    const target = art
+      ? { width: widthTiles * TILE_SIZE * art.width, height: widthTiles * TILE_SIZE * art.height, crop: buildingPerspective[type].crop }
+      : { width: widthTiles * TILE_SIZE, height: heightTiles * TILE_SIZE }
     const anchors = { topLeft: [0, 0], center: [0.5, 0.5] }
   const baseStates = type === 'teslaCoil'
       ? ['base', 'charging-clip', 'firing']
@@ -392,7 +396,8 @@ async function buildSpriteVariant(definition, logicalSize, density) {
   const output = path.join(OUTPUT_ROOT, relativeOutput)
   await mkdir(path.dirname(output), { recursive: true })
   const pipeline = sharp(absolutePublicPath(definition.source))
-    .resize(width, height, { fit: 'fill', kernel: sharp.kernel.lanczos3 })
+  if (definition.target.crop) pipeline.extract(definition.target.crop)
+  pipeline.resize(width, height, { fit: 'fill', kernel: sharp.kernel.lanczos3 })
   if (definition.alphaMask) pipeline.recomb([[0, 0, 0], [0, 0, 0], [0, 0, 0]])
   await pipeline.webp(webpOptionsForSprite(definition.id))
     .toFile(output)

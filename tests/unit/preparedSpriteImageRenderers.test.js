@@ -100,7 +100,7 @@ describe('prepared sprite generation and registry', () => {
       'building:civilianReceiverStation:base',
       'building:civilianReceiverStation:damaged'
     ])
-    expect(receiverLayers.every(entry => entry.logicalWidth === 96 && entry.logicalHeight === 96 && entry.variants.length === 3)).toBe(true)
+    expect(receiverLayers.every(entry => entry.logicalWidth === 96 * (174 / 168) && entry.logicalHeight === 96 * (177 / 168) && entry.variants.length === 3)).toBe(true)
     expect(manifest.entries).toHaveLength(manifest.inventory.entryCount)
     expect(manifest.entries.every(entry =>
       entry.hasAlpha &&

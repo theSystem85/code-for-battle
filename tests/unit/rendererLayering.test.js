@@ -33,6 +33,8 @@ vi.mock('../../src/rendering/buildingRenderer.js', () => ({
       output.push(...entities)
       return output
     }),
+    beginOverhangs: vi.fn(),
+    renderOverhangs: vi.fn(),
     renderBases: vi.fn(),
     renderOverlays: vi.fn(),
     renderHudHoverTooltip: vi.fn()
@@ -300,6 +302,7 @@ describe('Renderer airborne layering', () => {
     renderer.textureManager.integratedSpriteSheetMode = true
     renderCityOverhangs.mockImplementation(() => callOrder.push('city-visuals'))
     renderer.mapRenderer.render.mockImplementation(() => callOrder.push('map'))
+    renderer.buildingRenderer.renderOverhangs.mockImplementation(() => callOrder.push('raised-buildings'))
     renderer.buildingRenderer.renderBases.mockImplementation((_ctx, entities) => {
       callOrder.push(`building-bases:${entities.length}`)
     })
@@ -347,6 +350,8 @@ describe('Renderer airborne layering', () => {
     expect(callOrder.indexOf('shadow:ground-1')).toBeLessThan(callOrder.indexOf('unit-bases:exiting'))
     expect(callOrder.indexOf('unit-bases:exiting')).toBeLessThan(callOrder.indexOf('building-bases:1'))
     expect(callOrder).not.toContain('unit-overlays:exiting')
+    expect(callOrder.indexOf('unit-bases:ground-1,carrier-1')).toBeLessThan(callOrder.indexOf('raised-buildings'))
+    expect(callOrder.indexOf('raised-buildings')).toBeLessThan(callOrder.indexOf('city-visuals'))
     expect(callOrder.indexOf('building-bases:1')).toBeLessThan(callOrder.indexOf('land-markers'))
     expect(callOrder.indexOf('landing-refresh')).toBeLessThan(callOrder.indexOf('land-markers'))
     expect(callOrder.indexOf('land-markers')).toBeLessThan(callOrder.indexOf('unit-bases:ground-1,carrier-1'))

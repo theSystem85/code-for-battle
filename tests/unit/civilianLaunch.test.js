@@ -1,3 +1,4 @@
+import { buildingPerspective } from '../../src/rendering/buildingPerspective.js'
 import { expect, it, vi } from 'vitest'
 
 const audioSpy = vi.hoisted(() => ({ play: vi.fn().mockResolvedValue({ id: 'preview' }), stop: vi.fn() }))
@@ -10,6 +11,7 @@ import { drawCivilianLaunch, drawCivilianLaunchForeground, installCivilianLaunch
 const base = Object.freeze({ owner: 'player1', type: 'rocketLaunchBase', health: 650, x: 5, y: 15 })
 const other = Object.freeze({ ...base, owner: 'player2' })
 const smokeSetting = smoke => setGraphicsTunerOptions({ smoke }, { persist: false, notify: false })
+const sceneScale = buildingPerspective.rocketLaunchBase.width
 const baseY = base.y * TILE_SIZE
 
 function setup() {
@@ -78,14 +80,14 @@ it('[U13110] launch art grows and tilts on ascent, reaches the captured world bo
     const nearEdge = frame(11.9)
     // The translated stack anchor is in world-local coordinates; the first
     // transform is the separate camera projection of the base.
-    const worldAnchor = baseY + nearEdge.translate[2][1]
+    const worldAnchor = nearEdge.translate[0][1] + state.scrollOffset.y + nearEdge.translate[2][1]
     expect(worldAnchor).toBeLessThan(160)
     expect(lowerLayer(nearEdge).alpha).toBeLessThan(0.5)
     state.scrollOffset.y = 0
     expect(isCivilianLaunchArtworkVisible(base, state, state.scrollOffset, 500, 300)).toBe(true)
     expect(isCivilianLaunchArtworkVisible(other, state, state.scrollOffset, 500, 300)).toBe(false)
     const panned = frame(11.9)
-    expect(panned.translate[0][1] - nearEdge.translate[0][1]).toBe(160)
+    expect(panned.translate[0][1] - nearEdge.translate[0][1]).toBeCloseTo(160, 10)
     expect(panned.translate[2]).toEqual(nearEdge.translate[2])
     expect(lowerLayer(panned).alpha).toEqual(lowerLayer(nearEdge).alpha)
     expect(lowerLayer(frame(12.5))).toBeUndefined()
@@ -102,17 +104,17 @@ it('[U13111] both incoming stages start at the phase camera edge and approach th
     const initialBooster = frame(14)
     expect(lowerLayer(initialBooster)).toBeUndefined()
     const arrivingBooster = frame(16)
-    expect(lowerLayer(arrivingBooster).h).toBeGreaterThan(40 * 1.35)
+    expect(lowerLayer(arrivingBooster).h).toBeGreaterThan(40 * sceneScale * 1.35)
     state.scrollOffset.y = 0
     expect(frame(16).translate[2]).toEqual(arrivingBooster.translate[2])
-    expect(lowerLayer(frame(27)).h).toBe(40)
+    expect(lowerLayer(frame(27)).h).toBe(Math.round(40 * sceneScale))
     state.scrollOffset.y = 200
     const initialShip = frame(200)
-    expect(initialShip.draws.some(({ w, h }) => w < 28 && w / h > 0.54 && w / h < 0.65 && h > 28)).toBe(false)
+    expect(initialShip.draws.some(({ w, h }) => w < 28 * sceneScale && w / h > 0.54 && w / h < 0.65 && h > 28 * sceneScale)).toBe(false)
     const arrivingShip = frame(202)
-    expect(arrivingShip.draws.some(({ w, h }) => w < 28 && w / h > 0.54 && w / h < 0.65 && h >= 35)).toBe(true)
+    expect(arrivingShip.draws.some(({ w, h }) => w < 28 * sceneScale && w / h > 0.54 && w / h < 0.65 && h >= 35 * sceneScale)).toBe(true)
     expect(arrivingShip.rotate[1][0]).toBeLessThan(-0.1)
-    expect(frame(216).draws.some(({ w, h }) => w === 16 && h === 27)).toBe(true)
+    expect(frame(216).draws.some(({ w, h }) => w === Math.round(16 * sceneScale) && h === Math.round(27 * sceneScale))).toBe(true)
   } finally {
     await clean()
   }
@@ -133,7 +135,7 @@ it('[U13112] graphics smoke toggle removes dynamic clouds while preserving the f
     expect(lowerLayer(disabled)).toEqual(lowerLayer(first))
     // Bright plume remains part of the authored launch art; it is prepared
     // longer and broader than the original 14x25 sprite crop.
-    expect(disabled.draws.some(({ w, h }) => w === 18 && h === 40)).toBe(true)
+    expect(disabled.draws.some(({ w, h }) => w === Math.round(14 * 1.3 * sceneScale) && h === Math.round(40 * sceneScale))).toBe(true)
     smokeSetting(true)
     expect(greySmokeLayers(frame(2.8))).toEqual(greySmokeLayers(first))
   } finally {
@@ -195,10 +197,12 @@ it('[U13155] climb and both arrivals run at half speed with visible acceleration
   try {
     await buttons.Replay.onclick()
     // Fraction of the authored height covered above the dock. The captured
-    // boundary sits 334 px above the dock (scroll 160, base row 15).
+    // boundary is 14 scene pixels above the original viewport.
     const progress = f => {
       const dockY = f >= 200 ? 33 : 69
-      return (dockY - frame(f).translate[2][1]) / (dockY + 334)
+      const transforms = frame(f).translate
+      const dock = dockY * sceneScale
+      return (dock - transforms[2][1]) / (dock + transforms[0][1] + 14 * sceneScale)
     }
     // The 10 s climb is only a quarter high at its midpoint and more than
     // three quarters high near the end: a visibly accelerating lift-off.
@@ -227,12 +231,12 @@ it('[U13154] paints the moving artwork and front arm in a separate single-use fo
     const draw = vi.mocked(ctx.drawImage)
     draw.mockClear()
     expect(drawCivilianLaunch(ctx, base, state, 10, 20, 'base')).toBe(true)
-    expect(draw.mock.calls.some(([layer]) => layer.width === 31 && layer.height === 15)).toBe(false)
+    expect(draw.mock.calls.some(([layer]) => layer.width === Math.round(31 * sceneScale) && layer.height === Math.round(15 * sceneScale))).toBe(false)
     const previous = draw.mock.calls.length
     expect(drawCivilianLaunchForeground(ctx, state)).toBe(true)
     const foreground = draw.mock.calls.slice(previous).map(([layer]) => [layer.width, layer.height])
-    expect(foreground.some(([w, h]) => w >= 14 && w <= 24 && h >= 40)).toBe(true)
-    expect(foreground.at(-1)).toEqual([31, 15])
+    expect(foreground.some(([w, h]) => w >= Math.round(14 * sceneScale) && w <= 24 * sceneScale && h >= Math.round(40 * sceneScale))).toBe(true)
+    expect(foreground.at(-1)).toEqual([Math.round(31 * sceneScale), Math.round(15 * sceneScale)])
     expect(drawCivilianLaunchForeground(ctx, state)).toBe(false)
     await buttons.Stop.onclick()
     expect(drawCivilianLaunchForeground(ctx, state)).toBe(false)

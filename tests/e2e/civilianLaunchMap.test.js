@@ -26,10 +26,11 @@ async function verifyLaunch(browser, testInfo, width) {
           if (collecting?.ctx === this) {
             const matrix = this.getTransform()
             const ratio = collecting.ratio
+            const matrixScale = window.gameState.canvasPixelRatio || window.devicePixelRatio
             const width = image.width / ratio, height = image.height / ratio
             collecting.layers.push({
               width, height, role: roles.get(image), interveningDraws: collecting.otherDraws, alpha: this.globalAlpha, rotation: Math.atan2(matrix.b, matrix.a),
-              anchorX: matrix.e / ratio, anchorY: matrix.f / ratio
+              anchorX: matrix.e / matrixScale, anchorY: matrix.f / matrixScale
             })
             if (roles.get(image) === 'front') {
               window.civilianLaunchFrame = { layers: collecting.layers, time: collecting.time, scrollY: collecting.scrollY }
