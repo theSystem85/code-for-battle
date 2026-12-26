@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "a4fdc04740a240738abc11b004d730e8",
+  "at": "2026-12-26T01:42:11.296Z",
+  "text": "Owner tested the existing on-map civilian Starship animation and likes its foundation. Requests more dynamic smoke with graphics on/off; authored visual ascent/descent extending to upper screen edge, modest visual inclination and stronger size increase than plane presentation; fixed world-space viewport top captured at phase start with fade instead of chasing camera scrolling. Full punchy original start and landing SFX, both ElevenLabs and local.",
+  "harness": "Dot",
+  "todoIds": [
+    "IMP-f5f6568459694eb793967f938a9757dc"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}
