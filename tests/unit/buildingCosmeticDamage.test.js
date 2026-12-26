@@ -39,6 +39,20 @@ describe('building cosmetic damage', () => {
     expect(fs.existsSync('public/images/map/sprite_sheets/building_rubble_3x3.webp')).toBe(true)
   })
 
+  it('[U09704] passes rubble and damaged alpha QA gates for shipped WebP assets', async() => {
+    const { qaDamagedBuildings, qaRubbleVariants } = await import('../../scripts/qa-building-damage-art-1419.mjs')
+    const damaged = await qaDamagedBuildings()
+    const rubble = await qaRubbleVariants()
+    expect(damaged.failures, JSON.stringify(damaged.results.filter(r => !r.ok))).toBe(0)
+    expect(rubble.failures, JSON.stringify(rubble.variants.filter(v => !v.ok))).toBe(0)
+    for (const variant of rubble.variants) {
+      expect(variant.gridCellsCovered).toBeGreaterThanOrEqual(8)
+      expect(variant.nineSpotPeaks).toBeLessThan(7)
+      expect(variant.bakedChecker).toBe(0)
+      expect(variant.bakedWhite).toBe(0)
+    }
+  })
+
   it('[U09703] ships decodable damaged WebP for every manifest entry', () => {
     const publicRoot = path.resolve('public')
     for (const rel of Object.values(buildingDamagedImageMap)) {

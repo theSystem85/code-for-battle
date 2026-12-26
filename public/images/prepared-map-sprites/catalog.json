@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "signature": "cd0fa3d3dd0be94b5e3d2ce23dbf443f1da515e8af4df9605db23d7fa37c0b18",
+  "signature": "3f4dabcc795a789dbe16241d982f222bb600c4fabd3ec4b06722c182d29df64e",
   "sheets": [
     {
       "name": "building_rubble_3x3",
       "manifest": "building_rubble_3x3.json",
-      "signature": "26dbdfda4a833131121af0c96330d26531828cb5b52a570884442bc39a0b3ad6",
-      "metadataSignature": "c353eb872efcb5d2a027e47a363341f1e1efe71b831c90f09c4bf566879ecc6c",
-      "decodedBytes": 939000,
-      "compressedBytes": 92478
+      "signature": "30469549298d1c8982c020df01837c4cd73487054dde8405545c664d839aa4eb",
+      "metadataSignature": "e6d33af992731c24672f09d0ef94d507a59e70ad92a0e8da32a01d25ab6cea43",
+      "decodedBytes": 968320,
+      "compressedBytes": 90812
     },
     {
       "name": "crystals_q90_1024x1024",

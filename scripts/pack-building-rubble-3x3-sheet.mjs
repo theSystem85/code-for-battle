@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
  * Pack five 192×192 building-rubble variants into building_rubble_3x3.webp + JSON metadata.
+ * Tiles are contiguous 64×64 slices (no per-tile resize) for seam-free 3×3 decals.
  * FEAT-8e783c762f2b449f95ed648f0e4ebc4b
  */
 import { readFile, writeFile, access } from 'node:fs/promises'
@@ -12,17 +13,17 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SHEET_DIR = path.join(ROOT, 'public/images/map/sprite_sheets')
 const VARIANT_COUNT = 5
 const GROUP_TILES = 3
-const SOURCE_TILE_PX = 64
-const GROUP_PX = GROUP_TILES * SOURCE_TILE_PX
-const SHEET_TILE_PX = 62
-const ROW_HEIGHT = 64
-const BORDER = 1
+const TILE_PX = 64
+const GROUP_PX = GROUP_TILES * TILE_PX
+const VARIANT_GAP_PX = 2
 const WEBP_QUALITY = 85
 
 async function loadVariant(index) {
+  const sourceDir = path.join(ROOT, 'docs/asset-sources/rubble-seedream-1419')
   const candidates = [
-    path.join(SHEET_DIR, `building_rubble_3x3_v${index}.webp`),
-    path.join(SHEET_DIR, `building_rubble_3x3_source_v${index}.webp`)
+    path.join(sourceDir, `building_rubble_3x3_source_v${index}.webp`),
+    path.join(SHEET_DIR, `building_rubble_3x3_source_v${index}.webp`),
+    path.join(SHEET_DIR, `building_rubble_3x3_v${index}.webp`)
   ]
   for (const file of candidates) {
     try {
@@ -30,51 +31,51 @@ async function loadVariant(index) {
       return file
     } catch { /* try next */ }
   }
-  throw new Error(`Missing rubble variant ${index} (expected one of ${candidates.join(', ')})`)
-}
-
-function tileRect(col, row) {
-  const x = BORDER + col * (SHEET_TILE_PX + BORDER)
-  const y = BORDER + row * ROW_HEIGHT
-  return { x, y, width: SHEET_TILE_PX, height: SHEET_TILE_PX, col, row }
+  throw new Error(`Missing rubble variant ${index}`)
 }
 
 async function main() {
   const columns = GROUP_TILES
   const rows = GROUP_TILES * VARIANT_COUNT
-  const sheetWidth = BORDER + columns * (SHEET_TILE_PX + BORDER)
-  const sheetHeight = BORDER + rows * ROW_HEIGHT
+  const sheetWidth = GROUP_PX
+  const sheetHeight = VARIANT_COUNT * GROUP_PX + (VARIANT_COUNT - 1) * VARIANT_GAP_PX
 
   const composites = []
   const tiles = {}
 
+  const cleanVariantBuffer = async (variantPath) => {
+    const { data, info } = await sharp(variantPath).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 1) {
+        data[i] = 0
+        data[i + 1] = 0
+        data[i + 2] = 0
+        data[i + 3] = 0
+      }
+    }
+    return sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } })
+      .webp({ quality: WEBP_QUALITY, alphaQuality: 100, effort: 6 })
+      .toBuffer()
+  }
+
   for (let variant = 0; variant < VARIANT_COUNT; variant++) {
     const variantPath = await loadVariant(variant + 1)
-    const buffer = await readFile(variantPath)
-    const source = sharp(buffer).ensureAlpha()
-    const rowBase = variant * GROUP_TILES
+    const buffer = await cleanVariantBuffer(variantPath)
+    const yBase = variant * (GROUP_PX + VARIANT_GAP_PX)
+    composites.push({ input: buffer, left: 0, top: yBase })
 
+    const rowBase = variant * GROUP_TILES
     for (let row = 0; row < GROUP_TILES; row++) {
       for (let col = 0; col < GROUP_TILES; col++) {
-        const extractLeft = col * SOURCE_TILE_PX
-        const extractTop = row * SOURCE_TILE_PX
-        const tileBuffer = await source
-          .clone()
-          .extract({ left: extractLeft, top: extractTop, width: SOURCE_TILE_PX, height: SOURCE_TILE_PX })
-          .resize(SHEET_TILE_PX, SHEET_TILE_PX)
-          .png()
-          .toBuffer()
-
-        const sheetCol = col
         const sheetRow = rowBase + row
-        const { x, y, width, height } = tileRect(sheetCol, sheetRow)
-        composites.push({ input: tileBuffer, left: x, top: y })
+        const x = col * TILE_PX
+        const y = yBase + row * TILE_PX
         const groupLabel = `group_${variant + 10}`
-        const key = `${sheetCol},${sheetRow}`
+        const key = `${col},${sheetRow}`
         tiles[key] = {
           tags: ['debris', 'building_rubble', groupLabel],
-          rect: { x, y, width, height },
-          col: sheetCol,
+          rect: { x, y, width: TILE_PX, height: TILE_PX },
+          col,
           row: sheetRow
         }
       }
@@ -93,31 +94,30 @@ async function main() {
     }
   })
     .composite(composites)
-    .webp({ quality: WEBP_QUALITY, alphaQuality: WEBP_QUALITY, effort: 6 })
+    .webp({ quality: WEBP_QUALITY, alphaQuality: 100, effort: 6 })
     .toFile(sheetPath)
 
   const metadata = {
     schemaVersion: 1,
     sheetPath: 'images/map/sprite_sheets/building_rubble_3x3.webp',
-    tileSize: 64,
-    rowHeight: ROW_HEIGHT,
-    borderWidth: BORDER,
-    blendMode: 'black',
-    blackKey: { cutoffBrightness: 8, softenBrightness: 24 },
+    tileSize: TILE_PX,
+    rowHeight: TILE_PX,
+    borderWidth: 0,
+    blendMode: 'alpha',
     tags: ['debris', 'building_rubble', 'group'],
     columns,
     rows,
     runtimeNormalization: {
-      sourceTileSize: SHEET_TILE_PX,
-      targetTileSize: 64,
-      scale: 64 / SHEET_TILE_PX,
-      requiresUpscale: true
+      sourceTileSize: TILE_PX,
+      targetTileSize: TILE_PX,
+      scale: 1,
+      requiresUpscale: false
     },
     tiles
   }
 
   await writeFile(jsonPath, `${JSON.stringify(metadata, null, 2)}\n`)
-  console.log(`Wrote ${path.relative(ROOT, sheetPath)} and metadata with ${VARIANT_COUNT} rubble variants`)
+  console.log(`Wrote ${path.relative(ROOT, sheetPath)} (${VARIANT_COUNT} seam-free variants)`)
 }
 
 main().catch((error) => {
