@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "26d691a5c0c94fd19a1e804ac83984ae",
+  "at": "2026-12-26T01:51:38.209Z",
+  "text": "Owner requested all base building artwork to align its actual visible ground plane with existing footprint width and top ground-plane corner determined by image analysis, with elevated parts projecting above footprint and occluding units behind, analogously to existing urban buildings. Taller buildings project farther. Especially enlarge the Starship launch tower. Start Astra 6.3 in 3.5 hours (06:21 CET Dec26). Pure visual occlusion, no changes to game collision, combat or concealment mechanics.",
+  "harness": "Dot",
+  "todoIds": [
+    "FEAT-1e6b821d25324514bb7ca47bb47a257e"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}
