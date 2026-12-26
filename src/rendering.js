@@ -1,3 +1,4 @@
+import { prepareRelief, hasRelief } from './rendering/landRelief.js'
 import { prepareBridges } from './rendering/bridgeRenderer.js'
 import { updateDiplomacyPanel } from './ui/diplomacyPanel.js'
 // rendering.js - Refactored to use modular components
@@ -170,6 +171,7 @@ export function publishPreparedRuntimeMap(mapGrid) {
   if (mapRenderer && !mapRenderer.sotMask) mapRenderer.computeSOTMask(mapGrid)
   const canvas = typeof document !== 'undefined' ? document.getElementById('gameCanvas') : null
   const density = canvas ? getCanvasLogicalSize(canvas).pixelRatio || 1 : 1
+  if (hasRelief(mapGrid)) prepareRelief(mapGrid, true, undefined, undefined, density)
   return Promise.all([
     gameRenderer.textureManager.preloadAllTextures(),
     prepareBridges(mapGrid, density),

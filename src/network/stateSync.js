@@ -1,3 +1,4 @@
+import { flattening } from '../game/landRelief.js'
 import { applyOwnerRepairSnapshot } from '../game/buildingRepairStatus.js'
 import { recordOwnTerminalNotification } from '../ui/notificationHistory.js'
 import { readContactPenaltyUntil, restoreContactPenaltyUntil } from '../game/passiveContactPenalty.js'
@@ -793,6 +794,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     mapShoreEast: gameState.mapShoreEast,
     mapShoreSouth: gameState.mapShoreSouth,
     mapCenterLake: gameState.mapCenterLake,
+    mapLandFlattening: flattening(gameState.mapLandFlattening),
     mapRiver: gameState.mapRiver,
     activeSpriteSheetBiomeTag: gameState.activeSpriteSheetBiomeTag,
     mapBiomeRegionCount: gameState.mapBiomeRegionCount,
@@ -879,6 +881,7 @@ function syncClientMap(seed, width, height, playerCount, mapOreFieldCount, mapOr
       gameState.mapShoreEast = !!terrainSettings.mapShoreEast
       gameState.mapShoreSouth = !!terrainSettings.mapShoreSouth
       gameState.mapCenterLake = !!terrainSettings.mapCenterLake
+      gameState.mapLandFlattening = flattening(terrainSettings.mapLandFlattening)
       gameState.mapRiver = !!terrainSettings.mapRiver
       gameState.activeSpriteSheetBiomeTag = ['soil', 'sand', 'grass', 'snow', 'mixed'].includes(terrainSettings.activeSpriteSheetBiomeTag) ? terrainSettings.activeSpriteSheetBiomeTag : 'grass'
       gameState.mapBiomeRegionCount = terrainSettings.mapBiomeRegionCount
@@ -1027,6 +1030,7 @@ export function applyGameStateSnapshot(snapshot) {
       mapShoreEast: snapshot.mapShoreEast,
       mapShoreSouth: snapshot.mapShoreSouth,
       mapCenterLake: snapshot.mapCenterLake,
+      mapLandFlattening: snapshot.mapLandFlattening,
       mapRiver: snapshot.mapRiver,
       activeSpriteSheetBiomeTag: snapshot.activeSpriteSheetBiomeTag,
       mapBiomeRegionCount: snapshot.mapBiomeRegionCount,

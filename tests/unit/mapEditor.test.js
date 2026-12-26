@@ -923,3 +923,34 @@ describe('mapEditor - Edge Cases', () => {
     expect(() => mapEditor.handlePointerDown(5, 5, { button: 0 })).not.toThrow()
   })
 })
+
+it('[U11290] protects water, banks, roads, cliffs and occupied footprints in both brush directions',() => {
+  gameState.factories = [{ x: 5, y: 5, width: 3, height: 2 }]
+  gameState.buildings = []
+  const grid = gameState.mapGrid = Array.from({ length:10 },() => Array.from({ length:10 },() => ({ type:'land' })))
+  mapEditor.activateMapEditMode()
+  mapEditor.setBrushFromProduction('relief',null)
+  const paint = (x,y) => {
+    mapEditor.handlePointerDown(x,y)
+    mapEditor.handlePointerUp(x,y)
+  }
+  for (const flags of [{ type:'water' },{ type:'street' },{ type:'rock' },{ cliffApproach:true },{ cliffLevel:1 },{ building:{} },{ cityBuilding:{} },{ bridge:true },{ airstripStreet:true }]) {
+    grid[3][3] = { type:'land',...flags }
+    paint(3,3)
+    expect(grid[3][3].landLevel).toBeUndefined()
+  }
+  grid[3][3] = { type:'water' }
+  paint(4,4)
+  expect(grid[4][4].landLevel).toBeUndefined()
+  paint(6,6)
+  expect(grid[6][6].landLevel).toBeUndefined()
+  gameState.factories = []
+  paint(6,6)
+  expect(grid[6][6].landLevel).toBe(1)
+  mapEditor.setTileBrushById('water')
+  paint(6,6)
+  paint(7,7)
+  expect(grid[6][6].type).toBe('land')
+  expect(grid[7][7].type).toBe('land')
+  mapEditor.deactivateMapEditMode()
+})

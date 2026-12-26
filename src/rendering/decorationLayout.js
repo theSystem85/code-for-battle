@@ -69,7 +69,7 @@ function resolveBiome(tile, defaultBiome) {
 
 function isDecoratableLand(tile) {
   return Boolean(tile) &&
-    tile.type === 'land' && !tile.cliffLevel && !tile.cliffApproach &&
+    tile.type === 'land' && !tile.landLevel && !tile.cliffLevel && !tile.cliffApproach &&
     !tile.airstripStreet &&
     !tile.ore &&
     !tile.seedCrystal &&
@@ -620,7 +620,7 @@ export function createDecorationBag(candidates, salt = 0) {
 
 
 function isCityStreetCandidate(tile) {
-  return Boolean(tile) && !tile.cliffLevel && !tile.cliffApproach && (tile.type === 'land' || isCityStreetTile(tile)) &&
+  return Boolean(tile) && !tile.landLevel && !tile.cliffLevel && !tile.cliffApproach && (tile.type === 'land' || isCityStreetTile(tile)) &&
     !tile.building && !tile.airstripStreet && !tile.ore && !tile.seedCrystal
 }
 
@@ -900,7 +900,7 @@ export function connectCityStreets(mapGrid, { cells, groundDetails, plan }) {
   const passable = offset => {
     const tile = tileAt(offset)
     return Boolean(tile) && tile.type !== 'water' && tile.type !== 'rock' && !tile.building && !tile.seedCrystal &&
-      !tile.impassable && !tile.airstripStreet && !isCityCell(offset)
+      !tile.landLevel && !tile.impassable && !tile.airstripStreet && !isCityCell(offset)
   }
   const neighbours = offset => {
     const x = offset % width

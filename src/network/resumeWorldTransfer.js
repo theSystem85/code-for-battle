@@ -10,7 +10,7 @@ const CHUNK_ROOM = 12 * 1024
 const RAW_LIMIT = 16 * 1024 * 1024
 const COMPRESSED_LIMIT = 4 * 1024 * 1024
 const TILE_LIMIT = 200000
-const tileKeys = new Set(['cityBuilding', 'cityStreet', 'cliffLevel', 'cliffApproach', 'burnedFuel', 'type', 'ore', 'oreDensity', 'seedCrystal', 'seedCrystalDensity', 'decal', 'decalCounter', 'walkable', 'passable', 'biome', 'shorelineBiome', 'biomeRegion', 'biomeBlend'])
+const tileKeys = new Set(['cityBuilding', 'cityStreet', 'landLevel', 'cliffLevel', 'cliffApproach', 'burnedFuel', 'type', 'ore', 'oreDensity', 'seedCrystal', 'seedCrystalDensity', 'decal', 'decalCounter', 'walkable', 'passable', 'biome', 'shorelineBiome', 'biomeRegion', 'biomeBlend'])
 const validHash = value => typeof value === 'string' && HASH.test(value)
 const shapeValid = (width, height) => Number.isSafeInteger(width) && width > 0 && Number.isSafeInteger(height) && height > 0 && width * height <= TILE_LIMIT
 const finiteClock = value => Number.isFinite(value) && value >= 0

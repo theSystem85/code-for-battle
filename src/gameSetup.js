@@ -1,3 +1,5 @@
+import { reserveRelief, reconcileRelief, flattening } from './game/landRelief.js'
+import { prepareRelief } from './rendering/landRelief.js'
 import { routeStreet, restoreBridges, addLakeBridge } from './game/bridgeRoads.js'
 import { setRiverRoute } from './game/riverFlow.js'
 import { preloadTileTextures } from './rendering.js'
@@ -885,6 +887,10 @@ function generateMapInTransaction(seed, mapGrid, MAP_TILES_X, MAP_TILES_Y) {
   const targetWaterTiles = Math.floor((totalTiles * safeWaterPercent) / 100)
   const targetRockTiles = Math.floor((totalTiles * safeRockPercent) / 100)
 
+  const flat = flattening(gameState.mapLandFlattening)
+  const baseTiles = flat === 100 ? protectedTiles : new Set(protectedTiles)
+  reserveRelief(mapGrid, flat, seededRandom((normalizedSeed ^ 0x48494c4c) >>> 0), protectedTiles)
+
   // -------- Step 2: Generate rock terrain lines first --------
   // Water is dominant and is drawn afterwards so rivers/lakes/coasts can break rock lines.
   // Seed the same 2x2/2x3/2x4 footprints supported by the macro cliff atlas,
@@ -899,8 +905,9 @@ function generateMapInTransaction(seed, mapGrid, MAP_TILES_X, MAP_TILES_Y) {
   })
 
   // -------- Step 3: Generate water terrain over rock (water-dominant) --------
+  const tryRiver = exclusions => planRiver(MAP_TILES_X, MAP_TILES_Y, targetWaterTiles, exclusions, seededRandom((normalizedSeed ^ 0x52495652) >>> 0))
   const river = gameState.mapRiver
-    ? planRiver(MAP_TILES_X, MAP_TILES_Y, targetWaterTiles, protectedTiles, seededRandom((normalizedSeed ^ 0x52495652) >>> 0))
+    ? tryRiver(protectedTiles) || (flat < 100 ? tryRiver(baseTiles) : null)
     : null
   setRiverRoute(mapGrid, river)
   restoreBridges(mapGrid)
@@ -1002,6 +1009,8 @@ function generateMapInTransaction(seed, mapGrid, MAP_TILES_X, MAP_TILES_Y) {
 
   distributeOreAcrossSeeds(seededClusters, mapGrid, MAP_TILES_X, MAP_TILES_Y, factoryPositions, oreTotalValue)
   openPlateaus(mapGrid)
+  if (flat < 100) reconcileRelief(mapGrid)
+  prepareRelief(mapGrid, flat < 100)
 }
 
 /**

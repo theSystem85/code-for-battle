@@ -1,16 +1,26 @@
 // Only designated crossing planners may replace water. Preserve straight dry roads,
 // otherwise search cardinally so a path cannot cut across water diagonally.
-export function routeStreet(grid, start, end, radius = 0) {
+export function routeStreet(grid, start, end, radius = 0, allowConflict = false) {
   const w = grid[0].length, h = grid.length
-  const wet = (x, y) => grid[y][x].type === 'water'
+  let encounteredRelief = false
+  const blocked = (x, y) => {
+    const tile = grid[y][x]
+    if (tile.type === 'water') return true
+    if (allowConflict || !tile.landLevel) return false
+    encounteredRelief = true
+    return true
+  }
   const stamp = (x, y) => {
     for (let j = Math.max(0, y - radius); j <= Math.min(h - 1, y + radius); j++) {
       for (let i = Math.max(0, x - radius); i <= Math.min(w - 1, x + radius); i++) {
-        if (!wet(i, j)) grid[j][i].type = 'street'
+        if (blocked(i, j)) continue
+        if (grid[j][i].landLevel) delete grid[j][i].landLevel
+        grid[j][i].type = 'street'
       }
     }
   }
-  if (wet(start.x, start.y) || wet(end.x, end.y)) return false
+  if (grid[start.y][start.x].type === 'water' || grid[end.y][end.x].type === 'water') return false
+  if (blocked(start.x, start.y) || blocked(end.x, end.y)) return routeStreet(grid, start, end, radius, true)
   const dx = end.x - start.x, dy = end.y - start.y
   const steps = Math.max(Math.abs(dx), Math.abs(dy), 1)
   if (radius) {
@@ -18,7 +28,7 @@ export function routeStreet(grid, start, end, radius = 0) {
     for (let i = 0; i <= steps && dry; i++) {
       const x = start.x + Math.floor(dx * i / steps)
       const y = start.y + Math.floor(dy * i / steps)
-      dry = !wet(x, y) && !grid[y][x].bridge
+      dry = !blocked(x, y) && !grid[y][x].bridge
     }
     if (dry) {
       for (let i = 0; i <= steps; i++) stamp(start.x + Math.floor(dx * i / steps), start.y + Math.floor(dy * i / steps))
@@ -32,7 +42,7 @@ export function routeStreet(grid, start, end, radius = 0) {
   let tail = 1
   const visit = (x, y, previous) => {
     const key = y * w + x
-    if (parent[key] !== -1 || wet(x, y)) return
+    if (parent[key] !== -1 || blocked(x, y)) return
     parent[key] = previous
     queue[tail++] = key
   }
@@ -43,7 +53,7 @@ export function routeStreet(grid, start, end, radius = 0) {
     if (y > 0) visit(x, y - 1, id)
     if (y + 1 < h) visit(x, y + 1, id)
   }
-  if (parent[to] < 0) return false
+  if (parent[to] < 0) return encounteredRelief && routeStreet(grid, start, end, radius, true)
   for (let id = to; id !== from; id = parent[id]) stamp(id % w, Math.floor(id / w))
   stamp(start.x, start.y)
   return true

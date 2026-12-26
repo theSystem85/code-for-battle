@@ -115,7 +115,7 @@ export function applyCityStreets(mapGrid, layout) {
     const x = offset % width
     const y = (offset - x) / width
     const tile = mapGrid[y]?.[x]
-    if (!tile || tile.cityStreet || tile.type !== 'land' || tile.building) continue
+    if (!tile || tile.cityStreet || tile.landLevel || tile.type !== 'land' || tile.building) continue
     tile.type = 'street'
     tile.cityStreet = true
     touch(x, y)

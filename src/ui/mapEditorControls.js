@@ -1,3 +1,4 @@
+import { setSidebarCondensed } from './mobileLayout.js'
 import { fetchAssetJson } from '../utils/assetLoading.js'
 import { computeMapTopologyFingerprint, topologyChangesAllowed } from '../game/mapTopology.js'
 import { showNotification } from './notifications.js'
@@ -19,6 +20,7 @@ import {
   resetBrush,
   setBrushFromProduction,
   setTileBrushById,
+  undoRelief,
   toggleRandomMode
 } from '../mapEditor.js'
 import { listPartyStates, observePartyOwnershipChange } from '../network/multiplayerStore.js'
@@ -692,6 +694,17 @@ function updateLockState() {
 
 function syncControlsFromState() {
   const state = getMapEditorState()
+  const relief = state.brushKind === 'relief'
+  const toggle = document.getElementById('mapEditRelief')
+  if (toggle) {
+    document.getElementById('landTools').hidden = !state.active || !relief
+    document.getElementById('landRaise').setAttribute('aria-pressed',String(!state.lowerLand))
+    document.getElementById('landLower').setAttribute('aria-pressed',String(state.lowerLand))
+    toggle.disabled = !state.active
+    toggle.setAttribute('aria-pressed',String(relief))
+    document.getElementById('mapEditReliefTools').hidden = !relief
+    document.getElementById('mapEditLower').checked = state.lowerLand
+  }
   if (randomCheckbox) {
     randomCheckbox.checked = state.randomMode
   }
@@ -723,6 +736,29 @@ export async function initMapEditorControls() {
   tileSelect = document.getElementById('mapEditTileSelect')
   randomCheckbox = document.getElementById('mapEditRandomToggle')
   statusEl = document.getElementById('mapEditStatus')
+  document.getElementById('mapEditRelief')?.addEventListener('click', () => {
+    const state = getMapEditorState()
+    if (!state.active) return
+    state.lowerLand = false
+    if (state.brushKind === 'relief') resetBrush()
+    else setBrushFromProduction('relief', null)
+    syncControlsFromState()
+  })
+  document.getElementById('mapEditLower')?.addEventListener('change', event => {
+    getMapEditorState().lowerLand = event.target.checked
+    syncControlsFromState()
+  })
+  // A quick tap after painting is a command, not a viewport double-tap.
+  document.getElementById('landTools')?.addEventListener('touchend', event => event.stopPropagation())
+  for (const id of ['landRaise','landLower']) {
+    document.getElementById(id)?.addEventListener('click', () => {
+      getMapEditorState().lowerLand = id === 'landLower'
+      syncControlsFromState()
+    })
+  }
+  document.getElementById('landUndo')?.addEventListener('click', undoRelief)
+  document.getElementById('mapEditDraw')?.addEventListener('click', () => setSidebarCondensed(true))
+  document.getElementById('mapEditUndoRelief')?.addEventListener('click', undoRelief)
   integratedSpriteSheetModeCheckbox = document.getElementById('integratedSpriteSheetModeCheckbox')
   integratedSpriteSheetBiomeSelect = document.getElementById('integratedSpriteSheetBiomeSelect')
   integratedSpriteSheetSelectionContainer = document.getElementById('integratedSpriteSheetSelectionContainer')

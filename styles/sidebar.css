@@ -2318,3 +2318,67 @@ body.save-game-editor-open { overflow: hidden; }
   margin-inline-end: 3px;
   color: #98c8ff;
 }
+
+#mapEditRelief[aria-pressed="true"] {
+  border-color: #efc766;
+  background: #413721;
+  color: #ffe198;
+}
+#mapEditReliefTools:not([hidden]) {
+  display: grid;
+  gap: 6px;
+}
+#mapEditRelief, #mapEditUndoRelief, #mapEditReliefTools label {
+  min-height: 42px;
+  width: 100%;
+}
+.land-flattening {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  font-weight: 600;
+  color: #eee;
+}
+.land-flattening output {
+  color: #a4d896;
+  font-variant-numeric: tabular-nums;
+}
+#mapLandFlattening {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+  accent-color: #78ba70;
+  height: 32px;
+}
+#mapEditDraw { display: none; }
+body.mobile-portrait #mapEditDraw {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  background: #355438;
+}
+#landTools { display: none; }
+body.mobile-portrait.sidebar-condensed #landTools:not([hidden]) {
+  position: fixed;
+  z-index: var(--z-hud-float, 30);
+  top: calc(var(--safe-area-top, 0px) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #6c6d62;
+  border-radius: 6px;
+  background: #22241f;
+}
+#landTools .action-button {
+  min-height: 44px;
+  min-width: 62px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+#landTools [aria-pressed="true"] {
+  color: #24231b;
+  background: #f0cc75;
+}
+#landTools #landLower[aria-pressed="true"] { background: #ffa65a; }

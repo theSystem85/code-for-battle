@@ -1,3 +1,5 @@
+import { ordinary, touchesWater, level } from './game/landRelief.js'
+import { prepareRelief } from './rendering/landRelief.js'
 import { TILE_SIZE } from './config.js'
 import { gameState } from './gameState.js'
 import { initializeOccupancyMap, createUnit, unitCosts } from './units.js'
@@ -31,7 +33,8 @@ const mapEditorState = {
   dragging: false,
   boxStart: null,
   lastPaintKey: null,
-  brushKind: 'tile', // tile | building | unit
+  lowerLand: false,
+  brushKind: 'tile', // tile | building | unit | relief
   brushPayload: null,
   pendingOccupancyFrame: null,
   lockReason: null,
@@ -302,6 +305,39 @@ function applyUnit(tileX, tileY) {
   requestRenderFrame()
 }
 
+const reliefHistory = []
+let stroke
+
+function editableLand(grid,x,y) {
+  const tile = grid[y]?.[x]
+  if (!ordinary(tile) || touchesWater(grid,x,y) || tile.building || tile.buildOnlyOccupied) return false
+  for (const list of [gameState.buildings, gameState.factories, gameState.blueprints]) {
+    if (list?.some(b => x >= b.x - 1 && x <= b.x + (b.width || buildingData[b.type]?.width || 1) &&
+      y >= b.y - 1 && y <= b.y + (b.height || buildingData[b.type]?.height || 1))) return false
+  }
+  for (let j = y - 1; j <= y + 1; j++) for (let i = x - 1; i <= x + 1; i++) {
+    if (grid[j]?.[i]?.building && level(grid,i,j)) return false
+  }
+  return true
+}
+
+function writeLevel(grid,x,y,z) {
+  if (z) grid[y][x].landLevel = z
+  else delete grid[y][x].landLevel
+  prepareRelief(grid,true,x,y)
+  notifyTopologyTileMutation(grid,x,y)
+  tileMutationNotifier?.(grid,x,y)
+  requestRenderFrame()
+}
+
+export function undoRelief() {
+  const grid = currentMapGrid()
+  if (!mapEditorState.active || mapEditorState.dragging || !reliefHistory.length) return
+  const last = reliefHistory.pop()
+  if (last.some(({ x,y,tile,next }) => grid[y]?.[x] !== tile || level(grid,x,y) !== next || !editableLand(grid,x,y))) return
+  for (const { x,y,old } of last) writeLevel(grid,x,y,old)
+}
+
 function applyBrush(tileX, tileY, { button = 0, shiftKey = false, metaKey = false } = {}) {
   // Check if this is the same tile we just painted (prevent redraw flickering)
   const tileKey = `${tileX},${tileY}`
@@ -309,6 +345,28 @@ function applyBrush(tileX, tileY, { button = 0, shiftKey = false, metaKey = fals
     return
   }
   mapEditorState.lastPaintedTile = tileKey
+
+  const grid = currentMapGrid()
+  if (mapEditorState.brushKind === 'relief') {
+    if (button !== 0 || !editableLand(grid,tileX,tileY)) return
+    const tile = grid[tileY][tileX]
+    if (stroke.some(change => change.tile === tile)) return
+    const old = level(grid,tileX,tileY)
+    const next = old + (shiftKey || mapEditorState.lowerLand ? -1 : 1)
+    if (Math.abs(next) > 1) return
+    stroke.push({ x:tileX,y:tileY,old,next,tile })
+    writeLevel(grid,tileX,tileY,next)
+    return
+  }
+  if (mapEditorState.brushKind === 'tile') {
+    const type = getPaletteEntry().type
+    if (type !== 'land' && type !== 'ore' && level(grid,tileX,tileY)) return
+    if (type === 'water') {
+      for (let j = tileY - 1; j <= tileY + 1; j++) for (let i = tileX - 1; i <= tileX + 1; i++) {
+        if (level(grid,i,j)) return
+      }
+    }
+  }
 
   // Shift + right-click or Command/Ctrl + left-click = eraser (draw grass)
   if ((button === 2 && shiftKey) || (button === 0 && metaKey)) {
@@ -453,6 +511,8 @@ export function activateMapEditMode() {
 }
 
 export function deactivateMapEditMode() {
+  reliefHistory.length = 0
+  mapEditorState.lowerLand = false
   mapEditorState.active = false
   gameState.mapEditMode = false
   mapEditorState.boxStart = null
@@ -492,7 +552,8 @@ export function handlePointerDown(tileX, tileY, { button = 0, shiftKey = false, 
   mapEditorState.lastPaintKey = null
   mapEditorState.lastPaintedTile = null // Reset on new stroke
   mapEditorState.hoverTile = { x: tileX, y: tileY }
-  if (shiftKey && (button === 0 || button === 2)) {
+  stroke = []
+  if (mapEditorState.brushKind !== 'relief' && shiftKey && (button === 0 || button === 2)) {
     mapEditorState.boxStart = { x: tileX, y: tileY }
   } else {
     applyBrush(tileX, tileY, { button, shiftKey, metaKey })
@@ -518,6 +579,11 @@ export function handlePointerUp(tileX, tileY, { button = 0, shiftKey = false, me
   if (mapEditorState.boxStart) {
     fillBox(tileX, tileY, button, shiftKey, metaKey)
   }
+  if (stroke?.length) {
+    reliefHistory.push(stroke)
+    if (reliefHistory.length > 64) reliefHistory.shift()
+    stroke = null
+  }
   mapEditorState.dragging = false
   mapEditorState.boxStart = null
   mapEditorState.lastPaintKey = null
@@ -531,6 +597,14 @@ export function renderMapEditorOverlay(ctx, scrollOffset) {
   const screenX = x * TILE_SIZE - scrollOffset.x
   const screenY = y * TILE_SIZE - scrollOffset.y
 
+  if (mapEditorState.brushKind === 'relief') {
+    ctx.save()
+    ctx.strokeStyle = mapEditorState.lowerLand ? '#ff9e44' : '#ffe174'
+    ctx.lineWidth = 2
+    ctx.strokeRect(screenX + 1, screenY + 1, TILE_SIZE - 2, TILE_SIZE - 2)
+    ctx.restore()
+    return
+  }
   // Handle building preview
   if (mapEditorState.brushKind === 'building' && mapEditorState.brushPayload) {
     const buildingType = mapEditorState.brushPayload
@@ -690,6 +764,7 @@ export function handleWheel(deltaY) {
 }
 
 export function describeBrush() {
+  if (mapEditorState.brushKind === 'relief') return mapEditorState.lowerLand ? 'Lower land' : 'Raise land · Shift to lower'
   if (mapEditorState.brushKind === 'building') {
     return `Building: ${mapEditorState.brushPayload || ''}`
   }

@@ -1,61 +1,42 @@
-// FEAT-4876a677595045ad8d7b27d0f6b36866 — wiring regression: the map renderer
-// must route its decorative elevation fixture layer through the fixture module
-// with the visible tile range as the view rectangle. The fixture module itself
-// is mocked here so the hook can be observed without the opt-in query flag.
-import { describe, expect, it, vi } from 'vitest'
+import { it, expect, vi } from 'vitest'
 import '../setup.js'
-import { TILE_SIZE } from '../../src/config.js'
+import { height, pitchSprite, drawTierRing, prepareRelief, drawRelief } from '../../src/rendering/landRelief.js'
 
-const drawElevationFixture = vi.hoisted(() => vi.fn())
+it('[U11287] projects slope pitch along travel without changing a vehicle',() => {
+  const grid = Array.from({ length:5 },() => Array.from({ length:5 },() => ({ landLevel:1 })))
+  const ctx = { save:vi.fn(),translate:vi.fn(),transform:vi.fn() }
+  const unit = Object.freeze({ x:0,y:64,direction:0 })
+  expect(pitchSprite(ctx,grid,unit,16,80)).toBe(true)
+  expect(ctx.transform.mock.calls[0][1]).toBeLessThan(0)
+  expect(pitchSprite(ctx,grid,{ ...unit,x:128 },144,80)).toBe(true)
+  expect(ctx.transform.mock.calls[1][1]).toBeGreaterThan(0)
+  expect(pitchSprite(ctx,grid,{ ...unit,x:64 },80,80)).toBe(false)
+  expect(pitchSprite(ctx,grid,{ ...unit,isAirUnit:true },16,80)).toBe(false)
+  expect(height(148,0,0.5)).toBe(0)
+  expect(height(148,1,0.5)).toBe(1)
+})
 
-vi.mock('../../src/rendering/elevationFixture.js', () => ({
-  drawElevationFixture,
-  isElevationFixtureEnabled: () => false,
-  ELEVATION_FIXTURE_QUERY_PARAM: 'terrainElevationTest',
-  TERRAIN_ELEVATION_FIXTURE_PATCHES: Object.freeze([])
-}))
+it('[U11288] uses only supplied radii and culls offscreen tier boundaries',() => {
+  const grid = Array.from({ length:9 },() => Array.from({ length:9 },(_,x) => ({ landLevel:x < 4 ? -1 : x > 4 ? 1 : 0 })))
+  const colors = new Set()
+  const ctx = { save:vi.fn(),restore:vi.fn(),beginPath:vi.fn(),arc:vi.fn(),stroke() {colors.add(this.strokeStyle)} }
+  const unit = { x:128,y:128 }
+  drawTierRing(ctx,grid,unit,144,144,64,300,300)
+  expect(colors.size).toBe(3)
+  expect(colors.has('#ff933e')).toBe(true)
+  expect(ctx.arc.mock.calls.every(call => call[2] === 64)).toBe(true)
+  ctx.arc.mockClear()
+  drawTierRing(ctx,grid,unit,144,144,400,300,300)
+  expect(ctx.arc).not.toHaveBeenCalled()
+})
 
-import { MapRenderer } from '../../src/rendering/mapRenderer.js'
-
-function makeTextureManager() {
-  return {
-    integratedSpriteSheetMode: false,
-    integratedRenderSignature: 'hook-test',
-    allTexturesLoaded: false,
-    tileTextureCache: { land: [], street: [], water: [] },
-    waterFrames: [],
-    waterFrameIndex: 0,
-    getCurrentWaterFrame: () => null,
-    getTileVariation: () => 0,
-    getIntegratedTileForMapTile: () => null,
-    getDecalTileCandidatesByTags: () => []
-  }
-}
-
-describe('MapRenderer elevation fixture hook', () => {
-  it('[U11264] routes the fixture layer with the visible tile range as view rect', () => {
-    const renderer = new MapRenderer(makeTextureManager())
-    const ctx = { imageSmoothingEnabled: true, drawImage: vi.fn() }
-    const mapGrid = []
-    const scrollOffset = { x: 333, y: 657 }
-    const gameState = { humanPlayer: 'player1', multiplayerSession: { isRemote: false } }
-    renderer.drawElevationFixtureLayer(ctx, mapGrid, scrollOffset, 10, 20, 30, 45, gameState)
-    expect(drawElevationFixture).toHaveBeenCalledTimes(1)
-    const [calledCtx, calledGrid, calledScroll, view, options] = drawElevationFixture.mock.calls[0]
-    expect(calledCtx).toBe(ctx)
-    expect(calledGrid).toBe(mapGrid)
-    expect(calledScroll).toBe(scrollOffset)
-    expect(view).toEqual({
-      x: 10 * TILE_SIZE - scrollOffset.x,
-      y: 20 * TILE_SIZE - scrollOffset.y,
-      width: 20 * TILE_SIZE,
-      height: 25 * TILE_SIZE
-    })
-    expect(options).toEqual({ gameState })
-    drawElevationFixture.mockClear()
-  })
-
-  it('[U11265] exposes the fixture layer method on the map renderer prototype', () => {
-    expect(typeof MapRenderer.prototype.drawElevationFixtureLayer).toBe('function')
-  })
+it('[U11289] draws prepared tiles at fractional offsets and skips outside the viewport',() => {
+  const grid = [[{ landLevel:1 },{ landLevel:-1 }]]
+  const ctx = { drawImage:vi.fn() }
+  const mock = vi.spyOn(document,'createElement').mockReturnValue({ getContext:() => ({ createImageData:() => ({ data:[] }),putImageData:vi.fn() }) })
+  try {
+    prepareRelief(grid)
+    drawRelief(ctx,grid,{ x:10.25,y:0.75 },1,0,2,1)
+    expect(ctx.drawImage).toHaveBeenCalledExactlyOnceWith(expect.anything(),21.75,-0.75,32,32)
+  } finally { mock.mockRestore() }
 })

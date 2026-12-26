@@ -146,5 +146,13 @@
       "IMP-64c22f17a8dc47d9b06e74eb64cee375"
     ],
     "fixture": "E08952.json.gz"
+  },
+  {
+    "id": "E11283",
+    "title": "Hills and hollows · service truck on a slope",
+    "todoIds": [
+      "FEAT-0a09eb999bf5412eae0003d7b348e245"
+    ],
+    "fixture": "E11283.json.gz"
   }
 ]

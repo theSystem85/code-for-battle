@@ -1103,6 +1103,12 @@
             </div>
           </div>
           <div class="map-edit-controls">
+            <div class="land-flattening">
+              <label for="mapLandFlattening">Land flattening</label>
+              <output for="mapLandFlattening" id="landFlatValue">100%</output>
+              <input type="range" id="mapLandFlattening" min="0" max="100" value="100" aria-describedby="reliefHint">
+            </div>
+            <small id="reliefHint" class="sidebar-hint">0% rolling hills · 100% flat land. Cliffs stay.</small>
             <span class="sidebar-hint">Shore / Lake</span>
             <label class="sidebar-check-row">
               <input type="checkbox" id="mapShoreNorthCheckbox" checked>
@@ -1150,6 +1156,12 @@
               <input type="checkbox" id="mapEditRandomToggle" checked>
               <span>Random variations</span>
             </label>
+            <button type="button" class="action-button" id="mapEditRelief" aria-pressed="false" aria-controls="mapEditReliefTools" disabled>↕ Terrain elevation</button>
+            <div id="mapEditReliefTools" hidden>
+              <label class="sidebar-check-row"><input type="checkbox" id="mapEditLower">Lower land</label>
+              <button type="button" class="action-button" id="mapEditDraw">Draw on map</button>
+              <button type="button" class="action-button" id="mapEditUndoRelief">Undo elevation stroke</button>
+            </div>
             <div id="mapEditStatus" class="map-edit-status sidebar-hint" aria-live="polite"></div>
           </div>
           <label class="sidebar-check-row">
@@ -1286,6 +1298,11 @@
   <canvas id="gameCanvasGPU" aria-hidden="true"></canvas>
   <canvas id="gameCanvasGL" aria-hidden="true"></canvas>
   <canvas id="gameCanvas"></canvas>
+  <div id="landTools" role="group" aria-label="Terrain elevation" hidden>
+    <button class="action-button" type="button" id="landRaise" aria-pressed="true">↑ Raise</button>
+    <button class="action-button" type="button" id="landLower" aria-pressed="false">↓ Lower</button>
+    <button class="action-button" type="button" id="landUndo">Undo</button>
+  </div>
   <section id="diplomacyControls" class="diplomacy-controls" aria-label="Diplomacy" hidden>
     <span id="diplomacyMessage" role="status"></span>
     <button id="diplomacyOffer" type="button" hidden>Unite</button>

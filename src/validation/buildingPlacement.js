@@ -1,3 +1,4 @@
+import { level, slopeMask } from '../game/landRelief.js'
 import { isGroundAircraftDelivery } from '../production/aircraftProduction.js'
 import { getAdvancedBuildingRequirement } from '../production/advancedBuildingAccess.js'
 /**
@@ -250,9 +251,12 @@ export function canPlaceBuilding(type, tileX, tileY, mapGrid, units, buildings, 
     return false
   }
 
+  const plateau = level(mapGrid, tileX, tileY)
+  if (plateau && (isStreet || type === 'airstrip')) return false
   // Check if any tile is blocked
   for (let y = tileY; y < tileY + height; y++) {
     for (let x = tileX; x < tileX + width; x++) {
+      if (level(mapGrid,x,y) !== plateau || (plateau && slopeMask(mapGrid,x,y))) return false
       // Check map terrain
       if (isShipyard && !isShipyardPlacementTileValid(x, y, mapGrid, units)) return false
       if ((!isShipyard && mapGrid[y][x].type === 'water') ||
@@ -344,7 +348,7 @@ export function isTileValid(tileX, tileY, mapGrid, _units, _buildings, _factorie
   if (isShipyard) return isShipyardPlacementTileValid(tileX, tileY, mapGrid, _units)
 
   if (mapGrid[tileY][tileX].type === 'water' ||
-      mapGrid[tileY][tileX].type === 'rock' || mapGrid[tileY][tileX].bridge || mapGrid[tileY][tileX].cliffLevel || mapGrid[tileY][tileX].cliffApproach ||
+      slopeMask(mapGrid,tileX,tileY) || (mapGrid[tileY][tileX].landLevel && (buildingType === 'street' || buildingType === 'airstrip')) || mapGrid[tileY][tileX].type === 'rock' || mapGrid[tileY][tileX].bridge || mapGrid[tileY][tileX].cliffLevel || mapGrid[tileY][tileX].cliffApproach ||
       mapGrid[tileY][tileX].seedCrystal ||
       mapGrid[tileY][tileX].building ||
       mapGrid[tileY][tileX].buildOnlyOccupied ||

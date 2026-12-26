@@ -1,3 +1,4 @@
+import { flattening } from './landRelief.js'
 import { createScopedProductionLedger } from './scopedProductionLedger.js'
 import { getResumableHostProof } from '../network/resumableContext.js'
 import { canHostProposeRound, runHostRoundChange } from '../network/roundTransition.js'
@@ -550,6 +551,9 @@ function loadPersistedSettings() {
     const shoreSouthCheckbox = document.getElementById('mapShoreSouthCheckbox')
     const centerLakeCheckbox = document.getElementById('mapCenterLakeCheckbox')
     const riverCheckbox = document.getElementById('mapRiverCheckbox')
+    const flatInput = document.getElementById('mapLandFlattening')
+    gameState.mapLandFlattening = flattening(getStoredItem('mapLandFlattening'))
+    if (flatInput) flatInput.value = gameState.mapLandFlattening
     const storedWater = getStoredItem(MAP_WATER_PERCENT_STORAGE_KEY)
     const storedRock = getStoredItem(MAP_ROCK_PERCENT_STORAGE_KEY)
     const storedShoreNorth = getStoredItem(MAP_SHORE_NORTH_STORAGE_KEY)
@@ -1089,6 +1093,13 @@ class Game {
     const oreSpreadIntervalInput = document.getElementById('mapOreSpreadIntervalSeconds')
     const startMoneyInput = document.getElementById('startMoney')
     const waterPercentInput = document.getElementById('mapWaterPercent')
+    const flatInput = document.getElementById('mapLandFlattening')
+    const flatValue = document.getElementById('landFlatValue')
+    const showFlat = () => {
+      if (flatInput && flatValue) flatValue.textContent = flatInput.value + '%'
+    }
+    flatInput?.addEventListener('input', showFlat)
+    showFlat()
     const rockPercentInput = document.getElementById('mapRockPercent')
     const shoreNorthCheckbox = document.getElementById('mapShoreNorthCheckbox')
     const shoreWestCheckbox = document.getElementById('mapShoreWestCheckbox')
@@ -1205,6 +1216,9 @@ class Game {
       gameState.mapShoreEast = shoreEast
       gameState.mapShoreSouth = shoreSouth
       gameState.mapCenterLake = centerLake
+      gameState.mapLandFlattening = flattening(flatInput?.value)
+      if (flatInput) flatInput.value = gameState.mapLandFlattening
+      persistSetting('mapLandFlattening', gameState.mapLandFlattening, 'land flattening')
       gameState.mapRiver = river
       gameState.activeSpriteSheetBiomeTag = biome
       gameState.mapBiomeRegionCount = biomeRegionCount
@@ -1361,7 +1375,7 @@ class Game {
     bindDecorationCountInputs(document)
     const mapSettingInputs = [
       seedInput, mapWidthInput, mapHeightInput, oreFieldInput, oreTotalValueInput, startMoneyInput,
-      waterPercentInput, rockPercentInput, shoreNorthCheckbox, shoreWestCheckbox, shoreEastCheckbox,
+      flatInput, waterPercentInput, rockPercentInput, shoreNorthCheckbox, shoreWestCheckbox, shoreEastCheckbox,
       shoreSouthCheckbox, centerLakeCheckbox, riverCheckbox, biomeSelect, biomeRegionCountInput, biomeDistributionSelect,
       shorelineWidthInput, transitionPixelsInput, snowOnPlateausCheckbox, ...Object.values(biomeWeightInputs),
       ...Object.keys(DECORATION_SETTINGS).map(key => document.getElementById(key))
@@ -1956,6 +1970,7 @@ function regenerateMapForClient(seed, widthTiles, heightTiles, playerCount, mapO
     gameState.mapShoreEast = !!terrainSettings.mapShoreEast
     gameState.mapShoreSouth = !!terrainSettings.mapShoreSouth
     gameState.mapCenterLake = !!terrainSettings.mapCenterLake
+    gameState.mapLandFlattening = flattening(terrainSettings.mapLandFlattening)
     gameState.mapRiver = !!terrainSettings.mapRiver
     gameState.activeSpriteSheetBiomeTag = ['soil', 'sand', 'grass', 'snow', 'mixed'].includes(terrainSettings.activeSpriteSheetBiomeTag) ? terrainSettings.activeSpriteSheetBiomeTag : 'grass'
     gameState.mapBiomeRegionCount = sanitizeBiomeRegionCount(terrainSettings.mapBiomeRegionCount, gameState.mapBiomeRegionCount)

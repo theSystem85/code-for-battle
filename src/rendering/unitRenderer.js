@@ -1,3 +1,5 @@
+import { pitchSprite, drawTierRing, hasRelief } from './landRelief.js'
+const reliefHudTypes = new Set(['tank', 'tank_v1', 'lightTank', 'tank-v2', 'tank-v3', 'rocketTank', 'howitzer'])
 import { drawTowStrap } from './towStrapVisual.js'
 import { getRescueHelicopterVisual, RESCUE_HELICOPTER_MAP_RENDER_SCALE } from './rescueHelicopterVisual.js'
 import { getQuadcopterDisplayOffset } from './quadcopterDisplaySpacing.js'
@@ -1064,6 +1066,11 @@ export class UnitRenderer {
     if (!rangeInTiles) return
 
     const radius = rangeInTiles * TILE_SIZE
+    if (hasRelief(gameState.mapGrid) && !unit.isNaval) {
+      const view = getCanvasLogicalSize(ctx.canvas)
+      drawTierRing(ctx, gameState.mapGrid, unit, centerX, centerY, radius, view.width, view.height)
+      return
+    }
 
     ctx.save()
     ctx.strokeStyle = 'rgba(255, 215, 0, 0.6)'
@@ -1082,6 +1089,12 @@ export class UnitRenderer {
     if (!unit.selected || unit.c5Drop || unit.c5Boarding) return
     const base = getEffectiveFireRange(unit)
     const outer = getEffectiveFireRange(unit, unit.target, gameState.mapGrid)
+    if (hasRelief(gameState.mapGrid) && reliefHudTypes.has(unit.type)) {
+      const view = getCanvasLogicalSize(ctx.canvas)
+      drawTierRing(ctx, gameState.mapGrid, unit, centerX, centerY, base, view.width, view.height)
+      if (outer !== base) drawTierRing(ctx, gameState.mapGrid, unit, centerX, centerY, outer, view.width, view.height)
+      return
+    }
     if (outer <= base) return
     ctx.save()
     ctx.fillStyle = 'rgba(255, 255, 0, 0.2)'
@@ -2034,7 +2047,9 @@ export class UnitRenderer {
     const useTankImage = gameState.useTankImages && isTank && areTankImagesLoaded(unit.type)
 
     if (unit.type === 'harvester' && isHarvesterImageLoaded()) {
+      const pitched = pitchSprite(ctx, gameState.mapGrid, unit, centerX, centerY)
       const ok = renderHarvesterWithImage(ctx, unit, centerX, centerY)
+      if (pitched) ctx.restore()
       if (ok) {
         this.renderUtilityServiceRange(ctx, unit, centerX, centerY)
         this.renderSelection(ctx, unit, centerX, centerY)
@@ -2044,7 +2059,9 @@ export class UnitRenderer {
     }
 
     if (unit.type === 'rocketTank' && isRocketTankImageLoaded()) {
+      const pitched = pitchSprite(ctx, gameState.mapGrid, unit, centerX, centerY)
       const ok = renderRocketTankWithImage(ctx, unit, centerX, centerY)
+      if (pitched) ctx.restore()
       if (ok) {
         this.renderUtilityServiceRange(ctx, unit, centerX, centerY)
         this.renderSelection(ctx, unit, centerX, centerY)
@@ -2054,7 +2071,9 @@ export class UnitRenderer {
     }
 
     if (unit.type === 'recoveryTank' && isRecoveryTankImageLoaded()) {
+      const pitched = pitchSprite(ctx, gameState.mapGrid, unit, centerX, centerY)
       const ok = renderRecoveryTankWithImage(ctx, unit, centerX, centerY)
+      if (pitched) ctx.restore()
       if (ok) {
         this.renderUtilityServiceRange(ctx, unit, centerX, centerY)
         this.renderSelection(ctx, unit, centerX, centerY)
@@ -2064,7 +2083,9 @@ export class UnitRenderer {
     }
 
     if (unit.type === 'ambulance' && isAmbulanceImageLoaded()) {
+      const pitched = pitchSprite(ctx, gameState.mapGrid, unit, centerX, centerY)
       const ok = renderAmbulanceWithImage(ctx, unit, centerX, centerY)
+      if (pitched) ctx.restore()
       if (ok) {
         this.renderUtilityServiceRange(ctx, unit, centerX, centerY)
         this.renderSelection(ctx, unit, centerX, centerY)
@@ -2083,16 +2104,20 @@ export class UnitRenderer {
       const sprite = getPreparedSprite('unit:fireEngine:base')
       if (sprite) {
         ctx.save()
+        const pitched = pitchSprite(ctx, gameState.mapGrid, unit, centerX, centerY)
         ctx.translate(centerX, centerY)
         ctx.rotate(unit.direction - Math.PI / 2)
         drawPreparedSpriteCentered(ctx, sprite, 0, 0)
+        if (pitched) ctx.restore()
         ctx.restore()
         this.renderSelection(ctx, unit, centerX, centerY)
         return
       }
     }
     if (unit.type === 'tankerTruck' && isTankerTruckImageLoaded()) {
+      const pitched = pitchSprite(ctx, gameState.mapGrid, unit, centerX, centerY)
       const ok = renderTankerTruckWithImage(ctx, unit, centerX, centerY)
+      if (pitched) ctx.restore()
       if (ok) {
         this.renderUtilityServiceRange(ctx, unit, centerX, centerY)
         this.renderSelection(ctx, unit, centerX, centerY)
@@ -2102,7 +2127,9 @@ export class UnitRenderer {
     }
 
     if (unit.type === 'ammunitionTruck' && isAmmunitionTruckImageLoaded()) {
+      const pitched = pitchSprite(ctx, gameState.mapGrid, unit, centerX, centerY)
       const ok = renderAmmunitionTruckWithImage(ctx, unit, centerX, centerY)
+      if (pitched) ctx.restore()
       if (ok) {
         this.renderUtilityServiceRange(ctx, unit, centerX, centerY)
         this.renderSelection(ctx, unit, centerX, centerY)
@@ -2112,7 +2139,9 @@ export class UnitRenderer {
     }
 
     if (unit.type === 'mineLayer' && isMineLayerImageLoaded()) {
+      const pitched = pitchSprite(ctx, gameState.mapGrid, unit, centerX, centerY)
       const ok = renderMineLayerWithImage(ctx, unit, centerX, centerY)
+      if (pitched) ctx.restore()
       if (ok) {
         this.renderSelection(ctx, unit, centerX, centerY)
         this.renderAlertMode(ctx, unit, centerX, centerY)
@@ -2121,7 +2150,9 @@ export class UnitRenderer {
     }
 
     if (unit.type === 'mineSweeper' && isMineSweeperImageLoaded()) {
+      const pitched = pitchSprite(ctx, gameState.mapGrid, unit, centerX, centerY)
       const ok = renderMineSweeperWithImage(ctx, unit, centerX, centerY)
+      if (pitched) ctx.restore()
       if (ok) {
         this.renderSelection(ctx, unit, centerX, centerY)
         this.renderAlertMode(ctx, unit, centerX, centerY)
@@ -2165,7 +2196,9 @@ export class UnitRenderer {
 
     if (useTankImage) {
       // Try to render with images
+      const pitched = pitchSprite(ctx, gameState.mapGrid, unit, centerX, centerY)
       const imageRenderSuccess = renderTankWithImages(ctx, unit, centerX, centerY)
+      if (pitched) ctx.restore()
 
       if (imageRenderSuccess) {
         // Image rendering successful, still render other components
@@ -2178,7 +2211,9 @@ export class UnitRenderer {
     }
 
     if (unit.type === 'howitzer' && isHowitzerImageLoaded()) {
+      const pitched = pitchSprite(ctx, gameState.mapGrid, unit, centerX, centerY)
       const ok = renderHowitzerWithImage(ctx, unit, centerX, centerY)
+      if (pitched) ctx.restore()
       if (ok) {
         this.renderUtilityServiceRange(ctx, unit, centerX, centerY)
         this.renderSelection(ctx, unit, centerX, centerY)
@@ -2243,7 +2278,9 @@ export class UnitRenderer {
     }
 
     // Original rendering method (for non-tanks or when image rendering is disabled/failed)
+    const pitched = pitchSprite(ctx, gameState.mapGrid, unit, centerX, centerY)
     this.renderUnitBody(ctx, unit, centerX, centerY)
+    if (pitched) ctx.restore()
     this.renderUtilityServiceRange(ctx, unit, centerX, centerY)
     this.renderSelection(ctx, unit, centerX, centerY)
     this.renderAlertMode(ctx, unit, centerX, centerY)

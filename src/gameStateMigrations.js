@@ -180,6 +180,8 @@ migrations[20] = state => ({
     : unit) : state.units
 })
 
+migrations[21] = state => ({ ...state, gameState: { ...state.gameState, mapLandFlattening: state.gameState.mapLandFlattening ?? 100 } })
+
 export function migrateLiveState(state, fromVersion, toVersion) {
   assertSchemaVersion(fromVersion, 'source version')
   assertSchemaVersion(toVersion, 'target version')

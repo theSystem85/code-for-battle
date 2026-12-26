@@ -43,9 +43,7 @@ import {
 import { SPRITE_TIER_IDS } from './spriteStreamingGeometry.js'
 import { CrystalGlowRenderer } from './crystalGlow.js'
 import { StaticTerrainPages, staticTerrainPageBytes, STATIC_TERRAIN_PAGE_LIMIT } from './prepared/staticTerrainPages.js'
-// FEAT-4876a677595045ad8d7b27d0f6b36866 — opt-in decorative elevation fixture.
-// Purely visual; inert unless the terrainElevationTest query parameter is set.
-import { drawElevationFixture } from './elevationFixture.js'
+import { drawRelief } from './landRelief.js'
 
 const UNDISCOVERED_COLOR = '#111111'
 const FOG_OVERLAY_STYLE = 'rgba(30, 30, 30, 0.6)'
@@ -1066,20 +1064,6 @@ export class MapRenderer {
     this.cancelChunkWarmQueue()
   }
 
-  // FEAT-4876a677595045ad8d7b27d0f6b36866 — decorative raised/recessed terrain
-  // fixture. No-op unless the terrainElevationTest query parameter is present.
-  // Drawn over the terrain ground pages and under the decoration layer so roads,
-  // buildings and decorative sprites stay in front. Never touches game state.
-  drawElevationFixtureLayer(ctx, mapGrid, scrollOffset, startTileX, startTileY, endTileX, endTileY, gameState) {
-    drawElevationFixture(ctx, mapGrid, scrollOffset, {
-      // The fixture culls screen-space rectangles, not absolute map tiles.
-      x: startTileX * TILE_SIZE - (scrollOffset?.x ?? 0),
-      y: startTileY * TILE_SIZE - (scrollOffset?.y ?? 0),
-      width: (endTileX - startTileX) * TILE_SIZE,
-      height: (endTileY - startTileY) * TILE_SIZE
-    }, { gameState })
-  }
-
   drawChunkRaster(ctx, chunk, x, y) {
     const raster = chunk.preparedRaster
     const image = raster?.image || chunk.canvas
@@ -2038,8 +2022,7 @@ export class MapRenderer {
         currentWaterFrame,
         { skipWaterBase, skipWaterSot }
       )
-      // FEAT-4876a677595045ad8d7b27d0f6b36866 — fixture layer over direct tiles.
-      this.drawElevationFixtureLayer(ctx, mapGrid, scrollOffset, startTileX, startTileY, endTileX, endTileY, gameState)
+      drawRelief(ctx, mapGrid, scrollOffset, startTileX, startTileY, endTileX, endTileY)
       ctx.imageSmoothingEnabled = true
       return
     }
@@ -2167,10 +2150,7 @@ export class MapRenderer {
       }
     }
 
-    // FEAT-4876a677595045ad8d7b27d0f6b36866 — decorative elevation fixture.
-    // Drawn after every ground page and before the decoration pass so the
-    // existing road, water, rock and decoration art stays in front.
-    this.drawElevationFixtureLayer(ctx, mapGrid, scrollOffset, startTileX, startTileY, endTileX, endTileY, gameState)
+    drawRelief(ctx, mapGrid, scrollOffset, startTileX, startTileY, endTileX, endTileY)
 
     // Ground pages include padding beyond their tile bounds. Composite every
     // decoration after all ground pages, otherwise the next page's padding
@@ -3272,8 +3252,7 @@ export class MapRenderer {
         skipWaterSot,
         gpuRenderedResources: Boolean(options?.gpuRenderedResources)
       })
-      // FEAT-4876a677595045ad8d7b27d0f6b36866 — fixture over the GPU ground.
-      this.drawElevationFixtureLayer(ctx, mapGrid, scrollOffset, startTileX, startTileY, endTileX, endTileY, gameState)
+      drawRelief(ctx, mapGrid, scrollOffset, startTileX, startTileY, endTileX, endTileY)
     }
     renderBridges(ctx, mapGrid, scrollOffset, startTileX, startTileY, endTileX, endTileY)
     // Tracks belong to the terrain: fog must obscure them before entities render.
