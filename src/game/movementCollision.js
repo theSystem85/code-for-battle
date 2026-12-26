@@ -28,6 +28,7 @@ import {
   LOCAL_LOOKAHEAD_STRENGTH
 } from './movementConstants.js'
 import { isAirborneUnit, isGroundUnit, ownersAreEnemies } from './movementHelpers.js'
+import { updateUnitOccupancy } from '../units.js'
 import { hasBlockingBuilding } from '../utils/buildingPassability.js'
 import { fixedOccupancyCount, movableOccupancyCount, totalOccupancyCount } from './occupancyTags.js'
 import { getNavalHullDimensions, getNavalHullSegment, isWaterPassableTile } from '../utils/navalUtils.js'
@@ -294,13 +295,42 @@ function isPositionBlockedForCollision(unit, targetX, targetY, mapGrid, occupanc
   return false
 }
 
-function applySafeSeparation(unit, dx, dy, mapGrid, occupancyMap, units, wrecks, ignoredId, collisionIndex) {
+// BUG-3821a627 (TODO #1396): ordinary same-owner service traffic only.
+// Collision responses move a service unit that is NOT the one being updated
+// between the per-tick occupancy bookkeeping steps
+// in updateUnitPosition. Without a re-sync the unit's own movable mark stays
+// stranded on the tile it left; when the unit later re-enters that tile it is
+// counted twice on its own tile and the generic self-exclusion checks
+// (lookahead self-tile handling, isPositionBlockedForCollision,
+// movable-occupancy path re-planning) then read the unit's own temporary
+// footprint as another blocker. updateUnitOccupancy keeps the invariant
+// "exactly one movable count on the current center tile" for the moved unit
+// only. Other units' marks and fixed obstacle occupancy are untouched, so they
+// keep blocking exactly as before. The unit being updated must NOT use this:
+// its own end-of-tick prev/current tile comparison already re-syncs it, and a
+// second move would corrupt both tiles.
+function resyncOccupancyAfterDisplacement(unit, prevTileX, prevTileY, occupancyMap) {
+  if (!occupancyMap) return
+  const currentTileX = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
+  const currentTileY = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
+  if (currentTileX === prevTileX && currentTileY === prevTileY) return
+  updateUnitOccupancy(unit, prevTileX, prevTileY, occupancyMap)
+}
+
+function applySafeSeparation(unit, dx, dy, mapGrid, occupancyMap, units, wrecks, ignoredId, collisionIndex, resyncOccupancy = false) {
   if (!unit || (dx === 0 && dy === 0)) {
     return { appliedX: 0, appliedY: 0 }
   }
 
   const startX = unit.x
   const startY = unit.y
+  // BUG-3821a627 (TODO #1396): displacement of a unit that is NOT the one
+  // being updated escapes the per-tick occupancy bookkeeping in
+  // updateUnitPosition (its prev/current tile comparison runs from the
+  // post-displacement position). Remember the tile the unit leaves so the
+  // caller can re-sync its own movable mark after the move.
+  const startTileX = resyncOccupancy ? Math.floor((startX + TILE_SIZE / 2) / TILE_SIZE) : 0
+  const startTileY = resyncOccupancy ? Math.floor((startY + TILE_SIZE / 2) / TILE_SIZE) : 0
   let appliedX = 0
   let appliedY = 0
   let scale = 1
@@ -315,6 +345,9 @@ function applySafeSeparation(unit, dx, dy, mapGrid, occupancyMap, units, wrecks,
       unit.x = targetX
       unit.y = targetY
       collisionIndex?.update(unit)
+      if (resyncOccupancy) {
+        resyncOccupancyAfterDisplacement(unit, startTileX, startTileY, occupancyMap)
+      }
       appliedX = scaledX
       appliedY = scaledY
       break
@@ -367,7 +400,8 @@ function ensureMinimumSeparation(unit, otherUnit, normalX, normalY, mapGrid, occ
     units,
     wrecks,
     unit.id,
-    collisionIndex
+    collisionIndex,
+    isOrdinaryServiceUnit(unit) && isOrdinaryServiceUnit(otherUnit) && unit.owner === otherUnit.owner
   )
 
   const otherAlong = otherResult.appliedX * normalX + otherResult.appliedY * normalY
@@ -399,7 +433,8 @@ function ensureMinimumSeparation(unit, otherUnit, normalX, normalY, mapGrid, occ
       units,
       wrecks,
       unit.id,
-      collisionIndex
+      collisionIndex,
+      isOrdinaryServiceUnit(unit) && isOrdinaryServiceUnit(otherUnit) && unit.owner === otherUnit.owner
     )
   }
 }
@@ -1026,7 +1061,8 @@ export function applyUnitCollisionResponse(unit, movement, collisionResult, unit
         units,
         wrecks,
         unit.id,
-        collisionIndex
+        collisionIndex,
+        isOrdinaryServiceUnit(unit) && isOrdinaryServiceUnit(otherUnit) && unit.owner === otherUnit.owner
       )
 
       queueFriendlyYieldMoveIfIdle(otherUnit, unit, normalX, normalY, mapGrid, occupancyMap, units, wrecks, collisionIndex)

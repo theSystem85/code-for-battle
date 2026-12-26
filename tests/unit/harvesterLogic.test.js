@@ -13,7 +13,7 @@ import {
 } from '../../src/game/harvesterLogic.js'
 import { showNotification } from '../../src/ui/notifications.js'
 import { registerOwnerNotificationTransport } from '../../src/network/ownerNotifications.js'
-import { findPath } from '../../src/units.js'
+import { findPath, updateUnitOccupancy } from '../../src/units.js'
 import { findClosestOre } from '../../src/logic.js'
 
 // Mock dependencies
@@ -27,6 +27,7 @@ vi.mock('../../src/config.js', async importOriginal => ({
 }))
 
 vi.mock('../../src/units.js', () => ({
+  updateUnitOccupancy: vi.fn(),
   findPath: vi.fn((start, end) => {
     // Simple path: just return start and end positions
     return [{ x: start.x, y: start.y }, { x: end.x, y: end.y }]
@@ -941,6 +942,24 @@ describe('Harvester Logic', () => {
   })
 
   describe('Enemy Repairs After Unload', () => {
+    it('[U13403] transfers the ordinary harvester mark using the original center tile on its existing workshop relocation fallback', () => {
+      const harvester = createTestHarvester('service-fallback', 11, 13, 'ai_enemy')
+      harvester.oreCarried = 1000
+      harvester.unloadingAtRefinery = true
+      harvester.unloadStartTime = now - 5001
+      harvester.unloadRefinery = 'refinery_10_10'
+      harvester.health = 50
+      const workshop = { type: 'vehicleWorkshop', owner: 'ai_enemy', health: 100,
+        x: 2, y: 2, width: 3, height: 3, repairQueue: [] }
+      gameState.buildings.push(workshop)
+      units.push(harvester)
+      vi.mocked(findPath).mockReturnValueOnce([])
+      updateHarvesterLogic(units, mapGrid, gameState.occupancyMap, gameState, factories, now)
+      expect(harvester.targetWorkshop).toBe(workshop)
+      expect([harvester.tileX, harvester.tileY]).toEqual([2, 6])
+      expect(updateUnitOccupancy).toHaveBeenCalledExactlyOnceWith(harvester, 11, 13, gameState.occupancyMap)
+    })
+
     it('[U01898] sends damaged enemy harvester to workshop after unloading', () => {
       const harvester = createTestHarvester('harv1', 11, 13, 'ai_enemy')
       harvester.oreCarried = 1000

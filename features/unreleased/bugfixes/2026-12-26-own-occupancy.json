@@ -1,0 +1,4 @@
+{
+  "description": "Correct a stale tile occupancy count observed when same-owner ordinary service vehicles displace each other, and when an ordinary harvester uses its existing workshop relocation fallback.",
+  "todoIds": ["BUG-3821a627c2704de290554ed62e3b7607"]
+}

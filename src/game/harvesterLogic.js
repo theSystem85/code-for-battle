@@ -8,7 +8,7 @@ import {
   HARVESTER_PRODUCTIVITY_CHECK_INTERVAL,
   HARVESTER_XP_FULL_UNLOADS_PER_STAR
 } from '../config.js'
-import { findPath } from '../units.js'
+import { findPath, updateUnitOccupancy } from '../units.js'
 import { playSound } from '../sound.js'
 import { productionQueue } from '../productionQueue.js'
 import { logPerformance } from '../performanceUtils.js'
@@ -1531,11 +1531,22 @@ function sendUnitToWorkshop(unit, gameState, mapGrid) {
     unit.path = path.slice(1)
     unit.moveTarget = targetTile
   } else {
+    // BUG-3821a627 (TODO #1396): the teleport fallback must move the unit's
+    // own movable occupancy mark with it, or the old tile keeps a ghost count
+    // and the unit later reads its own stranded footprint as a blocker.
+    const prevTileX = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
+    const prevTileY = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
     unit.x = targetTile.x * TILE_SIZE
     unit.y = targetTile.y * TILE_SIZE
     unit.tileX = targetTile.x
     unit.tileY = targetTile.y
     unit.moveTarget = null
+    if (unit.type === 'harvester' && !unit.remoteControlActive && !unit.kamikazeMode &&
+        !unit.isAirUnit && !unit.isNaval && !unit.flightState && !unit.factoryExit &&
+        !unit.pendingTransportId && !unit.embarkedOnId &&
+        (prevTileX !== unit.tileX || prevTileY !== unit.tileY)) {
+      updateUnitOccupancy(unit, prevTileX, prevTileY, gameState.occupancyMap)
+    }
   }
   unit.target = null
   return true
