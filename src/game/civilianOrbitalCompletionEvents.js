@@ -5,10 +5,10 @@
 // Buildings-queue completion transition for the abstract payload type).
 //
 // Contract:
-// - Emitted exactly once per completed payload purchase, by the authoritative
-//   production completion path only, and only when the owned-count ledger
-//   actually recorded the purchase.
-// - Never emitted for saves, loads, replays of old state or anything else;
+// - Emitted once per live completed payload purchase, by authoritative
+//   production or by a validated recipient-only guest snapshot transition
+//   whose completed ordinal has not been observed on that connection.
+// - Never emitted for saves, loads, baseline/rejoined snapshots, or replays;
 //   consumers must treat it as a live event, never fabricate it.
 // - No gameplay effect: no state mutation, no commands, no simulation input.
 //   #1404's visual timeline may subscribe; this module renders nothing and
@@ -24,10 +24,10 @@ const listeners = new Set()
 let recentCompletions = []
 
 /** The owner's first living, non-selling Rocket Launch Base, or null. */
-export function findOwnCivilianLaunchBase(state, owner) {
+export function findOwnCivilianLaunchBase(state, owner, completedOnly = false) {
   const normalized = normalizeOwner(owner)
   const base = (state?.buildings || []).find(building => building?.type === 'rocketLaunchBase' &&
-    normalizeOwner(building.owner) === normalized && building.health > 0 && !building.isBeingSold)
+    normalizeOwner(building.owner) === normalized && building.health > 0 && (!completedOnly || building.constructionFinished !== false) && !building.isBeingSold)
   if (!base) return null
   return Object.freeze({ id: base.id || null, x: base.x, y: base.y, width: base.width, height: base.height })
 }

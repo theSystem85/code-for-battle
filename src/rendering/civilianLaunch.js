@@ -6,6 +6,7 @@ import { SMOKE_RENDERING_ENABLED, TILE_SIZE } from '../config.js'
 import { getDevicePixelRatio } from './renderingUtils.js'
 import { createCivilianLaunchAudio } from '../audio/civilianLaunchAudio.js'
 import { subscribeCivilianOrbitalPayloadCompletion } from '../game/civilianOrbitalCompletionEvents.js'
+import { guestOrbitalLaunchConnectionEpoch } from '../game/guestOrbitalLaunchPresentation.js'
 
 // Authored visual timeline in playback seconds (IMP-f5f6568459694eb793967f938a9757dc).
 // The two flight segments and both arrivals run at half the original speed:
@@ -38,6 +39,7 @@ let pendingAutomatic = []
 let automaticPreparing = false
 let automaticGeneration = 0
 let automaticSession = null
+let automaticConnectionEpoch = undefined
 let automaticMap = null
 let automaticPrepared = null
 let automaticRatio = null
@@ -47,11 +49,19 @@ const usableBase = (building, state) => building?.type === 'rocketLaunchBase' &&
   sameOwner(building.owner, state.humanPlayer) && building.constructionFinished !== false &&
   !building.isBeingSold && building.health > 0
 
+function playbackGuestEpoch(state) {
+  const epoch = guestOrbitalLaunchConnectionEpoch(state)
+  if (epoch === undefined) return undefined
+  const own = state?.remoteOrbitalPurchaseView
+  return epoch !== null && own?.instance === state.gameInstanceId && own?.view?.owner === state.humanPlayer ? epoch : null
+}
+
 export function registerCivilianLaunchPlayback(state, subscribe = subscribeCivilianOrbitalPayloadCompletion) {
   if (automaticState === state) return
   unsubscribeAutomatic?.()
   automaticState = state
   automaticSession = state?.currentSessionId
+  automaticConnectionEpoch = playbackGuestEpoch(state)
   automaticMap = state?.mapGrid
   pendingAutomatic = []
   automaticGeneration++
@@ -61,8 +71,10 @@ export function registerCivilianLaunchPlayback(state, subscribe = subscribeCivil
   unsubscribeAutomatic = subscribe(event => {
     if (event?.kind !== 'civilian-orbital-payload-completed' || !state?.gameStarted || state.gameOver || state.replayMode ||
         !sameOwner(event?.owner, state.humanPlayer) || !event.launchBase?.id) return
-    // A changed match drops the old presentation-only queue, not game state.
-    if (automaticSession !== state.currentSessionId || automaticMap !== state.mapGrid) resetAutomaticMatch(state)
+    const epoch = playbackGuestEpoch(state)
+    if (epoch === null) return
+    // A changed match or guest connection drops the old visual queue.
+    if (automaticSession !== state.currentSessionId || automaticMap !== state.mapGrid || automaticConnectionEpoch !== epoch) resetAutomaticMatch(state)
     pendingAutomatic.push(event.launchBase.id)
   })
 }
@@ -72,17 +84,20 @@ function resetAutomaticMatch(state) {
   automaticPreparing = false
   pendingAutomatic = []
   automaticSession = state?.currentSessionId
+  automaticConnectionEpoch = playbackGuestEpoch(state)
   automaticMap = state?.mapGrid
   if (preview?.automatic) resetPreview()
 }
 
 export function tickCivilianLaunchPlayback(state, scrollOffset) {
   if (!automaticState || automaticState !== state) return
-  if (automaticSession !== state.currentSessionId || automaticMap !== state.mapGrid ||
+  const epoch = playbackGuestEpoch(state)
+  if (automaticSession !== state.currentSessionId || automaticMap !== state.mapGrid || automaticConnectionEpoch !== epoch ||
       !state.gameStarted || state.gameOver || state.replayMode) {
     resetAutomaticMatch(state)
     return
   }
+  if (epoch === null) return
   if (preview?.automatic) {
     const elapsed = (getSimulationTime(state) - preview.start) / 1000
     if (elapsed < 0 || elapsed >= END || !usableBase(preview.base, state) ||

@@ -10,6 +10,7 @@ import { applyPerkPurchase } from '../perks/perkState.js'
 import { buildingData } from '../data/buildingData.js'
 import { ordinaryOrbitalLaneSupported, sameOrbitalOrderDisplay } from './orbitalOrderView.js'
 import { isMultiplayerActive } from '../pwa/liveUpdate.js'
+import { observeOwnGuestOrbitalCompletion, resetGuestOrbitalLaunchObservation } from './guestOrbitalLaunchPresentation.js'
 
 const SCOPE = 'orbitalPurchaseRuntimeV1'
 const FIELD = 'orbitalPurchaseRuntime'
@@ -77,6 +78,7 @@ export function resetOrbitalPurchaseRuntime(state) {
   if (!state) return
   state[FIELD] = null
   state.remoteOrbitalPurchaseView = null
+  resetGuestOrbitalLaunchObservation(state)
   state.orbitalPurchaseLaneEnabled = ordinaryOrbitalLaneSupported()
 }
 
@@ -247,6 +249,7 @@ export function applyOwnerOrbitalSnapshot(state, projection, authenticatedHost) 
     state.multiplayerSession.isRemote !== true || !validOwner(state.humanPlayer) || !validMatch(state.gameInstanceId)) return false
   if (projection == null) {
     state.remoteOrbitalPurchaseView = null
+    resetGuestOrbitalLaunchObservation(state)
     return true
   }
   if (projection.owner !== state.humanPlayer || !validMatch(projection.matchId)) return false
@@ -256,9 +259,13 @@ export function applyOwnerOrbitalSnapshot(state, projection, authenticatedHost) 
   const previous = state.remoteOrbitalPurchaseView
   if (previous?.instance === state.gameInstanceId && previous.view.owner === state.humanPlayer &&
     (previous.view.matchId !== restored.matchId || previous.view.lastSequence > restored.lastSequence)) return false
-  if (previous?.instance === state.gameInstanceId && sameOrbitalOrderDisplay(previous.view, restored)) return true
-  state.remoteOrbitalPurchaseView = { instance: state.gameInstanceId,
-    view: projectOrbitalPurchaseAccount(restored, { matchId: restored.matchId, partyId: state.humanPlayer }) }
+  if (!(previous?.instance === state.gameInstanceId && sameOrbitalOrderDisplay(previous.view, restored))) {
+    state.remoteOrbitalPurchaseView = { instance: state.gameInstanceId,
+      view: projectOrbitalPurchaseAccount(restored, { matchId: restored.matchId, partyId: state.humanPlayer }) }
+  }
+  // Observe even an unchanged accepted projection: a rejoin of the same
+  // account must first establish its new connection's baseline.
+  observeOwnGuestOrbitalCompletion(state, restored)
   return true
 }
 

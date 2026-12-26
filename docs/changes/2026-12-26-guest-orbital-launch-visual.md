@@ -1,0 +1,1 @@
+- [x] **Guest orbital launch artwork:** Play the existing decorative Starship sequence for a newly completed own orbital order on an ordinary multiplayer guest, with no historical replay on reconnection or receipt duplication. Spec: none.

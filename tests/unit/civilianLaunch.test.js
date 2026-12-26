@@ -192,6 +192,37 @@ it('[U13126] automatically plays separate eligible owned payload completion even
   } finally { registerCivilianLaunchPlayback(null) }
 })
 
+it('[U14014] clears the active and queued guest launch artwork on disconnect and accepts only a new connected event', async() => {
+  const owned = { ...base, id: 'guest-launch-base' }
+  const state = { gameStarted: true, humanPlayer: 'player1', gameInstanceId: 'guest-instance', currentSessionId: 'guest-session',
+    mapGrid: [], buildings: [owned], simulationTime: 5000, scrollOffset: { x: 0, y: 160 },
+    multiplayerSession: { localRole: 'client', isRemote: true, status: 'connected', connectedAt: 10 },
+    remoteOrbitalPurchaseView: { instance: 'guest-instance', view: { owner: 'player1' } } }
+  let emit
+  registerCivilianLaunchPlayback(state, listener => { emit = listener; return () => {} })
+  const ctx = document.createElement('canvas').getContext('2d')
+  const event = { kind: 'civilian-orbital-payload-completed', owner: 'player1', launchBase: { id: owned.id } }
+  const draw = () => drawCivilianLaunch(ctx, owned, state, owned.x * TILE_SIZE, owned.y * TILE_SIZE - 160)
+  try {
+    emit(event); emit(event)
+    tickCivilianLaunchPlayback(state, state.scrollOffset)
+    await vi.waitFor(() => expect(draw()).toBe(true))
+    state.multiplayerSession.status = 'disconnected'
+    tickCivilianLaunchPlayback(state, state.scrollOffset)
+    expect(draw()).toBe(false)
+    emit(event)
+    state.multiplayerSession = { ...state.multiplayerSession, status: 'connected', connectedAt: 20 }
+    tickCivilianLaunchPlayback(state, state.scrollOffset)
+    expect(draw()).toBe(false)
+    emit(event)
+    tickCivilianLaunchPlayback(state, state.scrollOffset)
+    await vi.waitFor(() => expect(draw()).toBe(true))
+    state.simulationTime += 219000
+    tickCivilianLaunchPlayback(state, state.scrollOffset)
+    expect(draw()).toBe(false)
+  } finally { registerCivilianLaunchPlayback(null) }
+})
+
 it('[U13155] climb and both arrivals run at half speed with visible acceleration and braking', async() => {
   const { buttons, frame, clean } = setup()
   try {
