@@ -71,18 +71,27 @@ export function buildManualTechGraph(buttons) {
         for (const { type } of describeBuildingRequirements(id)) edge(group(type), id, 'feedback', 'Rebuild only')
         continue
       }
-      const requirements = new Map(describeBuildingRequirements(id).map(({ type }) => [JSON.stringify(type), type]))
+      // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+      // requireAll entries (civilian orbital payload prerequisites) are AND
+      // gates with operational semantics, unlike the OR alternative groups.
+      const requirementEntries = describeBuildingRequirements(id)
+      const andOperationalKeys = new Set(requirementEntries.filter(entry => entry.requireAll).map(entry => JSON.stringify(entry.type)))
+      const requirements = new Map(requirementEntries.map(({ type }) => [JSON.stringify(type), type]))
       const { researchPerk, operationalPrerequisite } = buildingPrerequisites[id] || {}
       if (researchPerk) requirements.set(JSON.stringify(researchPerk), researchPerk)
       const values = [...requirements.values()]
+      const groupValue = value => andOperationalKeys.has(JSON.stringify(value)) ? gate(value, 'AND', 'Operational') : group(value)
+      const phraseValue = value => andOperationalKeys.has(JSON.stringify(value))
+        ? '(' + value.map(label).join(' AND ') + ')'
+        : phrase(value)
       if (values.length) {
-        const input = values.map(group)
+        const input = values.map(groupValue)
         edge(gate(input, 'AND'), id, 'normal', 'Required to build')
       }
       const direct = new Set(values.filter(value => !Array.isArray(value)))
       const extraRules = rules.filter(rule => rule.operational || rule.count > 1 || !rule.requires.every(value => direct.has(value)))
       const sidebar = ruleEdges(extraRules, id, 'Sidebar unlock')
-      node.description = [values.length ? 'Required to build: ' + values.map(phrase).join(' AND ') + '.' : 'Available at the start without technology prerequisites.',
+      node.description = [values.length ? 'Required to build: ' + values.map(phraseValue).join(' AND ') + '.' : 'Available at the start without technology prerequisites.',
         operationalPrerequisite ? 'Must be operational: ' + phrase(operationalPrerequisite) + '.' : '', sidebar].filter(Boolean).join(' ')
     } else {
       if (!rules.length) throw new Error('Missing unit unlock rule: ' + id)

@@ -1,5 +1,6 @@
 import { serializeOrdinaryBlueprint } from './planning/ordinaryBlueprintReservation.js'
 import { restoreScopedProductionLedger, serializeScopedProductionLedger } from './game/scopedProductionLedger.js'
+import { restoreCivilianOrbitalHoldings, serializeCivilianOrbitalHoldings } from './game/civilianOrbitalPayloads.js'
 import { readContactPenaltyUntil } from './game/passiveContactPenalty.js'
 import { beginResumableHostFromSave, clearResumableRuntimeForFreshLoad, invalidateResumableSaveBinding, rememberActiveResumableSave, resumableFeatureEnabled, waitForResumableSaveBinding } from './network/resumableGameRuntime.js'
 import { hashResumeMapData } from './network/resumeWorldTransfer.js'
@@ -980,6 +981,9 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       enemyBuildingsDestroyed: gameState.enemyBuildingsDestroyed,
       totalMoneyEarned: gameState.totalMoneyEarned,
       scopedProductionLedger: serializeScopedProductionLedger(gameState),
+      // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+      // civilian orbital owned counts persist only for the owning local human.
+      civilianOrbitalHoldings: serializeCivilianOrbitalHoldings(gameState),
       scrollOffset: gameState.scrollOffset,
       mapTilesX: gameState.mapTilesX,
       mapTilesY: gameState.mapTilesY,
@@ -1314,6 +1318,9 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
     const previousTopologyFingerprint = gameState.mapTopologyFingerprint
     Object.assign(gameState, loaded.gameState)
     gameState.scopedProductionLedger = restoreScopedProductionLedger(loaded.gameState?.scopedProductionLedger)
+    // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+    // validated civilian orbital counts; old saves default to an empty ledger.
+    gameState.civilianOrbitalHoldings = restoreCivilianOrbitalHoldings(loaded.gameState?.civilianOrbitalHoldings)
     gameState.diplomacy = loaded.gameState?.diplomacy ?? null
 
     gameState.speedMultiplier = Number.isFinite(loaded.gameState?.speedMultiplier)

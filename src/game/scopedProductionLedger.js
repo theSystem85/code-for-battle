@@ -17,7 +17,12 @@ export function restoreScopedProductionLedger(value) {
   return { scope: SCOPE, owner: value.owner, unit: value.unit, building: value.building }
 }
 
-function localScope(state) {
+// Shared "ordinary local game path" gate: no replay (playback or recording), no
+// map editor, no spectator, no connected human session, and the local party is
+// human-controlled. Other parties must be plain local AI. Exported so the
+// civilian orbital holdings ledger (FEAT-36d89a5c21d244fe85edf2ac2c19b292 /
+// FEAT-c95624c1df0b4e4191cb9a3ac31edec0) uses the exact same contract.
+export function isOrdinaryLocalGameScope(state) {
   const session = state?.multiplayerSession
   const own = state?.partyStates?.find(p => p.partyId === state.humanPlayer)
   return !state?.replayMode && !state?.replay?.recordingActive && !state?.mapEditMode && !state?.isSpectator &&
@@ -26,6 +31,8 @@ function localScope(state) {
     typeof own.owner === 'string' && own.owner.length > 0 && own.owner !== 'AI' &&
     state.partyStates.every(p => p.partyId === state.humanPlayer || (p.owner === 'AI' && p.aiActive === true && p.lastConnectedAt == null && !p.inviteToken && !p.shortCode))
 }
+
+const localScope = isOrdinaryLocalGameScope
 
 export function serializeScopedProductionLedger(state) {
   return localScope(state) && state.scopedProductionLedger?.owner === state.humanPlayer ? restoreScopedProductionLedger(state.scopedProductionLedger) : null

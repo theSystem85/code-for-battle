@@ -2,6 +2,7 @@ import { prepareBridges } from './rendering/bridgeRenderer.js'
 import { updateDiplomacyPanel } from './ui/diplomacyPanel.js'
 // rendering.js - Refactored to use modular components
 import { Renderer } from './rendering/renderer.js'
+import { tickCivilianLaunchPlayback } from './rendering/civilianLaunch.js'
 import { TILE_SIZE } from './config.js'
 import { getCanvasLogicalSize, getCanvasPixelRatio } from './rendering/renderingUtils.js'
 import { staticTerrainPageBytes } from './rendering/prepared/staticTerrainPages.js'
@@ -49,6 +50,7 @@ export function renderGame(gameCtx, gameCanvas, mapGrid, factories, units, bulle
   if (gameCtx?.isContextLost?.()) return
   try {
     if (typeof document !== 'undefined') updateDiplomacyPanel()
+    tickCivilianLaunchPlayback(gameState, scrollOffset)
     const result = gameRenderer.renderGame(gameCtx, gameCanvas, mapGrid, factories, units, bullets, buildings, scrollOffset, selectionActive, selectionStart, selectionEnd, gameState, gpuContext, gpuCanvas, webgpuCanvas)
     renderRecoveryPending = false
     return result

@@ -1,4 +1,5 @@
 import { recordScopedProductionCompletion } from '../game/scopedProductionLedger.js'
+import { isCivilianOrbitalPayloadType } from '../game/civilianOrbitalPayloads.js'
 import { isRoundTransitionActive } from '../network/roundTransitionGuard.js'
 import { isResumableHostActive, startResumableHost } from '../network/resumableGameRuntime.js'
 import { getHangarStreetPreview, setHangarStreetPreview } from '../planning/hangarStreetPreview.js'
@@ -613,6 +614,18 @@ export class EventHandlers {
 
     if (isReplayModeActive() || isLocalPartyAutomationLocked()) {
       showNotification('Build commands are disabled while replay mode or host-party automation is active.')
+      return
+    }
+
+    // FEAT-36d89a5c21d244fe85edf2ac2c19b292 (#1405) / FEAT-c95624c1df0b4e4191cb9a3ac31edec0 (#1406):
+    // civilian orbital payloads complete as abstract owned purchases and are
+    // never placed on the map. This covers the desktop canvas drop and the
+    // mobile production drop alike.
+    if (detail.kind === 'building' && isCivilianOrbitalPayloadType(detail.type)) {
+      showNotification('Civilian orbital payloads are not placed on the map.')
+      gameState.draggedBuildingType = null
+      gameState.draggedBuildingButton = null
+      gameState.chainBuildPrimed = false
       return
     }
 

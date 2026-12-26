@@ -7,6 +7,13 @@ import { focusCameraOnPoint } from './tutorialSystem/helpers.js'
 import { buildingData } from '../buildings.js'
 import { getUnitCost } from '../utils.js'
 import { getUnitAutomationStatus } from '../policies/policyActivity.js'
+import {
+  getCivilianOrbitalInvestedTotal,
+  getCivilianOrbitalOwnedCounts,
+  getCivilianOrbitalPayloadInfo,
+  isCivilianOrbitalPayloadType
+} from '../game/civilianOrbitalPayloads.js'
+import { quoteCivilianVolumePrice } from '../game/civilianVolumePricing.js'
 
 let tooltipOpen = false
 let tooltipListenersAttached = false
@@ -69,7 +76,11 @@ const buildingDescriptions = {
   rocketTurret: 'Long-range rocket defense against heavy armor.',
   teslaCoil: 'High-voltage defense that shocks clustered enemies.',
   artilleryTurret: 'Long-range artillery bombardment for siege defense.',
-  concreteWall: 'Hardened barrier that blocks enemy movement.'
+  concreteWall: 'Hardened barrier that blocks enemy movement.',
+  // FEAT-36d89a5c21d244fe85edf2ac2c19b292 (#1405) / FEAT-c95624c1df0b4e4191cb9a3ac31edec0 (#1406):
+  // fictional civilian orbital payloads with abstract, display-only counters.
+  civilianSolarArray: 'Fictional civilian solar infrastructure with an abstract, display-only capacity counter. Not connected to the power grid or any weapon system.',
+  civilianComputeStation: 'Fictional civilian compute infrastructure with an abstract, display-only capacity counter. Not connected to combat, reconnaissance or engineering systems.'
 }
 
 function ensureProductionTooltip() {
@@ -295,6 +306,36 @@ function renderBuildingTooltipContent(buildingType) {
   )
   const data = buildingData[buildingType] || {}
   headerTitle.textContent = data.displayName || buildingType
+
+  // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+  // civilian orbital payloads have no owned map buildings. Show the abstract
+  // owned counts, the current volume quote and the per-purchase invested total
+  // instead. The quote uses owned counts only (the queue-aware quote lives on
+  // the production button label), keeping this module free of queue imports.
+  if (isCivilianOrbitalPayloadType(buildingType)) {
+    const info = getCivilianOrbitalPayloadInfo(buildingType)
+    const counts = getCivilianOrbitalOwnedCounts(gameState)
+    const count = counts[info.category]
+    const unitPrice = quoteCivilianVolumePrice(info.category, counts)
+    const description = buildingDescriptions[buildingType] || 'Abstract civilian orbital payload.'
+    content.innerHTML = `
+      <div class="money-tooltip__section">
+        <div class="production-tooltip__description">${description}</div>
+        <div class="production-tooltip__summary">
+          <span class="money-tooltip__chip">💰 ${formatMoney(unitPrice)}</span>
+          <span class="money-tooltip__chip">🛰 ${count} owned</span>
+        </div>
+      </div>
+      <div class="money-tooltip__section">
+        <div class="production-tooltip__summary">
+          <span class="money-tooltip__chip">💵 ${formatMoney(getCivilianOrbitalInvestedTotal(buildingType, count))} invested</span>
+          <span class="money-tooltip__chip">${count * info.abstractCapacityPerPurchase} ${info.capacityUnit} (display only)</span>
+        </div>
+      </div>
+    `
+    return
+  }
+
   const totalCost = buildings.length * (data.cost || 0)
   const totalPower = buildings.reduce((sum, building) => sum + (building.power || 0), 0)
   const description = buildingDescriptions[buildingType] || 'Operational support structure.'

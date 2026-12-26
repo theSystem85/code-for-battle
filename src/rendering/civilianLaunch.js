@@ -4,6 +4,7 @@ import { getSimulationTime } from '../game/time.js'
 import { SMOKE_RENDERING_ENABLED, TILE_SIZE } from '../config.js'
 import { getDevicePixelRatio } from './renderingUtils.js'
 import { createCivilianLaunchAudio } from '../audio/civilianLaunchAudio.js'
+import { subscribeCivilianOrbitalPayloadCompletion } from '../game/civilianOrbitalCompletionEvents.js'
 
 const BOOSTER = 16
 const SHIP = BOOSTER + 180
@@ -14,6 +15,91 @@ const MAX_SCALE = 1.55
 const SMOKE_SCALES = [0.55, 0.75, 0.95, 1.15, 1.35]
 let preview = null
 const launchAudio = createCivilianLaunchAudio()
+// Live ordinary payload completions are presentation notifications only.
+// A single tower shows successive sequences in completion order; nothing
+// here controls production, movement, or any persistent game state.
+let automaticState = null
+let unsubscribeAutomatic = null
+let pendingAutomatic = []
+let automaticPreparing = false
+let automaticGeneration = 0
+let automaticSession = null
+let automaticMap = null
+let automaticPrepared = null
+let automaticRatio = null
+
+const sameOwner = (a, b) => (a === 'player' ? 'player1' : a) === (b === 'player' ? 'player1' : b)
+const usableBase = (building, state) => building?.type === 'rocketLaunchBase' &&
+  sameOwner(building.owner, state.humanPlayer) && building.constructionFinished !== false &&
+  !building.isBeingSold && building.health > 0
+
+export function registerCivilianLaunchPlayback(state, subscribe = subscribeCivilianOrbitalPayloadCompletion) {
+  if (automaticState === state) return
+  unsubscribeAutomatic?.()
+  automaticState = state
+  automaticSession = state?.currentSessionId
+  automaticMap = state?.mapGrid
+  pendingAutomatic = []
+  automaticGeneration++
+  automaticPreparing = false
+  if (preview?.automatic) resetPreview()
+  if (!state) { unsubscribeAutomatic = null; return }
+  unsubscribeAutomatic = subscribe(event => {
+    if (event?.kind !== 'civilian-orbital-payload-completed' || !state?.gameStarted || state.gameOver || state.replayMode ||
+        !sameOwner(event?.owner, state.humanPlayer) || !event.launchBase?.id) return
+    // A changed match drops the old presentation-only queue, not game state.
+    if (automaticSession !== state.currentSessionId || automaticMap !== state.mapGrid) resetAutomaticMatch(state)
+    pendingAutomatic.push(event.launchBase.id)
+  })
+}
+
+function resetAutomaticMatch(state) {
+  automaticGeneration++
+  automaticPreparing = false
+  pendingAutomatic = []
+  automaticSession = state?.currentSessionId
+  automaticMap = state?.mapGrid
+  if (preview?.automatic) resetPreview()
+}
+
+export function tickCivilianLaunchPlayback(state, scrollOffset) {
+  if (!automaticState || automaticState !== state) return
+  if (automaticSession !== state.currentSessionId || automaticMap !== state.mapGrid ||
+      !state.gameStarted || state.gameOver || state.replayMode) {
+    resetAutomaticMatch(state)
+    return
+  }
+  if (preview?.automatic) {
+    const elapsed = (getSimulationTime(state) - preview.start) / 1000
+    if (elapsed < 0 || elapsed >= END || !usableBase(preview.base, state) ||
+        !state.buildings?.includes(preview.base) || preview.ratio !== pixelRatio()) resetPreview()
+  }
+  if (preview || automaticPreparing || !pendingAutomatic.length) return
+  const baseId = pendingAutomatic.shift()
+  const base = state.buildings?.find(b => b.id === baseId && usableBase(b, state))
+  if (!base) return
+  const ratio = pixelRatio()
+  if (!automaticPrepared || automaticRatio !== ratio) {
+    automaticRatio = ratio
+    automaticPrepared = prepare(ratio)
+  }
+  automaticPreparing = true
+  const generation = automaticGeneration
+  Promise.resolve(automaticPrepared).then(layers => {
+    if (generation !== automaticGeneration) return
+    automaticPreparing = false
+    if (preview) { pendingAutomatic.unshift(baseId); return }
+    if (!usableBase(base, state) || !state.buildings?.includes(base)) return
+    const top = state.scrollOffset?.y ?? scrollOffset?.y
+    preview = { base, layers, ratio, until: END, automatic: true,
+      tops: [Number.isFinite(top) ? top : null, null, null], start: getSimulationTime(state) }
+  }).catch(() => {
+    if (generation !== automaticGeneration) return
+    automaticPreparing = false
+    automaticPrepared = null
+  })
+}
+
 
 function resetPreview() {
   preview = null
@@ -225,7 +311,7 @@ export function isCivilianLaunchArtworkVisible(building, state, scrollOffset, wi
 }
 
 export function drawCivilianLaunch(ctx, building, state, x, y) {
-  if (!preview || preview.base !== building || building.owner !== state.humanPlayer) return false
+  if (!preview || preview.base !== building || !sameOwner(building.owner, state.humanPlayer)) return false
   const t = Math.min(preview.until, (getSimulationTime(state) - preview.start) / 1000)
   if (t < 0 || t >= END || preview.ratio !== pixelRatio()) {
     resetPreview()
@@ -262,6 +348,7 @@ export function installCivilianLaunchTest(state) {
     button.style.cssText = 'margin:6px 2px 0;padding:7px 5px;color:white;background:#38444b;border:1px solid #687980;border-radius:3px'
     button.onclick = async() => {
       const current = ++request
+      if (preview?.automatic && preview.base?.id) pendingAutomatic.unshift(preview.base.id)
       resetPreview()
       label.textContent = 'Civilian launch · owner visual test'
       if (offset === -1) return

@@ -8,12 +8,23 @@ const projects = [
     ['rocketLaunchBase', 'Rocket Launch Base', 'rocket_launch_base_sidebar'],
     ['spaceshipFactory', 'Spaceship Factory', 'spaceship_factory_sidebar']
   ]],
+  // FEAT-36d89a5c21d244fe85edf2ac2c19b292 (#1405) / FEAT-c95624c1df0b4e4191cb9a3ac31edec0 (#1406):
+  // the two purely abstract civilian orbital payloads unlock individually under
+  // Orbital Engineering. They reuse the existing tc.orbit badge art; no new or
+  // regenerated images. Descriptive, non-brand names per
+  // docs/civilian-orbital-artwork-naming.md.
+  ['tc.orbit.solar', 'Civilian Solar Array', 2, ['tc.orbit'], 'Unlock the fictional civilian solar-array orbital payload. Abstract display-only capacity; no power-grid or combat linkage.', [
+    ['civilianSolarArray', 'Civilian Solar Array', 'orbital_solar_array_sidebar']
+  ], 'images/perks/tc.orbit.webp'],
+  ['tc.orbit.compute', 'Civilian Compute Station', 2, ['tc.orbit'], 'Unlock the fictional civilian compute-station orbital payload. Abstract display-only capacity; no combat, reconnaissance or engineering linkage.', [
+    ['civilianComputeStation', 'Civilian Compute Station', 'orbital_compute_station_sidebar']
+  ], 'images/perks/tc.orbit.webp'],
   ['tc.aerospace', 'Aerospace Engineering', 3, ['tc.foundation'], 'Reserved for flight drones.', []]
 ]
 
-export const RESEARCH_PERK_CATALOG = projects.map(([id, name, cost, prerequisites, summary, blueprints]) => ({
+export const RESEARCH_PERK_CATALOG = projects.map(([id, name, cost, prerequisites, summary, blueprints, badge = `images/perks/${id}.webp`]) => ({
   id, name, cost, summary, tree: 'research', lane: prerequisites.length ? 'research' : 'start',
-  requires: { all: prerequisites }, badge: `images/perks/${id}.webp`, manualAnchor: 'technology-research-center',
+  requires: { all: prerequisites }, badge, manualAnchor: 'technology-research-center',
   howTo: 'Right-click or touch and hold your Technology Research Center, then choose Research Perks.',
   unlocks: { conditions: [], effects: [], options: [] },
   blueprints: blueprints.map(([type, name, image]) => ({ type, name, image }))

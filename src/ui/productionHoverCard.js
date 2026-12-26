@@ -5,6 +5,11 @@ import { buildingData } from '../data/buildingData.js'
 import { getBuildingRequirements } from '../production/buildingRequirements.js'
 import { productionUnlockRules } from '../production/techTree.js'
 import { getProductionDuration, vehicleFactorySpeedUnitTypes } from '../production/timing.js'
+import {
+  describeCivilianOrbitalHoldings,
+  isCivilianOrbitalPayloadType,
+  quoteNextCivilianOrbitalPrice
+} from '../game/civilianOrbitalPayloads.js'
 
 /** Index existing production buttons once, combining tech unlocks and build-order gates. */
 export function buildProductionUnlockIndex(buttons = document.querySelectorAll('.production-button')) {
@@ -16,7 +21,10 @@ export function buildProductionUnlockIndex(buttons = document.querySelectorAll('
   }
   const index = new Map([...buildingTypes].map(type => [type, { units: new Set(), buildings: new Set() }]))
   const prerequisites = new Map(Object.keys(buildingData).map(type => [type,
-    new Set(getBuildingRequirements(type).flatMap(requirement => requirement.type))
+    // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+    // compound requireAll gates (civilian orbital payload prerequisites) are not
+    // single-prerequisite unlock attributions; they stay in the requirement text.
+    new Set(getBuildingRequirements(type).flatMap(requirement => requirement.requireAll ? [] : requirement.type))
   ]))
   for (const rule of productionUnlockRules) {
     for (const type of rule.requires.flat()) {
@@ -70,7 +78,10 @@ export function formatProductionUnlocks(unlocks) {
 /** Refresh only at setup and pointer/focus entry, never from a simulation tick. */
 export function getCardBuildTime(kind, type, state, queue) {
   const isBuilding = kind === 'building'
-  const cost = isBuilding ? buildingData[type]?.cost : UNIT_COSTS[type]
+  // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+  // civilian orbital payloads estimate from their live volume quote.
+  const civilianPrice = isBuilding ? quoteNextCivilianOrbitalPrice(state, type, queue?.buildingItems, queue?.currentBuilding) : null
+  const cost = isBuilding ? (civilianPrice ?? buildingData[type]?.cost) : UNIT_COSTS[type]
   let multiplier = 1
   if (isBuilding) {
     multiplier = queue.getConstructionYardMultiplier()
@@ -116,6 +127,13 @@ export function setupProductionHoverCard(button, context, state, queue) {
     time.textContent = getCardBuildTime(context.kind, context.type, state, queue)
     requirement.textContent = button.dataset.requirement?.trim() || ''
     requirement.hidden = !requirement.textContent
+    // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+    // keep the civilian volume price and abstract, display-only capacity fresh.
+    if (context.kind === 'building' && isCivilianOrbitalPayloadType(context.type)) {
+      const price = quoteNextCivilianOrbitalPrice(state, context.type, queue?.buildingItems, queue?.currentBuilding)
+      if (cost && Number.isFinite(price)) cost.textContent = `Cost: $${price}`
+      if (power) power.textContent = `Abstract capacity: ${describeCivilianOrbitalHoldings(context.type, state)} (display only)`
+    }
   }
   refreshDetails()
 

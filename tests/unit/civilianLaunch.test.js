@@ -5,7 +5,7 @@ vi.mock('../../src/sound.js', async importOriginal => ({
   ...await importOriginal(), playFixedPositionalSound: audioSpy.play, stopFixedSound: audioSpy.stop
 }))
 import { setGraphicsTunerOptions, TILE_SIZE } from '../../src/config.js'
-import { drawCivilianLaunch, installCivilianLaunchTest, isCivilianLaunchArtworkVisible } from '../../src/rendering/civilianLaunch.js'
+import { drawCivilianLaunch, installCivilianLaunchTest, isCivilianLaunchArtworkVisible, registerCivilianLaunchPlayback, tickCivilianLaunchPlayback } from '../../src/rendering/civilianLaunch.js'
 
 const base = Object.freeze({ owner: 'player1', type: 'rocketLaunchBase', health: 650, x: 5, y: 15 })
 const other = Object.freeze({ ...base, owner: 'player2' })
@@ -159,4 +159,30 @@ it('[U13123] actual visual phase draws call audio once for launch and each catch
     await buttons.Stop.onclick()
     expect(audioSpy.stop).toHaveBeenCalledTimes(3)
   } finally { await clean() }
+})
+
+it('[U13126] automatically plays separate eligible owned payload completion events without a manual test panel', async() => {
+  const owned = { ...base, id: 'own-launch-base' }
+  const state = { gameStarted: true, humanPlayer: 'player1', currentSessionId: 'auto-session',
+    mapGrid: [], buildings: [owned], simulationTime: 5000, scrollOffset: { x: 0, y: 160 } }
+  let emit
+  registerCivilianLaunchPlayback(state, listener => { emit = listener; return () => {} })
+  const ctx = document.createElement('canvas').getContext('2d')
+  const event = { kind: 'civilian-orbital-payload-completed', owner: 'player1', launchBase: { id: owned.id } }
+  const draw = () => drawCivilianLaunch(ctx, owned, state, owned.x * TILE_SIZE, owned.y * TILE_SIZE - 160)
+  try {
+    emit({ ...event, owner: 'player2' })
+    tickCivilianLaunchPlayback(state, state.scrollOffset)
+    expect(draw()).toBe(false)
+    emit(event)
+    emit(event) // second separate completed payload on the same tower
+    tickCivilianLaunchPlayback(state, state.scrollOffset)
+    await vi.waitFor(() => expect(draw()).toBe(true))
+    state.simulationTime += 202000
+    tickCivilianLaunchPlayback(state, state.scrollOffset)
+    await vi.waitFor(() => expect(draw()).toBe(true))
+    state.currentSessionId = 'different-session'
+    tickCivilianLaunchPlayback(state, state.scrollOffset)
+    expect(draw()).toBe(false)
+  } finally { registerCivilianLaunchPlayback(null) }
 })

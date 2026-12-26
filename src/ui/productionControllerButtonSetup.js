@@ -12,6 +12,7 @@ import { applyProductionBrush } from './mapEditorControls.js'
 import { attachProductionTooltipHandlers } from './productionTooltip.js'
 import { isReplayModeActive } from '../replaySystem.js'
 import { initUnitDragPreview } from './unitDragPreview.js'
+import { isCivilianOrbitalPayloadType } from '../game/civilianOrbitalPayloads.js'
 
 export function handleProductionStackWheel(event, { increase, decrease }) {
   // Use the modifier carried by this event. The global Shift state can be
@@ -453,6 +454,13 @@ export function setupBuildingButtons(controller) {
         e.preventDefault()
         return false
       }
+      // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+      // civilian orbital payloads complete as abstract owned purchases and are
+      // never placed on the map, so they cannot start a drag placement.
+      if (isCivilianOrbitalPayloadType(buildingType)) {
+        e.preventDefault()
+        return false
+      }
       gameState.draggedBuildingType = buildingType
       gameState.draggedBuildingButton = button
       // Prime chain building only from the modifier carried by this drag
@@ -519,6 +527,13 @@ export function setupBuildingButtons(controller) {
       if (productionQueue.setStackPaused(button, true, false)) return
 
       if (gameState.mapEditMode) {
+        // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+        // the map editor places real structures only; civilian orbital payloads
+        // stay abstract and cannot become editor brush buildings.
+        if (isCivilianOrbitalPayloadType(buildingType)) {
+          showNotification('Civilian orbital payloads are not map structures.')
+          return
+        }
         applyProductionBrush('building', buildingType)
         return
       }

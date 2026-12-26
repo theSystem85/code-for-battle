@@ -192,6 +192,16 @@ migrations[21] = state => ({
     : state.units
 })
 
+// FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+// older saves have no civilian orbital owned-counts ledger. Default it to an
+// explicit null; the load path validates and restores it separately.
+// (Version 21 belongs to the ground-unit cover feature on dev; the civilian
+// ledger migration is 22 so both advance one version at a time.)
+migrations[22] = state => ({
+  ...state,
+  gameState: { ...state.gameState, civilianOrbitalHoldings: state.gameState?.civilianOrbitalHoldings ?? null }
+})
+
 export function migrateLiveState(state, fromVersion, toVersion) {
   assertSchemaVersion(fromVersion, 'source version')
   assertSchemaVersion(toVersion, 'target version')

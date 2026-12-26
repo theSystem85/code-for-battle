@@ -1,0 +1,237 @@
+// FEAT-36d89a5c21d244fe85edf2ac2c19b292 (#1405, civilian solar) and
+// FEAT-c95624c1df0b4e4191cb9a3ac31edec0 (#1406, civilian compute).
+//
+// Purely abstract civilian orbital payloads: ordinary fictional purchases that
+// complete through the normal Buildings production queue and are displayed as
+// owned counts. Deliberately standalone and fictional:
+// - A payload NEVER becomes a map building. There is no placement mode, no
+//   ground structure, no map sprite and no sell/refund path for it.
+// - No shared power-grid, capacity, combat, reconnaissance, surveillance,
+//   attack-drone control, targeting, guidance, weapon, radio/beam, propulsion,
+//   flight-engineering, AI, physics or network integration. The capacity
+//   numbers below are display-only fiction and drive no system.
+// - Owned counts persist only on the ordinary local game path, following the
+//   scopedProductionLedger owner-storage contract; multiplayer, replay and
+//   editor sessions are explicitly gated instead of diverging.
+import { CIVILIAN_VOLUME_PRICING, quoteCivilianVolumePrice } from './civilianVolumePricing.js'
+import { isOrdinaryLocalGameScope } from './scopedProductionLedger.js'
+import { isMultiplayerActive } from '../pwa/liveUpdate.js'
+
+const HOLDINGS_SCOPE = 'civilianOrbitalHoldingsV1'
+
+// Each payload type maps to one independent volume-pricing category. The
+// research perks unlock the two Buildings-menu entries individually.
+export const CIVILIAN_ORBITAL_PAYLOADS = Object.freeze({
+  civilianSolarArray: Object.freeze({
+    category: 'solar',
+    researchPerk: 'tc.orbit.solar',
+    abstractCapacityPerPurchase: 100,
+    capacityUnit: 'abstract power units'
+  }),
+  civilianComputeStation: Object.freeze({
+    category: 'compute',
+    researchPerk: 'tc.orbit.compute',
+    abstractCapacityPerPurchase: 25,
+    capacityUnit: 'abstract compute units'
+  })
+})
+
+export const CIVILIAN_ORBITAL_PAYLOAD_TYPES = Object.freeze(Object.keys(CIVILIAN_ORBITAL_PAYLOADS))
+
+export function isCivilianOrbitalPayloadType(type) {
+  return Object.hasOwn(CIVILIAN_ORBITAL_PAYLOADS, type)
+}
+
+export function getCivilianOrbitalPayloadInfo(type) {
+  return Object.hasOwn(CIVILIAN_ORBITAL_PAYLOADS, type) ? CIVILIAN_ORBITAL_PAYLOADS[type] : null
+}
+
+// ---------------------------------------------------------------------------
+// Owned-counts ledger (safe owner storage, mirroring scopedProductionLedger)
+// ---------------------------------------------------------------------------
+
+const normalizeOwner = owner => owner === 'player' ? 'player1' : owner
+const safeCount = n => Number.isSafeInteger(n) && n >= 0
+
+export function isCivilianOrbitalLocalScope(state) {
+  if (isOrdinaryLocalGameScope(state)) return true
+  // Ordinary save loading regenerates dormant invite metadata on AI seats.
+  // Those seats are still AI, not connected peers. Do not mutate invitation
+  // state or loosen the shared statistics ledger; classify only this fictional
+  // local purchase and reject any actual peer, replay, editor or automation.
+  if (!state || isMultiplayerActive(state) || state.replayMode || state.replay?.recordingActive ||
+      state.mapEditMode || state.isSpectator || !Array.isArray(state.partyStates)) return false
+  const session = state.multiplayerSession
+  if (session && (session.localRole !== 'host' || session.isRemote === true || session.status !== 'idle')) return false
+  const own = state.partyStates.find(p => p.partyId === state.humanPlayer)
+  if (own?.aiActive !== false || own.localAutomationEnabled === true || own.llmControlled === true ||
+      typeof own.owner !== 'string' || !own.owner || own.owner === 'AI') return false
+  return state.partyStates.every(p => p.partyId === state.humanPlayer ||
+    (p.owner === 'AI' && p.aiActive === true && p.lastConnectedAt == null &&
+      p.localAutomationEnabled !== true && p.llmControlled !== true))
+}
+
+
+export function createCivilianOrbitalHoldings(owner) {
+  const normalized = normalizeOwner(owner)
+  // Mutable on purpose: recordCivilianOrbitalPayloadCompletion increments the
+  // counts in place, exactly like scopedProductionLedger. Only the display
+  // snapshot returned by getCivilianOrbitalOwnedCounts is frozen.
+  return ['player1', 'player2', 'player3', 'player4'].includes(normalized)
+    ? { scope: HOLDINGS_SCOPE, owner: normalized, solar: 0, compute: 0, purchaseSequence: 0 }
+    : null
+}
+
+export function restoreCivilianOrbitalHoldings(value) {
+  if (value?.scope !== HOLDINGS_SCOPE || !['player1', 'player2', 'player3', 'player4'].includes(normalizeOwner(value.owner)) ||
+      !safeCount(value.solar) || !safeCount(value.compute)) return null
+  return { scope: HOLDINGS_SCOPE, owner: normalizeOwner(value.owner), solar: value.solar, compute: value.compute,
+    purchaseSequence: safeCount(value.purchaseSequence) ? value.purchaseSequence : 0 }
+}
+
+/** Serialize only for the owning local human on the ordinary local game path. */
+export function serializeCivilianOrbitalHoldings(state) {
+  const ledger = state?.civilianOrbitalHoldings
+  return isCivilianOrbitalLocalScope(state) && ledger?.owner === normalizeOwner(state?.humanPlayer)
+    ? restoreCivilianOrbitalHoldings(ledger)
+    : null
+}
+
+/**
+ * Own ordinary civilian state that may record payload completions. Mirrors the
+ * scopedProductionLedger guards: started, not over, ordinary local scope and
+ * the ledger belongs to the local human player. Ordinary local games that
+ * predate the ledger (old saves, built-in missions) lazily start an empty
+ * ledger for the local human so every ordinary local path can own purchases
+ * without silent divergence; foreign or corrupt ledgers are never overwritten.
+ */
+function recordableHoldings(state) {
+  const ledger = state?.civilianOrbitalHoldings
+  if (state?.gameStarted !== true || state.gameOver || state.localPlayerDefeated || !isCivilianOrbitalLocalScope(state)) return null
+  if (ledger?.scope === HOLDINGS_SCOPE && ledger.owner === normalizeOwner(state?.humanPlayer)) return ledger
+  if (!ledger) {
+    const created = createCivilianOrbitalHoldings(state?.humanPlayer)
+    if (created) {
+      state.civilianOrbitalHoldings = created
+      return created
+    }
+  }
+  return null
+}
+
+const seenPurchases = new WeakMap()
+
+/**
+ * Record exactly one completed abstract civilian payload purchase. `purchaseKey`
+ * identifies the queue item; repeating the same key (or a missing/invalid one)
+ * never double-counts. Returns true only when the count actually increased.
+ */
+export function recordCivilianOrbitalPayloadCompletion(state, type, purchaseKey) {
+  const info = getCivilianOrbitalPayloadInfo(type)
+  const ledger = recordableHoldings(state)
+  if (!info || !ledger || !safeCount(ledger[info.category])) return false
+  if (ledger[info.category] === Number.MAX_SAFE_INTEGER) return false
+  if (typeof purchaseKey !== 'string' || purchaseKey.length === 0 || purchaseKey.length > 256) return false
+  let seen = seenPurchases.get(ledger)
+  if (!seen) { seen = new Set(); seenPurchases.set(ledger, seen) }
+  if (seen.has(purchaseKey)) return false
+  seen.add(purchaseKey)
+  ledger[info.category] += 1
+  return true
+}
+
+/** Display-only owned counts per category; never gameplay state. */
+export function getCivilianOrbitalOwnedCounts(state) {
+  const ledger = state?.civilianOrbitalHoldings
+  if (ledger?.scope !== HOLDINGS_SCOPE || (state?.humanPlayer && ledger.owner !== normalizeOwner(state.humanPlayer)) || !safeCount(ledger.solar) || !safeCount(ledger.compute)) {
+    return Object.freeze({ solar: 0, compute: 0 })
+  }
+  return Object.freeze({ solar: ledger.solar, compute: ledger.compute })
+}
+
+/**
+ * Committed purchases per category: owned counts plus queue entries that are
+ * already committed but not completed yet. `buildingItems` is the live queue
+ * array; `currentBuilding` (if provided) is excluded because the caller quotes
+ * the price for that very item. Returns a fresh frozen snapshot.
+ */
+export function getCivilianOrbitalCommittedCounts(state, buildingItems, currentBuilding = null) {
+  const counts = { ...getCivilianOrbitalOwnedCounts(state) }
+  const currentKey = currentBuilding?.civilianPurchaseKey || null
+  for (const item of buildingItems || []) {
+    const info = getCivilianOrbitalPayloadInfo(item?.type)
+    if (!info) continue
+    if (currentKey && item.civilianPurchaseKey && item.civilianPurchaseKey === currentKey) continue
+    if (counts[info.category] < Number.MAX_SAFE_INTEGER) counts[info.category] += 1
+  }
+  return Object.freeze(counts)
+}
+
+/**
+ * Whole-currency quote for the next purchase of `type` using the generic
+ * civilian volume policy (2000 initial, x0.8 per prior committed purchase of
+ * the same category, rounded, floor 500). Null for other types.
+ */
+export function quoteNextCivilianOrbitalPrice(state, type, buildingItems, currentBuilding = null) {
+  const info = getCivilianOrbitalPayloadInfo(type)
+  if (!info) return null
+  return quoteCivilianVolumePrice(info.category, getCivilianOrbitalCommittedCounts(state, buildingItems, currentBuilding))
+}
+
+/** Total invested currency for `count` completed purchases of `type`, in quote order. */
+export function getCivilianOrbitalInvestedTotal(type, count) {
+  const info = getCivilianOrbitalPayloadInfo(type)
+  if (!info || !safeCount(count)) return 0
+  let total = 0
+  for (let index = 0; index < count; index++) {
+    const price = quoteCivilianVolumePrice(info.category, { solar: info.category === 'solar' ? index : 0, compute: info.category === 'compute' ? index : 0 })
+    if (price === CIVILIAN_VOLUME_PRICING.minimum) {
+      // The floor makes all remaining prices equal; never loop over an
+      // enormous count loaded from a malformed or very old local save.
+      return Math.min(Number.MAX_SAFE_INTEGER, total + (count - index) * price)
+    }
+    total += price
+  }
+  return total
+}
+
+/** Display-only owned/capacity line for one payload type, or null for others. */
+export function describeCivilianOrbitalHoldings(type, state) {
+  const info = getCivilianOrbitalPayloadInfo(type)
+  if (!info) return null
+  const count = getCivilianOrbitalOwnedCounts(state)[info.category]
+  return `${count} owned · ${count * info.abstractCapacityPerPurchase} ${info.capacityUnit}`
+}
+
+/**
+ * Explicit gate for sessions that cannot safely own civilian payload counts
+ * (another human connected). Returns the notification reason or null. Replay
+ * and editor sessions are gated by their own ordinary production rules.
+ */
+export function getCivilianOrbitalBuildBlock(state) {
+  if (isMultiplayerActive(state)) {
+    return 'Civilian orbital payloads are available in single-player games only.'
+  }
+  if (!isCivilianOrbitalLocalScope(state)) {
+    return 'Civilian orbital payloads require an ordinary local game without replay, editor or automated control.'
+  }
+  return null
+}
+
+let purchaseSequence = 0
+
+/** Unique per-item key so one completion can never be recorded twice. */
+export function createCivilianPurchaseKey(state) {
+  const ledger = recordableHoldings(state)
+  // Persist the sequence with the ordinary owned-count ledger. In-flight keys
+  // restored from a save cannot collide with newly queued purchases after a
+  // browser reload, even when the session identifier stays the same.
+  if (ledger) {
+    const prior = safeCount(ledger.purchaseSequence) ? ledger.purchaseSequence : 0
+    if (prior === Number.MAX_SAFE_INTEGER) throw new RangeError('Civilian purchase sequence exhausted')
+    ledger.purchaseSequence = prior + 1
+    return `civilian-orbital:${state?.currentSessionId || 'match'}:${ledger.purchaseSequence}`
+  }
+  purchaseSequence += 1
+  return `civilian-orbital:transient:${purchaseSequence}`
+}

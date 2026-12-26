@@ -4,6 +4,32 @@ import { hasResearchCenterPrerequisites } from '../production/researchCenterRequ
 import { gameState } from '../gameState.js'
 import { getMissingBuildingRequirements } from '../production/buildingRequirements.js'
 import { buildingData } from '../data/buildingData.js'
+import { productionQueue } from '../productionQueue.js'
+import {
+  CIVILIAN_ORBITAL_PAYLOAD_TYPES,
+  describeCivilianOrbitalHoldings,
+  getCivilianOrbitalBuildBlock,
+  isCivilianOrbitalPayloadType,
+  quoteNextCivilianOrbitalPrice
+} from '../game/civilianOrbitalPayloads.js'
+
+// FEAT-36d89a5c21d244fe85edf2ac2c19b292 (#1405) / FEAT-c95624c1df0b4e4191cb9a3ac31edec0 (#1406):
+// civilian orbital buttons show the live volume price and their abstract,
+// display-only owned count. Pure UI refresh from existing state on the
+// event-driven button-state path; no gameplay data and no per-frame work.
+function updateCivilianOrbitalButtonDisplays(controller) {
+  for (const type of CIVILIAN_ORBITAL_PAYLOAD_TYPES) {
+    const button = controller?.buildingButtons?.get(type)
+    if (!button) continue
+    const price = quoteNextCivilianOrbitalPrice(gameState, type, productionQueue.buildingItems, productionQueue.currentBuilding)
+    if (!Number.isFinite(price)) continue
+    const costElement = button.querySelector('.building-cost')
+    if (costElement) costElement.textContent = `$${price}`
+    const powerElement = button.querySelector('.building-power')
+    if (powerElement) powerElement.textContent = describeCivilianOrbitalHoldings(type, gameState)
+    button.dataset.productionCost = String(price)
+  }
+}
 
 export function updateVehicleButtonStates(controller) {
   // In edit mode, enable all units regardless of tech tree
@@ -148,6 +174,9 @@ export function updateVehicleButtonStates(controller) {
 }
 
 export function updateBuildingButtonStates(controller) {
+  // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+  // keep the civilian volume price and owned display fresh (also in edit mode).
+  updateCivilianOrbitalButtonDisplays(controller)
   // In edit mode, enable all buildings regardless of tech tree
   if (gameState.mapEditMode) {
     const buildingButtons = document.querySelectorAll('.production-button[data-building-type]')
@@ -180,6 +209,10 @@ export function updateBuildingButtonStates(controller) {
     }
 
     const advancedRequirement = getAdvancedBuildingRequirement(type, playerBuildings, gameState.humanPlayer)
+    // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+    // explicitly gate the civilian entries in sessions that cannot own their
+    // counts instead of silently diverging.
+    const civilianBlock = isCivilianOrbitalPayloadType(type) ? getCivilianOrbitalBuildBlock(gameState) : null
     const req = getMissingBuildingRequirements(type, ownedTypes)
     if (type === 'technologyResearchCenter' && !hasResearchCenterPrerequisites(playerBuildings, gameState.humanPlayer) && req.length === 0) {
       req.push('operational Radar Station and Command Center')
@@ -194,9 +227,9 @@ export function updateBuildingButtonStates(controller) {
       return
     }
 
-    if (req.length > 0 || advancedRequirement) {
+    if (req.length > 0 || advancedRequirement || civilianBlock) {
       button.classList.add('disabled')
-      const requirementText = advancedRequirement || 'Requires ' + req.join(' & ')
+      const requirementText = advancedRequirement || civilianBlock || 'Requires ' + req.join(' & ')
       button.dataset.requirement = requirementText
       if (!shouldForceVisible && !buildingData[type]?.researchPerk) {
         button.style.display = 'none'

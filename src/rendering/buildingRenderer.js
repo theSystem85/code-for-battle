@@ -4,7 +4,7 @@ import { diplomacyOwner, diplomacyPartyIds, diplomacyScore } from '../game/diplo
 import { TILE_SIZE, TURRET_RECOIL_DISTANCE, RECOIL_DURATION, MUZZLE_FLASH_DURATION, MUZZLE_FLASH_SIZE, ATTACK_TARGET_INDICATOR_SIZE, ATTACK_TARGET_BOUNCE_SPEED, PARTY_COLORS, WIND_DIRECTION, BUILDING_SELL_DURATION, VIEW_FRUSTUM_MARGIN } from '../config.js'
 import { getBuildingImage } from '../buildingImageMap.js'
 import { isBuildingHeavilyDamagedForCosmetics } from './buildingCosmeticDamage.js'
-import { drawCivilianLaunch, installCivilianLaunchTest, isCivilianLaunchArtworkVisible } from './civilianLaunch.js'
+import { drawCivilianLaunch, installCivilianLaunchTest, isCivilianLaunchArtworkVisible, registerCivilianLaunchPlayback } from './civilianLaunch.js'
 import { gameState } from '../gameState.js'
 import { selectedUnits } from '../inputHandler.js'
 import { renderTurretWithImages, turretImagesAvailable } from './turretImageRenderer.js'
@@ -22,8 +22,9 @@ import { isPowerDisconnectEligible } from '../game/buildingPowerDisconnect.js'
 const AMMO_TURRET_TYPES = new Set(['turretGunV1', 'turretGunV2', 'turretGunV3', 'rocketTurret', 'artilleryTurret'])
 const VETERAN_TURRET_TYPES = new Set(DEFENCE_VETERANCY_TYPES)
 
-if (typeof window !== 'undefined' && new URLSearchParams(window.location?.search).has('civilianLaunchTest')) {
-  installCivilianLaunchTest(gameState)
+if (typeof window !== 'undefined') {
+  registerCivilianLaunchPlayback(gameState)
+  if (new URLSearchParams(window.location?.search).has('civilianLaunchTest')) installCivilianLaunchTest(gameState)
 }
 
 export class BuildingRenderer {

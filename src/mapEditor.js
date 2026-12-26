@@ -2,6 +2,7 @@ import { TILE_SIZE } from './config.js'
 import { gameState } from './gameState.js'
 import { initializeOccupancyMap, createUnit, unitCosts } from './units.js'
 import { buildingData, canPlaceBuilding, createBuilding, placeBuilding, updatePowerSupply } from './buildings.js'
+import { isCivilianOrbitalPayloadType } from './game/civilianOrbitalPayloads.js'
 import { updateDangerZoneMaps } from './game/dangerZoneMap.js'
 import {
   beginMapMutationTransaction,
@@ -188,6 +189,9 @@ function applyBuilding(tileX, tileY) {
   const buildingType = mapEditorState.brushPayload
   const entry = buildingData[buildingType]
   if (!entry) return
+  // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+  // civilian orbital payloads are abstract purchases, never editor structures.
+  if (isCivilianOrbitalPayloadType(buildingType)) return
 
   const grid = currentMapGrid()
   const unitList = currentUnits()

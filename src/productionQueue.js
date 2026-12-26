@@ -1,4 +1,12 @@
 import { recordScopedProductionCompletion } from './game/scopedProductionLedger.js'
+import {
+  createCivilianPurchaseKey,
+  getCivilianOrbitalBuildBlock,
+  isCivilianOrbitalPayloadType,
+  quoteNextCivilianOrbitalPrice,
+  recordCivilianOrbitalPayloadCompletion
+} from './game/civilianOrbitalPayloads.js'
+import { recordCivilianOrbitalPayloadCompletionEvent } from './game/civilianOrbitalCompletionEvents.js'
 import { offerHangarStreet } from './ui/hangarStreetPrompt.js'
 import { getAssemblySpeedMultiplier, getConstructionAssemblySpeedMultiplier } from './production/assemblyBonuses.js'
 import { getAdvancedBuildingRequirement } from './production/advancedBuildingAccess.js'
@@ -364,6 +372,18 @@ export const productionQueue = {
       return
     }
 
+    // FEAT-36d89a5c21d244fe85edf2ac2c19b292 (#1405) / FEAT-c95624c1df0b4e4191cb9a3ac31edec0 (#1406):
+    // abstract civilian orbital payloads are gated explicitly in sessions that
+    // cannot safely own their counts. Reject before recording or charging,
+    // including replay playback and editor paths.
+    if (isCivilianOrbitalPayloadType(type)) {
+      const block = getCivilianOrbitalBuildBlock(gameState)
+      if (block) {
+        showNotification(block)
+        return
+      }
+    }
+
     if (shouldRecord) {
       recordReplayCommand({
         type: 'production_add',
@@ -588,6 +608,7 @@ export const productionQueue = {
 
     if (!this.selectNextUnpausedItem(this.buildingItems)) return
     const item = this.buildingItems[0]
+    if (isCivilianOrbitalPayloadType(item.type) && getCivilianOrbitalBuildBlock(gameState)) return
 
     const yardMultiplier = this.getConstructionYardMultiplier()
     if (yardMultiplier === 0) {
@@ -634,7 +655,16 @@ export const productionQueue = {
       }
     }
 
-    const cost = buildingCosts[item.type] || 0
+    // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+    // civilian orbital payloads quote the generic volume price from their
+    // completed purchases only. Future queued items are included in the next
+    // displayed quote, not counted ahead of the actual current purchase.
+    // The snapshot drives payment and duration.
+    const civilianPayload = isCivilianOrbitalPayloadType(item.type)
+    if (civilianPayload && !item.civilianPurchaseKey) item.civilianPurchaseKey = createCivilianPurchaseKey(gameState)
+    const cost = civilianPayload
+      ? quoteNextCivilianOrbitalPrice(gameState, item.type)
+      : (buildingCosts[item.type] || 0)
 
     // Reset paid tracker for this production
     this.buildingPaid = 0
@@ -653,7 +683,9 @@ export const productionQueue = {
       isBuilding: item.isBuilding,
       completionReceiptId: item.completionReceiptId || null,
       completionItemId: item.completionItemId || null,
-      blueprint: item.blueprint || null
+      blueprint: item.blueprint || null,
+      civilianPrice: civilianPayload ? cost : null,
+      civilianPurchaseKey: civilianPayload ? item.civilianPurchaseKey : null
     }
 
     this.restoreSuspendedProduction(item, this.currentBuilding, 'buildingPaid')
@@ -745,7 +777,23 @@ export const productionQueue = {
       }
 
       const item = this.buildingItems[0]
-      const cost = buildingCosts[item.type] || 0
+      if (isCivilianOrbitalPayloadType(item.type)) {
+        const current = this.currentBuilding
+        if (getCivilianOrbitalBuildBlock(gameState)) {
+          current.civilianScopeBlocked = true
+          return // no elapsed progress or charge while a real guest is present
+        }
+        if (current.civilianScopeBlocked) {
+          current.startTime = timestamp - (current.progress || 0) * current.duration
+          current.civilianScopeBlocked = false
+        }
+      }
+      // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+      // civilian payloads pay their snapshot volume quote; other buildings keep
+      // the static price.
+      const cost = Number.isFinite(this.currentBuilding.civilianPrice)
+        ? this.currentBuilding.civilianPrice
+        : (buildingCosts[item.type] || 0)
       const elapsed = timestamp - this.currentBuilding.startTime
       const progress = Math.min(elapsed / this.currentBuilding.duration, 1)
 
@@ -963,6 +1011,14 @@ export const productionQueue = {
   completeCurrentBuildingProduction: function() {
     if (!this.currentBuilding) return
 
+    // FEAT-36d89a5c21d244fe85edf2ac2c19b292 (#1405) / FEAT-c95624c1df0b4e4191cb9a3ac31edec0 (#1406):
+    // civilian orbital payloads complete as abstract owned purchases. There is
+    // no map placement, no ready-for-placement state and no ground building.
+    if (isCivilianOrbitalPayloadType(this.currentBuilding.type)) {
+      this.completeCivilianOrbitalPayloadProduction()
+      return
+    }
+
     const reservedBlueprint = this.currentBuilding.blueprint
     if (isOrdinaryBlueprintReservation(reservedBlueprint)) {
       // Experimental local-only foundation. No guest placement is attempted
@@ -1032,6 +1088,49 @@ export const productionQueue = {
 
     this.currentBuilding = null
     this.pausedBuilding = false  // Clear pause state when building completes
+
+    // Start next building production if available
+    if (this.buildingItems.length > 0) {
+      this.startNextBuildingProduction()
+    }
+  },
+
+  // FEAT-36d89a5c21d244fe85edf2ac2c19b292 (#1405) / FEAT-c95624c1df0b4e4191cb9a3ac31edec0 (#1406):
+  // finalize one completed abstract civilian orbital payload. The owned count
+  // records exactly once on the ordinary local game path (the ledger refuses
+  // replay, multiplayer, editor and foreign-owner sessions), and only a
+  // recorded purchase emits the single presentation-only completion event
+  // (#1404 visual-timeline prerequisite). No animation, placement, sell path
+  // or hidden information is created here.
+  completeCivilianOrbitalPayloadProduction: function() {
+    if (!this.currentBuilding) return
+    const current = this.currentBuilding
+
+    clearChainBuildState()
+
+    // Remove the completed item from the queue and update its batch counter.
+    this.buildingItems.shift()
+    this.updateBatchCounter(current.button, this.buildingItems.filter(item => item.button === current.button).length)
+
+    const recorded = recordCivilianOrbitalPayloadCompletion(gameState, current.type, current.civilianPurchaseKey)
+    if (recorded) {
+      recordCivilianOrbitalPayloadCompletionEvent({ type: current.type, owner: gameState.humanPlayer, state: gameState })
+      showNotification(`${buildingData[current.type].displayName} orbital payload completed.`)
+      // Refresh the button price/ownership display on the next simulation frame.
+      gameState.pendingButtonUpdate = true
+    }
+
+    current.button.classList.remove('active')
+
+    const progressBar = current.button.querySelector('.production-progress')
+    if (progressBar) {
+      progressBar.style.width = '0%'
+    }
+
+    playSound('constructionComplete', 1.0, 0, true)
+
+    this.currentBuilding = null
+    this.pausedBuilding = false  // Clear pause state when the payload completes
 
     // Start next building production if available
     if (this.buildingItems.length > 0) {
@@ -1343,8 +1442,13 @@ export const productionQueue = {
     // Resume building production if paused and enough money for next step
     if (this.pausedBuilding && this.currentBuilding) {
       const item = this.buildingItems[0]
-      const cost = buildingCosts[item.type] || 0
-      if (gameState.money > 0 && this.buildingPaid < cost) {
+      // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+      // keep the civilian snapshot quote consistent while resuming.
+      const cost = Number.isFinite(this.currentBuilding.civilianPrice)
+        ? this.currentBuilding.civilianPrice
+        : (buildingCosts[item.type] || 0)
+      if (gameState.money > 0 && this.buildingPaid < cost &&
+          !(isCivilianOrbitalPayloadType(item.type) && getCivilianOrbitalBuildBlock(gameState))) {
         this.pausedBuilding = false
         this.currentBuilding.startTime = getSimulationTime(gameState) - this.currentBuilding.progress * this.currentBuilding.duration
         resumed = true
@@ -1480,7 +1584,11 @@ export const productionQueue = {
       factoryId: item.factoryId || null,
       completionReceiptId: item.completionReceiptId || null,
       completionItemId: item.completionItemId || null,
-      automationDelivery: item.automationDelivery || null
+      automationDelivery: item.automationDelivery || null,
+      // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+      // civilian payload purchase keys keep completion recording exactly-once
+      // across save/load; ordinary queue items never carry them.
+      civilianPurchaseKey: item.civilianPurchaseKey || null
     })
 
     return {
@@ -1504,7 +1612,9 @@ export const productionQueue = {
           progress: clampProgress(this.currentBuilding),
           duration: Number.isFinite(this.currentBuilding.duration) ? this.currentBuilding.duration : 0,
           completionReceiptId: this.currentBuilding.completionReceiptId || null,
-          blueprint: serializeBlueprint(this.currentBuilding.blueprint)
+          blueprint: serializeBlueprint(this.currentBuilding.blueprint),
+          civilianPrice: Number.isFinite(this.currentBuilding.civilianPrice) ? this.currentBuilding.civilianPrice : null,
+          civilianPurchaseKey: this.currentBuilding.civilianPurchaseKey || null
         }
         : null,
       pausedUnit: Boolean(this.pausedUnit),
@@ -1650,7 +1760,8 @@ export const productionQueue = {
           isBuilding: true,
           completionReceiptId: item.completionReceiptId || null,
           completionItemId: item.completionItemId || null,
-          blueprint
+          blueprint,
+          civilianPurchaseKey: item.civilianPurchaseKey || null
         })
       })
     }
@@ -1749,7 +1860,12 @@ export const productionQueue = {
           duration,
           isBuilding: true,
           completionReceiptId: state.currentBuilding.completionReceiptId || match.completionReceiptId || null,
-          blueprint
+          blueprint,
+          // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+          // restore the civilian snapshot quote and purchase key so an interrupted
+          // payload production keeps paying and records exactly once.
+          civilianPrice: Number.isFinite(state.currentBuilding.civilianPrice) ? state.currentBuilding.civilianPrice : null,
+          civilianPurchaseKey: state.currentBuilding.civilianPurchaseKey || match.civilianPurchaseKey || null
         }
         match.button.classList.add('active')
         if (this.pausedBuilding) {

@@ -23,5 +23,14 @@ export function getAdvancedBuildingRequirement(type, buildings, owner) {
       return `Requires an operational ${alternatives.map(required => buildingData[required].displayName).join(' or ')}`
     }
   }
+  // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+  // civilian orbital payloads require every listed operational building.
+  if (data.operationalPrerequisiteAll) {
+    const required = [data.operationalPrerequisiteAll].flat()
+    const missing = required.filter(type => !hasOperationalBuilding(buildings, type, owner))
+    if (missing.length > 0) {
+      return `Requires an operational ${missing.map(type => buildingData[type].displayName).join(' and ')}`
+    }
+  }
   return ''
 }

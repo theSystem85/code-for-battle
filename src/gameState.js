@@ -23,6 +23,10 @@ export const gameState = {
 
   // Statistics tracking for game over screen
   scopedProductionLedger: null, // Unknown until a fresh match or validated saved ledger
+  // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+  // abstract civilian orbital owned counts. Ordinary local game path only;
+  // null until a fresh match or a validated saved ledger.
+  civilianOrbitalHoldings: null,
   playerUnitsDestroyed: 0,
   enemyUnitsDestroyed: 0,
   playerBuildingsDestroyed: 0,

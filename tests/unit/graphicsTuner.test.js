@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { COASTAL_SHALLOWS_ENABLED, UNIT_PROPERTIES, USE_OCEAN_WATER_RENDERING, setGraphicsTunerOptions } from '../../src/config.js'
 import { buildingData } from '../../src/data/buildingData.js'
+import { isCivilianOrbitalPayloadType } from '../../src/game/civilianOrbitalPayloads.js'
 import { GRAPHICS_BATTLE_VIEW, graphicsBattleLayout, validateGraphicsBattleLayout } from '../../src/benchmark/graphicsTunerLayout.js'
 import {
   GRAPHICS_TUNER_FEATURES, buildGraphicsProfiles, rankGraphicsCosts, recommendGraphicsProfile,
@@ -18,7 +19,11 @@ function measurements(deviceDensity, overrides) {
 describe('graphics tuner', () => {
   it('[U07220] covers each building and unit in the opening camera without occupied spawn cells or misplaced hulls', () => {
     const layout = graphicsBattleLayout()
-    expect(new Set(layout.structures.map(structure => structure.type))).toEqual(new Set(Object.keys(buildingData)))
+    // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+    // abstract civilian orbital payloads are never map structures, so the
+    // opening camera covers every other building type.
+    const mapBuildingTypes = Object.keys(buildingData).filter(type => !isCivilianOrbitalPayloadType(type))
+    expect(new Set(layout.structures.map(structure => structure.type))).toEqual(new Set(mapBuildingTypes))
     expect(new Set(layout.spawns.map(unit => unit.type))).toEqual(new Set(Object.keys(UNIT_PROPERTIES).filter(type => type !== 'base')))
     expect(() => validateGraphicsBattleLayout(layout)).not.toThrow()
     for (const { type, x, y } of layout.structures) {

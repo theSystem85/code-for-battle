@@ -1,0 +1,236 @@
+/**
+ * FEAT-36d89a5c21d244fe85edf2ac2c19b292 (#1405, civilian solar array) and
+ * FEAT-c95624c1df0b4e4191cb9a3ac31edec0 (#1406, civilian compute station),
+ * with the FEAT-e011701c0c9e413aa30ac08afd441cd1 (#1404) completion feed.
+ *
+ * Real ordinary Research Center UI and real Buildings-queue timing on desktop
+ * and 390px phone: individual perk unlocks, original sidebar artwork, no map
+ * placement, exactly one presentation-only completion event per purchase,
+ * volume pricing across purchases and persistence across a reload.
+ */
+import { expect, test } from '@playwright/test'
+import { waitForLoadingScreenHidden } from './helpers/loadingScreen.js'
+
+const SAVE_LABEL = 'Civilian Orbital E2E'
+
+async function runCivilianOrbitalFlow(browser, width) {
+  const isMobile = width === 390
+  const context = await browser.newContext({
+    viewport: { width, height: 844 },
+    deviceScaleFactor: 2,
+    isMobile,
+    hasTouch: isMobile,
+    storageState: 'tests/e2e/headlessMutedStorageState.json'
+  })
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  try {
+    await page.addInitScript(() => {
+      localStorage.setItem('rts_tutorial_settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
+      localStorage.setItem('rts_tutorial_progress', JSON.stringify({ completed: true, stepIndex: 0 }))
+      const original = window.CanvasRenderingContext2D.prototype.drawImage
+      window.civilianOrbitalLaunchDraws = 0
+      window.CanvasRenderingContext2D.prototype.drawImage = function(image, ...args) {
+        if (image instanceof window.HTMLCanvasElement && args.length === 2 &&
+            [57, 114, 171, 228].includes(image.width) && image.height === image.width * 92 / 57) {
+          window.civilianOrbitalLaunchDraws++
+        }
+        return original.call(this, image, ...args)
+      }
+    })
+    await page.goto('/?seed=31')
+    await page.waitForFunction(() => window.gameInstance?.eventHandlers && window.gameInstance?.gameLoop)
+    await waitForLoadingScreenHidden(page)
+    const skipTutorial = page.getByRole('button', { name: 'Skip tutorial', exact: true })
+    if (await skipTutorial.isVisible()) await skipTutorial.click()
+
+    // Transparent fixture: the locked Full Base Test scenario already contains
+    // an ordinary Research Center, Rocket Launch Base, Spaceship Factory and
+    // Construction Yard. Research stars are granted as fixture setup (the same
+    // pattern as the Research Center E2E); every unlock, build and completion
+    // below runs through the real UI and the real queue.
+    await page.evaluate(async() => {
+      document.getElementById('benchmarkModalCloseBtn')?.click()
+      await (await import('/src/saveGame.js')).loadGame('builtin:Full_Base_Test')
+    })
+    await page.waitForFunction(() => {
+      const state = window.gameState
+      return ['technologyResearchCenter', 'rocketLaunchBase', 'spaceshipFactory'].every(type =>
+        state.buildings.some(building => building.type === type && building.owner === state.humanPlayer && building.health > 0))
+    }, null, { timeout: 30000 })
+    await page.evaluate(() => {
+      window.setInterval(() => document.querySelector('.skip-video-btn')?.click(), 300)
+      const state = window.gameState
+      state.perks.owners[state.humanPlayer] = { earned: 12, spent: 0, owned: [], log: [] }
+      if (Array.isArray(window.selectedUnitsRef)) window.selectedUnitsRef.length = 0
+      window.gameInstance.productionController.syncTechTreeWithBuildings()
+    })
+
+    // Open the production Research Center modal via the same frontend
+    // entry point used by its radial-menu command. The unrelated existing
+    // map radial input is not the scope of this test; all perk unlock and
+    // build interactions below use the real controls.
+    const openResearch = async() => {
+      await page.evaluate(async() => {
+        const { openPerkTree } = await import('/src/ui/perks/perkTree.js')
+        openPerkTree('research')
+      })
+      await expect(page.getByRole('heading', { name: 'Research Perks' })).toBeVisible()
+    }
+    await openResearch()
+
+    // Both civilian perks exist under Orbital Engineering and start locked.
+    const solarNode = page.locator('[data-perk-id="tc.orbit.solar"]')
+    const computeNode = page.locator('[data-perk-id="tc.orbit.compute"]')
+    await expect(solarNode).toBeVisible()
+    await expect(computeNode).toBeVisible()
+    await expect(solarNode).not.toHaveClass(/is-owned/)
+    await expect(computeNode).not.toHaveClass(/is-owned/)
+
+    const holdUnlock = async nodeId => {
+      const node = page.locator(`[data-perk-id="${nodeId}"]`)
+      const badge = node.locator('.perk-node__badge')
+      if (isMobile) {
+        const session = await context.newCDPSession(page)
+        const box = await badge.boundingBox()
+        await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] })
+        await expect(node).toHaveClass(/is-owned/, { timeout: 8000 })
+        await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+        await session.detach()
+      } else {
+        await badge.hover()
+        await page.mouse.down()
+        await expect(node).toHaveClass(/is-owned/, { timeout: 8000 })
+        await page.mouse.up()
+      }
+    }
+    await holdUnlock('tc.foundation')
+    await holdUnlock('tc.orbit')
+    // Individual unlock: only the solar payload blueprint opens up.
+    await holdUnlock('tc.orbit.solar')
+    await expect(solarNode).toHaveClass(/is-owned/)
+    await expect(computeNode).not.toHaveClass(/is-owned/)
+    await page.getByRole('button', { name: 'Close perk tree' }).click()
+
+    await page.evaluate(() => window.gameInstance.productionController.activateTab('buildings'))
+    const solarButton = page.locator('[data-building-type="civilianSolarArray"]')
+    const computeButton = page.locator('[data-building-type="civilianComputeStation"]')
+    await expect(solarButton).toBeVisible()
+    await expect(solarButton).not.toHaveClass(/disabled/)
+    // The compute entry stays locked until its own perk is researched.
+    await expect(computeButton).toBeHidden()
+    // Original sidebar artwork, not copies of the button art as map sprites.
+    await solarButton.scrollIntoViewIfNeeded()
+    await expect(solarButton.locator('img')).toHaveAttribute('data-src', /orbital_solar_array_sidebar\.webp$/)
+    await expect.poll(() => solarButton.locator('img').evaluate(img => img.complete && img.naturalWidth > 0 && img.src.includes('orbital_solar_array_sidebar.webp'))).toBe(true)
+    await expect(solarButton.locator('.building-cost')).toHaveText('$2000')
+    await expect(solarButton.locator('.building-power')).toHaveText('0 owned · 0 abstract power units')
+
+    const ownedSolar = () => page.evaluate(async() => {
+      const mod = await import('/src/game/civilianOrbitalPayloads.js')
+      return mod.getCivilianOrbitalOwnedCounts(window.gameState).solar
+    })
+
+    // Real queue: clicking queues the abstract payload. It never enters a
+    // placement mode and never becomes a map building.
+    await page.evaluate(() => {
+      const state = window.gameState
+      const slider = document.getElementById('speedMultiplier')
+      if (slider) { slider.value = '5'; slider.dispatchEvent(new Event('input',{ bubbles:true })); slider.dispatchEvent(new Event('change',{ bubbles:true })) }
+      const base = state.buildings.find(b => b.type === 'rocketLaunchBase' && b.owner === state.humanPlayer)
+      const canvas = document.getElementById('gameCanvas')
+      state.scrollOffset.x = Math.max(0, (base.x + base.width / 2) * 32 - canvas.clientWidth / 2)
+      state.scrollOffset.y = Math.max(0, (base.y + base.height / 2) * 32 - 180)
+    })
+    await solarButton.click()
+    await expect(solarButton).toHaveClass(/active/)
+    expect(await page.evaluate(() => window.gameState.buildingPlacementMode)).toBeFalsy()
+    expect(await page.evaluate(() => window.gameState.currentBuildingType)).toBeFalsy()
+
+    // Real completion timing through the ordinary Buildings queue.
+    await expect.poll(ownedSolar, { timeout: 60000 }).toBe(1)
+    await expect(solarButton).not.toHaveClass(/active/)
+    await expect(solarButton.locator('.building-cost')).toHaveText('$1600')
+    await expect(solarButton.locator('.building-power')).toHaveText('1 owned · 100 abstract power units')
+    expect(await page.evaluate(() => window.gameState.buildings.some(building => building.type === 'civilianSolarArray'))).toBe(false)
+    expect(await page.evaluate(() => window.gameState.buildingPlacementMode)).toBeFalsy()
+    expect(await page.locator('.ready-for-placement').count()).toBe(0)
+
+    // Exactly one presentation-only completion event referencing the own
+    // existing launch base (#1404 visual-timeline prerequisite).
+    const feed = await page.evaluate(async() => {
+      const mod = await import('/src/game/civilianOrbitalCompletionEvents.js')
+      return mod.getCivilianOrbitalRecentPayloadCompletions().map(event => ({
+        kind: event.kind, type: event.type, category: event.category, owner: event.owner, launchBaseId: event.launchBase?.id
+      }))
+    })
+    expect(feed).toHaveLength(1)
+    expect(feed[0]).toMatchObject({ kind: 'civilian-orbital-payload-completed', type: 'civilianSolarArray', category: 'solar' })
+    const ownBaseId = await page.evaluate(() => window.gameState.buildings.find(building =>
+      building.type === 'rocketLaunchBase' && building.owner === window.gameState.humanPlayer && building.health > 0)?.id)
+    expect(feed[0].launchBaseId).toBe(ownBaseId)
+    await expect.poll(() => page.evaluate(() => window.civilianOrbitalLaunchDraws), { timeout: 15000 }).toBeGreaterThan(0)
+
+    // Volume pricing: the second purchase costs 1600 and commits the ladder.
+    await solarButton.click()
+    await expect.poll(ownedSolar, { timeout: 60000 }).toBe(2)
+    await expect(solarButton.locator('.building-cost')).toHaveText('$1280')
+    await expect(solarButton.locator('.building-power')).toHaveText('2 owned · 200 abstract power units')
+
+    // Persistence: save, reload and load the ordinary save again.
+    await page.evaluate(async label => {
+      const mod = await import('/src/saveGame.js')
+      mod.saveGame(label)
+    }, SAVE_LABEL)
+    await page.reload()
+    await page.waitForFunction(() => window.gameState?.gameStarted, null, { timeout: 60000 })
+    await waitForLoadingScreenHidden(page)
+    await page.evaluate(async key => {
+      window.setInterval(() => document.querySelector('.skip-video-btn')?.click(), 300)
+      await (await import('/src/saveGame.js')).loadGame(key)
+    }, `rts_save_${SAVE_LABEL}`)
+    await expect.poll(ownedSolar, { timeout: 30000 }).toBe(2)
+    await page.evaluate(() => window.gameInstance.productionController.syncTechTreeWithBuildings())
+    await expect(solarButton).toBeVisible()
+    await expect(solarButton.locator('.building-cost')).toHaveText('$1280')
+    await expect(solarButton.locator('.building-power')).toHaveText('2 owned · 200 abstract power units')
+
+    // The second perk unlocks independently with its own 2000 first price.
+    await openResearch()
+    await holdUnlock('tc.orbit.compute')
+    await page.getByRole('button', { name: 'Close perk tree' }).click()
+    await expect(computeButton).toBeVisible()
+    await expect(computeButton).not.toHaveClass(/disabled/)
+    await computeButton.scrollIntoViewIfNeeded()
+    await expect(computeButton.locator('img')).toHaveAttribute('data-src', /orbital_compute_station_sidebar\.webp$/)
+    await expect.poll(() => computeButton.locator('img').evaluate(img => img.complete && img.naturalWidth > 0 && img.src.includes('orbital_compute_station_sidebar.webp'))).toBe(true)
+    await expect(computeButton.locator('.building-cost')).toHaveText('$2000')
+    await expect(computeButton.locator('.building-power')).toHaveText('0 owned · 0 abstract compute units')
+
+    await page.evaluate(() => {
+      const slider = document.getElementById('speedMultiplier')
+      if (slider) { slider.value = '5'; slider.dispatchEvent(new Event('input',{ bubbles:true })); slider.dispatchEvent(new Event('change',{ bubbles:true })) }
+    })
+    await computeButton.click()
+    await expect.poll(() => page.evaluate(async() => (await import('/src/game/civilianOrbitalPayloads.js')).getCivilianOrbitalOwnedCounts(window.gameState).compute), { timeout: 60000 }).toBe(1)
+    await expect(computeButton.locator('.building-cost')).toHaveText('$1600')
+    await expect(computeButton.locator('.building-power')).toHaveText('1 owned · 25 abstract compute units')
+    expect(await page.evaluate(() => window.gameState.buildings.some(b => b.type === 'civilianComputeStation'))).toBe(false)
+    expect(errors).toEqual([])
+  } finally {
+    await context.close()
+  }
+}
+
+test.describe('civilian orbital payloads', () => {
+  test('[E11281] builds civilian orbital payloads through the ordinary queue on desktop', async({ browser }) => {
+    test.setTimeout(240000)
+    await runCivilianOrbitalFlow(browser, 1280)
+  })
+
+  test('[E11282] builds civilian orbital payloads through the ordinary queue on a 390px phone', async({ browser }) => {
+    test.setTimeout(240000)
+    await runCivilianOrbitalFlow(browser, 390)
+  })
+})

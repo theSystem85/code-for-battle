@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 
 import { buildingData } from '../../../src/data/buildingData.js'
+import { isCivilianOrbitalPayloadType } from '../../../src/game/civilianOrbitalPayloads.js'
 import { UNIT_PROPERTIES } from '../../../src/config.js'
 import { getShipyardWaterLocalTiles } from '../../../src/utils/navalUtils.js'
 import { fullBaseTest } from '../../../src/missions/mission_full_base_test.js'
@@ -57,7 +58,10 @@ describe('Full Base Test locked save', () => {
       expect(building.health).toBeGreaterThan(0)
     })
 
-    Object.keys(buildingData).forEach(type => {
+    // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
+    // abstract civilian orbital payloads are ordinary abstract purchases and
+    // never become map buildings, so the locked base cannot contain them.
+    Object.keys(buildingData).filter(type => !isCivilianOrbitalPayloadType(type)).forEach(type => {
       expect(counts.get(type) || 0).toBeGreaterThan(0)
     })
     counts.forEach((count, type) => {

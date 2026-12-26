@@ -164,6 +164,34 @@ export const buildingData = {
     limit: 1,
     smokeSpots: []
   },
+  // FEAT-36d89a5c21d244fe85edf2ac2c19b292 (#1405) / FEAT-c95624c1df0b4e4191cb9a3ac31edec0 (#1406):
+  // purely abstract civilian orbital payloads. They are ordinary fictional
+  // production purchases, NEVER map buildings: no placement, no map sprite and
+  // no ground structure. cost is the initial volume price (later purchases use
+  // the civilian volume quote, see src/game/civilianOrbitalPayloads.js).
+  // width/height/health are nominal registry values required by the shared
+  // building-data contract; they never describe a placed object. power stays 0:
+  // no shared power-grid, combat, reconnaissance or engineering integration.
+  civilianSolarArray: {
+    ...buildingPrerequisites.civilianSolarArray,
+    width: 1,
+    height: 1,
+    cost: 2000,
+    power: 0,
+    displayName: 'Civilian Solar Array',
+    health: 100,
+    smokeSpots: []
+  },
+  civilianComputeStation: {
+    ...buildingPrerequisites.civilianComputeStation,
+    width: 1,
+    height: 1,
+    cost: 2000,
+    power: 0,
+    displayName: 'Civilian Compute Station',
+    health: 100,
+    smokeSpots: []
+  },
   planeFactory: {
     ...buildingPrerequisites.planeFactory,
     width: 3,
