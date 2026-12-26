@@ -34,6 +34,7 @@
     "test:coverage": "vitest run --coverage",
     "test:ui": "vitest --ui",
     "test:e2e": "playwright test",
+    "test:e2e:startup-build": "CFB_LIVE_UPDATE=1 npm run build && PLAYWRIGHT_BASE_URL=http://127.0.0.1:4179 PLAYWRIGHT_WEB_SERVER_COMMAND=\"npm run preview -- --host 127.0.0.1 --port 4179 --strictPort\" playwright test tests/e2e/productionStartup.test.js --project=chromium",
     "test:e2e:smoke": "playwright test --grep @smoke --grep-invert @quarantine --pass-with-no-tests",
     "test:e2e:changed": "node scripts/e2e-affected.mjs",
     "test:e2e:nightly": "playwright test --grep-invert \"@quarantine|@perf\"",

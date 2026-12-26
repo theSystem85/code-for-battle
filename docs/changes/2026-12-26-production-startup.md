@@ -1,0 +1,1 @@
+- [x] **Production startup:** Narrow lazy module boundaries prevent initialization-order errors in the bundled game. Spec: none.

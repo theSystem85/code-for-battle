@@ -143,7 +143,7 @@ export async function prepareRunningGameUpdate(info) {
   const saved = await prepareForLiveUpdateReload()
   if (gameState.gameStarted && !gameState.gameOver && !saved) throw new Error('Could not save the running game')
   if (saved && isSeamlessUpdateEnabled()) {
-    const { getCurrentGame } = await import('../game/gameOrchestrator.js')
+    const { getCurrentGame } = await import('../game/currentGameAccessor.js')
     getCurrentGame()?.gameLoop?.renderUpdateSnapshot()
     captureUpdateFrame({ commit: info?.commit })
   }

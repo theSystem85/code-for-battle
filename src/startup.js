@@ -39,8 +39,8 @@ async function start() {
     onStatus: detail => updateLoadingScreen({ detail })
   })
   if (reloading) return
-  const game = await import('./main.js')
-  await game.initializeApp()
+  const { startGame } = await import('./startupGameEntry.js')
+  await startGame()
   // Dev branch deploy and `npm run dev` only (see src/pwa/liveUpdate.js);
   // production builds drop this branch at build time.
   if (__LIVE_UPDATE__ || import.meta.env.DEV) {
