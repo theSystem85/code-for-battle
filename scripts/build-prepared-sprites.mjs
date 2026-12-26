@@ -254,7 +254,8 @@ const definitions = [
     ['spaceshipFactory', 'spaceship_factory_map.webp', 3, 3],
     ['rocketLaunchBase', 'rocket_launch_base_map.webp', 3, 3],
     ['aiCenter', 'ai_center_map.webp', 3, 3],
-    ['droneFactory', 'drone_factory_map.webp', 3, 3]
+    ['droneFactory', 'drone_factory_map.webp', 3, 3],
+    ['civilianReceiverStation', 'civilian_receiver_station_map.webp', 3, 3]
   ].flatMap(([type, filename, widthTiles, heightTiles]) => {
     const target = { width: widthTiles * TILE_SIZE, height: heightTiles * TILE_SIZE }
     const anchors = { topLeft: [0, 0], center: [0.5, 0.5] }

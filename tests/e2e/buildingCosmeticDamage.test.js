@@ -19,6 +19,8 @@ for (const viewport of viewports) {
       if (!getPreparedSpriteState().ready) return false
       return Boolean(getPreparedBuildingLayer('powerPlant', 'base')?.image)
         && Boolean(getPreparedBuildingLayer('powerPlant', 'damaged')?.image)
+        && Boolean(getPreparedBuildingLayer('civilianReceiverStation', 'base')?.image)
+        && Boolean(getPreparedBuildingLayer('civilianReceiverStation', 'damaged')?.image)
     }, undefined, { timeout: 120_000 })
 
     const sample = await page.evaluate(async() => {
@@ -70,6 +72,14 @@ for (const viewport of viewports) {
       const damagedPixels = ctx.getImageData(0, 0, 128, 128).data
       const pixelDelta = intactPixels.reduce((n, v, i) => n + (v !== damagedPixels[i]), 0)
 
+      ctx.clearRect(0, 0, 128, 128)
+      renderer.renderBuildingBase(ctx, { ...healthy, type: 'civilianReceiverStation' }, grid, { x: 0, y: 0 })
+      const receiverIntactPixels = ctx.getImageData(0, 0, 128, 128).data
+      ctx.clearRect(0, 0, 128, 128)
+      renderer.renderBuildingBase(ctx, { ...building, type: 'civilianReceiverStation' }, grid, { x: 0, y: 0 })
+      const receiverDamagedPixels = ctx.getImageData(0, 0, 128, 128).data
+      const receiverPixelDelta = receiverIntactPixels.reduce((n, v, i) => n + (v !== receiverDamagedPixels[i]), 0)
+
       const rubbleGroups = (manager.defaultCombatDecalGroupedTagCatalog?.debris || [])
         .filter(group => group.width === 3 && group.height === 3)
         .filter(group => Object.values(group.tilesByOffset).some(tile => tile.tags?.includes('building_rubble')))
@@ -82,7 +92,8 @@ for (const viewport of viewports) {
         stableSeeds: seeds.size === 1,
         rubbleTile: Boolean(rubbleTile?.rect),
         rubbleVariantCount: rubbleGroups.length,
-        pixelDelta
+        pixelDelta,
+        receiverPixelDelta
       }
     })
 
@@ -94,5 +105,6 @@ for (const viewport of viewports) {
     expect(sample.rubbleTile).toBe(true)
     expect(sample.rubbleVariantCount).toBe(5)
     expect(sample.pixelDelta).toBeGreaterThan(0)
+    expect(sample.receiverPixelDelta).toBeGreaterThan(0)
   })
 }

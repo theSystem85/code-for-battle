@@ -8,7 +8,7 @@
     "pixelRulesVersion": 1,
     "webpQuality": 85,
     "padding": 2,
-    "sourceHash": "630c990bfdeaa8f6819f313a85a9a1766afb20b62a5e610cdabf1ae335aad9be",
+    "sourceHash": "a3f4d114803144de5ee32d306c9767496711679aefc83944301eafb62299c1ed",
     "metadataHash": "859ec1be93eed2d045fe86de13da8bdb0abd56964547da2455756c4d3c652bee",
     "metadataSignature": "e6d33af992731c24672f09d0ef94d507a59e70ad92a0e8da32a01d25ab6cea43",
     "selectedBackingDensities": [
@@ -16,7 +16,7 @@
       1
     ]
   },
-  "signature": "30469549298d1c8982c020df01837c4cd73487054dde8405545c664d839aa4eb",
+  "signature": "8755c3f9267145f8474848ec0d22a2b43e5f25a7de2757ca629d28a4d625965c",
   "source": {
     "image": "images/map/sprite_sheets/building_rubble_3x3.webp",
     "metadata": "images/map/sprite_sheets/building_rubble_3x3.json",
@@ -38,29 +38,29 @@
   "pages": [
     {
       "name": "building_rubble_3x3.coarse.webp",
-      "sha256": "52a5795ccf65e2ff830ee946c3964d66d7f9d75b874bc3d3876e45cfe796e1db",
+      "sha256": "576a58e70dd273a734a5fabca74d3a5e0960043880f7fe5c528eb4c847a0f46f",
       "width": 500,
       "height": 100,
       "decodedBytes": 200000,
-      "compressedBytes": 24926,
+      "compressedBytes": 32398,
       "tier": 0,
       "tierName": "coarse",
       "backingDensity": 0.5,
-      "contentIdentity": "16d8dea6a95040944895b78d4634c999cb666856e34dce4112007b78a2d4a3ac",
-      "url": "/images/prepared-map-sprites/building_rubble_3x3.coarse.webp?cfb-content=16d8dea6a95040944895b78d4634c999cb666856e34dce4112007b78a2d4a3ac"
+      "contentIdentity": "950baa241658426c76c4fd431cc49041e033b4e36553cdab05442ee86c3c39fe",
+      "url": "/images/prepared-map-sprites/building_rubble_3x3.coarse.webp?cfb-content=950baa241658426c76c4fd431cc49041e033b4e36553cdab05442ee86c3c39fe"
     },
     {
       "name": "building_rubble_3x3.final.webp",
-      "sha256": "921c8961fe74bd4e8bc6def49bfcb2370a86edf61ade44e78fd873de226a5062",
+      "sha256": "a90a96d918f0bc7134e35630d84a8a59ffb02a0911eab7364bdde00cb8fe7463",
       "width": 980,
       "height": 196,
       "decodedBytes": 768320,
-      "compressedBytes": 65886,
+      "compressedBytes": 89992,
       "tier": 2,
       "tierName": "final",
       "backingDensity": 1,
-      "contentIdentity": "3d29f627a44bc6e71d4ccaa0f21a243ec3463f9f2ea91f64ee6449741769e28e",
-      "url": "/images/prepared-map-sprites/building_rubble_3x3.final.webp?cfb-content=3d29f627a44bc6e71d4ccaa0f21a243ec3463f9f2ea91f64ee6449741769e28e"
+      "contentIdentity": "5122a5ad01f5bd2822a39f8657c16482ca181326031850eaa36eaa499fb87614",
+      "url": "/images/prepared-map-sprites/building_rubble_3x3.final.webp?cfb-content=5122a5ad01f5bd2822a39f8657c16482ca181326031850eaa36eaa499fb87614"
     }
   ],
   "sprites": [
@@ -99,7 +99,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/building_rubble_3x3.coarse.webp?cfb-content=16d8dea6a95040944895b78d4634c999cb666856e34dce4112007b78a2d4a3ac",
+          "page": "/images/prepared-map-sprites/building_rubble_3x3.coarse.webp?cfb-content=950baa241658426c76c4fd431cc49041e033b4e36553cdab05442ee86c3c39fe",
           "x": 2,
           "y": 2,
           "width": 96,
@@ -111,7 +111,7 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/building_rubble_3x3.final.webp?cfb-content=3d29f627a44bc6e71d4ccaa0f21a243ec3463f9f2ea91f64ee6449741769e28e",
+          "page": "/images/prepared-map-sprites/building_rubble_3x3.final.webp?cfb-content=5122a5ad01f5bd2822a39f8657c16482ca181326031850eaa36eaa499fb87614",
           "x": 2,
           "y": 2,
           "width": 192,
@@ -157,7 +157,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/building_rubble_3x3.coarse.webp?cfb-content=16d8dea6a95040944895b78d4634c999cb666856e34dce4112007b78a2d4a3ac",
+          "page": "/images/prepared-map-sprites/building_rubble_3x3.coarse.webp?cfb-content=950baa241658426c76c4fd431cc49041e033b4e36553cdab05442ee86c3c39fe",
           "x": 102,
           "y": 2,
           "width": 96,
@@ -169,7 +169,7 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/building_rubble_3x3.final.webp?cfb-content=3d29f627a44bc6e71d4ccaa0f21a243ec3463f9f2ea91f64ee6449741769e28e",
+          "page": "/images/prepared-map-sprites/building_rubble_3x3.final.webp?cfb-content=5122a5ad01f5bd2822a39f8657c16482ca181326031850eaa36eaa499fb87614",
           "x": 198,
           "y": 2,
           "width": 192,
@@ -215,7 +215,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/building_rubble_3x3.coarse.webp?cfb-content=16d8dea6a95040944895b78d4634c999cb666856e34dce4112007b78a2d4a3ac",
+          "page": "/images/prepared-map-sprites/building_rubble_3x3.coarse.webp?cfb-content=950baa241658426c76c4fd431cc49041e033b4e36553cdab05442ee86c3c39fe",
           "x": 202,
           "y": 2,
           "width": 96,
@@ -227,7 +227,7 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/building_rubble_3x3.final.webp?cfb-content=3d29f627a44bc6e71d4ccaa0f21a243ec3463f9f2ea91f64ee6449741769e28e",
+          "page": "/images/prepared-map-sprites/building_rubble_3x3.final.webp?cfb-content=5122a5ad01f5bd2822a39f8657c16482ca181326031850eaa36eaa499fb87614",
           "x": 394,
           "y": 2,
           "width": 192,
@@ -273,7 +273,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/building_rubble_3x3.coarse.webp?cfb-content=16d8dea6a95040944895b78d4634c999cb666856e34dce4112007b78a2d4a3ac",
+          "page": "/images/prepared-map-sprites/building_rubble_3x3.coarse.webp?cfb-content=950baa241658426c76c4fd431cc49041e033b4e36553cdab05442ee86c3c39fe",
           "x": 302,
           "y": 2,
           "width": 96,
@@ -285,7 +285,7 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/building_rubble_3x3.final.webp?cfb-content=3d29f627a44bc6e71d4ccaa0f21a243ec3463f9f2ea91f64ee6449741769e28e",
+          "page": "/images/prepared-map-sprites/building_rubble_3x3.final.webp?cfb-content=5122a5ad01f5bd2822a39f8657c16482ca181326031850eaa36eaa499fb87614",
           "x": 590,
           "y": 2,
           "width": 192,
@@ -331,7 +331,7 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/building_rubble_3x3.coarse.webp?cfb-content=16d8dea6a95040944895b78d4634c999cb666856e34dce4112007b78a2d4a3ac",
+          "page": "/images/prepared-map-sprites/building_rubble_3x3.coarse.webp?cfb-content=950baa241658426c76c4fd431cc49041e033b4e36553cdab05442ee86c3c39fe",
           "x": 402,
           "y": 2,
           "width": 96,
@@ -343,7 +343,7 @@
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/building_rubble_3x3.final.webp?cfb-content=3d29f627a44bc6e71d4ccaa0f21a243ec3463f9f2ea91f64ee6449741769e28e",
+          "page": "/images/prepared-map-sprites/building_rubble_3x3.final.webp?cfb-content=5122a5ad01f5bd2822a39f8657c16482ca181326031850eaa36eaa499fb87614",
           "x": 786,
           "y": 2,
           "width": 192,

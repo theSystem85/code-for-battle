@@ -1,0 +1,4 @@
+{
+  "description": "Rebuilt damaged building display textures at all three quality tiers and replaced two undersized rubble images with fuller transparent decals; added runtime sprite and atlas quality checks.",
+  "todoIds": ["FEAT-8e783c762f2b449f95ed648f0e4ebc4b"]
+}

@@ -21,6 +21,7 @@ const WEBP_QUALITY = 85
 async function loadVariant(index) {
   const sourceDir = path.join(ROOT, 'docs/asset-sources/rubble-seedream-1419')
   const candidates = [
+    path.join(ROOT, 'docs/asset-sources/rubble-openai-1419', `building_rubble_3x3_source_v${index}.webp`),
     path.join(sourceDir, `building_rubble_3x3_source_v${index}.webp`),
     path.join(SHEET_DIR, `building_rubble_3x3_source_v${index}.webp`),
     path.join(SHEET_DIR, `building_rubble_3x3_v${index}.webp`)

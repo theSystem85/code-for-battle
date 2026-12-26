@@ -5,6 +5,7 @@ import {
 } from '../../src/rendering/buildingCosmeticDamage.js'
 import { buildingDamagedImageMap } from '../../src/buildingDamagedImageMap.js'
 import { buildingImageMap } from '../../src/buildingImageMap.js'
+import { Buffer } from 'node:buffer'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -40,17 +41,58 @@ describe('building cosmetic damage', () => {
   })
 
   it('[U09704] passes rubble and damaged alpha QA gates for shipped WebP assets', async() => {
-    const { qaDamagedBuildings, qaRubbleVariants } = await import('../../scripts/qa-building-damage-art-1419.mjs')
+    const { qaDamagedBuildings, qaRubbleVariants, qaPreparedDamagedTiers } = await import('../../scripts/qa-building-damage-art-1419.mjs')
     const damaged = await qaDamagedBuildings()
     const rubble = await qaRubbleVariants()
     expect(damaged.failures, JSON.stringify(damaged.results.filter(r => !r.ok))).toBe(0)
     expect(rubble.failures, JSON.stringify(rubble.variants.filter(v => !v.ok))).toBe(0)
+    const prepared = await qaPreparedDamagedTiers()
+    expect(prepared.results).toHaveLength(Object.keys(buildingDamagedImageMap).length * 3)
+    const receiver = prepared.results.filter(r => r.id === 'building:civilianReceiverStation:damaged')
+    expect(receiver.map(r => r.density)).toEqual([1, 2, 3])
+    expect(receiver.every(r => r.ok)).toBe(true)
+    expect(prepared.failures, JSON.stringify(prepared.results.filter(r => !r.ok))).toBe(0)
     for (const variant of rubble.variants) {
-      expect(variant.gridCellsCovered).toBeGreaterThanOrEqual(8)
+      expect(variant.gridCellsCovered).toBe(9)
+      expect(variant.visibleFramePixels).toBe(0)
+      expect(variant.hasAlpha).toBe(true)
+      expect(variant.preparedOk).toBe(true)
+      expect(variant.footprintWidthRatio).toBeGreaterThanOrEqual(0.85)
+      expect(variant.footprintHeightRatio).toBeGreaterThanOrEqual(0.8)
       expect(variant.nineSpotPeaks).toBeLessThan(7)
       expect(variant.bakedChecker).toBe(0)
       expect(variant.bakedWhite).toBe(0)
     }
+  })
+
+  it('[U09706] ignores faint antialias RGB but rejects a visible matte or underfilled footprint', async() => {
+    const { default: sharp } = await import('sharp')
+    const { qaOneRubbleImage } = await import('../../scripts/qa-building-damage-art-1419.mjs')
+    const width = 192
+    async function fixture(opaqueMatte = false, tight = false) {
+      const pixels = Buffer.alloc(width * width * 4)
+      for (let y = 0; y < width; y++) {
+        for (let x = 0; x < width; x++) {
+          const i = (y * width + x) * 4
+          const debris = x >= 8 && x < 184 &&
+            y >= (tight ? 36 : 8) && y < (tight ? 156 : 184)
+          const light = ((x >> 4) + (y >> 4)) & 1 ? 180 : 240
+          pixels[i] = debris ? 100 : light
+          pixels[i + 1] = debris ? 90 : light
+          pixels[i + 2] = debris ? 80 : light
+          pixels[i + 3] = debris || opaqueMatte ? 255 : 5
+        }
+      }
+      return sharp(pixels, { raw: { width, height: width, channels: 4 } }).png().toBuffer()
+    }
+    const clean = await qaOneRubbleImage(await fixture(), 'alpha')
+    const matte = await qaOneRubbleImage(await fixture(true), 'alpha')
+    const tight = await qaOneRubbleImage(await fixture(false, true), 'alpha')
+    expect(clean.ok).toBe(true)
+    expect(matte.ok).toBe(false)
+    expect(matte.visibleFramePixels).toBeGreaterThan(0)
+    expect(tight.ok).toBe(false)
+    expect(tight.footprintHeightRatio).toBeLessThan(0.8)
   })
 
   it('[U09703] ships decodable damaged WebP for every manifest entry', () => {
