@@ -236,6 +236,8 @@ export const soundFiles = {
   fireLoop: ['fireLoop.mp3'],
   fireHoseLoop: ['fireHoseLoop.mp3'],
   fireEngineReady: ['fireEngineReady.mp3'],
+  civilianLaunch: ['civilianLaunch.mp3'],
+  civilianLanding: ['civilianLanding.mp3'],
   zippoFireAmbience: ['zippoFireAmbience.mp3'],
   zippoFireCue: ['zippoFireCue.mp3'],
   zippoReady: ['zippoReady.mp3'],

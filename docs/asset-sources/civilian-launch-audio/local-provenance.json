@@ -1,0 +1,22 @@
+[
+  {
+    "file": "civilianLaunch.mp3",
+    "duration_seconds": 7.0,
+    "rate": 44100,
+    "channels": 2,
+    "peak_dbfs": -2.09,
+    "rms_dbfs": -14.22,
+    "bytes": 141061,
+    "sha256": "b642a49181aaeaa421f3bf46293f714a588770aa0862adf2d0990abaf7caaa75"
+  },
+  {
+    "file": "civilianLanding.mp3",
+    "duration_seconds": 6.0,
+    "rate": 44100,
+    "channels": 2,
+    "peak_dbfs": -2.13,
+    "rms_dbfs": -14.64,
+    "bytes": 121208,
+    "sha256": "6288b6ffe9e04e2b46015801f59db8a7de6653c835e2e31645a052e91d6da46b"
+  }
+]

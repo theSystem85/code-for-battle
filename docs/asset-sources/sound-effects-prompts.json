@@ -18,6 +18,48 @@
     "credits_total": 544.0
   },
   "files": {
+    "civilianLaunch": {
+      "path": "public/sound/civilianLaunch.mp3",
+      "status": "generated-local-procedural",
+      "prompt": "Cinematic civilian spacecraft launch, crisp ignition thump and layered receding airy low rumble, no voices or music.",
+      "model_id": "procedural_fft_noise_v1",
+      "generation_id": "b642a49181aaeaa421f3bf46",
+      "generated_on": "2026-12-26",
+      "prompt_source": "docs/asset-sources/civilian-launch-audio/generate.py",
+      "loop": false,
+      "credits": 0,
+      "result": {
+        "file": "civilianLaunch.mp3",
+        "duration_seconds": 7.0,
+        "rate": 44100,
+        "channels": 2,
+        "peak_dbfs": -2.09,
+        "rms_dbfs": -14.22,
+        "bytes": 141061,
+        "sha256": "b642a49181aaeaa421f3bf46293f714a588770aa0862adf2d0990abaf7caaa75"
+      }
+    },
+    "civilianLanding": {
+      "path": "public/sound/civilianLanding.mp3",
+      "status": "generated-local-procedural",
+      "prompt": "Cinematic civilian spacecraft return, rising rushing air and concise mechanical settling thud, no voices or music.",
+      "model_id": "procedural_fft_noise_v1",
+      "generation_id": "6288b6ffe9e04e2b46015801",
+      "generated_on": "2026-12-26",
+      "prompt_source": "docs/asset-sources/civilian-launch-audio/generate.py",
+      "loop": false,
+      "credits": 0,
+      "result": {
+        "file": "civilianLanding.mp3",
+        "duration_seconds": 6.0,
+        "rate": 44100,
+        "channels": 2,
+        "peak_dbfs": -2.13,
+        "rms_dbfs": -14.64,
+        "bytes": 121208,
+        "sha256": "6288b6ffe9e04e2b46015801f59db8a7de6653c835e2e31645a052e91d6da46b"
+      }
+    },
     "zippoFireAmbience": {
       "path": "public/sound/zippoFireAmbience.mp3",
       "status": "generated-local-procedural",
