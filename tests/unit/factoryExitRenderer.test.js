@@ -64,7 +64,7 @@ it('[U14993] prepares hangar shading at the calibrated size and draws it on the 
   const create = vi.spyOn(document, 'createElement').mockImplementation(() => ({ width: 0, height: 0, getContext: () => context() }))
   try {
     prepareFactoryExitSprites(registry, 'test')
-    const factor = 192 / (buildingPerspective.planeFactory.right - buildingPerspective.planeFactory.left)
+    const factor = 192 * buildingPerspective.planeFactory.sourceScale
     const width = 24 * factor
     const height = 28 * factor
     const shade = registry.get('factoryExit:hangarShadow')

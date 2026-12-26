@@ -1,4 +1,4 @@
-import { buildingPerspective } from './buildingPerspective.js'
+import { buildingPerspective, buildingHudArtBounds } from './buildingPerspective.js'
 import { isCrewlessCenterOperational, RETROFIT_DURATION_MS } from '../game/crewlessRetrofits.js'
 import { diplomacyOwner, diplomacyPartyIds, diplomacyScore } from '../game/diplomacy.js'
 // rendering/buildingRenderer.js
@@ -39,6 +39,7 @@ export class BuildingRenderer {
     this.upperOrder = []
     this.compareUpperDepth = (a, b) => this.upperSlices[a + 10] - this.upperSlices[b + 10] || this.upperSlices[a + 5] - this.upperSlices[b + 5]
     this.splitBuildings = false
+    this.fallbackBuildings = new WeakSet()
   }
 
   setPreparedSpriteRegistry(registry) {
@@ -137,6 +138,7 @@ export class BuildingRenderer {
     const img = prepared || getBuildingImage(spriteType, heavilyDamaged)
 
     if (img) {
+      this.fallbackBuildings.delete(building)
       const art = prepared ? layout?.prepared : layout
       const x = art ? screenX + width * art.x : screenX
       const y = art ? screenY + height / 2 + width * art.y : screenY
@@ -217,19 +219,18 @@ export class BuildingRenderer {
         }
       }
     } else {
-      // No image available, use fallback
+      // No image available; the HUD must bound the actual fallback rectangle.
+      this.fallbackBuildings.add(building)
       this.drawFallbackBuilding(ctx, building, screenX, screenY, width, height)
     }
 
     this.renderTurret(ctx, building, screenX, screenY, width, height)
     this.renderServiceRadius(ctx, building, screenX, screenY, width, height, mapGrid, scrollOffset)
-    this.renderSelection(ctx, building, screenX, screenY, width, height)
     if (building.type !== 'concreteWall') {
       this.renderOwnerIndicator(ctx, building, screenX, screenY)
     }
     const isUnderRepair = gameState.buildingsUnderRepair?.some(repair => repair.building === building) || false
     this.renderRepairAnimation(ctx, building, screenX, screenY, width, height, isUnderRepair)
-    this.renderPendingRepairCountdown(ctx, building, screenX, screenY, width, height)
     this.renderPowerDisconnectedBadge(ctx, building, screenX, screenY, width, height, isUnderRepair)
   }
 
@@ -247,9 +248,18 @@ export class BuildingRenderer {
     const width = building.width * TILE_SIZE
     const height = building.height * TILE_SIZE
 
-    this.renderHealthBar(ctx, building, screenX, screenY, width)
+    const art = buildingHudArtBounds(building, width, height, this.fallbackBuildings.has(building))
+    const artX = screenX + art.x
+    const artY = screenY + art.y
+    const artWidth = art.width
+    const artHeight = art.height
+    // Draw the building frame after the overhang pass, so raised art can no
+    // longer obscure the HUD. Every generic status bar shares this projection.
+    this.renderSelection(ctx, building, artX, artY, artWidth, artHeight)
+    this.renderHealthBar(ctx, building, artX, artY, artWidth)
+    this.renderPendingRepairCountdown(ctx, building, artX, artY, artWidth, artHeight)
     if (building.selected && building.type === 'constructionYard') {
-      this.renderDiplomacy(ctx, building.owner || building.id, screenX, screenY, width)
+      this.renderDiplomacy(ctx, building.owner || building.id, artX, artY + artHeight + 34, artWidth)
     }
     if (building.level > 0 && VETERAN_TURRET_TYPES.has(building.type)) {
       drawLevelStars(ctx, screenX + width / 2, screenY - 13, building.level)
@@ -258,14 +268,14 @@ export class BuildingRenderer {
       const required = [2, 4, 6][building.level || 0] * building.baseCost
       drawStatusBar(ctx, screenX, screenY - 4, width, 3, Math.min((building.experience || 0) / required, 1), '#FFFF00', 'horizontal')
     }
-    this.renderHelipadFuel(ctx, building, screenX, screenY, width, height)
-    this.renderHelipadAmmo(ctx, building, screenX, screenY, width, height)
+    this.renderHelipadFuel(ctx, building, artX, artY, artWidth, artHeight)
+    this.renderHelipadAmmo(ctx, building, artX, artY, artWidth, artHeight)
     this.renderTurretAmmo(ctx, building, screenX, screenY, width, height)
     this.renderAttackTargetIndicator(ctx, building, screenX, screenY, width, height, entityIndex)
-    this.renderFactoryProductionProgress(ctx, building, screenX, screenY, width, height, entityIndex)
+    this.renderFactoryProductionProgress(ctx, building, artX, artY, artWidth, artHeight, entityIndex)
     // FEAT-1ff7f4cea45b4e94b68f91c367c72815: O(1) tick-derived factory HUD.
     if (building.type === 'droneFactory' && building.crewlessRetrofitProgressMs != null) {
-      drawStatusBar(ctx, screenX, screenY + height + 5, width, 4,
+      drawStatusBar(ctx, artX, artY + artHeight + 5, artWidth, 4,
         Math.min(1, building.crewlessRetrofitProgressMs / RETROFIT_DURATION_MS), '#7ddbff', 'horizontal')
     }
     if (building.type === 'aiCenter' && building.selected &&
@@ -276,14 +286,14 @@ export class BuildingRenderer {
       ctx.font = 'bold 12px sans-serif'
       ctx.textAlign = 'center'
       ctx.fillStyle = '#7ddbff'
-      ctx.fillText(`🤖 ${used}/${capacity}`, screenX + width / 2, screenY + height + 15)
+      ctx.fillText(`🤖 ${used}/${capacity}`, artX + artWidth / 2, artY + artHeight + 15)
       ctx.restore()
     }
-    this.renderWorkshopRestoration(ctx, building, screenX, screenY, width, height)
-    this.renderHospitalHealing(ctx, building, screenX, screenY, width, height)
-    this.renderPlayerAlias(ctx, building, screenX, screenY, width, height)
-    this.renderFactoryBudget(ctx, building, screenX, screenY, width, height, entityIndex)
-    this.renderFactoryPowerStatus(ctx, building, screenX, screenY, width, height)
+    this.renderWorkshopRestoration(ctx, building, artX, artY, artWidth, artHeight)
+    this.renderHospitalHealing(ctx, building, artX, artY, artWidth, artHeight)
+    this.renderPlayerAlias(ctx, building, artX, artY, artWidth, artHeight)
+    this.renderFactoryBudget(ctx, building, artX, artY, artWidth, artHeight, entityIndex)
+    this.renderFactoryPowerStatus(ctx, building, artX, artY, artWidth, artHeight)
   }
 
   // Split the prepared bitmap at the footprint's north edge. Queue only
@@ -789,7 +799,7 @@ export class BuildingRenderer {
     }
 
     const ratio = Math.max(0, Math.min(1, (building.fuel ?? building.maxFuel) / building.maxFuel))
-    const barX = screenX + width - barWidth - margin / 2
+    const barX = screenX + width + margin / 2
     const barY = screenY + margin
 
     drawStatusBar(ctx, barX, barY, barWidth, barHeight, ratio, '#4A90E2', 'vertical')
@@ -812,7 +822,7 @@ export class BuildingRenderer {
     }
 
     const ratio = Math.max(0, Math.min(1, (building.ammo ?? building.maxAmmo) / building.maxAmmo))
-    const barX = screenX + margin / 2
+    const barX = screenX - barWidth - margin / 2
     const barY = screenY + margin
 
     drawStatusBar(ctx, barX, barY, barWidth, barHeight, ratio, '#FFA500', 'vertical')
@@ -1225,7 +1235,7 @@ export class BuildingRenderer {
     })
   }
 
-  renderFactoryBudget(ctx, building, screenX, screenY, width, _height, entityIndex = null) {
+  renderFactoryBudget(ctx, building, screenX, screenY, width, height, entityIndex = null) {
     // Show enemy budget only when their construction yard is selected AND showEnemyResources is enabled
     if (
       building.type === 'constructionYard' &&
@@ -1245,7 +1255,7 @@ export class BuildingRenderer {
         ctx.strokeStyle = '#000'
         ctx.lineWidth = 2
         const textX = screenX + width / 2
-        const textY = screenY // display above building
+        const textY = screenY + height + 12 // below the artwork
         ctx.strokeText(budgetText, textX, textY)
         ctx.fillText(budgetText, textX, textY)
         ctx.restore()
@@ -1253,7 +1263,7 @@ export class BuildingRenderer {
     }
   }
 
-  renderFactoryPowerStatus(ctx, building, screenX, screenY, width, _height) {
+  renderFactoryPowerStatus(ctx, building, screenX, screenY, width, height) {
     // Show power status when an enemy construction yard is selected AND showEnemyResources is enabled
     if (
       building.type === 'constructionYard' &&
@@ -1271,7 +1281,7 @@ export class BuildingRenderer {
       ctx.lineWidth = 2
       const textX = screenX + width / 2
       // Display power below the budget text
-      const textY = screenY + 12
+      const textY = screenY + height + 24
       ctx.strokeText(powerText, textX, textY)
       ctx.fillText(powerText, textX, textY)
       ctx.restore()
@@ -1335,10 +1345,11 @@ export class BuildingRenderer {
       return null
     }
 
-    const screenX = building.x * TILE_SIZE - scrollOffset.x
-    const screenY = building.y * TILE_SIZE - scrollOffset.y
-    const width = building.width * TILE_SIZE
-    const height = building.height * TILE_SIZE
+    const art = buildingHudArtBounds(building, building.width * TILE_SIZE, building.height * TILE_SIZE, this.fallbackBuildings.has(building))
+    const screenX = building.x * TILE_SIZE - scrollOffset.x + art.x
+    const screenY = building.y * TILE_SIZE - scrollOffset.y + art.y
+    const width = art.width
+    const height = art.height
 
     const healthRect = { x: screenX, y: screenY - 10, width, height: 5 }
     if (this.isPointInRect(mouseScreenX, mouseScreenY, healthRect)) {
@@ -1358,7 +1369,7 @@ export class BuildingRenderer {
       building.maxFuel > 0
     if (hasFuelBar) {
       const fuelRect = {
-        x: screenX + width - barWidth - margin / 2,
+        x: screenX + width + margin / 2,
         y: screenY + margin,
         width: barWidth,
         height: barHeight
@@ -1376,7 +1387,7 @@ export class BuildingRenderer {
     )
     if (hasAmmoBar) {
       const ammoRect = {
-        x: screenX + margin / 2,
+        x: isAmmoTurret ? screenX + margin / 2 : screenX - barWidth - margin / 2,
         y: screenY + margin,
         width: barWidth,
         height: barHeight

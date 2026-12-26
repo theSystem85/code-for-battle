@@ -1,3 +1,4 @@
+import { buildingPerspective } from '../../src/rendering/buildingPerspective.js'
 import { renderC5Airdrop } from '../../src/rendering/c5AirdropRenderer.js'
 import { renderC5GalaxyWithImage } from '../../src/rendering/c5GalaxyImageRenderer.js'
 import { readFile, stat } from 'node:fs/promises'
@@ -100,7 +101,7 @@ describe('prepared sprite generation and registry', () => {
       'building:civilianReceiverStation:base',
       'building:civilianReceiverStation:damaged'
     ])
-    expect(receiverLayers.every(entry => entry.logicalWidth === 96 * (174 / 168) && entry.logicalHeight === 96 * (177 / 168) && entry.variants.length === 3)).toBe(true)
+    expect(receiverLayers.every(entry => entry.logicalWidth === 96 * buildingPerspective.civilianReceiverStation.prepared.width && entry.logicalHeight === 96 * buildingPerspective.civilianReceiverStation.prepared.height && entry.variants.length === 3)).toBe(true)
     expect(manifest.entries).toHaveLength(manifest.inventory.entryCount)
     expect(manifest.entries.every(entry =>
       entry.hasAlpha &&

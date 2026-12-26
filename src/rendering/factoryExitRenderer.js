@@ -40,7 +40,7 @@ const HANGAR_SHADOW_HEIGHT = 28
 function factoryArt(type) {
   const art = buildingPerspective[type]
   const width = TILE_SIZE * 3
-  return Object.freeze({ scale: width / (art.right - art.left), x: width * art.x, y: width / 2 + width * art.y })
+  return Object.freeze({ scale: width * art.sourceScale, x: width * art.x, y: width / 2 + width * art.y })
 }
 const VEHICLE_ART = factoryArt('vehicleFactory')
 const HANGAR_ART = factoryArt('planeFactory')
