@@ -45,6 +45,9 @@ Patrick has pre-authorized Git operations for this repository workflow, includin
 
 Never merge `main` (or `dev`) into a feature branch, and never create merge commits. Update a feature branch with `git fetch && git rebase origin/<target>` (`main` in main mode, `dev` in dev mode, see Deployment), then push with `git push --force-with-lease`. Merge pull requests with **rebase merge** so every commit is kept; do not squash unless Patrick asks for it.
 
+**Concurrent canonical TODO updates (mandatory for all agents):** before rebasing, run `node scripts/todo-merge.mjs configure` in the isolated checkout. The repository-local semantic driver merges JSONL shards by stable ticket ID, preserves append-only history, and refuses conflicting edits to the same field or incompatible verification/revision changes. Never resolve a whole shard by choosing ours/theirs or use Git's blind union driver. If a same-ID conflict remains, read both staged versions (`git show :2:TODO/records/N.jsonl`, `git show :3:TODO/records/N.jsonl`), reconcile only that ticket against current requirements and revision, with a JSON object mapping conflicting ticket IDs to their fully reconciled records. Run `node scripts/todo-merge.mjs resolve-shard TODO/records/N.jsonl /path/to/resolutions.json`, which retains all independent edits and rejects dropped history or invented verification. Review and add that shard, then continue the rebase. Do this autonomously unless the owner's actual intent conflicts. After rebase, run `node scripts/todo-merge.mjs reconcile-indexes origin/dev` (or the explicit target ref): this fixes concurrent new-index collisions across shards without renumbering existing upstream tickets. Commit any resulting new-index correction, run `node scripts/todo.mjs validate` and relevant tests, then push fast-forward; retry the latest rebase if Dev moved. This does not bypass permission checks or authorization gates.
+
+
 ## Deployment
 
 ### Modes

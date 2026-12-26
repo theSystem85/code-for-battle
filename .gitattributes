@@ -1,2 +1,5 @@
 # Generated synthetic test save data, not application source or LOC.
 tests/fixtures/dev-scenarios/*.json.gz binary linguist-generated=true
+
+# Semantic merge of the canonical ticket shards; configure the local driver before rebase.
+TODO/records/*.jsonl merge=cfb-todo-records

@@ -1,0 +1,1 @@
+{ "description": "Concurrent agent TODO changes now use record-aware merging and preserve ticket history, with deterministic correction of newly colliding ticket numbers." }
