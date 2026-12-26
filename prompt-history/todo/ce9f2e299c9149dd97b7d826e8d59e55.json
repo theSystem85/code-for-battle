@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "ce9f2e299c9149dd97b7d826e8d59e55",
+  "at": "2026-12-26T00:53:55.917Z",
+  "text": "Implement FEAT-9c1a1d9c6dbf45d3a0682e876792488a ordinary civilian building power-disconnect toggle (CFB-POWER-1407-2512). Weapon/combat linkage excluded by scope.",
+  "harness": "cursor-cloud composer-2.5",
+  "todoIds": [
+    "FEAT-9c1a1d9c6dbf45d3a0682e876792488a"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}
