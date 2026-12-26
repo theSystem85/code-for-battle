@@ -10,22 +10,28 @@ async function verifyLaunch(browser, testInfo, width) {
     await page.addInitScript(() => {
       const originalDrawImage = window.CanvasRenderingContext2D.prototype.drawImage
       let collecting = null
+      const roles = new WeakMap()
       window.civilianLaunchDraws = 0
       window.civilianLaunchFrame = null
       window.CanvasRenderingContext2D.prototype.drawImage = function(image, ...args) {
-        if (image instanceof window.HTMLCanvasElement && args.length === 2) {
-          if ([57, 114, 171, 228].includes(image.width) && image.height === image.width * 92 / 57) {
-            collecting = { ctx: this, ratio: image.width / 57, layers: [], time: window.gameState?.simulationTime, scrollY: window.gameState?.scrollOffset?.y }
+        if (image instanceof window.HTMLImageElement && image.src.endsWith('/civilian_launch.webp') && args.length === 8) {
+          const rolesBySourceX = { 0: args[1] === 530 ? 'front' : 'pad', 340: 'lower', 494: 'upper', 812: 'plume', 430: 'rear', 714: 'smoke' }
+          roles.set(this.canvas, rolesBySourceX[args[0]])
+        }
+        if (collecting?.ctx === this && !roles.has(image)) collecting.otherDraws++
+        if (image instanceof window.HTMLCanvasElement && args.length === 2 && roles.has(image)) {
+          if (roles.get(image) === 'pad') {
+            collecting = { ctx: this, ratio: image.width / 57, layers: [], otherDraws: 0, time: window.gameState?.simulationTime, scrollY: window.gameState?.scrollOffset?.y }
           }
           if (collecting?.ctx === this) {
             const matrix = this.getTransform()
             const ratio = collecting.ratio
             const width = image.width / ratio, height = image.height / ratio
             collecting.layers.push({
-              width, height, alpha: this.globalAlpha, rotation: Math.atan2(matrix.b, matrix.a),
+              width, height, role: roles.get(image), interveningDraws: collecting.otherDraws, alpha: this.globalAlpha, rotation: Math.atan2(matrix.b, matrix.a),
               anchorX: matrix.e / ratio, anchorY: matrix.f / ratio
             })
-            if (width === 31 && height === 15) {
+            if (roles.get(image) === 'front') {
               window.civilianLaunchFrame = { layers: collecting.layers, time: collecting.time, scrollY: collecting.scrollY }
               window.civilianLaunchDraws++
               collecting = null
@@ -59,6 +65,9 @@ async function verifyLaunch(browser, testInfo, width) {
     const smoke = f => f.layers.filter(layer => layer.width / layer.height > 1.5 && layer.width / layer.height < 1.75)
     const lower = f => f.layers.find(layer => layer.width / layer.height > 0.30 && layer.width / layer.height < 0.41)
     const upper = f => f.layers.find(layer => layer.width < 28 && layer.width / layer.height > 0.54 && layer.width / layer.height < 0.65 && layer.height > 25)
+    // The decorative plume is the only layer between the lower stage (≤0.41)
+    // and the upper stage (≥0.54) aspect ratios; it is prepared 1.6× longer.
+    const plume = f => f.layers.find(layer => layer.width / layer.height > 0.42 && layer.width / layer.height < 0.52)
     const startExcerpt = async title => {
       const before = await page.evaluate(() => window.civilianLaunchDraws)
       const loaded = title === 'Launch' ? page.waitForResponse(r => r.url().endsWith('/civilian_launch.webp') && r.ok()) : Promise.resolve()
@@ -81,6 +90,9 @@ async function verifyLaunch(browser, testInfo, width) {
     }
 
     await toggleSmoke(true)
+    // Excerpt timings follow the doubled visual flight: the 10 s climb ends
+    // at 12 s, the Booster excerpt spans the 12 s descent and the Ship
+    // excerpt spans the 12 s ship descent plus its approach hover.
     const launchStart = await startExcerpt('Launch')
     const dock = await waitElapsed(launchStart, 800)
     expect(lower(dock).height).toBeCloseTo(40, 0)
@@ -93,21 +105,28 @@ async function verifyLaunch(browser, testInfo, width) {
     expect(lower(await frame())).toBeDefined()
     await page.screenshot({ path: testInfo.outputPath('Launch-smoke-off.png') })
     await toggleSmoke(true)
-    const high = await waitElapsed(launchStart, 5400)
+    const high = await waitElapsed(launchStart, 10800)
     expect(lower(high).height).toBeGreaterThan(54)
+    // The map's ordinary asset draws occur after the grounded tower and
+    // before the moving stage. Its own front arm is the last launch layer.
+    expect(lower(high).interveningDraws).toBeGreaterThan(0)
+    expect(high.layers.at(-1).role).toBe('front')
+    expect(high.layers.find(layer => layer.role === 'rear').interveningDraws).toBe(0)
     expect(lower(high).rotation).toBeGreaterThan(0.10)
+    // The brighter, longer plume stays part of the climb art.
+    expect(plume(high).height).toBeGreaterThan(30)
     await page.screenshot({ path: testInfo.outputPath('Launch-ascent.png') })
 
     // Pan toward the north during flight. The original upper world-space
     // boundary stays fixed (80), not the new camera's top (0).
     await page.evaluate(() => { window.gameState.scrollOffset.y = 0 })
-    const panned = await waitElapsed(launchStart, 6200)
+    const panned = await waitElapsed(launchStart, 11600)
     expect(panned.scrollY).toBe(0)
     const tailWorldY = lower(panned).anchorY + panned.scrollY
     expect(tailWorldY).toBeGreaterThan(40)
     expect(tailWorldY).toBeLessThan(110)
     await page.screenshot({ path: testInfo.outputPath('Launch-fixed-edge.png') })
-    await waitElapsed(launchStart, 7500)
+    await waitElapsed(launchStart, 13200)
     expect(lower(await frame())).toBeUndefined()
     await page.screenshot({ path: testInfo.outputPath('Launch-ended.png') })
 
@@ -119,16 +138,19 @@ async function verifyLaunch(browser, testInfo, width) {
     expect(lower(booster).rotation).toBeGreaterThan(0.10)
     expect(lower(booster).anchorY + booster.scrollY).toBeLessThan(70)
     await page.screenshot({ path: testInfo.outputPath('Booster-return.png') })
-    const caughtBooster = await waitElapsed(boosterStart, 6300)
+    const caughtBooster = await waitElapsed(boosterStart, 11800)
     expect(lower(caughtBooster).height).toBeCloseTo(40, 0)
+    expect(caughtBooster.layers.at(-1).role).toBe('front')
     await page.screenshot({ path: testInfo.outputPath('Booster-catch.png') })
     const shipStart = await startExcerpt('Ship')
     const ship = await waitElapsed(shipStart, 2600)
     expect(upper(ship).height).toBeGreaterThan(35)
+    expect(upper(ship).interveningDraws).toBeGreaterThan(0)
+    expect(ship.layers.at(-1).role).toBe('front')
     expect(upper(ship).rotation).toBeLessThan(-0.10)
     expect(upper(ship).anchorY + ship.scrollY).toBeLessThan(70)
     await page.screenshot({ path: testInfo.outputPath('Ship-return.png') })
-    const caughtShip = await waitElapsed(shipStart, 7200)
+    const caughtShip = await waitElapsed(shipStart, 12600)
     expect(upper(caughtShip).height).toBeCloseTo(27, 0)
     await page.screenshot({ path: testInfo.outputPath('Ship-catch.png') })
     await panel.getByRole('button', { name: 'Stop', exact: true }).click({ timeout: 5000 })

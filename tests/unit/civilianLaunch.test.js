@@ -5,7 +5,7 @@ vi.mock('../../src/sound.js', async importOriginal => ({
   ...await importOriginal(), playFixedPositionalSound: audioSpy.play, stopFixedSound: audioSpy.stop
 }))
 import { setGraphicsTunerOptions, TILE_SIZE } from '../../src/config.js'
-import { drawCivilianLaunch, installCivilianLaunchTest, isCivilianLaunchArtworkVisible, registerCivilianLaunchPlayback, tickCivilianLaunchPlayback } from '../../src/rendering/civilianLaunch.js'
+import { drawCivilianLaunch, drawCivilianLaunchForeground, installCivilianLaunchTest, isCivilianLaunchArtworkVisible, registerCivilianLaunchPlayback, tickCivilianLaunchPlayback } from '../../src/rendering/civilianLaunch.js'
 
 const base = Object.freeze({ owner: 'player1', type: 'rocketLaunchBase', health: 650, x: 5, y: 15 })
 const other = Object.freeze({ ...base, owner: 'player2' })
@@ -48,16 +48,18 @@ it('[U10097] replays the owned map sprite by simulation time with separate catch
     expect(drawCivilianLaunch(ctx, other, state, 0, 0)).toBe(false)
     const launch = frame(3.4)
     expect(frame(3.4)).toEqual(launch)
-    const booster = frame(16)
-    expect(frame(180)).toEqual(booster)
-    const ship = frame(200)
+    const booster = frame(27)
+    expect(frame(100)).toEqual(booster)
+    // After the last landing-dust puff dissipates the docked ship adds only
+    // its upper sprite to the idle pad scene.
+    const ship = frame(217)
     expect(ship.draws.length).toBe(booster.draws.length + 1)
     expect(ship).not.toEqual(launch)
-    state.simulationTime = 206000
+    state.simulationTime = 224000
     expect(drawCivilianLaunch(ctx, base, state, 10, 20)).toBe(false)
     await buttons.Replay.onclick()
     // The restarted preview starts at the same camera and has the same art.
-    expect(frame(204.4)).toEqual(launch)
+    expect(frame(222.4)).toEqual(launch)
     await buttons.Stop.onclick()
     expect(drawCivilianLaunch(ctx, base, state, 10, 20)).toBe(false)
   } finally {
@@ -70,10 +72,10 @@ it('[U13110] launch art grows and tilts on ascent, reaches the captured world bo
   try {
     await buttons.Launch.onclick()
     const dock = frame(1.0)
-    const high = frame(5.5)
+    const high = frame(10.8)
     expect(lowerLayer(high).h).toBeGreaterThan(lowerLayer(dock).h * 1.35)
     expect(high.rotate[1][0]).toBeGreaterThan(0.1)
-    const nearEdge = frame(6.6)
+    const nearEdge = frame(11.9)
     // The translated stack anchor is in world-local coordinates; the first
     // transform is the separate camera projection of the base.
     const worldAnchor = baseY + nearEdge.translate[2][1]
@@ -82,11 +84,11 @@ it('[U13110] launch art grows and tilts on ascent, reaches the captured world bo
     state.scrollOffset.y = 0
     expect(isCivilianLaunchArtworkVisible(base, state, state.scrollOffset, 500, 300)).toBe(true)
     expect(isCivilianLaunchArtworkVisible(other, state, state.scrollOffset, 500, 300)).toBe(false)
-    const panned = frame(6.6)
+    const panned = frame(11.9)
     expect(panned.translate[0][1] - nearEdge.translate[0][1]).toBe(160)
     expect(panned.translate[2]).toEqual(nearEdge.translate[2])
     expect(lowerLayer(panned).alpha).toEqual(lowerLayer(nearEdge).alpha)
-    expect(lowerLayer(frame(8.8))).toBeUndefined()
+    expect(lowerLayer(frame(12.5))).toBeUndefined()
   } finally {
     await clean()
   }
@@ -97,20 +99,20 @@ it('[U13111] both incoming stages start at the phase camera edge and approach th
   try {
     await buttons.Replay.onclick()
     state.scrollOffset.y = 100
-    const initialBooster = frame(10)
+    const initialBooster = frame(14)
     expect(lowerLayer(initialBooster)).toBeUndefined()
-    const arrivingBooster = frame(11.5)
+    const arrivingBooster = frame(16)
     expect(lowerLayer(arrivingBooster).h).toBeGreaterThan(40 * 1.35)
     state.scrollOffset.y = 0
-    expect(frame(11.5).translate[2]).toEqual(arrivingBooster.translate[2])
-    expect(lowerLayer(frame(16)).h).toBe(40)
+    expect(frame(16).translate[2]).toEqual(arrivingBooster.translate[2])
+    expect(lowerLayer(frame(27)).h).toBe(40)
     state.scrollOffset.y = 200
-    const initialShip = frame(189)
+    const initialShip = frame(200)
     expect(initialShip.draws.some(({ w, h }) => w < 28 && w / h > 0.54 && w / h < 0.65 && h > 28)).toBe(false)
-    const arrivingShip = frame(191.5)
+    const arrivingShip = frame(202)
     expect(arrivingShip.draws.some(({ w, h }) => w < 28 && w / h > 0.54 && w / h < 0.65 && h >= 35)).toBe(true)
     expect(arrivingShip.rotate[1][0]).toBeLessThan(-0.1)
-    expect(frame(200).draws.some(({ w, h }) => w === 16 && h === 27)).toBe(true)
+    expect(frame(216).draws.some(({ w, h }) => w === 16 && h === 27)).toBe(true)
   } finally {
     await clean()
   }
@@ -129,8 +131,9 @@ it('[U13112] graphics smoke toggle removes dynamic clouds while preserving the f
     const disabled = frame(2.8)
     expect(greySmokeLayers(disabled)).toHaveLength(0)
     expect(lowerLayer(disabled)).toEqual(lowerLayer(first))
-    // Bright plume remains part of the authored launch art.
-    expect(disabled.draws.some(({ w, h }) => w === 14 && h === 25)).toBe(true)
+    // Bright plume remains part of the authored launch art; it is prepared
+    // longer and broader than the original 14x25 sprite crop.
+    expect(disabled.draws.some(({ w, h }) => w === 18 && h === 40)).toBe(true)
     smokeSetting(true)
     expect(greySmokeLayers(frame(2.8))).toEqual(greySmokeLayers(first))
   } finally {
@@ -148,12 +151,12 @@ it('[U13123] actual visual phase draws call audio once for launch and each catch
     frame(1.5)
     frame(3.4)
     await Promise.resolve()
-    frame(10)
-    frame(12)
+    frame(16)
+    frame(22)
     await Promise.resolve()
     frame(180)
-    frame(189)
-    frame(192)
+    frame(205)
+    frame(210)
     await Promise.resolve()
     expect(audioSpy.play.mock.calls.map(call => call[0])).toEqual(['civilianLaunch', 'civilianLanding', 'civilianLanding'])
     await buttons.Stop.onclick()
@@ -178,11 +181,60 @@ it('[U13126] automatically plays separate eligible owned payload completion even
     emit(event) // second separate completed payload on the same tower
     tickCivilianLaunchPlayback(state, state.scrollOffset)
     await vi.waitFor(() => expect(draw()).toBe(true))
-    state.simulationTime += 202000
+    state.simulationTime += 219000
     tickCivilianLaunchPlayback(state, state.scrollOffset)
     await vi.waitFor(() => expect(draw()).toBe(true))
     state.currentSessionId = 'different-session'
     tickCivilianLaunchPlayback(state, state.scrollOffset)
     expect(draw()).toBe(false)
   } finally { registerCivilianLaunchPlayback(null) }
+})
+
+it('[U13155] climb and both arrivals run at half speed with visible acceleration and braking', async() => {
+  const { buttons, frame, clean } = setup()
+  try {
+    await buttons.Replay.onclick()
+    // Fraction of the authored height covered above the dock. The captured
+    // boundary sits 334 px above the dock (scroll 160, base row 15).
+    const progress = f => {
+      const dockY = f >= 200 ? 33 : 69
+      return (dockY - frame(f).translate[2][1]) / (dockY + 334)
+    }
+    // The 10 s climb is only a quarter high at its midpoint and more than
+    // three quarters high near the end: a visibly accelerating lift-off.
+    expect(progress(7)).toBeCloseTo(0.25, 2)
+    expect(progress(11)).toBeGreaterThan(0.75)
+    // At the original 5 s climb length the stack is now still near the pad.
+    expect(lowerLayer(frame(7)).h).toBeGreaterThan(40)
+    // The booster misses its original 16 s catch, crosses most of the
+    // remaining height in the first half of the 12 s descent, then brakes.
+    expect(lowerLayer(frame(16)).h).toBeGreaterThan(50)
+    expect(1 - progress(21)).toBeGreaterThan(0.7)
+    expect(progress(26)).toBeLessThan(0.02)
+    // The ship arrival brakes the same way before its 213 s catch.
+    expect(1 - progress(208.5)).toBeGreaterThan(0.7)
+    expect(progress(212)).toBeLessThan(0.02)
+  } finally { await clean() }
+})
+
+// The two passes deliberately bracket ordinary asset draws. A foreground
+// pass without a matching base pass never redraws stale art.
+it('[U13154] paints the moving artwork and front arm in a separate single-use foreground pass', async() => {
+  const { ctx, state, buttons, clean } = setup()
+  try {
+    await buttons.Launch.onclick()
+    state.simulationTime += 3500
+    const draw = vi.mocked(ctx.drawImage)
+    draw.mockClear()
+    expect(drawCivilianLaunch(ctx, base, state, 10, 20, 'base')).toBe(true)
+    expect(draw.mock.calls.some(([layer]) => layer.width === 31 && layer.height === 15)).toBe(false)
+    const previous = draw.mock.calls.length
+    expect(drawCivilianLaunchForeground(ctx, state)).toBe(true)
+    const foreground = draw.mock.calls.slice(previous).map(([layer]) => [layer.width, layer.height])
+    expect(foreground.some(([w, h]) => w >= 14 && w <= 24 && h >= 40)).toBe(true)
+    expect(foreground.at(-1)).toEqual([31, 15])
+    expect(drawCivilianLaunchForeground(ctx, state)).toBe(false)
+    await buttons.Stop.onclick()
+    expect(drawCivilianLaunchForeground(ctx, state)).toBe(false)
+  } finally { await clean() }
 })

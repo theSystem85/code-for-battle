@@ -14,6 +14,7 @@ import { TextureManager } from './textureManager.js'
 import { performanceMonitor } from '../performance/performanceMonitor.js'
 import { MapRenderer } from './mapRenderer.js'
 import { BuildingRenderer } from './buildingRenderer.js'
+import { drawCivilianLaunchForeground } from './civilianLaunch.js'
 import { renderCulledOrdinaryServiceCircles } from './ordinaryServiceCircleCulling.js'
 import { prepareQuadcopterDisplaySpacing } from './quadcopterDisplaySpacing.js'
 import { UnitRenderer } from './unitRenderer.js'
@@ -878,6 +879,9 @@ export class Renderer {
     this.unitRenderer.renderBases(gameCtx, visibleDescendingUnits, scrollOffset, true)
     this.unitRenderer.renderC5Canopies(gameCtx, visibleDescendingUnits, scrollOffset)
     this.unitRenderer.renderBases(gameCtx, visibleAirborneUnits, scrollOffset, true)
+    // The decorative launch artwork flies over ordinary map assets; its front
+    // catch arm is drawn last within this pass, while interface layers remain above.
+    drawCivilianLaunchForeground(gameCtx, gameState)
     gameCtx.restore()
     this.unitRenderer.renderOverlays(gameCtx, visibleDescendingUnits, scrollOffset, this.frameEntityIndex, units, true)
     this.unitRenderer.renderOverlays(gameCtx, visibleAirborneUnits, scrollOffset, this.frameEntityIndex, units, true)

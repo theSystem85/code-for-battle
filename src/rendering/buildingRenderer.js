@@ -196,7 +196,7 @@ export class BuildingRenderer {
           ctx.restore()
         } else if (building.type === 'teslaCoil') {
           this.drawTeslaCoilImage(ctx, img, building, screenX, screenY, width, height)
-        } else if (building.type !== 'rocketLaunchBase' || !drawCivilianLaunch(ctx, building, gameState, screenX, screenY)) {
+        } else if (building.type !== 'rocketLaunchBase' || !drawCivilianLaunch(ctx, building, gameState, screenX, screenY, 'base')) {
           this.drawBuildingImageNatural(ctx, img, screenX, screenY, width, height)
         }
       }

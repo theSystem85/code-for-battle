@@ -6,13 +6,26 @@ import { getDevicePixelRatio } from './renderingUtils.js'
 import { createCivilianLaunchAudio } from '../audio/civilianLaunchAudio.js'
 import { subscribeCivilianOrbitalPayloadCompletion } from '../game/civilianOrbitalCompletionEvents.js'
 
-const BOOSTER = 16
-const SHIP = BOOSTER + 180
-const END = SHIP + 5
-const LAUNCH_END = 9
+// Authored visual timeline in playback seconds (IMP-f5f6568459694eb793967f938a9757dc).
+// The two flight segments and both arrivals run at half the original speed:
+// the climb gathers speed over 10 s and each catch brakes over 12 s, while
+// the door sequence, the top hovers and the hidden orbital gap keep their
+// original lengths (the gap stays 173 s). Purely decorative; no gameplay.
+const LAUNCH_END = 14              // outbound phase ends (was 9)
+const BOOSTER = 27                 // booster catch (was 16)
+const SHIP = 213                   // ship catch (was 196)
+const END = SHIP + 5               // 218 (was 201)
+const SHIP_APPROACH = SHIP - 13    // ship phase starts (was SHIP - 7)
+const ASCENT = 10                  // visible climb duration (was 5)
+const DESCENT = 12                 // each arrival duration (was 6)
+const PAD_SMOKE_LIFETIME = 4.2
 const SCALE_STEPS = 12
 const MAX_SCALE = 1.55
 const SMOKE_SCALES = [0.55, 0.75, 0.95, 1.15, 1.35]
+// Decorative exhaust flame: prepared longer (1.6×) and broader (1.3×) than
+// the docked sprite crop so both spacecraft show a prominent plume.
+const PLUME_WIDTH_SCALE = 1.3
+const PLUME_HEIGHT_SCALE = 1.6
 let preview = null
 const launchAudio = createCivilianLaunchAudio()
 // Live ordinary payload completions are presentation notifications only.
@@ -123,11 +136,11 @@ const cells = [
 ]
 const scaleAt = index => 1 + (MAX_SCALE - 1) * index / (SCALE_STEPS - 1)
 
-function prepareLayer(atlas, index, ratio, scale = 1) {
+function prepareLayer(atlas, index, ratio, scale = 1, verticalScale = scale) {
   const [x, y, w, h, width, height] = cells[index]
   const layer = document.createElement('canvas')
   layer.width = Math.round(width * ratio * scale)
-  layer.height = Math.round(height * ratio * scale)
+  layer.height = Math.round(height * ratio * verticalScale)
   const ctx = layer.getContext('2d')
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(atlas, x, y, w, h, 0, 0, layer.width, layer.height)
@@ -156,7 +169,7 @@ async function prepare(ratio) {
     pad: prepareLayer(atlas, 0, ratio),
     lower: Array.from({ length: SCALE_STEPS }, (_, i) => prepareLayer(atlas, 1, ratio, scaleAt(i))),
     upper: Array.from({ length: SCALE_STEPS }, (_, i) => prepareLayer(atlas, 2, ratio, scaleAt(i))),
-    plume: prepareLayer(atlas, 3, ratio),
+    plume: prepareLayer(atlas, 3, ratio, PLUME_WIDTH_SCALE, PLUME_HEIGHT_SCALE),
     front: prepareLayer(atlas, 4, ratio),
     rear: prepareLayer(atlas, 5, ratio),
     smoke: SMOKE_SCALES.map(scale => prepareLayer(atlas, 6, ratio, scale))
@@ -168,8 +181,17 @@ function ease(t) {
   return u * u * (3 - 2 * u)
 }
 
+// Quadratic curve for the visible flight motion. The outbound climb passes
+// the elapsed flight fraction, so it lifts off gently and visibly accelerates;
+// each arrival passes the remaining fraction, so it enters fast and visibly
+// brakes into its catch.
+function flightEase(fraction) {
+  const u = Math.max(0, Math.min(1, fraction))
+  return u * u
+}
+
 function flightPhase(t) {
-  return t < LAUNCH_END ? 0 : t < BOOSTER ? 1 : t < SHIP - 7 ? -1 : 2
+  return t < LAUNCH_END ? 0 : t < BOOSTER ? 1 : t < SHIP_APPROACH ? -1 : 2
 }
 
 // Store the upper world-space viewport boundary once for each phase. Camera
@@ -210,16 +232,18 @@ function drawShip(ctx, layers, phase, x, y, travel, ratio) {
   ctx.restore()
 }
 
-// A deterministic handful of soft puffs fan out from the pad, grow in cached
-// tiers, and dissolve. No match RNG, particles, timers or unbounded state.
+// A deterministic fan of soft puffs bursts from the pad, spreads outward
+// with per-puff drift and an accelerating billow, grows in cached tiers and
+// dissolves. Bounded count and cached tiers only: no match RNG, particles,
+// timers or unbounded state.
 function drawPadSmoke(ctx, smoke, t, start, ratio, alpha, count) {
   for (let i = 0; i < count; i++) {
-    const age = (t - start - i * 0.20) / 3.2
+    const age = (t - start - i * 0.14) / PAD_SMOKE_LIFETIME
     if (age <= 0 || age >= 1) continue
     const direction = i % 2 === 0 ? -1 : 1
     const image = smoke[Math.min(smoke.length - 1, Math.floor(age * smoke.length))]
-    const x = 46 + direction * (5 + age * (26 + i * 3))
-    const y = 72 - age * (5 + i % 3 * 3) + Math.sin(age * 5 + i) * 3
+    const x = 46 + direction * (4 + age * (20 + (i % 4) * 8) + age * age * 12)
+    const y = 72 - age * (5 + (i % 3) * 4) + Math.sin(age * 5 + i) * (2 + age * 2)
     ctx.globalAlpha = alpha * 0.55 * ease(age / 0.17) * (1 - ease((age - 0.42) / 0.58))
     ctx.drawImage(image, x * ratio - image.width / 2, y * ratio - image.height / 2)
   }
@@ -239,44 +263,51 @@ function drawExhaust(ctx, layers, t, x, y, ratio, alpha, mist) {
         (y + 3 + age * 30) * ratio - image.height / 2)
     }
   }
-  ctx.globalAlpha = alpha * mist * (0.88 + 0.07 * Math.sin(t * 19))
+  // The prepared plume is longer and broader than the sprite crop; the
+  // slightly brighter flicker keeps it prominent for both spacecraft.
+  ctx.globalAlpha = alpha * mist * (0.92 + 0.06 * Math.sin(t * 19))
   ctx.drawImage(layers.plume, x * ratio - layers.plume.width / 2, (y - 2) * ratio)
 }
 
-function paint(ctx, layers, t, ratio, top, baseY) {
+function paint(ctx, layers, t, ratio, top, baseY, pass) {
   const outbound = t < LAUNCH_END
-  const returningShip = t >= SHIP - 7
+  const returningShip = t >= SHIP_APPROACH
   const phase = flightPhase(t)
   const arrival = returningShip ? SHIP : BOOSTER
-  const travel = phase < 0 ? 0 : outbound ? ease((t - 2) / 5) : ease((arrival - t) / 6)
+  const travel = phase < 0 ? 0 : outbound ? flightEase((t - 2) / ASCENT) : flightEase((arrival - t) / DESCENT)
   const open = outbound ? ease((t - 0.4) / 1.4) : ease((arrival - t) / 1.3)
   const dockY = returningShip ? 33 : 69
   const endY = flightEndY(phase, top, baseY)
   const y = dockY + (endY - dockY) * travel
   const incline = (returningShip ? -1 : 1) * Math.min(58, 12 + (dockY - endY) * 0.12)
   const x = 46 + incline * travel
-  const rail = 35 - 20 * ease((t - SHIP + 7) / 2)
+  const rail = 35 - 20 * ease((t - SHIP_APPROACH) / 2)
   const alpha = ctx.globalAlpha
   // Fade at the original boundary, measured in world pixels rather than
   // extending the movement when the player pans upwards.
   const aircraftAlpha = alpha * ease((y - endY) / 36)
   ctx.scale(1 / ratio, 1 / ratio)
-  ctx.drawImage(layers.pad, 19 * ratio, 2 * ratio)
-  arm(ctx, layers.rear, ratio, rail + 3, open * 0.88, 14)
-
-  if (SMOKE_RENDERING_ENABLED) {
-    if (outbound) drawPadSmoke(ctx, layers.smoke, t, 1.15, ratio, alpha, 8)
-    else if (phase >= 0) drawPadSmoke(ctx, layers.smoke, t, arrival - 1.7, ratio, alpha, 4)
+  if (pass !== 'foreground') {
+    ctx.drawImage(layers.pad, 19 * ratio, 2 * ratio)
+    arm(ctx, layers.rear, ratio, rail + 3, open * 0.88, 14)
+    if (SMOKE_RENDERING_ENABLED) {
+      if (outbound) drawPadSmoke(ctx, layers.smoke, t, 1.15, ratio, alpha, 12)
+      else if (phase >= 0) drawPadSmoke(ctx, layers.smoke, t, arrival - 1.7, ratio, alpha, 6)
+    }
+    ctx.globalAlpha = alpha
+    if (returningShip || (!outbound && t >= BOOSTER)) {
+      ctx.drawImage(layers.lower[0], 39 * ratio, 29 * ratio)
+    }
+    if (pass === 'base') return
   }
+  // The burn envelopes follow the doubled flight windows: the climb burn
+  // fades with the exit, and each arrival brakes under its plume.
   const mist = outbound
-    ? ease((t - 1.3) / 0.9) * (1 - ease((t - 7.3) / 1.1))
-    : ease((t - arrival + 4.5) / 1.4) * (1 - ease((t - arrival + 0.9) / 0.9))
+    ? ease((t - 1.3) / 0.9) * (1 - ease((t - LAUNCH_END + 1.7) / 1.1))
+    : ease((t - arrival + 9) / 2.8) * (1 - ease((t - arrival + 1.8) / 1.8))
   if (phase >= 0) drawExhaust(ctx, layers, t, x, y, ratio, aircraftAlpha, mist)
 
   ctx.globalAlpha = alpha
-  if (returningShip || (!outbound && t >= BOOSTER)) {
-    ctx.drawImage(layers.lower[0], 39 * ratio, 29 * ratio)
-  }
   if (phase >= 0 && aircraftAlpha > 0) {
     ctx.globalAlpha = aircraftAlpha
     drawShip(ctx, layers, phase, x, y, travel, ratio)
@@ -289,7 +320,7 @@ function paint(ctx, layers, t, ratio, top, baseY) {
 // active owner preview can extend the ordinary building frustum.
 export function isCivilianLaunchArtworkVisible(building, state, scrollOffset, width, height) {
   if (!preview || preview.base !== building) return false
-  if (building.owner !== state.humanPlayer || building.constructionFinished === false || building.isBeingSold || building.health <= 0) {
+  if (!usableBase(building, state)) {
     resetPreview()
     return false
   }
@@ -310,7 +341,7 @@ export function isCivilianLaunchArtworkVisible(building, state, scrollOffset, wi
     screenY + 110 > 0 && baseY + flightEndY(phase, top, baseY) - 110 - scrollOffset.y < height
 }
 
-export function drawCivilianLaunch(ctx, building, state, x, y) {
+export function drawCivilianLaunch(ctx, building, state, x, y, pass = 'all') {
   if (!preview || preview.base !== building || !sameOwner(building.owner, state.humanPlayer)) return false
   const t = Math.min(preview.until, (getSimulationTime(state) - preview.start) / 1000)
   if (t < 0 || t >= END || preview.ratio !== pixelRatio()) {
@@ -322,13 +353,30 @@ export function drawCivilianLaunch(ctx, building, state, x, y) {
   const baseY = building.y * TILE_SIZE
   const soundX = building.x * TILE_SIZE + 48, soundY = baseY + 48
   if (t >= 1.3 && t < LAUNCH_END) launchAudio.cue('departure', soundX, soundY)
-  else if (t >= BOOSTER - 6 && t <= BOOSTER) launchAudio.cue('booster', soundX, soundY)
-  else if (t >= SHIP - 7 && t <= SHIP) launchAudio.cue('ship', soundX, soundY)
+  else if (t >= BOOSTER - DESCENT && t <= BOOSTER) launchAudio.cue('booster', soundX, soundY)
+  else if (t >= SHIP_APPROACH && t <= SHIP) launchAudio.cue('ship', soundX, soundY)
   else launchAudio.clear()
   const top = phaseTop(preview, t, baseY - y)
   ctx.save()
   ctx.translate(x, y)
-  paint(ctx, preview.layers, t, preview.ratio, top, baseY)
+  paint(ctx, preview.layers, t, preview.ratio, top, baseY, pass)
+  ctx.restore()
+  if (pass === 'base') preview.foregroundFrame = { state, x, y, t, top, baseY }
+  return true
+}
+
+// Draw the moving artwork once, after all ordinary map sprites (including
+// airborne units), then the frontcatch arm. The ground pass still owns the
+// pad, rear arm and pad smoke. This consumes a frame prepared by the building
+// renderer, so a hidden/culled/unavailable base cannot leave a stale overlay.
+export function drawCivilianLaunchForeground(ctx, state) {
+  const frame = preview?.foregroundFrame
+  if (!frame) return false
+  preview.foregroundFrame = null
+  if (frame.state !== state || !usableBase(preview.base, state)) return false
+  ctx.save()
+  ctx.translate(frame.x, frame.y)
+  paint(ctx, preview.layers, frame.t, preview.ratio, frame.top, frame.baseY, 'foreground')
   ctx.restore()
   return true
 }
@@ -342,7 +390,7 @@ export function installCivilianLaunchTest(state) {
   let request = 0
   let prepared
   let ratio
-  for (const [title, offset, until = END] of [['Replay', 0], ['Launch', 0, 8.8], ['Booster', BOOSTER - 6, BOOSTER], ['Ship', SHIP - 7, SHIP], ['Stop', -1]]) {
+  for (const [title, offset, until = END] of [['Replay', 0], ['Launch', 0, LAUNCH_END - 0.2], ['Booster', BOOSTER - DESCENT, BOOSTER], ['Ship', SHIP_APPROACH, SHIP], ['Stop', -1]]) {
     const button = document.createElement('button')
     button.textContent = title
     button.style.cssText = 'margin:6px 2px 0;padding:7px 5px;color:white;background:#38444b;border:1px solid #687980;border-radius:3px'
