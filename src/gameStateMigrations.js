@@ -226,6 +226,11 @@ migrations[24] = state => ({
 // Separate nominal multiplayer order lane is absent in all older saves.
 migrations[25] = state => ({ ...state, gameState: { ...state.gameState, orbitalPurchaseRuntime: null } })
 
+// NPC-only order mode changes the semantics of the optional runtime field.
+// Existing shared v25 accounts keep their precise contents; no NPC-only
+// marker or new account is fabricated on migration.
+migrations[26] = state => ({ ...state })
+
 export function migrateLiveState(state, fromVersion, toVersion) {
   assertSchemaVersion(fromVersion, 'source version')
   assertSchemaVersion(toVersion, 'target version')

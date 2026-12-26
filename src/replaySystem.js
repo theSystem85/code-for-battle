@@ -20,7 +20,7 @@ import { appendMoveWaypoint } from './game/moveWaypoints.js'
 import { beginPatrol } from './game/patrolRoutes.js'
 import { sellUnitAtWorkshop } from './game/sellUnitAtWorkshop.js'
 import { applyPerkPurchase } from './perks/perkState.js'
-import { applyRecordedOrbitalOrder, hasLegacyOrbitalOrders, restoreOrbitalPurchaseRuntime } from './game/orbitalPurchaseRuntime.js'
+import { applyRecordedOrbitalOrder, applyRecordedOrbitalLanePromotion, hasLegacyOrbitalOrders, hasPristineNpcOnlyHumanAccount, restoreOrbitalPurchaseRuntime } from './game/orbitalPurchaseRuntime.js'
 import { COMMAND_TYPES } from './network/commandTypes.js'
 import { findCityBuildingById } from './game/cityBuildings.js'
 import { restoreBaseAutomationRuntime } from './policies/basePolicyEngine.js'
@@ -1026,7 +1026,12 @@ function executeReplayCommand(entry) {
     }
     if (command.type === 'orbital-purchase-lane-init') {
       const runtime = restoreOrbitalPurchaseRuntime(command.runtime)
-      if (!gameState.orbitalPurchaseRuntime && runtime?.accounts?.[gameState.humanPlayer] && !hasLegacyOrbitalOrders(productionQueue)) gameState.orbitalPurchaseRuntime = runtime
+      if (!gameState.orbitalPurchaseRuntime && runtime?.accounts?.[gameState.humanPlayer] &&
+          hasPristineNpcOnlyHumanAccount(runtime, gameState.humanPlayer) && (runtime.npcOnly || !hasLegacyOrbitalOrders(productionQueue))) gameState.orbitalPurchaseRuntime = runtime
+      return
+    }
+    if (command.type === 'orbital-purchase-lane-promote') {
+      applyRecordedOrbitalLanePromotion(gameState, productionQueue, command.runtime)
       return
     }
     if (command.type === COMMAND_TYPES.ORBITAL_PURCHASE && command.payload) {

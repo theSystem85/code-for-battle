@@ -1,5 +1,5 @@
 // Abstract in-game orbital economy integration for verified ordinary multiplayer.
-import { activateOrbitalPurchaseRuntime, advanceOrbitalPurchaseRuntime, serializeOrbitalPurchaseRuntime, procureNominalNpcOrbitalOrders, procureNominalNpcOrbitalResearch } from './orbitalPurchaseRuntime.js'
+import { activateOrbitalPurchaseRuntime, activateNpcOnlyOrbitalPurchaseRuntime, promoteNpcOnlyOrbitalPurchaseRuntime, advanceOrbitalPurchaseRuntime, serializeOrbitalPurchaseRuntime, procureNominalNpcOrbitalOrders, procureNominalNpcOrbitalResearch } from './orbitalPurchaseRuntime.js'
 import { ordinaryOrbitalLaneSupported } from './orbitalOrderView.js'
 import { isMultiplayerActive } from '../pwa/liveUpdate.js'
 import { recordCivilianOrbitalPayloadCompletionEvent } from './civilianOrbitalCompletionEvents.js'
@@ -8,14 +8,19 @@ import { recordReplayCommand } from '../replayCommandPrimitives.js'
 export function runOrbitalAuthorityStep(state, factories, legacyQueue, deltaMs) {
   // Ordinary games retain the existing single-player production path. No
   // allocation or scanning in the hot loop when this candidate is disabled.
-  if (!ordinaryOrbitalLaneSupported() || (!state.orbitalPurchaseRuntime && (!state.orbitalPurchaseLaneEnabled || !isMultiplayerActive(state)))) return
+  if (!ordinaryOrbitalLaneSupported() || (!state.orbitalPurchaseRuntime && !state.orbitalPurchaseLaneEnabled)) return
+  const periodic = Number.isSafeInteger(state.frameCount) && state.frameCount % 60 === 0
   if (!state.orbitalPurchaseRuntime) {
-    if (activateOrbitalPurchaseRuntime(state, legacyQueue) !== 'active') return
+    if (isMultiplayerActive(state)) {
+      if (activateOrbitalPurchaseRuntime(state, legacyQueue) !== 'active') return
+    } else if (!periodic || activateNpcOnlyOrbitalPurchaseRuntime(state, factories) !== 'active') return
     recordReplayCommand({ type: 'orbital-purchase-lane-init', runtime: serializeOrbitalPurchaseRuntime(state) })
+  } else if (state.orbitalPurchaseRuntime.npcOnly && isMultiplayerActive(state) && promoteNpcOnlyOrbitalPurchaseRuntime(state, legacyQueue)) {
+    recordReplayCommand({ type: 'orbital-purchase-lane-promote', runtime: serializeOrbitalPurchaseRuntime(state) })
   }
   // One bounded nominal inquiry per sixty simulation frames, never a tactical
   // planner. Replay consumes the recorded accepted order, not a fresh choice.
-  if (Number.isSafeInteger(state.frameCount) && state.frameCount % 60 === 0) {
+  if (periodic) {
     for (const choice of procureNominalNpcOrbitalResearch(state, factories)) {
       recordReplayCommand({ type: 'perk-purchase', owner: choice.owner, payload: { actorId: choice.owner, perkId: choice.perkId, expectedCost: choice.expectedCost } }, { source: 'classic-ai', playerId: choice.owner })
     }

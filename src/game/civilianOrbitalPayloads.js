@@ -109,8 +109,13 @@ export function restoreCivilianOrbitalHoldings(value) {
 /** Serialize only for the owning local human on the ordinary local game path. */
 export function serializeCivilianOrbitalHoldings(state) {
   const ledger = state?.civilianOrbitalHoldings
-  if (state?.orbitalPurchaseRuntime?.scope === 'orbitalPurchaseRuntimeV1') return null
-  return isCivilianOrbitalLocalScope(state) && ledger?.owner === normalizeOwner(state?.humanPlayer)
+  if (state?.orbitalPurchaseRuntime?.scope === 'orbitalPurchaseRuntimeV1' && !state.orbitalPurchaseRuntime.npcOnly) return null
+  // A connected host can still have a deferred promotion because a human
+  // legacy order is pending. Preserve its already-completed local holdings
+  // in the save, without authorizing any new legacy purchases in multiplayer.
+  const deferredHost = state?.orbitalPurchaseRuntime?.npcOnly === true && state.multiplayerSession?.localRole === 'host' &&
+    isMultiplayerActive(state) && !state.replayMode && !state.mapEditMode && !state.isSpectator
+  return (isCivilianOrbitalLocalScope(state) || deferredHost) && ledger?.owner === normalizeOwner(state?.humanPlayer)
     ? restoreCivilianOrbitalHoldings(ledger)
     : null
 }
@@ -124,7 +129,7 @@ export function serializeCivilianOrbitalHoldings(state) {
  * without silent divergence; foreign or corrupt ledgers are never overwritten.
  */
 function recordableHoldings(state) {
-  if (state?.orbitalPurchaseRuntime?.scope === 'orbitalPurchaseRuntimeV1') return null
+  if (state?.orbitalPurchaseRuntime?.scope === 'orbitalPurchaseRuntimeV1' && !state.orbitalPurchaseRuntime.npcOnly) return null
   const ledger = state?.civilianOrbitalHoldings
   if (state?.gameStarted !== true || state.gameOver || state.localPlayerDefeated || !isCivilianOrbitalLocalScope(state)) return null
   if (ledger?.scope === HOLDINGS_SCOPE && ledger.owner === normalizeOwner(state?.humanPlayer)) return ledger
@@ -236,7 +241,7 @@ export function describeCivilianOrbitalHoldings(type, state) {
  * and editor sessions are gated by their own ordinary production rules.
  */
 export function getCivilianOrbitalBuildBlock(state) {
-  if (state?.orbitalPurchaseRuntime?.scope === 'orbitalPurchaseRuntimeV1' || state?.remoteOrbitalPurchaseView) return 'Use the separate orbital order lane.'
+  if ((state?.orbitalPurchaseRuntime?.scope === 'orbitalPurchaseRuntimeV1' && !state.orbitalPurchaseRuntime.npcOnly) || state?.remoteOrbitalPurchaseView) return 'Use the separate orbital order lane.'
   if (isMultiplayerActive(state)) {
     return 'Orbital payloads are available in single-player games only.'
   }

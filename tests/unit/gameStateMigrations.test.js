@@ -185,3 +185,15 @@ it('[U13870] upgrades schema 24 without fabricating a dedicated orbital runtime 
   expect(migrateLiveState(save, 24, 25)).toEqual({ schemaVersion: 25, gameState: { civilianOrbitalHoldings: ledger, money: 1000, orbitalPurchaseRuntime: null } })
   expect(save.gameState).not.toHaveProperty('orbitalPurchaseRuntime')
 })
+
+
+it('[U13886] preserves registered schema25 shared accounts and legacy holdings when migrating to NPC-only-aware schema26', () => {
+  const runtime = { scope: 'orbitalPurchaseRuntimeV1', matchId: 'old-shared', tick: 2, accounts: { player1: { counts: { solar: 1 } }, player2: { counts: { solar: 2 } } } }
+  const old = { schemaVersion: 25, gameState: { orbitalPurchaseRuntime: runtime, money: 48000, civilianOrbitalHoldings: null } }
+  const migrated = migrateLiveState(old, 25, 26)
+  expect(migrated.schemaVersion).toBe(26)
+  expect(migrated.gameState.orbitalPurchaseRuntime).toEqual(runtime)
+  expect(migrated.gameState.orbitalPurchaseRuntime).not.toHaveProperty('npcOnly')
+  expect(migrated.gameState.money).toBe(48000)
+  expect(() => migrateLiveState({ schemaVersion: 26, gameState: { orbitalPurchaseRuntime: { ...runtime, npcOnly: true } } }, 26, 25)).toThrow(/backwards/)
+})

@@ -2,7 +2,7 @@ import { serializeOrdinaryBlueprint } from './planning/ordinaryBlueprintReservat
 import { restoreScopedProductionLedger, serializeScopedProductionLedger } from './game/scopedProductionLedger.js'
 import { restoreCivilianOrbitalHoldings, serializeCivilianOrbitalHoldings } from './game/civilianOrbitalPayloads.js'
 import { ordinaryOrbitalLaneSupported } from './game/orbitalOrderView.js'
-import { hasLegacyOrbitalOrders, restoreOrbitalPurchaseRuntime, serializeOrbitalPurchaseRuntime } from './game/orbitalPurchaseRuntime.js'
+import { hasLegacyOrbitalOrders, hasPristineNpcOnlyHumanAccount, restoreOrbitalPurchaseRuntime, serializeOrbitalPurchaseRuntime } from './game/orbitalPurchaseRuntime.js'
 import { readContactPenaltyUntil } from './game/passiveContactPenalty.js'
 import { beginResumableHostFromSave, clearResumableRuntimeForFreshLoad, invalidateResumableSaveBinding, rememberActiveResumableSave, resumableFeatureEnabled, waitForResumableSaveBinding } from './network/resumableGameRuntime.js'
 import { hashResumeMapData } from './network/resumeWorldTransfer.js'
@@ -1316,7 +1316,8 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
     const savedOrbitalRuntime = loaded.gameState?.orbitalPurchaseRuntime
     const restoredOrbitalRuntime = restoreOrbitalPurchaseRuntime(savedOrbitalRuntime)
     if (savedOrbitalRuntime != null && (!ordinaryOrbitalLaneSupported() || !restoredOrbitalRuntime || !restoredOrbitalRuntime.accounts[loaded.gameState?.humanPlayer] ||
-      hasLegacyOrbitalOrders(loaded.productionQueueState))) {
+      !hasPristineNpcOnlyHumanAccount(restoredOrbitalRuntime, loaded.gameState?.humanPlayer) ||
+      (!restoredOrbitalRuntime.npcOnly && hasLegacyOrbitalOrders(loaded.productionQueueState)))) {
       window.logger.warn('Invalid orbital purchase state; refusing to restore inconsistent accounting.')
       return false
     }

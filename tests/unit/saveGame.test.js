@@ -353,6 +353,44 @@ describe('saveGame.js', () => {
     }
   })
 
+  it('[U13884] restores an NPC-only ledger alongside the unchanged legacy human Buildings queue', async() => {
+    const { gameState } = await import('../../src/gameState.js')
+    const { createOrbitalPurchaseAccount } = await import('../../src/game/orbitalPurchaseAuthority.js')
+    const { createCivilianOrbitalHoldings } = await import('../../src/game/civilianOrbitalPayloads.js')
+    const { productionQueue } = await import('../../src/productionQueue.js')
+    const matchId = 'npc-only-save-fixture', human = createOrbitalPurchaseAccount(matchId, 'player1'), npc = createOrbitalPurchaseAccount(matchId, 'player2')
+    npc.lastSequence = 1; npc.lastOutcome = 'accepted'; npc.lastTick = 0
+    npc.active = { type: 'civilianSolarArray', sequence: 1, price: 2000, paid: 1000, durationMs: 1250, elapsedMs: 625 }
+    const runtime = { scope: 'orbitalPurchaseRuntimeV1', matchId, tick: 0, accounts: { player1: human, player2: npc }, npcOnly: true }
+    const previous = { runtime: gameState.orbitalPurchaseRuntime, session: gameState.multiplayerSession, money: gameState.money, holdings: gameState.civilianOrbitalHoldings, partyStates: gameState.partyStates, humanPlayer: gameState.humanPlayer, replayMode: gameState.replayMode, replay: gameState.replay, mapEditMode: gameState.mapEditMode }
+    try {
+      gameState.orbitalPurchaseRuntime = runtime
+      gameState.multiplayerSession = { localRole: 'host', isRemote: false, status: 'idle' }
+      gameState.humanPlayer = 'player1'; gameState.replayMode = false; gameState.replay = null; gameState.mapEditMode = false
+      gameState.partyStates = [{ partyId: 'player1', owner: 'Human', aiActive: false }, { partyId: 'player2', owner: 'AI', aiActive: true }]
+      gameState.money = 47000
+      gameState.civilianOrbitalHoldings = createCivilianOrbitalHoldings('player1')
+      gameState.civilianOrbitalHoldings.solar = 2
+      productionQueue.getSerializableState.mockReturnValueOnce({ currentBuilding: { type: 'civilianSolarArray' } })
+      saveGameModule.saveGame('NpcOnlyOrbitalRuntimeRoundTrip')
+      gameState.orbitalPurchaseRuntime = null
+      gameState.money = 1
+      expect(saveGameModule.loadGame('rts_save_NpcOnlyOrbitalRuntimeRoundTrip')).toBe(true)
+      expect(gameState.orbitalPurchaseRuntime).toEqual(runtime)
+      expect(gameState.money).toBe(47000)
+      expect(gameState.civilianOrbitalHoldings.solar).toBe(2)
+      expect(productionQueue.restoreFromSerializableState).toHaveBeenCalledWith(expect.objectContaining({ currentBuilding: { type: 'civilianSolarArray' } }))
+      // A new invitation connects before this legacy item settles: the save
+      // must still retain actual human counts, not serialize a stale empty seat.
+      gameState.multiplayerSession = { localRole: 'host', isRemote: true, status: 'connected' }
+      productionQueue.getSerializableState.mockReturnValueOnce({ currentBuilding: { type: 'civilianSolarArray' } })
+      saveGameModule.saveGame('NpcOnlyDeferredPromotionRoundTrip')
+      const deferred = JSON.parse(decodeSaveObject(localStorage.getItem('rts_save_NpcOnlyDeferredPromotionRoundTrip')).state)
+      expect(deferred.gameState.civilianOrbitalHoldings.solar).toBe(2)
+      expect(deferred.gameState.orbitalPurchaseRuntime).toEqual(runtime)
+    } finally { gameState.orbitalPurchaseRuntime = previous.runtime; gameState.multiplayerSession = previous.session; gameState.money = previous.money; gameState.civilianOrbitalHoldings = previous.holdings; gameState.partyStates = previous.partyStates; gameState.humanPlayer = previous.humanPlayer; gameState.replayMode = previous.replayMode; gameState.replay = previous.replay; gameState.mapEditMode = previous.mapEditMode }
+  })
+
   it('[U07415] restores production automation and publishes loaded perks after restoring its Command Center', async() => {
     const { gameState } = await import('../../src/gameState.js')
     const { subscribePerks, applyPerkPurchase, adjustPerkStars, getPolicyLock, resetPerkState, isItemUnlocked } = await import('../../src/perks/perkState.js')

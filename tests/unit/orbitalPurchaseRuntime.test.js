@@ -5,8 +5,8 @@ import { chooseNominalOrbitalResearch } from '../../src/game/orbitalPurchaseAuth
 import { gameState } from '../../src/gameState.js'
 import { applyPerkPurchase, exportPerkState, grantPerkStars, resetPerkState } from '../../src/perks/perkState.js'
 import { buildingData } from '../../src/data/buildingData.js'
-import { createCivilianOrbitalHoldings, getCivilianOrbitalBuildBlock } from '../../src/game/civilianOrbitalPayloads.js'
-import { activateOrbitalPurchaseRuntime, hasLegacyOrbitalOrders, serializeOrbitalPurchaseRuntime,
+import { createCivilianOrbitalHoldings, getCivilianOrbitalBuildBlock, getCivilianOrbitalOwnedCounts } from '../../src/game/civilianOrbitalPayloads.js'
+import { activateOrbitalPurchaseRuntime, activateNpcOnlyOrbitalPurchaseRuntime, promoteNpcOnlyOrbitalPurchaseRuntime, applyRecordedOrbitalLanePromotion, hasPristineNpcOnlyHumanAccount, hasLegacyOrbitalOrders, serializeOrbitalPurchaseRuntime,
   restoreOrbitalPurchaseRuntime, resetOrbitalPurchaseRuntime, orbitalOwnerPowerModifier, acceptRemoteOrbitalOrder,
   acceptLocalOrbitalOrder, procureNominalNpcOrbitalOrders, applyRecordedOrbitalOrder, advanceOrbitalPurchaseRuntime, makeOwnerOrbitalSnapshot,
   applyOwnerOrbitalSnapshot, readOwnOrbitalOrderView } from '../../src/game/orbitalPurchaseRuntime.js'
@@ -374,5 +374,69 @@ describe('host adapter candidate for a dedicated abstract orbital order lane', (
     expect(chooseNominalOrbitalResearch(account, wallet, world)).toBeNull() // buy the unlocked entry first
     expect(chooseNominalOrbitalResearch({ ...account, counts: { ...account.counts, solar: 1 } }, wallet, world))
       .toEqual({ owner: P3, perkId: 'tc.orbit.compute', expectedCost: 2 })
+  })
+
+  it('[U13882] keeps the human legacy queue and holdings separate from an eligible single-player NPC ledger, then promotes exactly once', () => {
+    unlock(P1); unlock(P3)
+    const state = fixture(), money = factories()
+    state.multiplayerSession = { localRole: 'host', isRemote: false, status: 'idle' }
+    state.partyStates[1] = { partyId: P2, owner: 'AI', aiActive: true }
+    state.civilianOrbitalHoldings.solar = 3
+    expect(activateNpcOnlyOrbitalPurchaseRuntime(state, money)).toBe('active')
+    const runtime = state.orbitalPurchaseRuntime
+    expect(runtime.npcOnly).toBe(true)
+    expect(hasPristineNpcOnlyHumanAccount(runtime, P1)).toBe(true)
+    expect(readDedicatedOrbitalView(state)).toBeNull()
+    expect(readOwnOrbitalOrderView(state)).toBeNull()
+    expect(makeOwnerOrbitalSnapshot(state, P2, P2)).toBeNull()
+    expect(getCivilianOrbitalBuildBlock(state)).toBeNull()
+    expect(getCivilianOrbitalOwnedCounts(state).solar).toBe(3)
+    expect(acceptLocalOrbitalOrder(state, money, purchase(P1, 1))).toEqual({ code: 'unavailable', consumed: false })
+    expect(procureNominalNpcOrbitalOrders(state, money)).toHaveLength(1)
+    advanceOrbitalPurchaseRuntime(state, money, 625)
+    const npc = runtime.accounts[P3]
+    expect(npc.active.paid).toBe(1000)
+    expect(money[2].budget).toBe(49000)
+    expect(state.money).toBe(50000)
+    const saved = json(serializeOrbitalPurchaseRuntime(state))
+    expect(restoreOrbitalPurchaseRuntime(saved)).toEqual(saved)
+    expect(restoreOrbitalPurchaseRuntime({ ...saved, npcOnly: 'true' })).toBeNull()
+    state.multiplayerSession = { localRole: 'host', isRemote: true, status: 'connected' }
+    const legacy = { ...emptyQueue, currentBuilding: { type: SOLAR } }
+    expect(promoteNpcOnlyOrbitalPurchaseRuntime(state, legacy)).toBe(false)
+    expect(state.orbitalPurchaseRuntime).toBe(runtime)
+    expect(promoteNpcOnlyOrbitalPurchaseRuntime(state, emptyQueue)).toBe(true)
+    expect(state.orbitalPurchaseRuntime.npcOnly).toBeUndefined()
+    expect(state.orbitalPurchaseRuntime.accounts[P3]).toBe(npc)
+    expect(state.orbitalPurchaseRuntime.tick).toBe(runtime.tick)
+    expect(readDedicatedOrbitalView(state).counts.solar).toBe(3)
+    expect(state.money).toBe(50000)
+    expect(money[2].budget).toBe(49000)
+    expect(promoteNpcOnlyOrbitalPurchaseRuntime(state, emptyQueue)).toBe(false)
+  })
+
+  it('[U13883] replays an exact recorded mode promotion and rejects forged or premature human/account changes', () => {
+    unlock(P3)
+    const state = fixture(), money = factories()
+    state.multiplayerSession = { localRole: 'host', isRemote: false, status: 'idle' }
+    state.partyStates[1] = { partyId: P2, owner: 'AI', aiActive: true }
+    expect(activateNpcOnlyOrbitalPurchaseRuntime(state, money)).toBe('active')
+    procureNominalNpcOrbitalOrders(state, money)
+    advanceOrbitalPurchaseRuntime(state, money, 625)
+    const prior = json(serializeOrbitalPurchaseRuntime(state))
+    state.multiplayerSession = { localRole: 'host', isRemote: true, status: 'connected' }
+    expect(promoteNpcOnlyOrbitalPurchaseRuntime(state, emptyQueue)).toBe(true)
+    const recorded = json(serializeOrbitalPurchaseRuntime(state))
+    state.orbitalPurchaseRuntime = restoreOrbitalPurchaseRuntime(prior)
+    state.replayMode = true
+    expect(applyRecordedOrbitalOrder(state, money, purchase(P1, 1))).toEqual({ code: 'unauthorized', consumed: false })
+    const forged = json(recorded)
+    forged.accounts[P3].counts.compute = 1
+    expect(applyRecordedOrbitalLanePromotion(state, emptyQueue, forged)).toBe(false)
+    expect(state.orbitalPurchaseRuntime.npcOnly).toBe(true)
+    expect(applyRecordedOrbitalLanePromotion(state, { ...emptyQueue, currentBuilding: { type: SOLAR } }, recorded)).toBe(false)
+    expect(applyRecordedOrbitalLanePromotion(state, emptyQueue, recorded)).toBe(true)
+    expect(serializeOrbitalPurchaseRuntime(state)).toEqual(recorded)
+    expect(money[2].budget).toBe(49000)
   })
 })

@@ -37,7 +37,7 @@ export function hasLegacyOrbitalOrders(queue) {
 export function activateOrbitalPurchaseRuntime(state, legacyQueue) {
   if (!ordinaryOrbitalLaneSupported() || !state || !hostRole(state) || state.replayMode || state.mapEditMode || state.isSpectator ||
     state.gameStarted !== true || state.gameOver || !validOwner(state.humanPlayer)) return 'unavailable'
-  if (state[FIELD]?.scope === SCOPE) return 'active'
+  if (state[FIELD]?.scope === SCOPE) return state[FIELD].npcOnly ? 'npc-only' : 'active'
   if (!isMultiplayerActive(state) || !validMatch(state.gameInstanceId) || !Array.isArray(state.partyStates)) return 'unavailable'
   if (!legacyQueue || hasLegacyOrbitalOrders(legacyQueue)) return 'legacy-orders'
   const parties = [...new Set(state.partyStates.map(party => party.partyId).filter(validOwner))].sort()
@@ -52,6 +52,73 @@ export function activateOrbitalPurchaseRuntime(state, legacyQueue) {
   return 'active'
 }
 
+/** Single-player NPC ledger only. The human's former Buildings lane stays
+ * authoritative and is never represented by an active nominal account here.
+ * Do not allocate a runtime until an actual classic NPC can afford a first
+ * purchase or the exact eligible research that makes it possible.
+ */
+export function activateNpcOnlyOrbitalPurchaseRuntime(state, factories) {
+  if (!ordinaryOrbitalLaneSupported() || !state || !hostRole(state) || state.replayMode || state.mapEditMode || state.isSpectator ||
+    state.gameStarted !== true || state.gamePaused || state.gameOver || !validOwner(state.humanPlayer) ||
+    isMultiplayerActive(state) || !validMatch(state.gameInstanceId) || !Array.isArray(state.partyStates)) return 'unavailable'
+  if (state[FIELD]?.scope === SCOPE) return 'active'
+  const matchId = state.gameInstanceId
+  let eligible = false
+  for (const party of state.partyStates) {
+    const owner = party.partyId
+    if (!validOwner(owner) || owner === state.humanPlayer || party.owner !== 'AI' || party.aiActive !== true || party.localAutomationEnabled || party.llmControlled) continue
+    if (!state.perks?.owners?.[owner]?.owned?.includes('tc.orbit')) continue
+    const walletRef = ownerWallet(state, factories, owner)
+    if (!walletRef || walletRef.entity.currentlyBuilding) continue
+    const account = createOrbitalPurchaseAccount(matchId, owner), candidateRuntime = { matchId, tick: -1 }
+    const world = context(state, candidateRuntime, factories, owner)
+    if (chooseNominalOrbitalOrder(account, walletRef.wallet, world) || chooseNominalOrbitalResearch(account, walletRef.wallet, world)) { eligible = true; break }
+  }
+  if (!eligible) return 'unavailable'
+  const accounts = {}
+  const owners = state.partyStates.map(party => party.partyId).filter(validOwner).sort()
+  if (!owners.includes(state.humanPlayer) || owners.length < 2) return 'unavailable'
+  for (const owner of owners) accounts[owner] = createOrbitalPurchaseAccount(matchId, owner)
+  state[FIELD] = { scope: SCOPE, matchId, tick: -1, accounts, npcOnly: true }
+  return 'active'
+}
+
+/** An NPC-only runtime must never have recorded a human order. */
+export function hasPristineNpcOnlyHumanAccount(runtime, owner) {
+  if (!runtime?.npcOnly) return true
+  const account = runtime.accounts?.[owner]
+  return Boolean(account && account.lastSequence === 0 && account.lastTick === -1 && !account.paused && !account.active && account.queue.length === 0 &&
+    account.counts.solar === 0 && account.counts.compute === 0 && account.counts.observation === 0 && account.counts.broadband === 0)
+}
+
+function buildPromotedRuntime(state, legacyQueue) {
+  const runtime = state?.[FIELD]
+  if (runtime?.scope !== SCOPE || !runtime.npcOnly || !validOwner(state.humanPlayer) || !legacyQueue || hasLegacyOrbitalOrders(legacyQueue) ||
+    !hasPristineNpcOnlyHumanAccount(runtime, state.humanPlayer)) return null
+  const humanAccount = createOrbitalPurchaseAccount(runtime.matchId, state.humanPlayer, state.civilianOrbitalHoldings)
+  if (!humanAccount) return null
+  // Existing NPC queues, counts, paid amounts, sequences and shared tick are
+  // retained. Only the now-shared human account receives real legacy counts.
+  return { scope: SCOPE, matchId: runtime.matchId, tick: runtime.tick, accounts: { ...runtime.accounts, [state.humanPlayer]: humanAccount } }
+}
+
+export function promoteNpcOnlyOrbitalPurchaseRuntime(state, legacyQueue) {
+  if (!ordinaryOrbitalLaneSupported() || !hostRole(state) || state.replayMode || !isMultiplayerActive(state) || state.mapEditMode || state.isSpectator || state.gameOver) return false
+  const promoted = buildPromotedRuntime(state, legacyQueue)
+  if (!promoted) return false
+  state[FIELD] = promoted
+  return true
+}
+
+export function applyRecordedOrbitalLanePromotion(state, legacyQueue, recordedRuntime) {
+  if (!ordinaryOrbitalLaneSupported() || !hostRole(state) || state.replayMode !== true) return false
+  const promoted = buildPromotedRuntime(state, legacyQueue)
+  const recorded = restoreOrbitalPurchaseRuntime(recordedRuntime)
+  if (!promoted || !recorded || recorded.npcOnly || JSON.stringify(restoreOrbitalPurchaseRuntime(promoted)) !== JSON.stringify(recorded)) return false
+  state[FIELD] = promoted
+  return true
+}
+
 /** Serialized host-only state. Ordinary wallet storage remains canonical. */
 export function serializeOrbitalPurchaseRuntime(state) {
   if (!hostRole(state) || !state?.[FIELD]) return null
@@ -60,7 +127,7 @@ export function serializeOrbitalPurchaseRuntime(state) {
 
 /** Validate every account before installing a restored host runtime. */
 export function restoreOrbitalPurchaseRuntime(value) {
-  if (value?.scope !== SCOPE || !validMatch(value.matchId) || !validTick(value.tick) ||
+  if (value?.scope !== SCOPE || (value.npcOnly !== undefined && value.npcOnly !== true) || !validMatch(value.matchId) || !validTick(value.tick) ||
     !value.accounts || typeof value.accounts !== 'object' || Array.isArray(value.accounts)) return null
   const owners = Object.keys(value.accounts).sort()
   if (!owners.length || owners.length > 4 || owners.some(owner => !validOwner(owner))) return null
@@ -70,7 +137,7 @@ export function restoreOrbitalPurchaseRuntime(value) {
     if (!restored || restored.lastTick > value.tick) return null
     accounts[owner] = restored
   }
-  return { scope: SCOPE, matchId: value.matchId, tick: value.tick, accounts }
+  return { scope: SCOPE, matchId: value.matchId, tick: value.tick, accounts, ...(value.npcOnly ? { npcOnly: true } : {}) }
 }
 
 /** A new match discards old authority; a reconnect does not. */
@@ -145,6 +212,7 @@ function submit(state, factories, owner, command) {
 /** Remote call site must pass the actual invited session party, not payload. */
 export function acceptRemoteOrbitalOrder(state, factories, sessionParty, command) {
   const party = validOwner(sessionParty) && partyFor(state, sessionParty)
+  if (state?.[FIELD]?.npcOnly) return { code: 'unavailable', consumed: false }
   if (!party || party.aiActive !== false || party.owner === 'AI' || party.localAutomationEnabled || party.llmControlled || sessionParty === state.humanPlayer || state.replayMode || !hostRole(state)) {
     return { code: 'unauthorized', consumed: false }
   }
@@ -155,6 +223,7 @@ export function acceptRemoteOrbitalOrder(state, factories, sessionParty, command
 export function acceptLocalOrbitalOrder(state, factories, command) {
   const owner = state?.humanPlayer
   const party = validOwner(owner) && partyFor(state, owner)
+  if (state?.[FIELD]?.npcOnly) return { code: 'unavailable', consumed: false }
   if (!party || party.aiActive !== false || party.owner === 'AI' || party.localAutomationEnabled || party.llmControlled || state.replayMode || !hostRole(state)) {
     return { code: 'unauthorized', consumed: false }
   }
@@ -164,7 +233,7 @@ export function acceptLocalOrbitalOrder(state, factories, command) {
 /** Only the real live host uses the shared research-ledger transaction. */
 export function procureNominalNpcOrbitalResearch(state, factories) {
   const runtime = state?.[FIELD]
-  if (state !== gameState || !ordinaryOrbitalLaneSupported() || !hostRole(state) || runtime?.scope !== SCOPE || state.replayMode || state.gamePaused || state.gameOver || !isMultiplayerActive(state)) return EMPTY_EVENTS
+  if (state !== gameState || !ordinaryOrbitalLaneSupported() || !hostRole(state) || runtime?.scope !== SCOPE || state.replayMode || state.gamePaused || state.gameOver || (!runtime.npcOnly && !isMultiplayerActive(state))) return EMPTY_EVENTS
   const accepted = []
   for (const owner in runtime.accounts) {
     if (!Object.hasOwn(runtime.accounts, owner)) continue
@@ -181,7 +250,7 @@ export function procureNominalNpcOrbitalResearch(state, factories) {
 /** Host-internal nominal economy orders only for existing unlocked classic NPCs. */
 export function procureNominalNpcOrbitalOrders(state, factories) {
   const runtime = state?.[FIELD]
-  if (!ordinaryOrbitalLaneSupported() || !hostRole(state) || runtime?.scope !== SCOPE || state.replayMode || state.gamePaused || state.gameOver || !isMultiplayerActive(state)) return EMPTY_EVENTS
+  if (!ordinaryOrbitalLaneSupported() || !hostRole(state) || runtime?.scope !== SCOPE || state.replayMode || state.gamePaused || state.gameOver || (!runtime.npcOnly && !isMultiplayerActive(state))) return EMPTY_EVENTS
   const accepted = []
   for (const owner of Object.keys(runtime.accounts)) {
     const party = partyFor(state, owner)
@@ -201,7 +270,7 @@ export function procureNominalNpcOrbitalOrders(state, factories) {
 
 /** Trusted replay adapter only; must not be used by a connection/message. */
 export function applyRecordedOrbitalOrder(state, factories, command) {
-  if (!state?.replayMode || !validOwner(command?.owner) || !hostRole(state)) return { code: 'unauthorized', consumed: false }
+  if (!state?.replayMode || !validOwner(command?.owner) || !hostRole(state) || (state[FIELD]?.npcOnly && command.owner === state.humanPlayer)) return { code: 'unauthorized', consumed: false }
   return submit(state, factories, command.owner, command)
 }
 
@@ -215,7 +284,7 @@ export function advanceOrbitalPurchaseRuntime(state, factories, simulationDeltaM
   let advancedTick = false
   let events = EMPTY_EVENTS
   for (const owner in runtime.accounts) {
-    if (!Object.hasOwn(runtime.accounts, owner)) continue
+    if (!Object.hasOwn(runtime.accounts, owner) || (runtime.npcOnly && owner === state.humanPlayer)) continue
     const account = runtime.accounts[owner]
     if (!account.active && account.queue.length === 0) continue
     if (!advancedTick) { runtime.tick += 1; advancedTick = true }
@@ -235,7 +304,7 @@ export function advanceOrbitalPurchaseRuntime(state, factories, simulationDeltaM
 /** Only pass verified recipient identity from the chosen session. */
 export function makeOwnerOrbitalSnapshot(state, recipient, authenticatedParty) {
   const runtime = state?.[FIELD]
-  if (!ordinaryOrbitalLaneSupported() || !hostRole(state) || runtime?.scope !== SCOPE || recipient !== authenticatedParty || !partyFor(state, recipient)) return null
+  if (!ordinaryOrbitalLaneSupported() || !hostRole(state) || runtime?.scope !== SCOPE || runtime.npcOnly || recipient !== authenticatedParty || !partyFor(state, recipient)) return null
   return projectOrbitalPurchaseAccount(runtime.accounts[recipient], { matchId: runtime.matchId, partyId: authenticatedParty })
 }
 

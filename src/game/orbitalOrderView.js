@@ -18,7 +18,7 @@ export function readDedicatedOrbitalView(state) {
   if (session?.isRemote && session.localRole !== 'host') return null
   const runtime = state.orbitalPurchaseRuntime
   const account = runtime?.accounts?.[owner]
-  return runtime?.scope === 'orbitalPurchaseRuntimeV1' && account?.owner === owner && account.matchId === runtime.matchId ? account : null
+  return runtime?.scope === 'orbitalPurchaseRuntimeV1' && !runtime.npcOnly && account?.owner === owner && account.matchId === runtime.matchId ? account : null
 }
 
 export function countDedicatedOrbitalOrders(view, type) {

@@ -5,11 +5,14 @@ const showNotificationMock = vi.hoisted(() => vi.fn())
 const terminateAllSoundsMock = vi.hoisted(() => vi.fn())
 
 const applyRecordedOrbitalOrderMock = vi.hoisted(() => vi.fn())
+const applyRecordedOrbitalLanePromotionMock = vi.hoisted(() => vi.fn())
 const restoreOrbitalPurchaseRuntimeMock = vi.hoisted(() => vi.fn())
 vi.mock('../../src/game/orbitalPurchaseRuntime.js', () => ({
   applyRecordedOrbitalOrder: applyRecordedOrbitalOrderMock,
   restoreOrbitalPurchaseRuntime: restoreOrbitalPurchaseRuntimeMock,
-  hasLegacyOrbitalOrders: vi.fn(() => false)
+  hasLegacyOrbitalOrders: vi.fn(() => false),
+  hasPristineNpcOnlyHumanAccount: vi.fn(() => true),
+  applyRecordedOrbitalLanePromotion: applyRecordedOrbitalLanePromotionMock
 }))
 
 vi.mock('../../src/game/combatStances.js', () => ({ setCombatStance: vi.fn() }))
@@ -170,5 +173,18 @@ it('[U13873] restores recorded orbital lane activation and dispatches recorded p
     updateReplayPlayback()
     expect(gameState.orbitalPurchaseRuntime).toBe(runtime)
     expect(applyRecordedOrbitalOrderMock).toHaveBeenCalledExactlyOnceWith(gameState, gameState.factories, payload)
+  } finally { gameState.orbitalPurchaseRuntime = null }
+})
+
+
+it('[U13885] dispatches the recorded NPC-only to shared lane promotion through its trusted replay adapter', () => {
+  const runtime = { scope: 'orbitalPurchaseRuntimeV1', matchId: 'recorded-match', accounts: { player1: {}, player2: {} } }
+  applyRecordedOrbitalLanePromotionMock.mockClear()
+  Object.assign(gameState, { humanPlayer: 'player1', orbitalPurchaseRuntime: { ...runtime, npcOnly: true }, simulationTime: 50, gamePaused: false, replayMode: true,
+    factories: [], units: [], buildings: [], mapGrid: [], replay: { playbackActive: true, playbackStartedAt: 0, playbackCursor: 0,
+      playbackCommands: [{ at: 1, command: { type: 'orbital-purchase-lane-promote', runtime } }], deferredPlaybackEntries: [] } })
+  try {
+    updateReplayPlayback()
+    expect(applyRecordedOrbitalLanePromotionMock).toHaveBeenCalledExactlyOnceWith(gameState, expect.anything(), runtime)
   } finally { gameState.orbitalPurchaseRuntime = null }
 })
