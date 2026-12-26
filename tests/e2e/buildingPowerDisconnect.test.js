@@ -1,6 +1,9 @@
 import { devices, expect, test } from '@playwright/test'
 
 async function startSkirmish(page, options = {}) {
+  await page.addInitScript(() => {
+    localStorage.setItem('rts_tutorial_progress', JSON.stringify({ completed: true, stepIndex: 0 }))
+  })
   await page.route(/\.(?:mp3|ogg|wav)(?:\?|$)/i, route => route.abort())
   await page.goto('/?seed=41&size=64&players=2&oreFields=8')
   await page.waitForFunction(
@@ -108,5 +111,153 @@ test('[E09997] portrait condensed keeps repair/sell swipe row and shows power in
     // Swipe-to-expand remains covered by [E00108] / [E09999] in sidebarUpdatePrompt.test.js.
   } finally {
     await mobile.close()
+  }
+})
+
+async function injectPowerClickFixture(page) {
+  return page.evaluate(async() => {
+    const state = window.gameState
+    const { updatePowerSupply } = await import('/src/buildings.js')
+    const { updateEnergyBar } = await import('/src/ui/energyBar.js')
+    const canvas = document.getElementById('gameCanvas')
+    const rect = canvas.getBoundingClientRect()
+    const { x: sx, y: sy } = state.scrollOffset
+    const tileX = Math.floor((sx + rect.width * 0.5) / 32)
+    const tileY = Math.floor((sy + rect.height * 0.5) / 32)
+    const candidates = [[tileX, tileY], [tileX - 3, tileY], [tileX + 3, tileY], [tileX, tileY - 3], [tileX, tileY + 3]]
+    const [x, y] = candidates.find(([x, y]) => state.mapGrid[y]?.[x] &&
+      !state.buildings.some(b => x >= b.x - 1 && x < b.x + b.width && y >= b.y - 1 && y < b.y + b.height))
+    state.buildings.push({ id: 'power-click-fixture', type: 'hospital', owner: state.humanPlayer, health: 100, maxHealth: 100, constructionFinished: true, x, y, width: 1, height: 1, power: -50, isBuilding: true })
+    updatePowerSupply(state.buildings, state)
+    updateEnergyBar(state)
+    // Remove the periodic HUD refresh from this test so it cannot hide a stale click.
+    window.gameInstance.gameLoop.lastEnergyUpdate = performance.now() + 1_000_000
+    return { x: rect.left + (x + 0.5) * 32 - sx, y: rect.top + (y + 0.5) * 32 - sy, balance: state.playerPowerSupply }
+  })
+}
+
+test('[E13116] clicking a civilian building immediately updates the grid balance and shows a lightning cursor', async({ page }) => {
+  test.setTimeout(120_000)
+  await startSkirmish(page)
+  const skip = page.getByRole('button', { name: 'Skip tutorial' })
+  if (await skip.isVisible()) await skip.click()
+  const fixture = await injectPowerClickFixture(page)
+  const power = page.locator('#powerDisconnectBtn')
+  const canvas = page.locator('#gameCanvas')
+  await power.click()
+  await page.mouse.move(fixture.x, fixture.y)
+  await expect(canvas).toHaveClass(/power-disconnect-mode/)
+  expect(await canvas.evaluate(element => window.getComputedStyle(element).cursor)).toContain('power_disconnect.svg')
+  await page.mouse.click(fixture.x, fixture.y)
+  await expect(page.locator('#energyText')).toHaveText(`${fixture.balance + 50} MW`)
+  expect(await page.evaluate(() => window.gameState.buildings.find(b => b.id === 'power-click-fixture').powerDisconnected)).toBe(true)
+  await page.mouse.click(fixture.x, fixture.y)
+  await expect(page.locator('#energyText')).toHaveText(`${fixture.balance} MW`)
+  expect(await page.evaluate(() => window.gameState.buildings.find(b => b.id === 'power-click-fixture').powerDisconnected)).toBe(false)
+})
+
+test('[E13117] a portrait-mode tap disconnects and reconnects once and immediately refreshes the mobile energy HUD', async({ browser }) => {
+  test.setTimeout(180_000)
+  const mobile = await browser.newContext({ ...devices['iPhone 13'], storageState: undefined })
+  try {
+    const page = await mobile.newPage()
+    await startSkirmish(page)
+    const skip = page.getByRole('button', { name: 'Skip tutorial' })
+    if (await skip.isVisible()) await skip.click()
+    const fixture = await injectPowerClickFixture(page)
+    await page.locator('#powerDisconnectBtn').tap()
+    await page.touchscreen.tap(fixture.x, fixture.y)
+    await expect(page.locator('#mobileEnergyValue')).toHaveText(`${fixture.balance + 50} MW`)
+    expect(await page.evaluate(() => window.gameState.buildings.find(b => b.id === 'power-click-fixture').powerDisconnected)).toBe(true)
+    await page.touchscreen.tap(fixture.x, fixture.y)
+    await expect(page.locator('#mobileEnergyValue')).toHaveText(`${fixture.balance} MW`)
+    expect(await page.evaluate(() => window.gameState.buildings.find(b => b.id === 'power-click-fixture').powerDisconnected)).toBe(false)
+  } finally {
+    await mobile.close()
+  }
+})
+
+async function placeStatusFixture(page) {
+  return page.evaluate(async() => {
+    const state = window.gameState
+    const { createBuilding, placeBuilding, updatePowerSupply } = await import('/src/buildings.js')
+    const { getGameRenderer } = await import('/src/rendering.js')
+    const { updateEnergyBar } = await import('/src/ui/energyBar.js')
+    const canvas = document.getElementById('gameCanvas')
+    const rect = canvas.getBoundingClientRect()
+    const yard = state.buildings.find(b => b.owner === state.humanPlayer)
+    const targetX = yard?.x ?? 16, targetY = yard?.y ?? 16
+    let best = null
+    for (let y = 2; y < state.mapGrid.length - 4; y++) {
+      for (let x = 2; x < state.mapGrid[y].length - 4; x++) {
+        const distance = Math.hypot(x - targetX, y - targetY)
+        if (best && distance >= best.distance) continue
+        if (!state.mapGrid.slice(y, y + 3).every(row => row.slice(x, x + 3).every(tile =>
+          tile.type === 'land' && !tile.building && !tile.ore))) continue
+        best = { x, y, distance }
+      }
+    }
+    const building = createBuilding('hospital', best.x, best.y)
+    building.id = 'status-plate-fixture'
+    building.owner = state.humanPlayer
+    building.constructionFinished = true
+    building.health = Math.round(building.maxHealth * 0.6)
+    placeBuilding(building, state.mapGrid)
+    state.buildings.push(building)
+    updatePowerSupply(state.buildings, state)
+    updateEnergyBar(state)
+    const x = (building.x + building.width / 2) * 32
+    const y = (building.y + building.height / 2) * 32
+    state.scrollOffset.x = Math.max(0, Math.min(state.mapGrid[0].length * 32 - rect.width, x - rect.width / 2))
+    state.scrollOffset.y = Math.max(0, Math.min(state.mapGrid.length * 32 - rect.height, y - rect.height / 2))
+    const renderer = getGameRenderer().buildingRenderer
+    const paint = renderer.drawStatusBadge.bind(renderer)
+    window.__statusPlateDraws = { repair: 0, power: 0, pairedRepair: 0, pairedPower: 0 }
+    renderer.drawStatusBadge = (ctx, image, sx, sy, width, height, paired, side, opacity) => {
+      paint(ctx, image, sx, sy, width, height, paired, side, opacity)
+      if (!image?.complete || !image.naturalWidth) return
+      const draw = image === renderer.repairBadgeImage ? 'repair' : 'power'
+      window.__statusPlateDraws[draw]++
+      if (paired) window.__statusPlateDraws[draw === 'repair' ? 'pairedRepair' : 'pairedPower']++
+    }
+    return { x: rect.left + x - state.scrollOffset.x, y: rect.top + y - state.scrollOffset.y }
+  })
+}
+
+test('[E13118] owner-approved repair and power plates render together on the real map on desktop and portrait touch', async({ browser }, testInfo) => {
+  test.setTimeout(180_000)
+  for (const [name, options] of [['desktop', { viewport: { width: 1280, height: 720 } }], ['portrait', devices['iPhone 13']]]) {
+    const context = await browser.newContext({ ...options, storageState: undefined })
+    try {
+      const page = await context.newPage()
+      await startSkirmish(page)
+      const skip = page.getByRole('button', { name: 'Skip tutorial' })
+      if (await skip.isVisible()) await skip.click()
+      const fixture = await placeStatusFixture(page)
+      const tap = async() => {
+        if (name === 'portrait') await page.touchscreen.tap(fixture.x, fixture.y)
+        else await page.mouse.click(fixture.x, fixture.y)
+      }
+      const power = page.locator('#powerDisconnectBtn')
+      const repair = page.locator('#repairBtn')
+      await power.click()
+      await tap()
+      await page.waitForFunction(() => window.__statusPlateDraws.power > 0)
+      await page.screenshot({ path: testInfo.outputPath(name + '-power-off.png') })
+      await repair.click()
+      await expect(power).toHaveAttribute('aria-pressed', 'false')
+      await tap()
+      await page.waitForFunction(() => window.__statusPlateDraws.pairedRepair > 0 && window.__statusPlateDraws.pairedPower > 0)
+      await page.screenshot({ path: testInfo.outputPath(name + '-both-statuses.png') })
+      await power.click()
+      await tap()
+      await page.waitForFunction(() => !window.gameState.buildings.find(b => b.id === 'status-plate-fixture').powerDisconnected &&
+        window.gameState.buildingsUnderRepair.some(r => r.building.id === 'status-plate-fixture'))
+      const before = await page.evaluate(() => window.__statusPlateDraws.repair)
+      await page.waitForFunction(before => window.__statusPlateDraws.repair > before, before)
+      await page.screenshot({ path: testInfo.outputPath(name + '-repair.png') })
+    } finally {
+      await context.close()
+    }
   }
 })

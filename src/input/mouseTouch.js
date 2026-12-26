@@ -163,7 +163,7 @@ export function setupTouchEvents(handler, gameCanvas, units, factories, mapGrid,
     activePointers.set(event.pointerId, touchState)
     if (activePointers.size >= 2) {
       beginTwoFingerPan(event.timeStamp)
-    } else if (!isReplayModeActive() && !gameState.sellMode && !gameState.repairMode) {
+    } else if (!isReplayModeActive() && !gameState.sellMode && !gameState.repairMode && !gameState.powerDisconnectMode) {
       startLongPress(touchState)
     }
   }, { passive: false })
@@ -237,7 +237,7 @@ export function setupTouchEvents(handler, gameCanvas, units, factories, mapGrid,
         preserveSelection: isReplayModeActive()
       })
     } else if (!touchState.skipTapAfterPan) {
-      if (gameState.sellMode || gameState.repairMode) {
+      if (gameState.sellMode || gameState.repairMode || gameState.powerDisconnectMode) {
         if (!touchState.leftActive && !isReplayModeActive()) {
           handler.touchModeClickUntil = performance.now() + 500
           gameCanvas.dispatchEvent(new MouseEvent('click', {

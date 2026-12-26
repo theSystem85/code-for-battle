@@ -9,7 +9,7 @@ function getEnergyBarGradient(startColor, endColor) {
 }
 
 // Add power indicator to sidebar with energy bar
-export function addPowerIndicator() {
+export function addPowerIndicator(state = gameState, options) {
   // Get the energy bar container that's already in the HTML
   const energyBarContainer = document.getElementById('energyBarContainer')
   if (!energyBarContainer) {
@@ -73,18 +73,12 @@ export function addPowerIndicator() {
   energyBarContainer.style.margin = '0'
   energyBarContainer.style.padding = '0'
 
-  // Initialize energy stats in gameState with default values
-  gameState.totalPowerProduction = 50
-  gameState.powerConsumption = 0
-  gameState.playerTotalPowerProduction = 50
-  gameState.playerPowerConsumption = 0
-
-  // Force an immediate update
-  setTimeout(() => updateEnergyBar(), 100)
+  // Rebuilding the HUD must not reset the already-calculated grid balance.
+  updateEnergyBar(state, options)
 }
 
 // Update the energy bar display
-export function updateEnergyBar() {
+export function updateEnergyBar(state = gameState, { updateLowEnergyMode = true } = {}) {
   const energyBar = document.getElementById('energyBar')
   const energyText = document.getElementById('energyText')
   const mobileEnergyBar = document.getElementById('mobileEnergyBar')
@@ -92,13 +86,15 @@ export function updateEnergyBar() {
 
   if (!energyBar || !energyText) {
     // Try to recreate the energy bar if not found
-    addPowerIndicator()
+    if (document.getElementById('energyBarContainer')) {
+      addPowerIndicator(state, { updateLowEnergyMode })
+    }
     return
   }
 
   // Use player-specific power values
-  const totalProduction = gameState.playerTotalPowerProduction || 0
-  const totalConsumption = gameState.playerPowerConsumption || 0
+  const totalProduction = state.playerTotalPowerProduction || 0
+  const totalConsumption = state.playerPowerConsumption || 0
 
   // Display energy production value
   energyText.textContent = `${totalProduction - totalConsumption} MW`
@@ -161,10 +157,9 @@ export function updateEnergyBar() {
     }
   }
 
-  // Check if energy is below 10% for production slowdown only (not game speed)
-  if (energyPercentage <= 10) {
-    gameState.lowEnergyMode = true
-  } else {
-    gameState.lowEnergyMode = false
+  // Keep the existing periodic update behavior. An explicit UI refresh after
+  // a power switch must not override the grid calculation's runtime flags.
+  if (updateLowEnergyMode) {
+    state.lowEnergyMode = energyPercentage <= 10
   }
 }

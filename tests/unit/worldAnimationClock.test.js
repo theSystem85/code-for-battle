@@ -31,11 +31,12 @@ describe('world animations follow simulation phase', () => {
   it('[U07559] freezes building repair pulse and unit alert ring at the same simulated instant across real frames', () => {
     const building = {}
     gameState.buildingsUnderRepair = [{ building }]
-    const renderer = Object.assign(Object.create(BuildingRenderer.prototype), { wrenchIcon: {} })
+    const renderer = Object.assign(Object.create(BuildingRenderer.prototype), { repairBadgeImage: { complete: true, naturalWidth: 64 } })
     const units = Object.create(UnitRenderer.prototype)
     const ctx = paintContext()
     const draw = simulationTime => {
       gameState.simulationTime = simulationTime
+      ctx.globalAlpha = 1
       renderer.renderRepairAnimation(ctx, building, 10, 10, 32, 32)
       units.renderAlertMode(ctx, { type: 'tank-v2', alertMode: true }, 12, 12)
       return [ctx.globalAlpha, ctx.strokeStyle]

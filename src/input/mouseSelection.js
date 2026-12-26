@@ -235,7 +235,7 @@ export function processUtilityQueueSelection(handler, units, mapGrid, selectedUn
 }
 
 export function handleLeftMouseDown(handler, e, worldX, worldY, gameCanvas, selectedUnits, cursorManager) {
-  if (gameState.sellMode || gameState.repairMode) {
+  if (gameState.sellMode || gameState.repairMode || gameState.powerDisconnectMode) {
     handler.isSelecting = false
     gameState.selectionActive = false
     handler.wasDragging = false
@@ -660,7 +660,7 @@ export function updateSelectionRectangle(handler, worldX, worldY, cursorManager)
 }
 
 export function handleLeftMouseUp(handler, e, units, factories, mapGrid, selectedUnits, selectionManager, unitCommands, cursorManager) {
-  if (gameState.sellMode || gameState.repairMode) {
+  if (gameState.sellMode || gameState.repairMode || gameState.powerDisconnectMode) {
     handler.isSelecting = false
     gameState.selectionActive = false
     handler.wasDragging = false

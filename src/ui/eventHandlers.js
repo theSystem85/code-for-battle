@@ -963,7 +963,9 @@ export class EventHandlers {
         }
         if (gameState.powerDisconnectMode) {
           gameState.powerDisconnectMode = false
-          document.getElementById('powerDisconnectBtn')?.classList.remove('active')
+          const powerButton = document.getElementById('powerDisconnectBtn')
+          powerButton?.classList.remove('active')
+          powerButton?.setAttribute('aria-pressed', 'false')
           gameCanvas.classList.remove('power-disconnect-mode', 'power-disconnect-blocked-mode')
         }
 
@@ -1006,7 +1008,9 @@ export class EventHandlers {
         }
         if (gameState.powerDisconnectMode) {
           gameState.powerDisconnectMode = false
-          document.getElementById('powerDisconnectBtn')?.classList.remove('active')
+          const powerButton = document.getElementById('powerDisconnectBtn')
+          powerButton?.classList.remove('active')
+          powerButton?.setAttribute('aria-pressed', 'false')
           gameCanvas.classList.remove('power-disconnect-mode', 'power-disconnect-blocked-mode')
         }
 

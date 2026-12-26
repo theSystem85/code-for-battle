@@ -467,7 +467,7 @@ export class CursorManager {
     gameState.cursorX = worldX
     gameState.cursorY = worldY
 
-    if (!gameState.sellMode && this.isCursorOverSelectedUnitOrHud(worldX, worldY, selectedUnits)) {
+    if (!gameState.sellMode && !gameState.powerDisconnectMode && this.isCursorOverSelectedUnitOrHud(worldX, worldY, selectedUnits)) {
       setCursor('default')
       this.updateRangeCursorDisplay(rangeCursorPosition, false)
       return
@@ -494,7 +494,7 @@ export class CursorManager {
           canToggleBuildingPowerDisconnect(building, gameState.humanPlayer, gameState)
         ))
       }
-      setCursor('pointer', eligible ? 'power-disconnect-mode' : 'power-disconnect-blocked-mode')
+      setCursor('default', eligible ? 'power-disconnect-mode' : 'power-disconnect-blocked-mode')
       return
     }
 

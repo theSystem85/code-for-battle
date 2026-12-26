@@ -29,10 +29,11 @@ if (typeof window !== 'undefined') {
 
 export class BuildingRenderer {
   constructor() {
-    // Cache for the wrench icon
-    this.wrenchIcon = null
+    // Load the owner-approved Tactical Plate SVGs once; rendering only uses
+    // the browser's cached images, never a per-frame decode or colour filter.
+    this.repairBadgeImage = this.loadStatusBadge('/icons/building-status/repair.svg')
+    this.powerBadgeImage = this.loadStatusBadge('/icons/building-status/power-off.svg')
     this.preparedSpriteRegistry = null
-    this.loadWrenchIcon()
   }
 
   setPreparedSpriteRegistry(registry) {
@@ -88,13 +89,25 @@ export class BuildingRenderer {
     }
   }
 
-  loadWrenchIcon() {
-    this.wrenchIcon = new Image()
-    this.wrenchIcon.src = '/cursors/repair.svg'
-    this.wrenchIcon.onerror = () => {
-      window.logger.warn('Failed to load repair cursor icon for repair animation')
-      this.wrenchIcon = null
-    }
+  loadStatusBadge(src) {
+    const image = new Image()
+    image.onerror = () => window.logger?.warn?.(`Failed to load building status badge: ${src}`)
+    image.src = src
+    return image
+  }
+
+  drawStatusBadge(ctx, image, screenX, screenY, width, height, paired = false, side = 0, opacity = 1) {
+    if (!image?.complete || !image.naturalWidth) return
+    // FEAT-9c1a1d9c6dbf45d3a0682e876792488a: match the approved 32px
+    // presentation on a 3x3 building, and keep both badges legible if paired.
+    const insetSize = Math.min(32, Math.max(24, Math.round(Math.min(width, height) / 3)))
+    const size = paired ? Math.min(insetSize, Math.max(16, Math.floor((width - 4) / 2))) : insetSize
+    const centerX = screenX + width / 2 + (paired ? side * (size + 4) / 2 : 0)
+    const centerY = screenY + height / 2
+    ctx.save()
+    ctx.globalAlpha *= opacity
+    ctx.drawImage(image, centerX - size / 2, centerY - size / 2, size, size)
+    ctx.restore()
   }
 
   renderBuildingBase(ctx, building, mapGrid, scrollOffset) {
@@ -139,11 +152,6 @@ export class BuildingRenderer {
           colorProgress
         )
       } else {
-        const powerOffline = building.powerDisconnected && isPowerDisconnectEligible(building)
-        if (powerOffline) {
-          ctx.save()
-          ctx.globalAlpha = 0.68
-        }
         if (building.type === 'artilleryTurret') {
           const simulationNow = getSimulationTime(gameState)
           const centerX = screenX + width / 2
@@ -191,9 +199,6 @@ export class BuildingRenderer {
         } else if (building.type !== 'rocketLaunchBase' || !drawCivilianLaunch(ctx, building, gameState, screenX, screenY)) {
           this.drawBuildingImageNatural(ctx, img, screenX, screenY, width, height)
         }
-        if (powerOffline) {
-          ctx.restore()
-        }
       }
     } else {
       // No image available, use fallback
@@ -206,35 +211,15 @@ export class BuildingRenderer {
     if (building.type !== 'concreteWall') {
       this.renderOwnerIndicator(ctx, building, screenX, screenY)
     }
-    this.renderRepairAnimation(ctx, building, screenX, screenY, width, height)
+    const isUnderRepair = gameState.buildingsUnderRepair?.some(repair => repair.building === building) || false
+    this.renderRepairAnimation(ctx, building, screenX, screenY, width, height, isUnderRepair)
     this.renderPendingRepairCountdown(ctx, building, screenX, screenY, width, height)
-    this.renderPowerDisconnectedBadge(ctx, building, screenX, screenY, width, height)
+    this.renderPowerDisconnectedBadge(ctx, building, screenX, screenY, width, height, isUnderRepair)
   }
 
-  renderPowerDisconnectedBadge(ctx, building, screenX, screenY, width, height) {
-    if (!building.powerDisconnected || !isPowerDisconnectEligible(building) || building.isBeingSold) {
-      return
-    }
-
-    const badgeW = Math.min(56, Math.max(40, width * 0.42))
-    const badgeH = Math.min(22, Math.max(16, height * 0.18))
-    const x = screenX + width - badgeW - 4
-    const y = screenY + 4
-
-    ctx.save()
-    ctx.fillStyle = 'rgba(12, 18, 24, 0.92)'
-    ctx.strokeStyle = '#ffb020'
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    ctx.roundRect(x, y, badgeW, badgeH, 6)
-    ctx.fill()
-    ctx.stroke()
-    ctx.fillStyle = '#ffd27a'
-    ctx.font = 'bold 11px Rajdhani, "Arial Narrow", sans-serif'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText('OFFLINE', x + badgeW / 2, y + badgeH / 2 + 0.5)
-    ctx.restore()
+  renderPowerDisconnectedBadge(ctx, building, screenX, screenY, width, height, isUnderRepair = false) {
+    if (!building.powerDisconnected || !isPowerDisconnectEligible(building) || building.isBeingSold) return
+    this.drawStatusBadge(ctx, this.powerBadgeImage, screenX, screenY, width, height, isUnderRepair, 1)
   }
 
   renderBuildingOverlays(ctx, building, scrollOffset, entityIndex = null) {
@@ -1013,64 +998,14 @@ export class BuildingRenderer {
     }
   }
 
-  renderRepairAnimation(ctx, building, screenX, screenY, width, height) {
-    // Check if this building is currently under repair
-    const isUnderRepair = gameState.buildingsUnderRepair &&
-                          gameState.buildingsUnderRepair.some(repair => repair.building === building)
-
-    if (!isUnderRepair || !this.wrenchIcon) {
-      return
-    }
-
+  renderRepairAnimation(ctx, building, screenX, screenY, width, height, isUnderRepair = gameState.buildingsUnderRepair?.some(repair => repair.building === building)) {
+    if (!isUnderRepair) return
+    const hasOfflineBadge = Boolean(building.powerDisconnected && isPowerDisconnectEligible(building) && !building.isBeingSold)
     const now = getSimulationTime(gameState)
-    const cycleTime = 4000 // 4 second cycle time
-    const cycleProgress = (now % cycleTime) / cycleTime
-
-    // Create smooth in-out fading animation
-    // Alpha varies from 0.3 to 1.0 in a sine wave pattern
-    const alpha = 0.3 + 0.7 * (Math.sin(cycleProgress * Math.PI * 2) * 0.5 + 0.5)
-
-    // Position at center of building
-    const centerX = screenX + width / 2
-    const centerY = screenY + height / 2
-
-    // Icon size - 3x bigger than before, scale based on building size but cap it
-    const iconSize = Math.min(72, Math.min(width, height) * 1.2)
-
-    ctx.save()
-    ctx.globalAlpha = alpha
-
-    try {
-      // Draw the repair cursor icon in yellow
-      // Use canvas color manipulation to make it yellow
-      ctx.filter = 'hue-rotate(40deg) saturate(2) brightness(1.5)'
-      ctx.drawImage(
-        this.wrenchIcon,
-        centerX - iconSize / 2,
-        centerY - iconSize / 2,
-        iconSize,
-        iconSize
-      )
-
-    } catch {
-      // Fallback: draw a simple wrench shape if image fails
-      ctx.filter = 'none'
-      ctx.fillStyle = `rgba(255, 215, 0, ${alpha})` // Gold color
-      ctx.strokeStyle = `rgba(255, 165, 0, ${alpha})` // Orange outline
-      ctx.lineWidth = 3
-
-      // Draw simple wrench shape - 3x bigger
-      const wrenchSize = iconSize * 0.8
-      ctx.beginPath()
-      // Handle
-      ctx.rect(centerX - wrenchSize / 8, centerY - wrenchSize / 2, wrenchSize / 4, wrenchSize * 0.6)
-      // Head
-      ctx.rect(centerX - wrenchSize / 3, centerY + wrenchSize / 6, wrenchSize * 0.6, wrenchSize / 4)
-      ctx.fill()
-      ctx.stroke()
-    }
-
-    ctx.restore()
+    // Keep the existing simulation-timed repair pulse, but maintain contrast
+    // at its lowest point so the compact approved frame stays readable.
+    const opacity = 0.82 + 0.18 * (Math.sin((now % 4000) / 4000 * Math.PI * 2) * 0.5 + 0.5)
+    this.drawStatusBadge(ctx, this.repairBadgeImage, screenX, screenY, width, height, hasOfflineBadge, -1, opacity)
   }
 
   renderPendingRepairCountdown(ctx, building, screenX, screenY, width, _height) {

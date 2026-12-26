@@ -22,11 +22,11 @@
 }
 
 .power-disconnect-mode {
-  cursor: pointer !important;
+  cursor: url('/cursors/power_disconnect.svg') 16 16, auto !important;
 }
 
 .power-disconnect-blocked-mode {
-  cursor: not-allowed !important;
+  cursor: url('/cursors/power_disconnect_blocked.svg') 16 16, not-allowed !important;
 }
 
 /* Move cursor */

@@ -1,5 +1,6 @@
 import { TILE_SIZE } from './config.js'
 import { updatePowerSupply } from './buildings.js'
+import { updateEnergyBar } from './ui/energyBar.js'
 import { showNotification } from './ui/notifications.js'
 import { broadcastGameCommand } from './network/gameCommandSync.js'
 import { COMMAND_TYPES } from './network/commandTypes.js'
@@ -50,6 +51,8 @@ export function buildingPowerDisconnectHandler(e, gameState, gameCanvas) {
     const toggled = applyLocalBuildingPowerDisconnect(building, owner, gameState)
     if (toggled) {
       updatePowerSupply(gameState.buildings, gameState)
+      // FEAT-9c1a1d9c6dbf45d3a0682e876792488a: refresh both HUD balances now, not on the next game-loop tick.
+      updateEnergyBar(gameState, { updateLowEnergyMode: false })
       if (gameState.replay?.recordingActive && !gameState.multiplayerSession?.isRemote) {
         recordReplayCommand(
           {

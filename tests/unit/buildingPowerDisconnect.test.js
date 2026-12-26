@@ -155,3 +155,38 @@ describe('building power disconnect', () => {
     expect(restored.powered).toBe(false)
   })
 })
+
+it('[U13146] refreshes the desktop and mobile balance immediately using the real local click handler', async() => {
+  const { buildingPowerDisconnectHandler } = await import('../../src/buildingPowerDisconnectHandler.js')
+  const { addPowerIndicator } = await import('../../src/ui/energyBar.js')
+  const hospital = { id: 'h-immediate', type: 'hospital', owner: 'player1', health: 100, constructionFinished: true, x: 2, y: 2, width: 2, height: 2, power: -20 }
+  const plant = { id: 'p-immediate', type: 'powerPlant', owner: 'player1', health: 100, constructionFinished: true, x: 6, y: 6, width: 2, height: 2, power: 200 }
+  const state = { ...baseState([hospital, plant]), powerDisconnectMode: true, scrollOffset: { x: 0, y: 0 } }
+  const fixture = document.createElement('div')
+  fixture.innerHTML = '<div id="energyBarContainer"></div><div id="mobileEnergyBar"></div><div id="mobileEnergyValue"></div>'
+  document.body.append(fixture)
+  try {
+    updatePowerSupply(state.buildings, state)
+    addPowerIndicator(state)
+    const readBalance = () => [
+      document.getElementById('energyText').textContent,
+      document.getElementById('mobileEnergyValue').textContent
+    ]
+    expect(readBalance()).toEqual(['180 MW', '180 MW'])
+    expect(state.playerTotalPowerProduction).toBe(200)
+    expect(state.playerPowerConsumption).toBe(20)
+    const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0 }) }
+    const clickHospital = { clientX: 80, clientY: 80 }
+    const clickPlant = { clientX: 208, clientY: 208 }
+    expect(buildingPowerDisconnectHandler(clickHospital, state, canvas)).toBe(true)
+    expect(readBalance()).toEqual(['200 MW', '200 MW'])
+    expect(buildingPowerDisconnectHandler(clickHospital, state, canvas)).toBe(true)
+    expect(readBalance()).toEqual(['180 MW', '180 MW'])
+    expect(buildingPowerDisconnectHandler(clickPlant, state, canvas)).toBe(true)
+    expect(readBalance()).toEqual(['-20 MW', '-20 MW'])
+    expect(buildingPowerDisconnectHandler(clickPlant, state, canvas)).toBe(true)
+    expect(readBalance()).toEqual(['180 MW', '180 MW'])
+  } finally {
+    fixture.remove()
+  }
+})
