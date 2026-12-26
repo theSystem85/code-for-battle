@@ -173,7 +173,7 @@ export const buildingData = {
     cost: 1500,
     power: 0,
     image: 'civilian_receiver_station_map.webp',
-    displayName: 'Civilian Receiver Station',
+    displayName: 'Receiver Station',
     health: 200,
     limit: 1,
     smokeSpots: []
@@ -192,7 +192,7 @@ export const buildingData = {
     height: 1,
     cost: 2000,
     power: 0,
-    displayName: 'Civilian Solar Array',
+    displayName: 'Icarus Solar Satellite',
     health: 100,
     smokeSpots: []
   },
@@ -202,7 +202,7 @@ export const buildingData = {
     height: 1,
     cost: 2000,
     power: 0,
-    displayName: 'Civilian Compute Station',
+    displayName: 'Orbital Compute Station',
     health: 100,
     smokeSpots: []
   },
@@ -212,7 +212,7 @@ export const buildingData = {
     height: 1,
     cost: 10000,
     power: 0,
-    displayName: 'Civilian Earth Observation',
+    displayName: 'Reconnaissance Satellite',
     health: 100,
     smokeSpots: []
   },
@@ -222,7 +222,7 @@ export const buildingData = {
     height: 1,
     cost: 2000,
     power: 0,
-    displayName: 'Civilian Broadband Relay',
+    displayName: 'Orbital Broadband Relay',
     health: 100,
     smokeSpots: []
   },

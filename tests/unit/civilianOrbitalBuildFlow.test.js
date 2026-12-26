@@ -35,10 +35,10 @@ vi.mock('../../src/main.js', () => ({
 vi.mock('../../src/ui/notifications.js', () => ({ showNotification: vi.fn() }))
 vi.mock('../../src/buildings.js', () => ({
   buildingData: {
-    civilianSolarArray: { width: 1, height: 1, cost: 2000, power: 0, health: 100, displayName: 'Civilian Solar Array' },
-    civilianComputeStation: { width: 1, height: 1, cost: 2000, power: 0, health: 100, displayName: 'Civilian Compute Station' },
-    civilianEarthObservation: { width: 1, height: 1, cost: 10000, power: 0, health: 100, displayName: 'Civilian Earth Observation' },
-    civilianBroadbandRelay: { width: 1, height: 1, cost: 2000, power: 0, health: 100, displayName: 'Civilian Broadband Relay' },
+    civilianSolarArray: { width: 1, height: 1, cost: 2000, power: 0, health: 100, displayName: 'Icarus Solar Satellite' },
+    civilianComputeStation: { width: 1, height: 1, cost: 2000, power: 0, health: 100, displayName: 'Orbital Compute Station' },
+    civilianEarthObservation: { width: 1, height: 1, cost: 10000, power: 0, health: 100, displayName: 'Reconnaissance Satellite' },
+    civilianBroadbandRelay: { width: 1, height: 1, cost: 2000, power: 0, health: 100, displayName: 'Orbital Broadband Relay' },
     powerPlant: { width: 2, height: 2, cost: 500, power: 200, health: 200, displayName: 'Power Plant' },
     constructionYard: { width: 3, height: 3, cost: 5000, power: 50, health: 400, displayName: 'Construction Yard' },
     technologyResearchCenter: { width: 3, height: 3, cost: 3000, power: -100, health: 250, displayName: 'Technology Research Center' },
@@ -176,7 +176,7 @@ describe('civilian orbital payload prerequisites', () => {
     expect(productionQueue.buildingItems).toHaveLength(1)
     productionQueue.addItem('civilianComputeStation', mockButton, true)
     expect(productionQueue.buildingItems).toHaveLength(1)
-    expect(showNotification).toHaveBeenCalledWith('Research Civilian Compute Station')
+    expect(showNotification).toHaveBeenCalledWith('Research Orbital Compute Station')
   })
 
   it('[U13008] requires the ordinary Spacecraft/Spaceship Factory and Rocket Launch Base', () => {
@@ -236,7 +236,7 @@ describe('civilian orbital payload production and completion', () => {
     expect(productionQueue.currentBuilding).toBeNull()
     expect(productionQueue.buildingItems).toHaveLength(0)
     expect(gameState.money).toBe(moneyBefore - 2000)
-    expect(showNotification).toHaveBeenCalledWith('Civilian Solar Array orbital payload completed.')
+    expect(showNotification).toHaveBeenCalledWith('Icarus Solar Satellite orbital payload completed.')
   })
 
   it('[U13012] prices each additional purchase with the generic volume discount', () => {

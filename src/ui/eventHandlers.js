@@ -622,7 +622,7 @@ export class EventHandlers {
     // never placed on the map. This covers the desktop canvas drop and the
     // mobile production drop alike.
     if (detail.kind === 'building' && isCivilianOrbitalPayloadType(detail.type)) {
-      showNotification('Civilian orbital payloads are not placed on the map.')
+      showNotification('Orbital payloads are not placed on the map.')
       gameState.draggedBuildingType = null
       gameState.draggedBuildingButton = null
       gameState.chainBuildPrimed = false

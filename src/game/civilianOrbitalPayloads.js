@@ -230,10 +230,10 @@ export function describeCivilianOrbitalHoldings(type, state) {
  */
 export function getCivilianOrbitalBuildBlock(state) {
   if (isMultiplayerActive(state)) {
-    return 'Civilian orbital payloads are available in single-player games only.'
+    return 'Orbital payloads are available in single-player games only.'
   }
   if (!isCivilianOrbitalLocalScope(state)) {
-    return 'Civilian orbital payloads require an ordinary local game without replay, editor or automated control.'
+    return 'Orbital payloads require an ordinary local game without replay, editor or automated control.'
   }
   return null
 }

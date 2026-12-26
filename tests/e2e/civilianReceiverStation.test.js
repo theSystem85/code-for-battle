@@ -76,7 +76,7 @@ async function verifyReceiver(browser, width, testInfo) {
     const solar = page.locator('[data-building-type="civilianSolarArray"]')
     await expect(receiver).toBeVisible()
     await expect(receiver).not.toHaveClass(/disabled/)
-    await expect(receiver.locator('.building-power')).toHaveText('Civilian: 0/0 units · offline')
+    await expect(receiver.locator('.building-power')).toHaveText('Orbital: 0/0 units · offline')
     await receiver.scrollIntoViewIfNeeded()
     await expect.poll(() => receiver.locator('img').evaluate(img =>
       img.complete && img.naturalWidth > 0 && img.src.includes('civilian_receiver_station_sidebar.webp'))).toBe(true)
@@ -91,7 +91,7 @@ async function verifyReceiver(browser, width, testInfo) {
     await expect.poll(capacity, { timeout: 60000 }).toMatchObject({ installed: 100, available: 0, online: false })
     await solar.click()
     await expect.poll(capacity, { timeout: 60000 }).toMatchObject({ installed: 200, available: 0, online: false })
-    await expect(receiver.locator('.building-power')).toHaveText('Civilian: 0/200 units · offline')
+    await expect(receiver.locator('.building-power')).toHaveText('Orbital: 0/200 units · offline')
     await receiver.scrollIntoViewIfNeeded()
     await receiver.click()
     await expect(receiver).toHaveClass(/ready-for-placement/, { timeout: 60000 })
@@ -129,7 +129,7 @@ async function verifyReceiver(browser, width, testInfo) {
     await expect.poll(() => page.evaluate(() => window.gameState.buildings.some(b =>
       b.type === 'civilianReceiverStation' && b.owner === window.gameState.humanPlayer && b.constructionFinished)), { timeout: 30000 }).toBe(true)
     await expect.poll(capacity).toMatchObject({ installed: 200, available: 200, online: true })
-    await expect(receiver.locator('.building-power')).toHaveText('Civilian: 200/200 units · online')
+    await expect(receiver.locator('.building-power')).toHaveText('Orbital: 200/200 units · online')
     await expect(receiver.locator('.civilian-receiver-capacity')).toHaveText('200/200 u')
     await expect(receiver.locator('.civilian-receiver-capacity')).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('receiver-online.png') })
@@ -140,7 +140,7 @@ async function verifyReceiver(browser, width, testInfo) {
     await power.click()
     await mapClick()
     await expect.poll(capacity).toMatchObject({ installed: 200, available: 0, online: false })
-    await expect(receiver.locator('.building-power')).toHaveText('Civilian: 0/200 units · offline')
+    await expect(receiver.locator('.building-power')).toHaveText('Orbital: 0/200 units · offline')
     await expect(receiver.locator('.civilian-receiver-capacity')).toHaveText('0/200 u')
     await expect(receiver.locator('.civilian-receiver-capacity')).toHaveAttribute('data-online', 'false')
     expect(await sharedBalance()).toBe(prior)
@@ -162,14 +162,14 @@ async function verifyReceiver(browser, width, testInfo) {
     await expect(page.locator('#loadingScreen')).toBeHidden()
     await expect.poll(capacity, { timeout: 30000 }).toMatchObject({ installed: 200, available: 200, online: true })
     await page.evaluate(() => window.gameInstance.productionController.syncTechTreeWithBuildings())
-    await expect(receiver.locator('.building-power')).toHaveText('Civilian: 200/200 units · online')
+    await expect(receiver.locator('.building-power')).toHaveText('Orbital: 200/200 units · online')
     // The persistent receiver card chip is readable on desktop and phone
     // even after the one-per-player limit disables additional construction.
     await receiver.scrollIntoViewIfNeeded()
     const chip = receiver.locator('.civilian-receiver-capacity')
     await expect(chip).toBeVisible()
     await expect(chip).toHaveText('200/200 u')
-    await expect(chip).toHaveAttribute('aria-label', 'Civilian: 200/200 units · online')
+    await expect(chip).toHaveAttribute('aria-label', 'Orbital: 200/200 units · online')
     if (!mobile) {
       // The desktop card also retains the full existing long-press detail.
       const tooltip = page.locator('#productionTooltip')
@@ -177,7 +177,7 @@ async function verifyReceiver(browser, width, testInfo) {
       await page.mouse.down()
       await expect(tooltip).toHaveAttribute('aria-hidden', 'false')
       await page.mouse.up()
-      await expect(tooltip.getByText('Civilian: 200/200 units · online')).toBeVisible()
+      await expect(tooltip.getByText('Orbital: 200/200 units · online')).toBeVisible()
     }
     await page.screenshot({ path: testInfo.outputPath('receiver-details.png') })
 

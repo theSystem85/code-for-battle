@@ -80,11 +80,11 @@ const buildingDescriptions = {
   concreteWall: 'Hardened barrier that blocks enemy movement.',
   // FEAT-36d89a5c21d244fe85edf2ac2c19b292 (#1405) / FEAT-c95624c1df0b4e4191cb9a3ac31edec0 (#1406):
   // fictional civilian orbital payloads with abstract, display-only counters.
-  civilianSolarArray: 'Fictional civilian solar infrastructure. Build an operational Civilian Receiver Station to make its standalone civilian capacity available. No shared grid or weapon linkage.',
-  civilianReceiverStation: 'Enables 100 standalone fictional civilian power units per owned solar array when complete and connected. This separate counter does not feed the shared MW grid.',
-  civilianComputeStation: 'Fictional civilian compute infrastructure with an abstract, display-only capacity counter. Not connected to combat, reconnaissance or engineering systems.',
-  civilianEarthObservation: 'Fictional civilian Earth observation payload. Owned count and abstract capacity are display-only; no map visibility or operational surveillance.',
-  civilianBroadbandRelay: 'Fictional civilian broadband relay payload. Owned count and abstract bandwidth are display-only; no operational command or control linkage.'
+  civilianSolarArray: 'Fictional solar infrastructure. Build an operational Receiver Station to make its standalone capacity available. No shared grid or weapon linkage.',
+  civilianReceiverStation: 'Enables 100 standalone fictional power units per owned solar array when complete and connected. This separate counter does not feed the shared MW grid.',
+  civilianComputeStation: 'Fictional orbital compute infrastructure with an abstract, display-only capacity counter. Not connected to combat, reconnaissance or engineering systems.',
+  civilianEarthObservation: 'Fictional reconnaissance satellite. Owned count and abstract capacity are display-only; no map visibility or operational surveillance.',
+  civilianBroadbandRelay: 'Fictional broadband relay payload. Owned count and abstract bandwidth are display-only; no operational command or control linkage.'
 }
 
 function ensureProductionTooltip() {
@@ -321,7 +321,7 @@ function renderBuildingTooltipContent(buildingType) {
     const counts = getCivilianOrbitalOwnedCounts(gameState)
     const count = counts[info.category]
     const unitPrice = quoteNextCivilianOrbitalPrice(gameState, buildingType)
-    const description = buildingDescriptions[buildingType] || 'Abstract civilian orbital payload.'
+    const description = buildingDescriptions[buildingType] || 'Abstract orbital payload.'
     content.innerHTML = `
       <div class="money-tooltip__section">
         <div class="production-tooltip__description">${description}</div>

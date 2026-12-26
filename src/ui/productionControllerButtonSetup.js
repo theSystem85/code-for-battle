@@ -531,7 +531,7 @@ export function setupBuildingButtons(controller) {
         // the map editor places real structures only; civilian orbital payloads
         // stay abstract and cannot become editor brush buildings.
         if (isCivilianOrbitalPayloadType(buildingType)) {
-          showNotification('Civilian orbital payloads are not map structures.')
+          showNotification('Orbital payloads are not map structures.')
           return
         }
         applyProductionBrush('building', buildingType)

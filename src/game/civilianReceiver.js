@@ -23,5 +23,5 @@ export function getCivilianReceiverCapacity(state) {
 
 export function describeCivilianReceiverCapacity(state) {
   const { available, installed, online } = getCivilianReceiverCapacity(state)
-  return `Civilian: ${available}/${installed} units · ${online ? 'online' : 'offline'}`
+  return `Orbital: ${available}/${installed} units · ${online ? 'online' : 'offline'}`
 }

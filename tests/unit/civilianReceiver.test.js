@@ -27,7 +27,7 @@ describe('standalone fictional civilian receiver', () => {
   it('[U13940] reports installed arrays but zero available without a complete own connected receiver', () => {
     const state = fixture()
     expect(getCivilianReceiverCapacity(state)).toEqual({ installed: 200, available: 0, online: false })
-    expect(describeCivilianReceiverCapacity(state)).toBe('Civilian: 0/200 units · offline')
+    expect(describeCivilianReceiverCapacity(state)).toBe('Orbital: 0/200 units · offline')
     state.buildings.push(receiver({ constructionFinished: false }))
     expect(getCivilianReceiverCapacity(state).available).toBe(0)
     state.buildings[0].constructionFinished = true
