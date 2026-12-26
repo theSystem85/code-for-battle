@@ -1,0 +1,1 @@
+{"description":"Keep terrain contours private to currently visible land and prepare a single smooth, closed outline for authored display radii, with orange lower-level cues. Ordinary map relief and the multi-tile editor remain in the isolated preview; live directional radius inputs are not yet available.","todoIds":["FEAT-0a09eb999bf5412eae0003d7b348e245"]}

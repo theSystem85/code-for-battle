@@ -1068,8 +1068,8 @@ export class UnitRenderer {
     const radius = rangeInTiles * TILE_SIZE
     if (hasRelief(gameState.mapGrid) && !unit.isNaval) {
       const view = getCanvasLogicalSize(ctx.canvas)
-      drawTierRing(ctx, gameState.mapGrid, unit, centerX, centerY, radius, view.width, view.height)
-      return
+      const visibleTiles = gameState.shadowOfWarEnabled ? (gameState.visibilityMap || []) : null
+      if (drawTierRing(ctx, gameState.mapGrid, unit, centerX, centerY, radius, view.width, view.height, visibleTiles)) return
     }
 
     ctx.save()
@@ -1091,9 +1091,12 @@ export class UnitRenderer {
     const outer = getEffectiveFireRange(unit, unit.target, gameState.mapGrid)
     if (hasRelief(gameState.mapGrid) && reliefHudTypes.has(unit.type)) {
       const view = getCanvasLogicalSize(ctx.canvas)
-      drawTierRing(ctx, gameState.mapGrid, unit, centerX, centerY, base, view.width, view.height)
-      if (outer !== base) drawTierRing(ctx, gameState.mapGrid, unit, centerX, centerY, outer, view.width, view.height)
-      return
+      // Until independent authored per-sector display values are available,
+      // retain the established radius semantics and never colour hidden land.
+      const visibleTiles = gameState.shadowOfWarEnabled ? (gameState.visibilityMap || []) : null
+      const innerDrawn = drawTierRing(ctx, gameState.mapGrid, unit, centerX, centerY, base, view.width, view.height, visibleTiles)
+      const outerDrawn = outer !== base && drawTierRing(ctx, gameState.mapGrid, unit, centerX, centerY, outer, view.width, view.height, visibleTiles)
+      if (innerDrawn || outerDrawn) return
     }
     if (outer <= base) return
     ctx.save()

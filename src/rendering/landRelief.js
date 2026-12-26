@@ -351,19 +351,27 @@ const MAX_BLENDED_BOUNDARIES = 24
 // different tier, short crossfading sub-arcs ease the colour into the next
 // segment so the contour reads as one smooth line instead of hard cuts. No
 // new range computation, targeting, attack or damage behaviour.
-export function drawTierRing(ctx, grid, unit, cx, cy, radius, width, viewportHeight) {
-  if (!(radius > 0)) return
+export function drawTierRing(ctx, grid, unit, cx, cy, radius, width, viewportHeight, visibleTiles = null) {
+  // The HUD is above the fog. Mask unknown cells before even reading their
+  // elevation; a missing visibility map under fog is passed as an empty grid.
+  const sampleLevel = (x, y) => visibleTiles === null || visibleTiles[y]?.[x]?.visible
+    ? level(grid, x, y) : 0
+  if (!(radius > 0)) return true
   const farX = Math.max(cx,width - cx), farY = Math.max(cy,viewportHeight - cy)
   if (cx + radius < -2 || cy + radius < -2 || cx - radius > width + 2 || cy - radius > viewportHeight + 2 ||
-      (width && viewportHeight && farX * farX + farY * farY < (radius - 2) ** 2)) return
+      (width && viewportHeight && farX * farX + farY * farY < (radius - 2) ** 2)) return true
   const wx = unit.x + TILE_SIZE / 2, wy = unit.y + TILE_SIZE / 2
-  const origin = level(grid,Math.floor(wx / TILE_SIZE),Math.floor(wy / TILE_SIZE))
+  const origin = sampleLevel(Math.floor(wx / TILE_SIZE),Math.floor(wy / TILE_SIZE))
   // Circular tier samples of the supplied circumference.
+  let visibleRelief = Boolean(origin)
   for (let i = 0; i < steps; i++) {
-    const z = level(grid,Math.floor((wx + radius * cosine[i]) / TILE_SIZE),
+    const z = sampleLevel(Math.floor((wx + radius * cosine[i]) / TILE_SIZE),
       Math.floor((wy + radius * sine[i]) / TILE_SIZE))
     tierScratch[i] = z > 127 ? 127 : z < -127 ? -127 : z
+    if (z) visibleRelief = true
   }
+  // A hidden relief elsewhere must not alter even the ordinary HUD style.
+  if (visibleTiles !== null && !visibleRelief) return false
   let boundaryCount = 0
   let firstChange = -1
   for (let i = 0; i < steps; i++) {
@@ -430,4 +438,5 @@ export function drawTierRing(ctx, grid, unit, cx, cy, radius, width, viewportHei
     ctx.fillText(origin < 0 ? '▼' : '▲',cx,cy + TILE_SIZE)
   }
   ctx.restore()
+  return true
 }

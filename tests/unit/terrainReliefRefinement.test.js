@@ -347,3 +347,24 @@ describe('independent terrain presentation review', () => {
   })
 
 })
+
+it('[U13157] never samples hidden elevations or changes the base HUD for wholly hidden relief', () => {
+  const grid = Array.from({ length: 11 }, () => Array.from({ length: 11 }, () => ({ landLevel: 0 })))
+  const visible = grid.map(row => row.map(() => ({ visible: false })))
+  const concealedRead = vi.fn(() => { throw new Error('hidden elevation read') })
+  for (const row of grid) for (const tile of row) Object.defineProperty(tile, 'landLevel', { get: concealedRead, configurable: true })
+  const colors = new Set()
+  const ctx = { save: vi.fn(), restore: vi.fn(), beginPath: vi.fn(), arc: vi.fn(),
+    stroke() { colors.add(this.strokeStyle) } }
+  const unit = { x: 128, y: 128 }
+  expect(drawTierRing(ctx, grid, unit, 144, 144, 64, 300, 300, [])).toBe(false)
+  expect(drawTierRing(ctx, grid, unit, 144, 144, 64, 300, 300, visible)).toBe(false)
+  expect(colors.size).toBe(0)
+  expect(concealedRead).not.toHaveBeenCalled()
+  Object.defineProperty(grid[4][6], 'landLevel', { value: -1 })
+  visible[4][6].visible = true
+  expect(drawTierRing(ctx, grid, unit, 144, 144, 64, 300, 300, visible)).toBe(true)
+  expect(colors.has('#ff933e')).toBe(true)
+  expect(colors.has('#e8f4ff')).toBe(true)
+  expect(concealedRead).not.toHaveBeenCalled()
+})

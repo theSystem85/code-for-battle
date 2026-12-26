@@ -1,7 +1,9 @@
 // Complete, equally spaced clockwise display samples starting at three o'clock.
 // Prepare once per input change. Never bridge missing sectors.
 const solid = []
-const colors = { cool: '#56b4e9', neutral: '#ffffff', warm: '#ffcb47' }
+// The elevation palette matches the existing ordinary-land HUD. Legacy
+// generic illustration tones remain supported. No radius is derived here.
+const colors = { cool: '#56b4e9', neutral: '#e8f4ff', warm: '#ffcb47', raised: '#ffe459', lowered: '#ff933e' }
 
 export function contourGeometry(samples) {
   if (!Array.isArray(samples) || samples.length < 4 || samples.length > 512) return []
@@ -29,7 +31,14 @@ export function contourGeometry(samples) {
 }
 
 export function prepareDisplayContour(ctx, samples) {
-  return contourGeometry(samples).map(segment => {
+  const geometry = contourGeometry(samples)
+  const closedPath = new globalThis.Path2D()
+  if (geometry.length) {
+    closedPath.moveTo(geometry[0].a.x, geometry[0].a.y)
+    for (const { b, x1, y1, x2, y2 } of geometry) closedPath.bezierCurveTo(x1, y1, x2, y2, b.x, b.y)
+    closedPath.closePath()
+  }
+  const segments = geometry.map(segment => {
     const { a, b, x1, y1, x2, y2 } = segment
     const path = new globalThis.Path2D()
     path.moveTo(a.x, a.y)
@@ -39,6 +48,10 @@ export function prepareDisplayContour(ctx, samples) {
     paint.addColorStop(1, b.color)
     return { ...segment, path, paint }
   })
+  // One closed path gives the uninterrupted silhouette a single keyline.
+  // Individual coloured spans remain available for conservative clipping.
+  segments.closedPath = closedPath
+  return segments
 }
 
 // Context already scaled to effective DPR. Cull the Bezier control hull
@@ -51,13 +64,24 @@ export function drawDisplayContour(ctx, segments, cx, cy, dpr) {
   ctx.save()
   ctx.translate(cx, cy)
   ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
   ctx.setLineDash(solid)
-  for (let pass = 0; pass < 2; pass++) {
+  const visible = s => !(cx + s.right < -pad || cy + s.bottom < -pad ||
+    cx + s.left > right || cy + s.top > bottom)
+  // If all segments are inside/intersecting the viewport, one continuous
+  // closed stroke prevents overlapping keyline seams. Partial views still
+  // cull conservative control hulls rather than guessing from the centre.
+  const whole = Boolean(segments.closedPath && segments.every(visible))
+  if (whole) {
+    ctx.strokeStyle = '#101820'
+    ctx.lineWidth = 4
+    ctx.stroke(segments.closedPath)
+  }
+  for (let pass = whole ? 1 : 0; pass < 2; pass++) {
     ctx.lineWidth = pass ? 2 : 4
     for (let i = 0; i < segments.length; i++) {
       const s = segments[i]
-      if (cx + s.right < -pad || cy + s.bottom < -pad ||
-          cx + s.left > right || cy + s.top > bottom) continue
+      if (!visible(s)) continue
       ctx.strokeStyle = pass ? s.paint : '#101820'
       ctx.stroke(s.path)
     }
