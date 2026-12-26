@@ -11,6 +11,7 @@ import { UNIT_COLLISION_MIN_DISTANCE } from './unifiedMovement.js'
 import { gameRandom } from '../utils/gameRandom.js'
 import { getSimulationTime } from './time.js'
 import { addMovableOccupancy } from './occupancyTags.js'
+import { getOrdinaryWreckTowDistance, isOrdinaryAttachedServiceWreck } from './ordinaryRecoveryTow.js'
 
 function adjustWreckOccupancy(wreck, occupancyMap, tileX, tileY) {
   if (!occupancyMap || occupancyMap.length === 0) {
@@ -181,10 +182,15 @@ export function releaseWreckAssignment(wreck) {
 
 export function updateWreckPositionFromTank(wreck, tank, occupancyMap) {
   if (!wreck || !tank) return
-  const offsetDistance = TILE_SIZE * 0.8
   const angle = tank.direction || 0
-  const offsetX = -Math.cos(angle) * offsetDistance
-  const offsetY = -Math.sin(angle) * offsetDistance
+  const ux = Math.cos(angle)
+  const uy = Math.sin(angle)
+  const offsetDistance = getOrdinaryWreckTowDistance(tank, wreck, occupancyMap, TILE_SIZE, ux, uy)
+  const offsetX = -ux * offsetDistance
+  const offsetY = -uy * offsetDistance
+  // Ordinary service wreck artwork faces the actual towing heading so its
+  // front attachment follows the existing rearward centre position.
+  if (isOrdinaryAttachedServiceWreck(tank, wreck)) wreck.direction = angle
   wreck.x = tank.x + offsetX
   wreck.y = tank.y + offsetY
   wreck.tileX = Math.floor((wreck.x + TILE_SIZE / 2) / TILE_SIZE)

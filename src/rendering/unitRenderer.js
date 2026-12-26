@@ -1,4 +1,5 @@
-import { drawTowStrap } from './towStrapVisual.js'
+import { drawTowStrap, getOrdinaryTowAnchorFractions } from './towStrapVisual.js'
+import { isOrdinaryAttachedServiceWreck } from '../game/ordinaryRecoveryTow.js'
 import { getRescueHelicopterVisual, RESCUE_HELICOPTER_MAP_RENDER_SCALE } from './rescueHelicopterVisual.js'
 import { getQuadcopterDisplayOffset } from './quadcopterDisplaySpacing.js'
 import { getQuadcopterBattery, getQuadcopterBatteryPercent, QUADCOPTER_BATTERY_DISTANCE } from '../game/quadcopterBattery.js'
@@ -2479,12 +2480,16 @@ export class UnitRenderer {
   renderTowCable(ctx, unit, scrollOffset) {
     if (!unit || !unit.towedWreck) return
     const wreck = unit.towedWreck
+    // Never draw a stale strap after the existing attachment has been released.
+    if (Object.hasOwn(wreck, 'towedBy') && wreck.towedBy !== unit.id) return
     const startX = unit.x + TILE_SIZE / 2 - scrollOffset.x
     const startY = unit.y + TILE_SIZE / 2 - scrollOffset.y
     const endX = wreck.x + TILE_SIZE / 2 - scrollOffset.x
     const endY = wreck.y + TILE_SIZE / 2 - scrollOffset.y
 
-    drawTowStrap(ctx, startX, startY, endX, endY, TILE_SIZE)
+    const insets = isOrdinaryAttachedServiceWreck(unit, wreck)
+      ? getOrdinaryTowAnchorFractions(wreck.unitType) : null
+    drawTowStrap(ctx, startX, startY, endX, endY, TILE_SIZE, insets)
   }
 
   renderRecoveryProgressBar(ctx, unit, scrollOffset) {

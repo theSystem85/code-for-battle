@@ -1,6 +1,23 @@
 // A purely decorative flexible strap between two existing display centres.
 // No simulation coordinates, orientation or recovery state are changed.
-export function getTowStrapGeometry(startX, startY, endX, endY, tileSize) {
+// Alpha-calibrated centre-line attachment points (fraction of the 32px
+// logical source size). Source front is the bottom edge in existing sprites.
+const RECOVERY_REAR_INSET = 13 / 32
+const anchors = end => Object.freeze({ start: RECOVERY_REAR_INSET, end: end / 32 })
+const SERVICE_ANCHORS = Object.freeze({
+  recoveryTank: anchors(13.5),
+  harvester: anchors(13.5),
+  tankerTruck: anchors(15.5),
+  ambulance: anchors(13),
+  fireEngine: anchors(14.5)
+})
+
+// Reuse immutable fractions rather than allocating anchor data every frame.
+export function getOrdinaryTowAnchorFractions(wreckType) {
+  return Object.hasOwn(SERVICE_ANCHORS, wreckType) ? SERVICE_ANCHORS[wreckType] : null
+}
+
+export function getTowStrapGeometry(startX, startY, endX, endY, tileSize, anchorFractions = null) {
   if (![startX, startY, endX, endY, tileSize].every(Number.isFinite) || tileSize <= 0) return null
   const dx = endX - startX
   const dy = endY - startY
@@ -9,13 +26,19 @@ export function getTowStrapGeometry(startX, startY, endX, endY, tileSize) {
   // Coincident or nearly coincident centres have no useful visual connection.
   if (distance <= tileSize * 0.125) return null
   const inset = Math.min(tileSize * 0.4375, distance * 0.36)
-  const gap = distance - inset * 2
+  const desiredStart = anchorFractions?.start * tileSize
+  const desiredEnd = anchorFractions?.end * tileSize
+  const calibrated = Number.isFinite(desiredStart) && Number.isFinite(desiredEnd) &&
+    desiredStart > 0 && desiredEnd > 0 && distance >= desiredStart + desiredEnd + tileSize * 0.125
+  const startInset = calibrated ? desiredStart : inset
+  const endInset = calibrated ? desiredEnd : inset
+  const gap = distance - startInset - endInset
   const ux = dx / distance
   const uy = dy / distance
-  const ax = startX + ux * inset
-  const ay = startY + uy * inset
-  const bx = endX - ux * inset
-  const by = endY - uy * inset
+  const ax = startX + ux * startInset
+  const ay = startY + uy * startInset
+  const bx = endX - ux * endInset
+  const by = endY - uy * endInset
   const sag = Math.min(gap * 0.325, tileSize * 0.2) * (dx < 0 || (dx === 0 && dy < 0) ? -1 : 1)
   // Deterministic screen-down bow (left for vertical runs), independent of endpoint order.
   return {
@@ -25,8 +48,8 @@ export function getTowStrapGeometry(startX, startY, endX, endY, tileSize) {
   }
 }
 
-export function drawTowStrap(ctx, startX, startY, endX, endY, tileSize) {
-  const shape = getTowStrapGeometry(startX, startY, endX, endY, tileSize)
+export function drawTowStrap(ctx, startX, startY, endX, endY, tileSize, anchorFractions = null) {
+  const shape = getTowStrapGeometry(startX, startY, endX, endY, tileSize, anchorFractions)
   if (!shape) return false
   const { ax, ay, bx, by, cx, cy } = shape
   const scale = tileSize / 32 * Math.min(1, Math.max(0.65, Math.hypot(bx - ax, by - ay) / 12))
