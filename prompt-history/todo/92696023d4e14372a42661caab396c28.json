@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "92696023d4e14372a42661caab396c28",
+  "at": "2026-12-26T02:13:34.461Z",
+  "text": "Improve terrain preview #1397: smooth the existing abstract range visual contour, smooth diagonal shadow transitions, independent ±10 level settings, remove boundary seams, auto-activate Map Edit on terrain button, and add tile brush sizing. Keep feature isolated from Dev.",
+  "harness": "dot",
+  "todoIds": [
+    "FEAT-0a09eb999bf5412eae0003d7b348e245"
+  ],
+  "operation": "refine",
+  "previousPromptIds": []
+}
