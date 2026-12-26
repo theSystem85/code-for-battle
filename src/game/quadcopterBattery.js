@@ -24,6 +24,7 @@ export function getQuadcopterBatteryPercent(unit) {
 
 export function clearQuadcopterOrders(unit) {
   unit.quadcopterManualWait = false
+  if (unit.quadcopterWaitAttack) unit.quadcopterWaitAttack = null
   unit.moveTarget = null
   unit.scoutSupplyOrder = null
   unit.quadcopterStrikeOrder = null
@@ -44,8 +45,10 @@ export function spendQuadcopterTravel(unit, distance) {
   beginQuadcopterLanding(unit)
 }
 
-export function beginQuadcopterLanding(unit) {
+export function beginQuadcopterLanding(unit, { preserveWaitAttack = false } = {}) {
+  const waitAttack = preserveWaitAttack ? unit.quadcopterWaitAttack : null
   clearQuadcopterOrders(unit)
+  if (waitAttack) unit.quadcopterWaitAttack = waitAttack
   unit.flightState = 'landing'
   unit.quadcopterLandingMs = LANDING_DURATION_MS
   unit.groundedOccupancyApplied = false

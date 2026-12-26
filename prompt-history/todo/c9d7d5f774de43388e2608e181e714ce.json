@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "c9d7d5f774de43388e2608e181e714ce",
+  "at": "2026-12-26T14:17:08.270Z",
+  "text": "Implement Strike quadcopter Wait and Attack mode from cloud agent task.",
+  "harness": "cursor-cloud composer-2.5",
+  "todoIds": [
+    "FEAT-2375873f3ab54ae1849a2532417e9d68"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

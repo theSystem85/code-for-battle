@@ -54,6 +54,7 @@ function perkBuildingAt(point, owner) {
 const labels = {
   rescueCrewGroup: 'Rescue crew', rescueAutoOn: 'Auto rescue on', rescueAutoOff: 'Auto rescue off',
   rechargeQuadcopterAt: 'Recharge battery', quadPark: 'Land and wait (current position)', quadResume: 'Resume flight',
+  quadWaitAttackAt: 'Wait and Attack here',
   recoverQuadcopter: 'Recover quadcopter', deliverQuadcopters: 'Unload quadcopters', takeCover: 'Take cover',
   scoutFuelUnit: 'Supply fuel', scoutAmmoUnit: 'Supply ammo',
   attackUnit: 'Attack', forceAttackUnit: 'Force attack', guardUnit: 'Guard', serveUnit: 'Serve', followUnit: 'Follow', landOnUnit: 'Land on', embarkUnit: 'Embark',
@@ -413,6 +414,7 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
     patrol: point => dispatch('patrol', point),
     forceAttackAt: point => dispatch('forceAttackAt', point),
     defendHoldAt: point => dispatch('defendHoldAt', point),
+    quadWaitAttackAt: point => dispatch('quadWaitAttackAt', point),
     applyAutomationOnArrival: point => dispatch('applyAutomationOnArrival', point),
     listApplicableAutomations: () => applicableAutomations(selection, owner()).map(entry => ({ policyId: entry.policy.id, name: entry.policy.name })),
     setLongPressDuration: setMapActionLongPressMs,

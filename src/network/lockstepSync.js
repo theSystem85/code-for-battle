@@ -408,7 +408,10 @@ function applyMoveInput(input) {
       unit.moveTarget = { x: targetX, y: targetY }
       cancelQuadcopterRecovery(unit)
       if (unit.type === RESCUE_HELICOPTER) setRescueMove(unit, { x: targetX, y: targetY })
-      if (isQuadcopterType(unit.type)) unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
+      if (isQuadcopterType(unit.type)) {
+        unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
+        unit.quadcopterWaitAttack = null
+      }
       unit.movePatienceResetRequested = true
       unit.attackTarget = null
       unit.path = null
@@ -467,7 +470,10 @@ function applyStopInput(input) {
       clearBattleshipFireControl(unit)
       cancelQuadcopterRecovery(unit)
       cancelRescueSupport(unit)
-      if (isQuadcopterType(unit.type)) unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
+      if (isQuadcopterType(unit.type)) {
+        unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
+        unit.quadcopterWaitAttack = null
+      }
       unit.moveTarget = null
       unit.attackTarget = null
       unit.path = null

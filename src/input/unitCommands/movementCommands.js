@@ -156,7 +156,7 @@ export function handleMovementCommand(handler, selectedUnits, targetX, targetY, 
 
     if (isQuadcopterType(unit.type)) {
       if (!canOrderQuadcopter(unit)) return
-      unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
+      unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = unit.quadcopterWaitAttack = null
       unit.path = []
       unit.moveTarget = destTile
       anyMoved = true

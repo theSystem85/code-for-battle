@@ -375,7 +375,10 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
                 if (unit.recoveryTask?.mode === 'bridge') unit.recoveryTask = null
                 if (unit.type === RESCUE_HELICOPTER) setRescueMove(unit, { x: tileX, y: tileY })
                 else unit.moveTarget = { x: tileX, y: tileY }
-                if (isQuadcopterType(unit.type)) unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
+                if (isQuadcopterType(unit.type)) {
+                  unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
+                  unit.quadcopterWaitAttack = null
+                }
                 unit.movePatienceResetRequested = true
                 unit.attackTarget = null
                 unit.guardPosition = null
@@ -491,7 +494,10 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
               cancelRescueSupport(unit)
               unit.path = null
               unit.moveTarget = null
-              if (isQuadcopterType(unit.type)) unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
+              if (isQuadcopterType(unit.type)) {
+                unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
+                unit.quadcopterWaitAttack = null
+              }
               unit.attackTarget = null
               unit.guardPosition = null
               unit.mapArrivalAction = null

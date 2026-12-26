@@ -579,6 +579,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     ...(isQuadcopterType(unit.type) ? { scoutSupplyOrder: unit.scoutSupplyOrder, quadcopterStrikeOrder: unit.quadcopterStrikeOrder,
       quadcopterBattery: unit.quadcopterBattery, quadcopterLandingMs: unit.quadcopterLandingMs,
       quadcopterManualWait: unit.quadcopterManualWait === true,
+      quadcopterWaitAttack: unit.quadcopterWaitAttack ? { ...unit.quadcopterWaitAttack } : null,
       quadcopterRechargeOrder: unit.quadcopterRechargeOrder, quadcopterCharging: unit.quadcopterCharging,
       quadcopterLastGround: unit.quadcopterLastGround, quadcopterDiversion: unit.quadcopterDiversion, quadcopterShoreSearchDone: unit.quadcopterShoreSearchDone, groundedOccupancyApplied: unit.groundedOccupancyApplied,
       maxSupplyFuel: unit.maxSupplyFuel, maxSupplyAmmo: unit.maxSupplyAmmo } : {}),

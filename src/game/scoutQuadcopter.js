@@ -1,6 +1,7 @@
 import { findQuadcopterShore, isQuadcopterLandingPoint, reserveQuadcopterShore } from './quadcopterShore.js'
 import { getQuadcopterRechargeSite, rechargeGroundedQuadcopter } from './quadcopterRecharge.js'
 import { advanceQuadcopterLanding, beginQuadcopterLanding, canOrderQuadcopter, canQuadcopterFly, clearQuadcopterOrders, getQuadcopterBattery, spendQuadcopterTravel } from './quadcopterBattery.js'
+import { completeWaitAttackApproach, updateQuadcopterWaitAttackGround } from './quadcopterWaitAttack.js'
 import { getSimulationTime } from './time.js'
 import { updateUnitSpeedModifier } from '../utils.js'
 import { TILE_SIZE } from '../config.js'
@@ -48,16 +49,21 @@ export function orderScoutSupply(unit, target, service, state) {
   return true
 }
 
-export function canQuadcopterStrike(unit, target, state) {
-  return unit?.type === 'strikeQuadcopter' && unit.health > 0 && canOrderQuadcopter(unit) && target?.health > 0 &&
+export function canQuadcopterStrikeTarget(unit, target, state) {
+  return unit?.type === 'strikeQuadcopter' && unit.health > 0 && target?.health > 0 &&
     !target.isBuilding && !target.isNaval && !target.isAirUnit && !target.factoryExit &&
     !target.embarkedOnId && !target.transportTransfer && target.owner &&
     normalizeServiceOwner(unit.owner) !== normalizeServiceOwner(target.owner) &&
     !areAllied(state, unit.owner, target.owner) && Number.isFinite(target.tileX) && Number.isFinite(target.tileY)
 }
 
+export function canQuadcopterStrike(unit, target, state) {
+  return canQuadcopterStrikeTarget(unit, target, state) && canOrderQuadcopter(unit)
+}
+
 export function orderQuadcopterStrike(unit, target, state) {
   if (!canQuadcopterStrike(unit, target, state)) return false
+  unit.quadcopterWaitAttack = null
   unit.quadcopterStrikeOrder = target.id
   unit.quadcopterRechargeOrder = null
   unit.moveTarget = null
@@ -145,9 +151,13 @@ export function updateScoutQuadcopter(unit, mapGrid, deltaMs, unitsById, state) 
   const width = mapGrid[0]?.length
   if (!width || deltaMs <= 0 || unit.quadRecoveryCarrierId) return
   if (!canQuadcopterFly(unit)) {
-    if (unit.moveTarget || unit.currentCommand || unit.scoutSupplyOrder || unit.quadcopterStrikeOrder) clearQuadcopterOrders(unit)
+    const holdingWaitAttack = unit.quadcopterWaitAttack && unit.type === 'strikeQuadcopter'
+    if (!holdingWaitAttack && (unit.moveTarget || unit.currentCommand || unit.scoutSupplyOrder || unit.quadcopterStrikeOrder)) {
+      clearQuadcopterOrders(unit)
+    }
+    if (holdingWaitAttack) updateQuadcopterWaitAttackGround(unit, mapGrid, deltaMs, state)
     if (unit.flightState === 'landing') advanceQuadcopterLanding(unit, deltaMs)
-    else rechargeGroundedQuadcopter(unit, mapGrid, deltaMs)
+    if (unit.flightState === 'grounded') rechargeGroundedQuadcopter(unit, mapGrid, deltaMs)
     return
   }
   if (unit.quadcopterDiversion) {
@@ -187,7 +197,16 @@ export function updateScoutQuadcopter(unit, mapGrid, deltaMs, unitsById, state) 
     }
     const x = Math.max(0, Math.min(width - 1, target.x)) * TILE_SIZE
     const y = Math.max(0, Math.min(mapGrid.length - 1, target.y)) * TILE_SIZE
-    if (flyTowards(unit, x, y, deltaMs, mapGrid)) unit.moveTarget = null
+    const arrived = flyTowards(unit, x, y, deltaMs, mapGrid)
+    if (arrived) {
+      unit.moveTarget = null
+      if (unit.quadcopterWaitAttack?.phase === 'approach') completeWaitAttackApproach(unit, mapGrid, state)
+    }
+    return
+  }
+  if (unit.quadcopterWaitAttack?.phase === 'approach') {
+    const order = unit.quadcopterWaitAttack
+    unit.moveTarget = { x: order.tileX, y: order.tileY }
     return
   }
   // An idle scout recharges only over its own completed factory footprint.

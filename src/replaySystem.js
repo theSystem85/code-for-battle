@@ -1,6 +1,7 @@
 import { isOrdinaryBlueprintReservation } from './planning/ordinaryBlueprintPolicy.js'
 import { applyFlameCarpet } from './game/oilTrails.js'
 import { parkQuadcopter, resumeParkedQuadcopter } from './game/quadcopterBattery.js'
+import { orderQuadcopterWaitAttack } from './game/quadcopterWaitAttack.js'
 import { cancelRescueSupport, orderRescueGroup, setRescueAuto } from './game/rescueSupport.js'
 import { orderQuadcopterRecharge } from './game/quadcopterRecharge.js'
 import { cancelQuadcopterRecovery, orderQuadcopterRecovery, orderQuadcopterRecoveryGroup } from './game/quadcopterRecovery.js'
@@ -588,7 +589,10 @@ function stopReplayUnitsAttacking(selectedUnits) {
     cancelQuadcopterRecovery(unit)
     cancelRescueSupport(unit)
     clearBattleshipFireControl(unit)
-    if (isQuadcopterType(unit.type)) unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
+    if (isQuadcopterType(unit.type)) {
+      unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
+      unit.quadcopterWaitAttack = null
+    }
     unit.target = null
     if (unit.isDodging) {
       unit.isDodging = false
@@ -814,6 +818,9 @@ function executeReplayUnitCommand(command) {
     case 'quad_manual_wait':
       return selectedUnits.filter(unit => isQuadcopterType(unit.type)).map(unit =>
         command.enabled === true ? parkQuadcopter(unit, mapGrid) : resumeParkedQuadcopter(unit)).some(Boolean)
+    case 'quad_wait_attack':
+      return selectedUnits.filter(unit => unit.type === 'strikeQuadcopter').map(unit =>
+        orderQuadcopterWaitAttack(unit, command.tileX, command.tileY, mapGrid)).some(Boolean)
     case 'quad_recharge': {
       const site = resolveReplayEntityReference(command.targetRef)
       let applied = false

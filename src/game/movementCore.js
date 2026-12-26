@@ -1014,7 +1014,10 @@ export function stopUnitMovement(unit) {
 
 export function cancelUnitMovement(unit) {
   cancelRescueSupport(unit)
-  if (isQuadcopterType(unit.type)) unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
+  if (isQuadcopterType(unit.type)) {
+    unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
+    unit.quadcopterWaitAttack = null
+  }
   initializeUnitMovement(unit)
 
   if (unit.path?.length > 0) {

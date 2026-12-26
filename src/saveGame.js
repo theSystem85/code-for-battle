@@ -725,6 +725,7 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       ...(isQuadcopterType(u.type) ? { moveTarget: u.moveTarget, scoutSupplyOrder: u.scoutSupplyOrder, quadcopterStrikeOrder: u.quadcopterStrikeOrder,
         quadcopterBattery: u.quadcopterBattery, quadcopterLandingMs: u.quadcopterLandingMs,
         quadcopterManualWait: u.quadcopterManualWait === true,
+        quadcopterWaitAttack: u.quadcopterWaitAttack ? { ...u.quadcopterWaitAttack } : null,
         quadcopterRechargeOrder: u.quadcopterRechargeOrder, quadcopterCharging: u.quadcopterCharging,
         quadcopterLastGround: u.quadcopterLastGround, quadcopterDiversion: u.quadcopterDiversion, quadcopterShoreSearchDone: u.quadcopterShoreSearchDone, flightState: u.flightState, altitude: u.altitude } : {}),
       commandQueue: Array.isArray(u.commandQueue) ? u.commandQueue.map(serializeUnitCommand) : [],

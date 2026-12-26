@@ -1,5 +1,6 @@
 import { isQuadcopterType } from '../../production/aircraftProductionRules.js'
 import { canParkQuadcopter, canResumeParkedQuadcopter, parkQuadcopter, resumeParkedQuadcopter } from '../../game/quadcopterBattery.js'
+import { canOrderQuadcopterWaitAttack, orderQuadcopterWaitAttack } from '../../game/quadcopterWaitAttack.js'
 import { orderRescueGroup, setRescueAuto, RESCUE_HELICOPTER } from '../../game/rescueSupport.js'
 import { orderQuadcopterRecharge } from '../../game/quadcopterRecharge.js'
 import { orderQuadcopterRecovery, orderQuadcopterRecoveryGroup } from '../../game/quadcopterRecovery.js'
@@ -53,6 +54,7 @@ export function mapActionOptions(selection, owner) {
   if (entities.some(entity => entity.type === 'c5Galaxy' && entity.flightState === 'grounded')) options.push('c5Unload')
   if (entities.some(entity => isQuadcopterType(entity.type) && canParkQuadcopter(entity, gameState.mapGrid))) options.push('quadPark')
   if (entities.some(entity => isQuadcopterType(entity.type) && canResumeParkedQuadcopter(entity))) options.push('quadResume')
+  if (entities.some(entity => canOrderQuadcopterWaitAttack(entity))) options.push('quadWaitAttackAt')
   if (applicableAutomations(entities, owner).length) options.push('applyAutomationOnArrival')
   if (defence) options.push('holdFire', 'clearTarget')
   return options
@@ -112,6 +114,21 @@ export function applyMapAction(payload, owner, context) {
     if (!applied.length) return false
     recordReplayCommand({ type: 'unit_command', owner, command: 'rescue_auto', enabled, unitIds: applied,
       unitRefs: createReplayUnitReferences(applied) }, { source: 'human' })
+    return true
+  }
+
+  if (action === 'quadWaitAttackAt' && Array.isArray(entityIds) && Number.isFinite(x) && Number.isFinite(y)) {
+    if (!owner || !entityIds.length || entityIds.length > 256 || !entityIds.every(id => typeof id === 'string')) return false
+    const tileX = Math.floor(x / TILE_SIZE)
+    const tileY = Math.floor(y / TILE_SIZE)
+    const grid = context.mapGrid
+    if (!grid?.[tileY]?.[tileX]) return false
+    const ids = new Set(entityIds)
+    const applied = context.units.filter(unit => ids.has(unit.id) && canCommandPolicy(owner, unit.owner) &&
+      orderQuadcopterWaitAttack(unit, tileX, tileY, grid)).map(unit => unit.id)
+    if (!applied.length) return false
+    recordReplayCommand({ type: 'unit_command', owner, command: 'quad_wait_attack', tileX, tileY,
+      unitIds: applied, unitRefs: createReplayUnitReferences(applied) }, { source: 'human' })
     return true
   }
 

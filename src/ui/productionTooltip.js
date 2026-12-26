@@ -167,6 +167,8 @@ function getUnitStatus(unit) {
   if (unit.quadcopterRechargeOrder) return 'returning to recharge'
   if (isQuadcopterType(unit.type) && !canQuadcopterFly(unit)) return unit.flightState === 'landing' ? 'landing: battery empty' : 'grounded: battery empty'
   if (unit.quadcopterStrikeOrder) return 'executing strike'
+  if (unit.quadcopterWaitAttack?.phase === 'holding') return 'wait and attack: holding'
+  if (unit.quadcopterWaitAttack) return 'wait and attack: in position'
   if (unit.scoutSupplyOrder) return `delivering ${unit.scoutSupplyOrder.service === 'fuel' ? 'fuel' : 'ammo'}`
   if (unit.type === 'scoutQuadcopter' && !unit.moveTarget) return 'hovering'
   if (unit.repairingAtWorkshop) return 'being repaired'
