@@ -178,3 +178,10 @@ it('[U13352] migrates schema 23 civilian holdings without losing original counts
   expect(save.gameState.civilianOrbitalHoldings).toBe(ledger)
   expect(migrateLiveState({ schemaVersion: 23, gameState: {} }, 23, 24).gameState.civilianOrbitalHoldings).toBeNull()
 })
+
+it('[U13870] upgrades schema 24 without fabricating a dedicated orbital runtime or changing legacy holdings', () => {
+  const ledger = Object.freeze({ scope: 'civilianOrbitalHoldingsV1', owner: 'player2', solar: 2, compute: 1, observation: 0, broadband: 0 })
+  const save = Object.freeze({ schemaVersion: 24, gameState: Object.freeze({ civilianOrbitalHoldings: ledger, money: 1000 }) })
+  expect(migrateLiveState(save, 24, 25)).toEqual({ schemaVersion: 25, gameState: { civilianOrbitalHoldings: ledger, money: 1000, orbitalPurchaseRuntime: null } })
+  expect(save.gameState).not.toHaveProperty('orbitalPurchaseRuntime')
+})

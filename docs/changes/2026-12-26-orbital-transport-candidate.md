@@ -1,0 +1,1 @@
+- [ ] **Gated orbital multiplayer transport** — Add a dedicated authenticated economy command, recipient-specific account state, authoritative fixed-step accounting and saved runtime/replay migration. Actual gameplay controls remain disabled until UI/complete end-to-end verification. Spec: [orbital purchase authority](../../specs/orbital-purchase-authority/spec.md).

@@ -16,6 +16,7 @@
 import { CIVILIAN_VOLUME_PRICING, createCivilianVolumeCounts, quoteCivilianVolumePrice } from './civilianVolumePricing.js'
 import { isOrdinaryLocalGameScope } from './scopedProductionLedger.js'
 import { isMultiplayerActive } from '../pwa/liveUpdate.js'
+import { readDedicatedOrbitalView } from './orbitalOrderView.js'
 
 const HOLDINGS_SCOPE = 'civilianOrbitalHoldingsV1'
 
@@ -108,6 +109,7 @@ export function restoreCivilianOrbitalHoldings(value) {
 /** Serialize only for the owning local human on the ordinary local game path. */
 export function serializeCivilianOrbitalHoldings(state) {
   const ledger = state?.civilianOrbitalHoldings
+  if (state?.orbitalPurchaseRuntime?.scope === 'orbitalPurchaseRuntimeV1') return null
   return isCivilianOrbitalLocalScope(state) && ledger?.owner === normalizeOwner(state?.humanPlayer)
     ? restoreCivilianOrbitalHoldings(ledger)
     : null
@@ -122,6 +124,7 @@ export function serializeCivilianOrbitalHoldings(state) {
  * without silent divergence; foreign or corrupt ledgers are never overwritten.
  */
 function recordableHoldings(state) {
+  if (state?.orbitalPurchaseRuntime?.scope === 'orbitalPurchaseRuntimeV1') return null
   const ledger = state?.civilianOrbitalHoldings
   if (state?.gameStarted !== true || state.gameOver || state.localPlayerDefeated || !isCivilianOrbitalLocalScope(state)) return null
   if (ledger?.scope === HOLDINGS_SCOPE && ledger.owner === normalizeOwner(state?.humanPlayer)) return ledger
@@ -158,6 +161,8 @@ export function recordCivilianOrbitalPayloadCompletion(state, type, purchaseKey)
 
 /** Display-only owned counts per category; never gameplay state. */
 export function getCivilianOrbitalOwnedCounts(state) {
+  const dedicated = readDedicatedOrbitalView(state)
+  if (dedicated && ['solar', 'compute', 'observation', 'broadband'].every(category => safeCount(dedicated.counts?.[category]))) return Object.freeze({ ...dedicated.counts })
   const ledger = state?.civilianOrbitalHoldings
   if (ledger?.scope !== HOLDINGS_SCOPE || (state?.humanPlayer && ledger.owner !== normalizeOwner(state.humanPlayer)) || !safeCount(ledger.solar) || !safeCount(ledger.compute) ||
       (ledger.observation !== undefined && !safeCount(ledger.observation)) ||
@@ -175,8 +180,10 @@ export function getCivilianOrbitalOwnedCounts(state) {
  */
 export function getCivilianOrbitalCommittedCounts(state, buildingItems, currentBuilding = null) {
   const counts = { ...getCivilianOrbitalOwnedCounts(state) }
-  const currentKey = currentBuilding?.civilianPurchaseKey || null
-  for (const item of buildingItems || []) {
+  const dedicated = readDedicatedOrbitalView(state)
+  const currentKey = dedicated ? null : currentBuilding?.civilianPurchaseKey || null
+  const items = dedicated ? (dedicated.active ? [dedicated.active, ...dedicated.queue] : dedicated.queue) : buildingItems || []
+  for (const item of items) {
     const info = getCivilianOrbitalPayloadInfo(item?.type)
     if (!info) continue
     if (currentKey && item.civilianPurchaseKey && item.civilianPurchaseKey === currentKey) continue
@@ -229,6 +236,7 @@ export function describeCivilianOrbitalHoldings(type, state) {
  * and editor sessions are gated by their own ordinary production rules.
  */
 export function getCivilianOrbitalBuildBlock(state) {
+  if (state?.orbitalPurchaseRuntime?.scope === 'orbitalPurchaseRuntimeV1' || state?.remoteOrbitalPurchaseView) return 'Use the separate orbital order lane.'
   if (isMultiplayerActive(state)) {
     return 'Orbital payloads are available in single-player games only.'
   }

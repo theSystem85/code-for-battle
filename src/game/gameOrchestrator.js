@@ -1,5 +1,6 @@
 import { createScopedProductionLedger } from './scopedProductionLedger.js'
 import { createCivilianOrbitalHoldings } from './civilianOrbitalPayloads.js'
+import { resetOrbitalPurchaseRuntime } from './orbitalPurchaseRuntime.js'
 import { getResumableHostProof } from '../network/resumableContext.js'
 import { canHostProposeRound, runHostRoundChange } from '../network/roundTransition.js'
 import { createDiplomacy } from './diplomacy.js'
@@ -826,6 +827,7 @@ class Game {
     // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
     // fresh civilian orbital owned-counts ledger for this match.
     gameState.civilianOrbitalHoldings = createCivilianOrbitalHoldings(gameState.humanPlayer)
+    resetOrbitalPurchaseRuntime(gameState)
     deactivateMapEditMode()
     gameState.gameStarted = true
 
@@ -1854,6 +1856,7 @@ class Game {
   resetMatchProgression() {
     gameState.scopedProductionLedger = createScopedProductionLedger(gameState.humanPlayer)
     gameState.civilianOrbitalHoldings = createCivilianOrbitalHoldings(gameState.humanPlayer)
+    resetOrbitalPurchaseRuntime(gameState)
     gameState.diplomacy = createDiplomacy(gameState.diplomacy?.settings)
     productionQueue.restoreFromSerializableState(null)
     milestoneSystem.reset()

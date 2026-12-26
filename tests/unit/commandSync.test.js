@@ -1371,3 +1371,41 @@ describe('guest perk purchase authorization', () => {
     expect(getPerkLedger('player1').spent).toBe(2)
   })
 })
+
+describe('dedicated abstract orbital transport gate', () => {
+  it('[U13872] binds remote orbital orders to the invited party, records consumed sequence and never rebroadcasts the request', async() => {
+    const { activateOrbitalPurchaseRuntime, resetOrbitalPurchaseRuntime } = await import('../../src/game/orbitalPurchaseRuntime.js')
+    const matchId = 'orbital-transport-fixture'
+    gameState.gameInstanceId = matchId
+    gameState.multiplayerSession = { localRole: 'host', isRemote: true, status: 'connected' }
+    gameState.partyStates = [{ partyId: 'player1', owner: 'Host', aiActive: false }, { partyId: 'player2', owner: 'Guest', aiActive: false }]
+    gameState.buildings = ['player1', 'player2'].flatMap(owner => ['constructionYard', 'powerPlant', 'oreRefinery', 'vehicleFactory', 'technologyResearchCenter', 'rocketLaunchBase', 'spaceshipFactory'].map(type => ({ owner, type, health: 100 })))
+    gameState.factories = [{ owner: 'player2', budget: 10000 }]
+    resetPerkState()
+    for (const owner of ['player1', 'player2']) {
+      grantPerkStars({ owner }, 12)
+      for (const perk of ['tc.foundation', 'tc.orbit', 'tc.orbit.solar']) expect(applyPerkPurchase(owner, perk).ok).toBe(true)
+    }
+    const command = owner => ({ type: 'game-command', commandType: commandSync.COMMAND_TYPES.ORBITAL_PURCHASE, sourcePartyId: owner,
+      payload: { matchId, owner, sequence: 1, action: 'enqueue', type: 'civilianSolarArray' } })
+    const sendHostStatus = vi.fn()
+    vi.mocked(getActiveHostMonitor).mockReturnValue({ activeSession: { sendHostStatus } })
+    gameState.replay = { recordingActive: true, recordingStartedAt: 0, commands: [] }
+    gameState.simulationTime = 500
+    try {
+      // Default is still off; a command can't create the lane.
+      commandSync.handleReceivedCommand(command('player2'), 'relay', 'player2')
+      expect(gameState.orbitalPurchaseRuntime).toBeFalsy()
+      expect(activateOrbitalPurchaseRuntime(gameState, { buildingItems: [] })).toBe('active')
+      commandSync.handleReceivedCommand(command('player1'), 'relay', 'player2')
+      commandSync.handleReceivedCommand(command('player2'), 'relay')
+      commandSync.handleReceivedCommand(command('player2'), 'relay', 'player2')
+      commandSync.handleReceivedCommand(command('player2'), 'relay', 'player2')
+      expect(gameState.orbitalPurchaseRuntime.accounts.player1.queue).toHaveLength(0)
+      expect(gameState.orbitalPurchaseRuntime.accounts.player2.queue).toHaveLength(1)
+      expect(gameState.replay.commands).toEqual([expect.objectContaining({ command: { type: 'orbital-purchase', payload: command('player2').payload } })])
+      expect(sendHostStatus).not.toHaveBeenCalled()
+      expect(gameState.factories[0].budget).toBe(10000)
+    } finally { resetOrbitalPurchaseRuntime(gameState); delete gameState.replay; delete gameState.simulationTime; delete gameState.gameInstanceId }
+  })
+})

@@ -324,6 +324,35 @@ describe('saveGame.js', () => {
     } finally { gameState.blueprints = previous; gameState.simulationTime = previousTime }
   })
 
+  it('[U13871] serializes the dedicated orbital account and exact existing wallet, then restores it without a second charge', async() => {
+    const { gameState } = await import('../../src/gameState.js')
+    const { createOrbitalPurchaseAccount } = await import('../../src/game/orbitalPurchaseAuthority.js')
+    const matchId = 'save-orbital-fixture'
+    const account = createOrbitalPurchaseAccount(matchId, 'player1')
+    account.lastSequence = 1; account.lastOutcome = 'accepted'; account.lastTick = 0
+    account.active = { type: 'civilianSolarArray', sequence: 1, price: 2000, paid: 1000, durationMs: 1250, elapsedMs: 625 }
+    const runtime = { scope: 'orbitalPurchaseRuntimeV1', matchId, tick: 0, accounts: { player1: account } }
+    const previous = { runtime: gameState.orbitalPurchaseRuntime, session: gameState.multiplayerSession, money: gameState.money }
+    try {
+      gameState.multiplayerSession = { localRole: 'host', isRemote: false, status: 'idle' }
+      gameState.orbitalPurchaseRuntime = runtime
+      gameState.money = 49000
+      saveGameModule.saveGame('OrbitalRuntimeRoundTrip')
+      const saved = JSON.parse(decodeSaveObject(localStorage.getItem('rts_save_OrbitalRuntimeRoundTrip')).state)
+      expect(saved.gameState.orbitalPurchaseRuntime).toEqual(runtime)
+      expect(saved.gameState.money).toBe(49000)
+      expect(saved.gameState.civilianOrbitalHoldings).toBeNull()
+      gameState.orbitalPurchaseRuntime = null
+      gameState.money = 1
+      expect(saveGameModule.loadGame('rts_save_OrbitalRuntimeRoundTrip')).toBe(true)
+      expect(gameState.money).toBe(49000)
+      expect(gameState.orbitalPurchaseRuntime).toEqual(runtime)
+      expect(gameState.remoteOrbitalPurchaseView).toBeNull()
+    } finally {
+      gameState.orbitalPurchaseRuntime = previous.runtime; gameState.multiplayerSession = previous.session; gameState.money = previous.money
+    }
+  })
+
   it('[U07415] restores production automation and publishes loaded perks after restoring its Command Center', async() => {
     const { gameState } = await import('../../src/gameState.js')
     const { subscribePerks, applyPerkPurchase, adjustPerkStars, getPolicyLock, resetPerkState, isItemUnlocked } = await import('../../src/perks/perkState.js')

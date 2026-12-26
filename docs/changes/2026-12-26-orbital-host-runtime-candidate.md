@@ -1,0 +1,1 @@
+- [ ] **Symmetric orbital host authority adapter** — Stage identical per-faction abstract purchase accounting against the ordinary existing wallets, private guest projections and persisted host state. Existing gameplay availability is unchanged pending actual network/queue integration. Spec: [orbital purchase authority](../../specs/orbital-purchase-authority/spec.md).

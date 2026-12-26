@@ -1,6 +1,8 @@
 import { serializeOrdinaryBlueprint } from './planning/ordinaryBlueprintReservation.js'
 import { restoreScopedProductionLedger, serializeScopedProductionLedger } from './game/scopedProductionLedger.js'
 import { restoreCivilianOrbitalHoldings, serializeCivilianOrbitalHoldings } from './game/civilianOrbitalPayloads.js'
+import { ordinaryOrbitalLaneSupported } from './game/orbitalOrderView.js'
+import { hasLegacyOrbitalOrders, restoreOrbitalPurchaseRuntime, serializeOrbitalPurchaseRuntime } from './game/orbitalPurchaseRuntime.js'
 import { readContactPenaltyUntil } from './game/passiveContactPenalty.js'
 import { beginResumableHostFromSave, clearResumableRuntimeForFreshLoad, invalidateResumableSaveBinding, rememberActiveResumableSave, resumableFeatureEnabled, waitForResumableSaveBinding } from './network/resumableGameRuntime.js'
 import { hashResumeMapData } from './network/resumeWorldTransfer.js'
@@ -986,6 +988,7 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
       // civilian orbital owned counts persist only for the owning local human.
       civilianOrbitalHoldings: serializeCivilianOrbitalHoldings(gameState),
+      orbitalPurchaseRuntime: serializeOrbitalPurchaseRuntime(gameState),
       scrollOffset: gameState.scrollOffset,
       mapTilesX: gameState.mapTilesX,
       mapTilesY: gameState.mapTilesY,
@@ -1310,6 +1313,14 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
       return
     }
 
+    const savedOrbitalRuntime = loaded.gameState?.orbitalPurchaseRuntime
+    const restoredOrbitalRuntime = restoreOrbitalPurchaseRuntime(savedOrbitalRuntime)
+    if (savedOrbitalRuntime != null && (!ordinaryOrbitalLaneSupported() || !restoredOrbitalRuntime || !restoredOrbitalRuntime.accounts[loaded.gameState?.humanPlayer] ||
+      hasLegacyOrbitalOrders(loaded.productionQueueState))) {
+      window.logger.warn('Invalid orbital purchase state; refusing to restore inconsistent accounting.')
+      return false
+    }
+
     if (resumeContext) {
       if (loaded.gameState?.humanPlayer !== resumeContext.hostParty) return false
       for (const party of gameState.partyStates || []) stopHostInvite(party.partyId)
@@ -1323,6 +1334,9 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
     // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
     // validated civilian orbital counts; old saves default to an empty ledger.
     gameState.civilianOrbitalHoldings = restoreCivilianOrbitalHoldings(loaded.gameState?.civilianOrbitalHoldings)
+    gameState.orbitalPurchaseRuntime = restoredOrbitalRuntime
+    gameState.remoteOrbitalPurchaseView = null
+    gameState.orbitalPurchaseLaneEnabled = ordinaryOrbitalLaneSupported()
     gameState.diplomacy = loaded.gameState?.diplomacy ?? null
 
     gameState.speedMultiplier = Number.isFinite(loaded.gameState?.speedMultiplier)

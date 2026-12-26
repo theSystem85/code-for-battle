@@ -1,5 +1,6 @@
 // gameState.js
 import { DEFAULT_MAP_TILES_X, DEFAULT_MAP_TILES_Y } from './config.js'
+import { ordinaryOrbitalLaneSupported } from './game/orbitalOrderView.js'
 import { normalizeDecorationSettings } from './game/decorationSettings.js'
 
 export const STARTING_BUILDING_TYPES = Object.freeze([
@@ -27,6 +28,10 @@ export const gameState = {
   // abstract civilian orbital owned counts. Ordinary local game path only;
   // null until a fresh match or a validated saved ledger.
   civilianOrbitalHoldings: null,
+  orbitalPurchaseRuntime: null,
+  remoteOrbitalPurchaseView: null,
+  // Dedicated lane candidate is explicitly disabled until its full UI flow is verified.
+  orbitalPurchaseLaneEnabled: ordinaryOrbitalLaneSupported(),
   playerUnitsDestroyed: 0,
   enemyUnitsDestroyed: 0,
   playerBuildingsDestroyed: 0,

@@ -20,6 +20,7 @@ import { appendMoveWaypoint } from './game/moveWaypoints.js'
 import { beginPatrol } from './game/patrolRoutes.js'
 import { sellUnitAtWorkshop } from './game/sellUnitAtWorkshop.js'
 import { applyPerkPurchase } from './perks/perkState.js'
+import { applyRecordedOrbitalOrder, hasLegacyOrbitalOrders, restoreOrbitalPurchaseRuntime } from './game/orbitalPurchaseRuntime.js'
 import { COMMAND_TYPES } from './network/commandTypes.js'
 import { findCityBuildingById } from './game/cityBuildings.js'
 import { restoreBaseAutomationRuntime } from './policies/basePolicyEngine.js'
@@ -1021,6 +1022,15 @@ function executeReplayCommand(entry) {
       for (const unit of resolveReplayCommandUnits(command)) {
         if (unit.owner === command.owner) beginCrewlessRetrofit(unit, factory, units, buildings)
       }
+      return
+    }
+    if (command.type === 'orbital-purchase-lane-init') {
+      const runtime = restoreOrbitalPurchaseRuntime(command.runtime)
+      if (!gameState.orbitalPurchaseRuntime && runtime?.accounts?.[gameState.humanPlayer] && !hasLegacyOrbitalOrders(productionQueue)) gameState.orbitalPurchaseRuntime = runtime
+      return
+    }
+    if (command.type === COMMAND_TYPES.ORBITAL_PURCHASE && command.payload) {
+      applyRecordedOrbitalOrder(gameState, gameState.factories, command.payload)
       return
     }
     if (command.type === COMMAND_TYPES.PERK_PURCHASE && command.payload) {

@@ -223,6 +223,9 @@ migrations[24] = state => ({
   }
 })
 
+// Separate nominal multiplayer order lane is absent in all older saves.
+migrations[25] = state => ({ ...state, gameState: { ...state.gameState, orbitalPurchaseRuntime: null } })
+
 export function migrateLiveState(state, fromVersion, toVersion) {
   assertSchemaVersion(fromVersion, 'source version')
   assertSchemaVersion(toVersion, 'target version')

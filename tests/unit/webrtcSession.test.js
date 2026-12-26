@@ -466,6 +466,27 @@ describe('Host invite monitoring', () => {
     expect(remoteControlState.applyRemoteControlSnapshot).toHaveBeenCalledWith(session.sourceId, { type: 'remote-control', payload: { axis: 'x' } })
   })
 
+  it('[U13875] rejects an orbital command from a replaced, kicked or closed seat', () => {
+    const monitor = watchHostInvite({ partyId: 'party-1', inviteToken: 'token-1' })
+    const active = { sourceId: 'remote-party-1-new', partyId: 'party-1', dataChannel: { readyState: 'open' } }
+    const old = { ...active, sourceId: 'remote-party-1-old' }
+    const command = { type: 'game-command', commandType: 'orbital-purchase', payload: { sequence: 10 } }
+    monitor.activeSession = active
+    monitor._handleControlMessage(old, command)
+    active.kicked = true
+    monitor._handleControlMessage(active, command)
+    active.kicked = false
+    active.retired = true
+    monitor._handleControlMessage(active, command)
+    active.retired = false
+    active.dataChannel.readyState = 'closed'
+    monitor._handleControlMessage(active, command)
+    expect(commandSync.handleReceivedCommand).not.toHaveBeenCalled()
+    active.dataChannel.readyState = 'open'
+    monitor._handleControlMessage(active, command)
+    expect(commandSync.handleReceivedCommand).toHaveBeenCalledExactlyOnceWith(command, active.sourceId, active.partyId)
+  })
+
   it('[U05140] ignores unsupported control message types', () => {
     const monitor = watchHostInvite({ partyId: 'party-1', inviteToken: 'token-1' })
     const session = { sourceId: 'remote-party-1-peer-1' }

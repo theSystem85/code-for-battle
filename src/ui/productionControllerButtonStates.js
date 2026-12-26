@@ -2,6 +2,8 @@ import { AIRCRAFT_TYPES, aircraftProductionRequirement, findAircraftProducer } f
 import { getAdvancedBuildingRequirement, hasBuildingBlueprint } from '../production/advancedBuildingAccess.js'
 import { hasResearchCenterPrerequisites } from '../production/researchCenterRequirements.js'
 import { gameState } from '../gameState.js'
+import { readDedicatedOrbitalView } from '../game/orbitalOrderView.js'
+import { syncDedicatedOrbitalButtons } from './orbitalOrderControls.js'
 import { getMissingBuildingRequirements } from '../production/buildingRequirements.js'
 import { buildingData } from '../data/buildingData.js'
 import { productionQueue } from '../productionQueue.js'
@@ -19,6 +21,7 @@ import {
 // display-only owned count. Pure UI refresh from existing state on the
 // event-driven button-state path; no gameplay data and no per-frame work.
 function updateCivilianOrbitalButtonDisplays(controller) {
+  if (readDedicatedOrbitalView(gameState)) { syncDedicatedOrbitalButtons(controller, gameState, true); return }
   for (const type of CIVILIAN_ORBITAL_PAYLOAD_TYPES) {
     const button = controller?.buildingButtons?.get(type)
     if (!button) continue
@@ -216,7 +219,14 @@ export function updateBuildingButtonStates(controller) {
       button.classList.contains('ready-for-placement') ||
       controller.getBuildingProductionCount(button) > 0
 
-    if (!hasBuildingBlueprint(type, gameState.humanPlayer) || !gameState.availableBuildingTypes.has(type)) {
+    const blueprintOwned = hasBuildingBlueprint(type, gameState.humanPlayer)
+    // Guest building and perk snapshots can arrive before the old sidebar's
+    // event-driven available-types cache is rebuilt. For the dedicated owner
+    // lane, reconstruct only those four proven unlocked blueprints. Ordinary
+    // operational requirements below and host admission are still mandatory.
+    if (blueprintOwned && isCivilianOrbitalPayloadType(type) && readDedicatedOrbitalView(gameState) &&
+      !gameState.availableBuildingTypes.has(type)) controller.forceUnlockBuildingType(type)
+    if (!blueprintOwned || !gameState.availableBuildingTypes.has(type)) {
       button.classList.add('disabled')
       button.style.display = 'none'
       return
@@ -226,7 +236,7 @@ export function updateBuildingButtonStates(controller) {
     // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
     // explicitly gate the civilian entries in sessions that cannot own their
     // counts instead of silently diverging.
-    const civilianBlock = isCivilianOrbitalPayloadType(type) ? getCivilianOrbitalBuildBlock(gameState) : null
+    const civilianBlock = isCivilianOrbitalPayloadType(type) && !readDedicatedOrbitalView(gameState) ? getCivilianOrbitalBuildBlock(gameState) : null
     const req = getMissingBuildingRequirements(type, ownedTypes)
     if (type === 'technologyResearchCenter' && !hasResearchCenterPrerequisites(playerBuildings, gameState.humanPlayer) && req.length === 0) {
       req.push('operational Radar Station and Command Center')

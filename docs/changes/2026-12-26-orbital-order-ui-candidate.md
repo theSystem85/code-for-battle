@@ -1,0 +1,1 @@
+- [ ] **Gated orbital order UI** — Reuse the four existing Buildings cards for private authoritative progress, pause, cancellation and quote updates. Actual availability remains gated pending reconnect and complete release verification. Spec: [orbital purchase authority](../../specs/orbital-purchase-authority/spec.md).

@@ -40,6 +40,7 @@ export function isAutomationEditPerkAllowed(command) {
  */
 
 import { gameState } from '../gameState.js'
+import { acceptLocalOrbitalOrder, acceptRemoteOrbitalOrder } from '../game/orbitalPurchaseRuntime.js'
 import { applyRemoteBuildingPowerDisconnect } from '../game/buildingPowerDisconnect.js'
 
 // ============ IMPORT FROM SPECIALIZED MODULES ============
@@ -261,6 +262,13 @@ export function handleReceivedCommand(command, sourceId, sourceSessionPartyId) {
       return
     }
 
+    if (command.commandType === COMMAND_TYPES.ORBITAL_PURCHASE) {
+      if (sourceSessionPartyId !== sourceParty) return
+      const result = acceptRemoteOrbitalOrder(gameState, gameState.factories, sourceSessionPartyId, command.payload)
+      if (result.consumed) recordReplayCommand({ type: COMMAND_TYPES.ORBITAL_PURCHASE, payload: command.payload }, { source: 'remote-human', playerId: sourceParty })
+      return // Never relay private commands or peer-provided purchase progress.
+    }
+
     if (command.commandType === COMMAND_TYPES.PERK_PURCHASE) {
       // The WebRTC invite session identifies the purchasing party; neither
       // the message's actor nor its claimed source ID can grant that authority.
@@ -303,6 +311,18 @@ export function handleReceivedCommand(command, sourceId, sourceSessionPartyId) {
       window.logger.warn('Command listener error:', err)
     }
   })
+}
+
+/** Dedicated nominal orbital order dispatch, identical local and guest input. */
+export function dispatchOrbitalPurchaseOrder(command) {
+  if (command?.owner !== gameState.humanPlayer || gameState.replayMode) return { code: 'unauthorized', consumed: false }
+  if (!isHost()) {
+    broadcastGameCommand(COMMAND_TYPES.ORBITAL_PURCHASE, command, gameState.humanPlayer)
+    return { code: 'requested', consumed: false }
+  }
+  const result = acceptLocalOrbitalOrder(gameState, gameState.factories, command)
+  if (result.consumed) recordReplayCommand({ type: COMMAND_TYPES.ORBITAL_PURCHASE, payload: command })
+  return result
 }
 
 /**

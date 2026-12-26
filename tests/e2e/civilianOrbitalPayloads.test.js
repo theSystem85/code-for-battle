@@ -41,9 +41,15 @@ async function runCivilianOrbitalFlow(browser, width, [first, second] = OLDER_PA
       localStorage.setItem('rts_tutorial_progress', JSON.stringify({ completed: true, stepIndex: 0 }))
       const original = window.CanvasRenderingContext2D.prototype.drawImage
       window.civilianOrbitalLaunchDraws = 0
+      const preparedPads = new WeakSet()
       window.CanvasRenderingContext2D.prototype.drawImage = function(image, ...args) {
-        if (image instanceof window.HTMLCanvasElement && args.length === 2 &&
-            [57, 114, 171, 228].includes(image.width) && image.height === image.width * 92 / 57) {
+        // Observe the exact launch pad crop, not a legacy backing-store
+        // dimension (the prepared art now scales with building perspective).
+        if (image instanceof window.HTMLImageElement && image.src.endsWith('/civilian_launch.webp') &&
+            args.length === 8 && args[0] === 0 && args[1] === 0 && args[2] === 340 && args[3] === 530) {
+          preparedPads.add(this.canvas)
+        }
+        if (image instanceof window.HTMLCanvasElement && args.length === 2 && preparedPads.has(image) && this.canvas.id === 'gameCanvas') {
           window.civilianOrbitalLaunchDraws++
         }
         return original.call(this, image, ...args)

@@ -20,6 +20,8 @@ import { updateMapScrolling } from './gameStateManager.js'
 import { isLockstepEnabled, processLockstepTick } from '../network/gameCommandSync.js'
 import { LOCKSTEP_CONFIG, MS_PER_TICK } from '../network/lockstepManager.js'
 import { advanceSimulationTime, getFixedSimulationStepMs, getSimulationTime } from './time.js'
+import { runOrbitalAuthorityStep } from './orbitalPurchaseIntegration.js'
+import { syncDedicatedOrbitalButtons } from '../ui/orbitalOrderControls.js'
 import { performanceMonitor } from '../performance/performanceMonitor.js'
 import { FRAME_PHASE, framePhases } from '../performance/framePhases.js'
 import { PROFILER_SPAN_IDS } from '../performance/profilerIds.js'
@@ -271,6 +273,7 @@ export class GameLoop {
     this.lastFrameTime = null
 
     updateGame(0, this.mapGrid, this.factories, this.units, this.bullets, gameState)
+    syncDedicatedOrbitalButtons(this.productionController, gameState)
 
     const gameGl = this.canvasManager.getGameGlContext()
     const gameGlCanvas = this.canvasManager.getGameGlCanvas()
@@ -427,6 +430,7 @@ export class GameLoop {
     // Update production progress
     const simulationTime = getSimulationTime(gameState)
     this.productionQueue.updateProgress(simulationTime)
+    syncDedicatedOrbitalButtons(this.productionController, gameState)
     const musicState = evaluateMusicDirector(gameState, this.units, gameState.buildings, this.factories, this.productionQueue, TILE_SIZE, UNIT_COSTS)
     if (musicState) updateDirectedMusic(musicState)
 
@@ -475,6 +479,7 @@ export class GameLoop {
         processLockstepTick((fixedDelta) => {
           advanceSimulationTime(fixedDelta, gameState)
           updateGame(fixedDelta, this.mapGrid, this.factories, this.units, this.bullets, gameState)
+          runOrbitalAuthorityStep(gameState, this.factories, this.productionQueue, fixedDelta)
         })
 
         gameState.lockstep.tickAccumulator -= MS_PER_TICK
@@ -508,6 +513,7 @@ export class GameLoop {
         }
         advanceSimulationTime(fixedStepMs, gameState)
         updateGame(fixedStepMs, this.mapGrid, this.factories, this.units, this.bullets, gameState)
+        runOrbitalAuthorityStep(gameState, this.factories, this.productionQueue, fixedStepMs)
         if (budgetStep) budget.sampleTick(performance.now() - tickStart)
         gameState.simulationAccumulator -= fixedStepMs
         ticksProcessed++

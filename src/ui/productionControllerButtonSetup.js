@@ -13,6 +13,8 @@ import { attachProductionTooltipHandlers } from './productionTooltip.js'
 import { isReplayModeActive } from '../replaySystem.js'
 import { initUnitDragPreview } from './unitDragPreview.js'
 import { isCivilianOrbitalPayloadType } from '../game/civilianOrbitalPayloads.js'
+import { countDedicatedOrbitalOrders, readDedicatedOrbitalView } from '../game/orbitalOrderView.js'
+import { requestDedicatedOrbitalOrder } from './orbitalOrderControls.js'
 
 export function handleProductionStackWheel(event, { increase, decrease }) {
   // Use the modifier carried by this event. The global Shift state can be
@@ -508,6 +510,13 @@ export function setupBuildingButtons(controller) {
       }
 
       const buildingType = button.getAttribute('data-building-type')
+      const orbitalView = isCivilianOrbitalPayloadType(buildingType) && readDedicatedOrbitalView(gameState)
+      if (orbitalView) {
+        const increase = countDedicatedOrbitalOrders(orbitalView, buildingType) === 0 || controller.isUpperHalfClick(event, button)
+        controller.showStackDirectionIndicator(button, increase ? 'increase' : 'decrease')
+        requestDedicatedOrbitalOrder(gameState, buildingType, increase ? 'increase' : 'decrease', button.classList.contains('disabled'))
+        return
+      }
       const currentTime = performance.now()
       const hasExistingStack = controller.getBuildingProductionCount(button) > 0 ||
         button.classList.contains('ready-for-placement')
@@ -597,6 +606,10 @@ export function setupBuildingButtons(controller) {
 
     button.addEventListener('contextmenu', (e) => {
       e.preventDefault()
+      if (isCivilianOrbitalPayloadType(buildingType) && readDedicatedOrbitalView(gameState)) {
+        requestDedicatedOrbitalOrder(gameState, buildingType, 'decrease')
+        return
+      }
 
       if (productionQueue.buildingItems.some(item => item.button === button && item.stackPaused)) {
         productionQueue.removeQueuedBuildingByButton(button)
@@ -689,6 +702,13 @@ export function setupBuildingButtons(controller) {
 
     // Shift + mouse wheel to adjust queued amount for buildings
     button.addEventListener('wheel', (e) => {
+      if (isCivilianOrbitalPayloadType(buildingType) && readDedicatedOrbitalView(gameState)) {
+        handleProductionStackWheel(e, {
+          increase: () => requestDedicatedOrbitalOrder(gameState, buildingType, 'increase', button.classList.contains('disabled')),
+          decrease: () => requestDedicatedOrbitalOrder(gameState, buildingType, 'cancel')
+        })
+        return
+      }
       handleProductionStackWheel(e, {
         increase: () => {
           if (!gameState.gamePaused && !button.classList.contains('disabled')) {

@@ -1,3 +1,4 @@
+import { COMMAND_TYPES } from './commandTypes.js'
 import { isRoundTransitionActive } from './roundTransitionGuard.js'
 import { receiveRoundResponse } from './roundTransition.js'
 import { registerOwnerNotificationTransport, sendOwnerNotificationToMonitor } from './ownerNotifications.js'
@@ -610,6 +611,12 @@ class HostInviteMonitor {
     if (!payload) {
       return
     }
+
+    // Only the current live seat may submit private orbital economy orders.
+    // A queued message from a kicked/replaced peer cannot reuse its owner's
+    // next sequence after that seat has been reassigned.
+    if (payload.type === 'game-command' && payload.commandType === COMMAND_TYPES.ORBITAL_PURCHASE &&
+      (this.activeSession !== session || session.kicked || session.retired || session.dataChannel?.readyState !== 'open')) return
 
     window.logger('[Host WebRTC] Received control message:', payload.type, payload)
 

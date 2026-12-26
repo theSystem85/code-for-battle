@@ -1,4 +1,5 @@
 import { makeOwnerRepairSnapshot } from '../game/buildingRepairStatus.js'
+import { makeOwnerOrbitalSnapshot } from '../game/orbitalPurchaseRuntime.js'
 import { isCityBuildingTarget } from '../game/cityBuildings.js'
 import { unitCommandBroadcastSuppressed } from './commandBroadcastScope.js'
 /**
@@ -72,7 +73,8 @@ export function broadcastToAllPeers(message) {
     const monitor = getActiveHostMonitor(party.partyId)
     if (monitor && monitor.activeSession) {
       const snapshot = message.commandType === COMMAND_TYPES.GAME_STATE_SNAPSHOT && monitor.partyId === party.partyId && monitor.activeSession.partyId === party.partyId
-      const payload = snapshot ? { ...message.payload, ownerBuildingRepairs: makeOwnerRepairSnapshot(gameState, party.partyId) } : null
+      const payload = snapshot ? { ...message.payload, ownerBuildingRepairs: makeOwnerRepairSnapshot(gameState, party.partyId),
+        ownerOrbitalPurchase: makeOwnerOrbitalSnapshot(gameState, party.partyId, monitor.activeSession.partyId) } : null
       monitor.activeSession.sendHostStatus(snapshot ? { ...message, payload } : message)
     }
   })

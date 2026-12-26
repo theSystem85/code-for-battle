@@ -1,0 +1,1 @@
+- [ ] **Orbital purchase authority candidate** — Validate a standalone owner-bound transaction lifecycle before enabling equal host and guest orbital production. Existing multiplayer availability remains unchanged. Spec: [orbital purchase authority](../../specs/orbital-purchase-authority/spec.md).

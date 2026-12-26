@@ -4,6 +4,14 @@ const loadGameFromStateMock = vi.hoisted(() => vi.fn())
 const showNotificationMock = vi.hoisted(() => vi.fn())
 const terminateAllSoundsMock = vi.hoisted(() => vi.fn())
 
+const applyRecordedOrbitalOrderMock = vi.hoisted(() => vi.fn())
+const restoreOrbitalPurchaseRuntimeMock = vi.hoisted(() => vi.fn())
+vi.mock('../../src/game/orbitalPurchaseRuntime.js', () => ({
+  applyRecordedOrbitalOrder: applyRecordedOrbitalOrderMock,
+  restoreOrbitalPurchaseRuntime: restoreOrbitalPurchaseRuntimeMock,
+  hasLegacyOrbitalOrders: vi.fn(() => false)
+}))
+
 vi.mock('../../src/game/combatStances.js', () => ({ setCombatStance: vi.fn() }))
 vi.mock('../../src/buildingSellHandler.js', () => ({ sellOwnedBuilding: vi.fn() }))
 
@@ -147,4 +155,20 @@ it('[U07949] uses fallback placement validation only for recorded classic AI bui
     'powerPlant', 0, 1, [], [], [], [], 'player2', { recordedClassicAiPlacement: true }
   )
   expect(createBuilding).not.toHaveBeenCalled()
+})
+
+
+it('[U13873] restores recorded orbital lane activation and dispatches recorded purchases only through the trusted replay adapter', () => {
+  const runtime = { scope: 'orbitalPurchaseRuntimeV1', matchId: 'recorded-match', accounts: { player1: {} } }
+  const payload = { matchId: 'recorded-match', owner: 'player2', action: 'enqueue', sequence: 1, type: 'civilianSolarArray' }
+  restoreOrbitalPurchaseRuntimeMock.mockReturnValueOnce(runtime)
+  applyRecordedOrbitalOrderMock.mockClear()
+  Object.assign(gameState, { humanPlayer: 'player1', orbitalPurchaseRuntime: null, simulationTime: 50, gamePaused: false, replayMode: true,
+    factories: [], units: [], buildings: [], mapGrid: [], replay: { playbackActive: true, playbackStartedAt: 0, playbackCursor: 0,
+      playbackCommands: [{ at: 0, command: { type: 'orbital-purchase-lane-init', runtime } }, { at: 1, command: { type: 'orbital-purchase', payload } }], deferredPlaybackEntries: [] } })
+  try {
+    updateReplayPlayback()
+    expect(gameState.orbitalPurchaseRuntime).toBe(runtime)
+    expect(applyRecordedOrbitalOrderMock).toHaveBeenCalledExactlyOnceWith(gameState, gameState.factories, payload)
+  } finally { gameState.orbitalPurchaseRuntime = null }
 })
