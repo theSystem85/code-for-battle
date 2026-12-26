@@ -662,8 +662,8 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
   // Gather all units (human player and AI players)
   const allUnits = units.map(u => {
     const serialized = {
-      ...(u.ordinaryWorkshopService ? {
-        ordinaryWorkshopService: { ...u.ordinaryWorkshopService },
+      ...(u.ordinaryWorkshopService || (u.type === RESCUE_HELICOPTER && u.rescueSupport?.facilityId) ? {
+        ordinaryWorkshopService: u.ordinaryWorkshopService ? { ...u.ordinaryWorkshopService } : undefined,
         workshopRepairCost: u.workshopRepairCost,
         workshopRepairPaid: u.workshopRepairPaid,
         workshopStartHealth: u.workshopStartHealth,

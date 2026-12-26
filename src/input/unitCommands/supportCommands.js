@@ -1,3 +1,4 @@
+import { orderRescueFacility, RESCUE_HELICOPTER } from '../../game/rescueSupport.js'
 import { requestOrdinaryWorkshopService } from '../../game/ordinaryWorkshopLift.js'
 import { needsAmmo as targetNeedsAmmo } from '../../utils/ammunition.js'
 import { TILE_SIZE } from '../../config.js'
@@ -214,6 +215,7 @@ export function handleRepairWorkshopCommand(handler, selectedUnits, workshop, ma
     unit.guardTarget = null
     unit.guardTargets = null
     unit.guardMode = false
+    if (unit.type === RESCUE_HELICOPTER && orderRescueFacility(unit, workshop, gameState)) return
     if (requestOrdinaryWorkshopService(unit, workshop, gameState, null, { x: unit.tileX, y: unit.tileY })) return
     if (!workshop.repairQueue) workshop.repairQueue = []
     if (!workshop.repairQueue.includes(unit)) {
@@ -269,6 +271,7 @@ export function handleWorkshopRepairHotkey(handler, selectedUnits, mapGrid, queu
       unit.commandQueue.push({ type: 'workshopRepair' })
     } else {
       unit.returnTile = { x: unit.tileX, y: unit.tileY }
+      if (unit.type === RESCUE_HELICOPTER && orderRescueFacility(unit, nearest, gameState)) return
       if (requestOrdinaryWorkshopService(unit, nearest, gameState, null, unit.returnTile)) return
       if (!nearest.repairQueue) nearest.repairQueue = []
       if (!nearest.repairQueue.includes(unit)) {

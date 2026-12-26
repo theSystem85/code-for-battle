@@ -1,6 +1,7 @@
+import { hasOrdinaryRescueOnWorkshop, isLocalRescueFacilityScope } from './rescueFacilityUtils.js'
 import { TILE_SIZE, MAX_BUILDING_GAP_TILES } from '../config.js'
 import { findPath, createUnit } from '../units.js'
-import { updateUnitSpeedModifier, getUnitCost } from '../utils.js'
+import { startWorkshopRepair, advanceWorkshopRepair, finishOrdinaryRepair } from './serviceRepairAccounting.js'
 import { gameState } from '../gameState.js'
 import { playSound } from '../sound.js'
 import { logPerformance } from '../performanceUtils.js'
@@ -85,34 +86,6 @@ function findNearestFreeTile(originX, originY, mapGrid, occupancyMap, units, max
   return null
 }
 
-function withdrawRepairFunds(unit, amount) {
-  if (!unit || amount <= 0) {
-    return 0
-  }
-
-  const owner = unit.owner
-  if (owner === gameState.humanPlayer) {
-    const available = typeof gameState.money === 'number' ? gameState.money : 0
-    const paid = Math.min(amount, Math.max(0, available))
-    if (paid > 0) {
-      gameState.money -= paid
-    }
-    return paid
-  }
-
-  if (Array.isArray(gameState.factories)) {
-    const factory = gameState.factories.find(f => f && (f.owner === owner || f.id === owner))
-    if (factory && typeof factory.budget === 'number' && factory.budget > 0) {
-      const paid = Math.min(amount, Math.max(0, factory.budget))
-      if (paid > 0) {
-        factory.budget -= paid
-      }
-      return paid
-    }
-  }
-
-  return 0
-}
 
 function getWorkshopSpawnOrigin(workshop, mapGrid) {
   const maxY = Math.max(0, mapGrid.length - 1)
@@ -435,75 +408,6 @@ function processWorkshopRestoration(workshop, units, mapGrid, delta) {
 }
 
 
-function startWorkshopRepair(unit) {
-  unit.repairingAtWorkshop = true
-  unit.path = []
-  unit.moveTarget = null
-  // Calculate repair cost (30% of unit cost based on missing health)
-  const unitCost = getUnitCost(unit.type)
-  const healthPercentageMissing = (unit.maxHealth - unit.health) / unit.maxHealth
-  const totalRepairCost = Math.ceil(unitCost * 0.3 * healthPercentageMissing)
-
-  // Initialize repair cost tracking
-  unit.workshopRepairCost = totalRepairCost
-  unit.workshopRepairPaid = 0
-  unit.workshopStartHealth = unit.health
-
-  // Play repair sound when repair starts
-  playSound('unit_is_being_repaired', 0.7)
-
-  if (unit.movement) {
-    unit.movement.velocity = { x: 0, y: 0 }
-    unit.movement.targetVelocity = { x: 0, y: 0 }
-    unit.movement.isMoving = false
-    unit.movement.currentSpeed = 0
-  }
-}
-function advanceWorkshopRepair(unit, delta) {
-  if (unit.health >= unit.maxHealth) return true
-  const previousHealth = unit.health
-  const healthIncrease = unit.maxHealth * 0.06 * (delta / 1000)
-  const desiredHealth = Math.min(previousHealth + healthIncrease, unit.maxHealth)
-
-  const startHealth = typeof unit.workshopStartHealth === 'number'
-    ? unit.workshopStartHealth
-    : previousHealth
-  const totalHealthToRepair = Math.max(0, unit.maxHealth - startHealth)
-
-  let costThisFrame = 0
-  if (unit.workshopRepairCost && unit.workshopRepairPaid < unit.workshopRepairCost) {
-    const repairedHealth = Math.max(0, desiredHealth - startHealth)
-    const repairProgress = totalHealthToRepair > 0 ? repairedHealth / totalHealthToRepair : 1
-    const expectedPaid = Math.min(repairProgress * unit.workshopRepairCost, unit.workshopRepairCost)
-    costThisFrame = expectedPaid - (unit.workshopRepairPaid || 0)
-
-    if (costThisFrame > 0) {
-      const paid = withdrawRepairFunds(unit, costThisFrame)
-      if (paid > 0) {
-        unit.workshopRepairPaid = (unit.workshopRepairPaid || 0) + paid
-        unit.totalRepairPaid = (unit.totalRepairPaid || 0) + paid
-      }
-    }
-  }
-
-  let allowedHealth = desiredHealth
-  if (unit.workshopRepairCost && unit.workshopRepairCost > 0 && totalHealthToRepair > 0) {
-    const paidProgress = Math.min(1, (unit.workshopRepairPaid || 0) / unit.workshopRepairCost)
-    const paidHealth = startHealth + totalHealthToRepair * paidProgress
-    allowedHealth = Math.min(allowedHealth, paidHealth)
-  }
-
-  unit.health = Math.max(previousHealth, Math.min(allowedHealth, unit.maxHealth))
-  updateUnitSpeedModifier(unit)
-  return unit.health >= unit.maxHealth
-}
-function finishOrdinaryRepair(unit) {
-  unit.repairingAtWorkshop = false
-  unit.returningToWorkshop = false
-  delete unit.workshopRepairCost
-  delete unit.workshopRepairPaid
-  delete unit.workshopStartHealth
-}
 function deliverOrdinaryWreck(workshop, tank, wreck) {
   workshop.restorationQueue ||= []
   workshop.restorationQueue.push({ wreckId: wreck.id, unitType: wreck.unitType, buildDuration: wreck.buildDuration, ordinaryLift: true })
@@ -519,10 +423,13 @@ function deliverOrdinaryWreck(workshop, tank, wreck) {
 
 export const updateWorkshopLogic = logPerformance(function updateWorkshopLogic(units, buildings, mapGrid, delta) {
   const workshops = buildings.filter(b => b.type === 'vehicleWorkshop')
-  advanceOrdinaryWorkshopServices(units, workshops, gameState, delta, { start: startWorkshopRepair, repair: advanceWorkshopRepair, finish: finishOrdinaryRepair, deliver: deliverOrdinaryWreck })
+  advanceOrdinaryWorkshopServices(units, workshops, gameState, delta, { start: startWorkshopRepair, repair: (unit, ms) => advanceWorkshopRepair(unit, ms, gameState), finish: finishOrdinaryRepair, deliver: deliverOrdinaryWreck })
   workshops.forEach(workshop => {
     if (!isOrdinaryCivilianBuildingOperational(workshop)) return
     initWorkshop(workshop)
+
+    // The ordinary rescue occupies the same measured lift as ground service.
+    if (hasOrdinaryRescueOnWorkshop(workshop, units)) return
 
     // Process workshop restoration queue
     if (!units.some(u => u.ordinaryWorkshopService && u.ordinaryWorkshopService.workshopId === workshop.id && ['align', 'entering', 'repairing'].includes(u.ordinaryWorkshopService.phase))) processWorkshopRestoration(workshop, units, mapGrid, delta)
@@ -536,7 +443,7 @@ export const updateWorkshopLogic = logPerformance(function updateWorkshopLogic(u
         if (!unit || unit.health <= 0) return
         if (unit.owner !== workshop.owner) return
         if (typeof unit.maxHealth !== 'number' || unit.health >= unit.maxHealth) return
-        if (unit.ordinaryWorkshopService || unit.repairingAtWorkshop) return
+        if (unit.ordinaryWorkshopService || unit.repairingAtWorkshop || (unit.type === 'rescueHelicopter' && isLocalRescueFacilityScope(gameState))) return
         if (unit.returningToWorkshop) return
         if (unit.targetWorkshop && unit.targetWorkshop !== workshop) return
         if (workshop.repairQueue.includes(unit)) return
@@ -605,7 +512,7 @@ export const updateWorkshopLogic = logPerformance(function updateWorkshopLogic(u
         }
       } else {
         if (unit.health < unit.maxHealth) {
-          advanceWorkshopRepair(unit, delta)
+          advanceWorkshopRepair(unit, delta, gameState)
         } else {
           // Repair complete - clean up cost tracking and workshop assignment
           unit.repairingAtWorkshop = false

@@ -5,6 +5,9 @@ import { isCommandPerkActive } from '../perks/perkState.js'
 import { addMovableOccupancy, hasFixedOccupancy, hasMovableOccupancy, movableOccupancyCount } from './occupancyTags.js'
 import { hasBlockingBuilding } from '../utils/buildingPassability.js'
 import { getHospitalLandingCenter } from '../utils/hospitalLandingUtils.js'
+import { isHelipadAvailableForUnit } from '../utils/helipadUtils.js'
+import { isLocalRescueFacilityScope, isRescueFacility, getRescueFacilityCenter } from './rescueFacilityUtils.js'
+import { startWorkshopRepair, advanceWorkshopRepair, finishOrdinaryRepair } from './serviceRepairAccounting.js'
 
 export const RESCUE_HELICOPTER = 'rescueHelicopter'
 export const RESCUE_AUTO_PERK = 'cc.unit.do.service'
@@ -15,7 +18,7 @@ const NEIGHBORS = [[0,-1],[-1,0],[1,0],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]]
 const sameOwner = (a, b) => (a === 'player' ? 'player1' : a) === (b === 'player' ? 'player1' : b)
 
 export function createRescueSupportState() {
-  return { allotment: 1, queue: [], auto: false, phase: 'idle', targetId: null, hospitalId: null, serviceMs: 0, nextScanAt: 0 }
+  return { allotment: 1, queue: [], auto: false, phase: 'idle', targetId: null, hospitalId: null, serviceMs: 0, nextScanAt: 0, facilityId: null, facilityPhase: null }
 }
 
 export function readRescueSupportState(unit) {
@@ -27,7 +30,9 @@ export function readRescueSupportState(unit) {
     phase: ['idle', 'service', 'return'].includes(data.phase) ? data.phase : 'idle',
     targetId: typeof data.targetId === 'string' ? data.targetId : null, hospitalId: typeof data.hospitalId === 'string' ? data.hospitalId : null,
     serviceMs: Number.isFinite(data.serviceMs) ? Math.max(0, data.serviceMs) : 0,
-    nextScanAt: Number.isFinite(data.nextScanAt) ? Math.max(0, data.nextScanAt) : 0 }
+    nextScanAt: Number.isFinite(data.nextScanAt) ? Math.max(0, data.nextScanAt) : 0,
+    facilityId: typeof data.facilityId === 'string' ? data.facilityId : null,
+    facilityPhase: ['approach', 'repair', 'parked'].includes(data.facilityPhase) ? data.facilityPhase : null }
 }
 
 export function canRescueCrew(provider, recipient) {
@@ -60,6 +65,7 @@ export function orderRescueGroup(providers, recipients) {
   const assignments = []
   for (const { unit: provider, targets } of plans) {
     const state = provider.rescueSupport ||= createRescueSupportState()
+    clearRescueFacilityOrder(provider, state)
     state.queue = targets.map(target => target.id)
     state.targetId = null
     state.phase = state.allotment ? 'idle' : 'return'
@@ -82,6 +88,9 @@ export function cancelRescueSupport(unit) {
 export function setRescueMove(unit, tile) {
   if (unit.type !== RESCUE_HELICOPTER) return false
   const state = unit.rescueSupport ||= createRescueSupportState()
+  if (!tile && state.facilityId && unit.flightState === 'grounded' && ['repair', 'parked'].includes(state.facilityPhase)) {
+    finishOrdinaryRepair(unit); state.facilityPhase = 'parked'
+  } else clearRescueFacilityOrder(unit, state)
   state.queue = []
   state.targetId = null
   state.hospitalId = null
@@ -156,7 +165,10 @@ function flyToTile(unit, tile, occupancy, deltaMs) {
 // Reserve only the unarmed hospital return point. Fixed occupancy on the owned
 // roof is intentional; a different movable occupant must never be overwritten.
 function flyToHospitalPad(unit, hospital, unitsById, mapGrid, occupancy, deltaMs) {
-  const pad = getHospitalLandingCenter(hospital)
+  return flyToServicePoint(unit, getHospitalLandingCenter(hospital), unitsById, mapGrid, occupancy, deltaMs)
+}
+
+function flyToServicePoint(unit, pad, unitsById, mapGrid, occupancy, deltaMs) {
   if (!pad) return false
   const tileX = Math.floor(pad.x / TILE_SIZE), tileY = Math.floor(pad.y / TILE_SIZE)
   if (!mapGrid?.[tileY]?.[tileX] || !occupancy?.[tileY]) return false
@@ -212,6 +224,81 @@ function findHospitalParkingForWaitingRescue(unit, unitsById, state, mapGrid, oc
   return null
 }
 
+function clearRescueFacilityOrder(unit, service) {
+  if (service.facilityId) finishOrdinaryRepair(unit)
+  service.facilityId = null
+  service.facilityPhase = null
+  service.serviceMs = 0
+}
+
+export function orderRescueFacility(unit, building, state) {
+  if (unit?.type !== RESCUE_HELICOPTER || unit.health <= 0 || !sameOwner(unit.owner, state.humanPlayer) ||
+      !isLocalRescueFacilityScope(state) || !isRescueFacility(building, unit.owner) || !getRescueFacilityCenter(building)) return false
+  const service = unit.rescueSupport ||= createRescueSupportState()
+  if (service.facilityId === building.id && service.facilityPhase !== 'parked') return true
+  clearRescueFacilityOrder(unit, service)
+  service.queue = []
+  service.phase = 'idle'
+  service.targetId = null
+  service.hospitalId = null
+  service.facilityId = building.id
+  service.facilityPhase = 'approach'
+  unit.path = []
+  unit.moveTarget = null
+  unit.target = null
+  return true
+}
+
+function advanceRescueFacility(unit, service, unitsById, state, mapGrid, occupancy, deltaMs) {
+  if (!service.facilityId) return false
+  const building = state.buildings?.find(b => b.id === service.facilityId)
+  const pad = getRescueFacilityCenter(building)
+  if (!isLocalRescueFacilityScope(state) || !isRescueFacility(building, unit.owner) || !pad) {
+    clearRescueFacilityOrder(unit, service)
+    setGrounded(unit, false, occupancy)
+    return true
+  }
+  const units = [...unitsById.values()]
+  if (service.facilityPhase === 'parked') {
+    // Do not permanently block a one-place shared facility after servicing.
+    const waiting = units.some(other => other !== unit && other.health > 0 && other.rescueSupport?.facilityId === building.id && other.rescueSupport?.facilityPhase === 'approach') ||
+      (building.type === 'hospital' && units.some(other => other !== unit && other.health > 0 && sameOwner(other.owner, unit.owner) && other.rescueSupport?.allotment === 0 && other.rescueSupport?.hospitalId === building.id)) ||
+      (building.type === 'vehicleWorkshop' && (building.restorationQueue?.length || building.repairQueue?.length || units.some(other => other.ordinaryWorkshopService?.workshopId === building.id)))
+    if (waiting || service.auto) {
+      const parking = adjacentTile(unit, building, mapGrid, occupancy)
+      if (parking) {
+        clearRescueFacilityOrder(unit, service)
+        unit.moveTarget = parking
+        flyToTile(unit, parking, occupancy, deltaMs)
+      }
+    }
+    return true
+  }
+  if (building.type === 'helipad' && !isHelipadAvailableForUnit(building, units, unit.id)) return true
+  if (building.type === 'vehicleWorkshop' && (building.currentRestoration || building.restorationQueue?.length || building.repairSlots?.some(slot => slot.unit) ||
+      units.some(other => other.ordinaryWorkshopService?.workshopId === building.id && other.ordinaryWorkshopService.phase !== 'waiting'))) return true
+  const cell = mapGrid?.[Math.floor(pad.y / TILE_SIZE)]?.[Math.floor(pad.x / TILE_SIZE)]
+  if (!cell || cell.building !== building || !flyToServicePoint(unit, pad, unitsById, mapGrid, occupancy, deltaMs)) return true
+  if (building.type === 'hospital') {
+    if (service.allotment === 0) {
+      service.serviceMs += deltaMs
+      if (service.serviceMs < RESCUE_SERVICE_MS) return true
+      service.allotment = 1
+    }
+  } else if (unit.health < unit.maxHealth) {
+    if (service.facilityPhase !== 'repair') {
+      startWorkshopRepair(unit)
+      service.facilityPhase = 'repair'
+      return true
+    }
+    if (!advanceWorkshopRepair(unit, deltaMs, state)) return true
+  }
+  finishOrdinaryRepair(unit)
+  service.serviceMs = 0
+  service.facilityPhase = 'parked'
+  return true
+}
+
 export function updateRescueSupport(unit, unitsById, state, mapGrid, occupancy, deltaMs, now, hospitalsById = null) {
   if (unit.health <= 0 || deltaMs <= 0) return
   const service = unit.rescueSupport ||= createRescueSupportState()
@@ -221,6 +308,7 @@ export function updateRescueSupport(unit, unitsById, state, mapGrid, occupancy, 
     service.auto = false
     unit.alertMode = false
   }
+  if (advanceRescueFacility(unit, service, unitsById, state, mapGrid, occupancy, deltaMs)) return
   if (!service.allotment) {
     service.phase = 'return'
     let hospital = service.hospitalId && (hospitalsById ? hospitalsById.get(service.hospitalId) : state.buildings?.find(b => b.id === service.hospitalId))

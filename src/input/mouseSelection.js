@@ -1,4 +1,4 @@
-import { canRescueCrew, RESCUE_HELICOPTER } from '../game/rescueSupport.js'
+import { canRescueCrew, orderRescueFacility, RESCUE_HELICOPTER } from '../game/rescueSupport.js'
 import { dispatchMapAction } from '../ui/mapActions/mapActionDispatch.js'
 import { tryDirectQuadcopterRecovery, tryGroupQuadcopterRecovery } from './quadRecoveryClick.js'
 import { tryDirectTakeCover } from './takeCoverClick.js'
@@ -953,6 +953,13 @@ function handleUnitSelection(handler, worldX, worldY, e, units, factories, selec
       tryDirectQuadcopterRecovery(commandableUnits, units, worldX, worldY, mapGrid)) return
     if (!e.shiftKey && !isForceAttackModifierActive(e) &&
       tryDirectTakeCover(commandableUnits, worldX, worldY, mapGrid, unitCommands)) return
+    if (!e.shiftKey && !isForceAttackModifierActive(e) && commandableUnits.length && commandableUnits.every(unit => unit.type === RESCUE_HELICOPTER)) {
+      const x = Math.floor(worldX / TILE_SIZE), y = Math.floor(worldY / TILE_SIZE)
+      const facility = gameState.buildings?.find(b => ['hospital', 'helipad', 'vehicleWorkshop'].includes(b.type) &&
+        x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height)
+      if (facility && !findSelectableUnitAt(units, worldX, worldY, selectionManager, isPickableAirUnit) &&
+          commandableUnits.map(unit => orderRescueFacility(unit, facility, gameState)).some(Boolean)) return
+    }
     const landingSpot = findLandingSpotAtWorld(commandableUnits, gameState.buildings, units, worldX, worldY)
     if (landingSpot && unitCommands.handleLandingSpotCommand(commandableUnits, landingSpot, units)) {
       recordHumanUnitCommand(commandableUnits.map(unit => unit.id), {

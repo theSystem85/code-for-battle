@@ -234,6 +234,9 @@ migrations[26] = state => ({ ...state })
 // Ordinary workshop lift records are optional; old saves have no active lift reservation.
 migrations[27] = state => ({ ...state })
 
+// Optional ordinary rescue facility orders are absent in older saves.
+migrations[28] = state => ({ ...state })
+
 export function migrateLiveState(state, fromVersion, toVersion) {
   assertSchemaVersion(fromVersion, 'source version')
   assertSchemaVersion(toVersion, 'target version')

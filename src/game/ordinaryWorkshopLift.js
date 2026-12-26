@@ -1,3 +1,4 @@
+import { hasOrdinaryRescueOnWorkshop } from './rescueFacilityUtils.js'
 import { TILE_SIZE } from '../config.js'
 import { findPath, updateUnitOccupancy } from '../units.js'
 import { projectBuildingSourcePoint } from '../rendering/buildingPerspective.js'
@@ -164,7 +165,7 @@ export function advanceOrdinaryWorkshopServices(units, buildings, state, delta, 
     }
     if (s.phase === 'waiting') {
       const head = units.find(u => u.health > 0 && u.ordinaryWorkshopService?.workshopId === s.workshopId && u.ordinaryWorkshopService.phase !== 'waiting')
-      if (head || ws.currentRestoration || ws.restorationQueue?.length || ws.repairSlots?.some(slot => slot.unit)) continue
+      if (head || hasOrdinaryRescueOnWorkshop(ws, units) || ws.currentRestoration || ws.restorationQueue?.length || ws.repairSlots?.some(slot => slot.unit)) continue
       if (!canPose(unit, geom.entry, ws, state, wreck)) continue
       if (!route(unit, geom.entryTile, state)) continue
       s.phase = 'approach'

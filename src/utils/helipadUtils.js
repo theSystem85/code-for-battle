@@ -53,6 +53,12 @@ export function isHelipadAvailableForUnit(helipad, units = [], excludeUnitIds = 
     }
   }
 
+  // An ordinary medical helicopter parked on this exact painted pad is a
+  // shared physical occupant, never an Apache/F35 flight-plan participant.
+  const padCenter = getHelipadLandingCenter(helipad)
+  if (padCenter && unitList.some(unit => unit?.type === 'rescueHelicopter' && unit.health > 0 && unit.flightState === 'grounded' &&
+      unit.groundedOccupancyApplied && Math.hypot(unit.x + TILE_SIZE / 2 - padCenter.x, unit.y + TILE_SIZE / 2 - padCenter.y) < 1 && !excludedIds.has(unit.id))) return false
+
   const reservedByOther = unitList.some(unit => {
     if (!unit || (unit.type !== 'apache' && unit.type !== 'f35') || unit.health <= 0 || excludedIds.has(unit.id)) {
       return false
