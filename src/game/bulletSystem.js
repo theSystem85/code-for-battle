@@ -1,6 +1,6 @@
 import { areAllied, recordDiplomacyDamage } from './diplomacy.js'
 import { igniteApacheImpact, igniteDecorationImpact, igniteFromProjectile } from './fireSystem.js'
-import { activateOilTrailEffect } from './oilTrails.js'
+import { activateOilTrailEffect, FLARE_TANK_TYPE } from './oilTrails.js'
 import { COMBAT_CONFIG } from './unitCombat/combatConfig.js'
 import { getCityAtWorld, applyCityDamage } from './cityBuildings.js'
 import { gameState } from '../gameState.js'
@@ -18,6 +18,7 @@ import {
   checkWreckCollision
 } from './bulletCollision.js'
 import { calculateHitZoneDamageMultiplier } from './hitZoneCalculator.js'
+import { applyCoverHitInterception, effectiveCoverArmorDivisor } from './unitCover.js'
 import { canPlayCriticalDamageSound, recordCriticalDamageSoundPlayed } from './soundCooldownManager.js'
 import { updateUnitSpeedModifier } from '../utils.js'
 import { markBuildingForRepairPause } from '../buildings.js'
@@ -777,6 +778,7 @@ export const updateBullets = logPerformance(function updateBullets(bullets, unit
             }
 
             let actualDamage = getQuadcopterDirectHitDamage(unit, bullet, Math.round(bullet.baseDamage * damageMultiplier * hitZoneResult.multiplier))
+            actualDamage = applyCoverHitInterception(unit, actualDamage, bullet, gameState, mapGrid)
 
             // Check for god mode protection
             if (window.cheatSystem) {
@@ -787,8 +789,9 @@ export const updateBullets = logPerformance(function updateBullets(bullets, unit
             if (actualDamage > 0 && bullet.originType !== 'apacheRocket' && bullet.originType !== 'f35Bomb') {
               const previousHealth = unit.health
               // Apply damage reduction from armor if the unit has armor
+              const coverArmor = effectiveCoverArmorDivisor(unit)
               if (unit.armor) {
-                unit.health -= Math.max(1, Math.round(actualDamage / unit.armor))
+                unit.health -= Math.max(1, Math.round(actualDamage / (unit.armor * coverArmor)))
               } else {
                 unit.health -= actualDamage
               }
@@ -917,6 +920,10 @@ export const updateBullets = logPerformance(function updateBullets(bullets, unit
         let wreckHit = false
         for (let j = gameState.unitWrecks.length - 1; j >= 0; j--) {
           const wreck = gameState.unitWrecks[j]
+          if (bullet.shooter?.coverAssociation?.kind === 'wreck' && wreck.id === bullet.shooter.coverAssociation.id &&
+            ['lightTank', 'tank', 'tank_v1', 'tank-v2', 'tank-v3', FLARE_TANK_TYPE].includes(bullet.shooter.type)) {
+            continue
+          }
           if (checkWreckCollision(bullet, wreck)) {
             const damageMultiplier = 0.8 + gameRandom() * 0.4
             const actualDamage = Math.round(bullet.baseDamage * damageMultiplier)

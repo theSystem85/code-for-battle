@@ -21,6 +21,7 @@ import { EffectsRenderer } from './effectsRenderer.js'
 import { MovementTargetRenderer } from './movementTargetRenderer.js'
 import { RetreatTargetRenderer } from './retreatTargetRenderer.js'
 import { GuardRenderer } from './guardRenderer.js'
+import { CoverRenderer } from './coverRenderer.js'
 import { PathPlanningRenderer } from './pathPlanningRenderer.js'
 import { UIRenderer } from './uiRenderer.js'
 import { MinimapRenderer } from './minimapRenderer.js'
@@ -82,6 +83,7 @@ export class Renderer {
     this.movementTargetRenderer = new MovementTargetRenderer()
     this.retreatTargetRenderer = new RetreatTargetRenderer()
     this.guardRenderer = new GuardRenderer()
+    this.coverRenderer = new CoverRenderer()
     this.pathPlanningRenderer = new PathPlanningRenderer()
     this.harvesterHUD = new HarvesterHUD()
     this.dangerZoneRenderer = new DangerZoneRenderer()
@@ -844,6 +846,7 @@ export class Renderer {
 
     // Render guard mode indicators
     this.guardRenderer.render(gameCtx, units, scrollOffset)
+    this.coverRenderer.render(gameCtx, units, scrollOffset)
 
     // Render queued attack chains (AGF ordering)
     this.renderQueuedAttackLines(gameCtx, scrollOffset)

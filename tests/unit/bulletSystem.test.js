@@ -21,10 +21,14 @@ vi.mock('../../src/logic.js', () => ({
   triggerExplosion: vi.fn()
 }))
 
-vi.mock('../../src/sound.js', () => ({
-  playSound: vi.fn(),
-  playPositionalSound: vi.fn()
-}))
+vi.mock('../../src/sound.js', async(importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    playSound: vi.fn(),
+    playPositionalSound: vi.fn()
+  }
+})
 
 vi.mock('../../src/utils.js', () => ({
   awardExperience: vi.fn(),

@@ -64,6 +64,7 @@ import { updateHarvesterLogic } from './game/harvesterLogic.js'
 import { updateWorkshopLogic } from './game/workshopLogic.js'
 import { updateBullets } from './game/bulletSystem.js'
 import { updateWreckPhysics } from './game/unitWreckManager.js'
+import { updateUnitCoverAssociations } from './game/unitCover.js'
 import { updateSupplyReturns } from './game/supplyReturn.js'
 import { updateHospitalLogic } from './game/hospitalLogic.js'
 import { ServiceUnitIndex } from './game/serviceUnitIndex.js'
@@ -721,6 +722,7 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
 
       // Update wreck inertia and drift after impacts
       updateWreckPhysics(gameState, units, delta)
+      updateUnitCoverAssociations(units, gameState, mapGrid)
 
       // Building system updates
       updateDefencePolicies(gameState.buildings || EMPTY_BUILDINGS, policyContext, now)

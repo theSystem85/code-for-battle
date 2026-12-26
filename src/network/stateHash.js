@@ -144,6 +144,15 @@ function hashUnit(unit) {
     for (const id of unit.quadRecoveryOrder.nextTargetIds || []) hash = hashCombine(hash, hashString(id))
   }
   for (const id of unit.quadRecoveryCargo || []) hash = hashCombine(hash, hashString(id))
+  if (unit.coverAssociation) {
+    hash = hashCombine(hash, hashString(unit.coverAssociation.kind))
+    hash = hashCombine(hash, hashString(unit.coverAssociation.id))
+  }
+  if (unit.coverOrder) {
+    hash = hashCombine(hash, hashString(unit.coverOrder.kind))
+    hash = hashCombine(hash, hashString(unit.coverOrder.id))
+  }
+  if (unit.coverCompromised) hash = hashCombine(hash, 1)
   if (unit.gas !== undefined) {
     hash = hashCombine(hash, quantize(unit.gas, 1))
     hash = hashCombine(hash, unit.oilLeakActive ? 1 : 0)

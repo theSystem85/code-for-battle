@@ -18,6 +18,8 @@ import { createRadialMenu } from '../radialMenu/radialMenu.js'
 import { createMapLongPressController } from './longPressController.js'
 import { commandableSelection, applicableAutomations, mapActionOptions } from './mapActionCommands.js'
 import { dispatchMapAction } from './mapActionDispatch.js'
+import { findCoverTargetAtWorld } from '../../game/coverObjects.js'
+import { canUnitTakeCover } from '../../game/unitCover.js'
 import { isLocalPartyAutomationLocked } from '../../network/multiplayerStore.js'
 import { fitMapActionLabels } from './mapActionLabels.js'
 import { isCommandPerkActive, hasLivingCommandCenter, getPolicyLock } from '../../perks/perkState.js'
@@ -44,7 +46,7 @@ function perkBuildingAt(point, owner) {
 const labels = {
   rescueCrewGroup: 'Rescue crew', rescueAutoOn: 'Auto rescue on', rescueAutoOff: 'Auto rescue off',
   rechargeQuadcopterAt: 'Recharge battery', quadPark: 'Land and wait (current position)', quadResume: 'Resume flight',
-  recoverQuadcopter: 'Recover quadcopter', deliverQuadcopters: 'Unload quadcopters',
+  recoverQuadcopter: 'Recover quadcopter', deliverQuadcopters: 'Unload quadcopters', takeCover: 'Take cover',
   scoutFuelUnit: 'Supply fuel', scoutAmmoUnit: 'Supply ammo',
   attackUnit: 'Attack', forceAttackUnit: 'Force attack', guardUnit: 'Guard', serveUnit: 'Serve', followUnit: 'Follow', landOnUnit: 'Land on', embarkUnit: 'Embark',
   flameCarpet: 'Flame Carpet', flameCarpetArea: 'Flame Carpet (AGF area)', stance: 'Stance', patrol: 'Patrol', retreatTo: 'Retreat to…', retreatToBase: 'Retreat to base', planPath: 'Plan path', callSupply: 'Call supply',
@@ -106,7 +108,7 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
   function dispatch(action, point = origin, entityIds = null) {
     if (locked() || !point) return false
     const payload = { action, ...point, ...((targetUnit || targetBuilding) ? { targetId: (action === 'deliverQuadcopters' ? targetBuilding : targetUnit || targetBuilding)?.id } : {}), entityIds: entityIds || commandableSelection(selection, owner()).map(entity => entity.id) }
-    if (!payload.entityIds.length || !(entityIds ? [...GROUND_COMMANDS, 'patrol', 'flameCarpet'] : [...optionsForTarget(), ...Object.keys(SUPPLY_TYPES)]).includes(action) ||
+    if (!payload.entityIds.length || !(entityIds ? [...GROUND_COMMANDS, 'patrol', 'flameCarpet', 'takeCover'] : [...optionsForTarget(), ...Object.keys(SUPPLY_TYPES)]).includes(action) ||
       !Number.isFinite(point.x) || !Number.isFinite(point.y) || point.x < 0 || point.y < 0 ||
       point.x >= (gameState.mapGrid?.[0]?.length || 0) * TILE_SIZE || point.y >= (gameState.mapGrid?.length || 0) * TILE_SIZE) return false
     if (action === 'applyAutomationOnArrival' && !applicableAutomations(selection, owner()).some(entry => entry.policy.id === point.policyId)) return false
@@ -141,6 +143,11 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
   function optionsForTarget() {
     const ownTanks = selection.filter(unit => unit.owner === owner() || (owner() === 'player1' && unit.owner === 'player'))
     const recoveryOptions = []
+    const point = origin || (targetUnit ? { x: targetUnit.x, y: targetUnit.y } : null)
+    if (point && groundSelection(selection, owner()).some(canUnitTakeCover) &&
+      findCoverTargetAtWorld(gameState, point.x, point.y, gameState.mapGrid)) {
+      recoveryOptions.push('takeCover')
+    }
     if (targetUnit && ownTanks.some(tank => canPickUpQuadcopter(tank, targetUnit))) recoveryOptions.push('recoverQuadcopter')
     if (targetBuilding && ownTanks.some(tank => canDeliverQuadcopters(tank, targetBuilding))) recoveryOptions.push('deliverQuadcopters')
     const tileOptions = mapActionOptions(selection, owner())

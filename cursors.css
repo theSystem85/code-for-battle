@@ -64,6 +64,11 @@
   cursor: url('/cursors/guard.svg') 16 16, auto !important;
 }
 
+/* Take-cover shield cursor */
+.cover-mode {
+  cursor: url('/cursors/guard.svg') 16 16, auto !important;
+}
+
 /* Ensure cursor modes don't overlap by making them mutually exclusive */
 #gameCanvas.sell-mode:not(.sell-blocked-mode) {
   cursor: url('/cursors/sell.svg') 16 16, auto !important;
@@ -82,6 +87,10 @@
 
 #gameCanvas.move-blocked-mode {
   cursor: url('/cursors/move_blocked.svg') 16 16, auto !important;
+}
+
+#gameCanvas.cover-mode {
+  cursor: url('/cursors/guard.svg') 16 16, auto !important;
 }
 
 #gameCanvas.attack-mode:not(.attack-blocked-mode) {

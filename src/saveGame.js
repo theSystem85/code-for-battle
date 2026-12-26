@@ -840,6 +840,9 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       serialized.moveTarget = u.moveTarget
     }
     if (u.quadRecoveryCargo?.length) serialized.quadRecoveryCargo = [...u.quadRecoveryCargo]
+    if (u.coverAssociation) serialized.coverAssociation = { ...u.coverAssociation }
+    if (u.coverOrder) serialized.coverOrder = { ...u.coverOrder }
+    if (u.coverCompromised) serialized.coverCompromised = true
     if (u.embarkedOnId) serialized.embarkedOnId = u.embarkedOnId
     if (u.transportTransfer) serialized.transportTransfer = { ...u.transportTransfer }
 

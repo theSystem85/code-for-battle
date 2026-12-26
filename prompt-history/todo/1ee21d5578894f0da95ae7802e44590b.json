@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "1ee21d5578894f0da95ae7802e44590b",
+  "at": "2026-12-26T01:21:48.656Z",
+  "text": "Implemented FEAT-811503ba79cd428cabe0927a4ca6456f ground unit cover on cursor/ground-unit-cover-1418-fa69 (composer-2.5).",
+  "harness": "Cursor Cloud Agent (composer-2.5)",
+  "todoIds": [
+    "FEAT-811503ba79cd428cabe0927a4ca6456f"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": [
+    "a38a763be39749839c3cf4a49f66f68a"
+  ]
+}

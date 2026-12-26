@@ -23,6 +23,8 @@ import { COMBAT_UNIT_TYPES } from '../../policies/policyWorld.js'
 import { queueDefenseBuildingTarget } from '../../input/unitCommands/defenceCommands.js'
 import { noteDefenceDirectOrder } from '../../policies/defenceCommandApi.js'
 import { GROUND_ACTIONS, GROUND_COMMANDS, groundSelection, applyGroundAction } from './groundActions.js'
+import { findCoverTargetAtWorld } from '../../game/coverObjects.js'
+import { canUnitTakeCover, orderTakeCover } from '../../game/unitCover.js'
 
 const MAP_COMBAT_TYPES = new Set([...COMBAT_UNIT_TYPES, 'destroyer'])
 
@@ -202,6 +204,14 @@ export function applyMapAction(payload, owner, context) {
     recordReplayCommand({ type: 'unit_command', owner, command: 'flame_carpet', unitIds: marked,
       unitRefs: createReplayUnitReferences(marked), points: payload.points }, { source: 'human' })
     return true
+  }
+  if (action === 'takeCover') {
+    if (!owner || !Array.isArray(entityIds) || !Number.isFinite(x) || !Number.isFinite(y)) return false
+    const descriptor = findCoverTargetAtWorld(gameState, x, y, context.mapGrid)
+    if (!descriptor) return false
+    const ids = new Set(entityIds)
+    const units = context.units.filter(unit => ids.has(unit.id) && canUnitTakeCover(unit) && canCommandPolicy(owner, unit.owner))
+    return orderTakeCover(units, descriptor, { ...context, gameState }, owner).length > 0
   }
   if (action === 'patrol') {
     if (!Array.isArray(entityIds) || !isCommandPerkActive(owner, 'cc.unit.do.patrol')) return false

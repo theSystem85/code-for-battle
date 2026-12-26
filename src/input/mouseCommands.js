@@ -1,5 +1,6 @@
 import { canDispatchFireEngine, getFireServiceTarget, findFireServiceDestination } from './fireEngineService.js'
 import { tryDirectQuadcopterRecovery } from './quadRecoveryClick.js'
+import { tryDirectTakeCover } from './takeCoverClick.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { findPathForOwner } from '../units.js'
 import { needsAmmo as targetNeedsAmmo } from '../utils/ammunition.js'
@@ -305,6 +306,8 @@ export function handleStandardCommands(handler, worldX, worldY, selectedUnits, u
   }
 
   if (tryDirectQuadcopterRecovery(commandableUnits, handler.gameUnits || gameState.units || [], worldX, worldY, mapGrid)) return
+
+  if (tryDirectTakeCover(commandableUnits, worldX, worldY, mapGrid, unitCommands)) return
 
   let target = null
   let oreTarget = null

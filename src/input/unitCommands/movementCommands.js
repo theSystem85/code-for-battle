@@ -20,6 +20,12 @@ import { getBuildingIdentifier } from '../../utils.js'
 import { interruptHarvesterAutomation } from '../../game/harvesterLogic.js'
 import { createCommandPathOptions } from './commandPathOptions.js'
 import { startC5Mission } from '../../game/c5GalaxySystem.js'
+function clearUnitCoverOnMove(unit) {
+  if (unit?.coverOrder) return
+  delete unit.coverAssociation
+  delete unit.coverOrder
+  unit.coverCompromised = false
+}
 
 export function handleMovementCommand(handler, selectedUnits, targetX, targetY, mapGrid, skipQueueClear = false) {
   const now = performance.now()
@@ -43,6 +49,8 @@ export function handleMovementCommand(handler, selectedUnits, targetX, targetY, 
 
   clearAttackGroupState(unitsToCommand)
   cancelRetreatForUnits(unitsToCommand)
+
+  unitsToCommand.forEach(unit => clearUnitCoverOnMove(unit))
 
   if (!skipQueueClear) {
     unitsToCommand.forEach(unit => {

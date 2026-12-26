@@ -25,6 +25,8 @@ import { canHarvesterHarvestTile, getRequiredHarvesterLevelForTile } from '../ga
 import { getNavalRenderLengthTiles } from '../utils/navalUtils.js'
 import { canRecoveryTankTowTarget } from '../game/jetFuel.js'
 import { canToggleBuildingPowerDisconnect, isPowerDisconnectEligible } from '../game/buildingPowerDisconnect.js'
+import { findCoverTargetAtTile } from '../game/coverObjects.js'
+import { canUnitTakeCover } from '../game/unitCover.js'
 
 const CURSOR_CLASS_NAMES = [
   'repair-mode',
@@ -39,7 +41,8 @@ const CURSOR_CLASS_NAMES = [
   'attack-mode',
   'attack-blocked-mode',
   'attack-out-of-range-mode',
-  'guard-mode'
+  'guard-mode',
+  'cover-mode'
 ]
 
 const AIRSTRIP_SUPPLY_UNIT_TYPES = new Set([
@@ -623,6 +626,7 @@ export class CursorManager {
     this.isOverRecoveryTank = false
     // Check if mouse is over a wreck when recovery tanks are selected
     this.isOverWreck = false
+    this.isOverCoverTarget = false
     this.isOverTowableUnit = false
     this.isOverFriendlyHelipad = false
     this.isOverBlockedHelipad = false
@@ -921,6 +925,12 @@ export class CursorManager {
       }
 
       // Check for wrecks when recovery tanks are selected
+      const hasCoverCapableUnits = selectedUnits.some(unit => canUnitTakeCover(unit) && unit.owner === gameState.humanPlayer)
+      if (hasCoverCapableUnits && tileWithinBounds && !(hasSelectedRecoveryTanks && findWreckAtTile(gameState, tileX, tileY))) {
+        const coverTarget = findCoverTargetAtTile(gameState, tileX, tileY, mapGrid)
+        if (coverTarget) this.isOverCoverTarget = true
+      }
+
       if (hasSelectedRecoveryTanks) {
         const wreck = findWreckAtTile(gameState, tileX, tileY)
         if (wreck) {
@@ -1135,6 +1145,9 @@ export class CursorManager {
         return
       }
 
+      const hasCoverCapableUnits = hasSelectedUnits && selectedUnits.some(unit =>
+        canUnitTakeCover(unit) && unit.owner === gameState.humanPlayer)
+      const hasSelectedRecoveryTanksForCover = selectedUnits.some(unit => unit.type === 'recoveryTank')
       const hasCombatUnits = hasSelectedUnits && selectedUnits.some(unit =>
         unit.type !== 'harvester' && unit.owner === gameState.humanPlayer && !unit.isBuilding
       )
@@ -1186,6 +1199,11 @@ export class CursorManager {
       if (!gameState.isRightDragging && !this.isForceAttackMode && !this.isGuardMode &&
           getFireServiceTarget(gameState, mapGrid, tileX, tileY, gameState.humanPlayer, selectedUnits)) {
         setMoveIntoCursor()
+        return
+      }
+
+      if (this.isOverCoverTarget && hasCoverCapableUnits && !(hasSelectedRecoveryTanksForCover && this.isOverWreck)) {
+        setCursor('none', 'cover-mode')
         return
       }
 

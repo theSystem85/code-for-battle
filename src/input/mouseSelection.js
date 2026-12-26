@@ -1,6 +1,7 @@
 import { canRescueCrew, RESCUE_HELICOPTER } from '../game/rescueSupport.js'
 import { dispatchMapAction } from '../ui/mapActions/mapActionDispatch.js'
 import { tryDirectQuadcopterRecovery, tryGroupQuadcopterRecovery } from './quadRecoveryClick.js'
+import { tryDirectTakeCover } from './takeCoverClick.js'
 import { isQuadcopterType } from '../production/aircraftProductionRules.js'
 import { requestCrewlessRally, requestCrewlessRetrofit } from '../network/gameCommandSync.js'
 import { repairableBridgeAt } from '../game/bridgeRoads.js'
@@ -950,6 +951,8 @@ function handleUnitSelection(handler, worldX, worldY, e, units, factories, selec
     const commandableUnits = selectedUnits.filter(u => selectionManager.isCommandableUnit(u))
     if (!e.shiftKey && !isForceAttackModifierActive(e) &&
       tryDirectQuadcopterRecovery(commandableUnits, units, worldX, worldY, mapGrid)) return
+    if (!e.shiftKey && !isForceAttackModifierActive(e) &&
+      tryDirectTakeCover(commandableUnits, worldX, worldY, mapGrid, unitCommands)) return
     const landingSpot = findLandingSpotAtWorld(commandableUnits, gameState.buildings, units, worldX, worldY)
     if (landingSpot && unitCommands.handleLandingSpotCommand(commandableUnits, landingSpot, units)) {
       recordHumanUnitCommand(commandableUnits.map(unit => unit.id), {

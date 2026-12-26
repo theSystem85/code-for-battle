@@ -1,0 +1,1 @@
+- [x] **Ground unit cover association** — Shield cursor, take-cover orders, decorative/wreck/city-edge eligibility, recovery-tank precedence, contact/disengagement, arcade hit interception and wreck armor bonus, visible cover state, save/sync schema 21. Spec: `specs/ground-unit-cover.md`. TODO: FEAT-811503ba79cd428cabe0927a4ca6456f.

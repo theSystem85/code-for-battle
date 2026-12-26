@@ -77,6 +77,12 @@ vi.mock('../../src/rendering/guardRenderer.js', () => ({
   })
 }))
 
+vi.mock('../../src/rendering/coverRenderer.js', () => ({
+  CoverRenderer: createSimpleRendererClass({
+    render: vi.fn()
+  })
+}))
+
 vi.mock('../../src/rendering/pathPlanningRenderer.js', () => ({
   PathPlanningRenderer: createSimpleRendererClass({
     render: vi.fn()

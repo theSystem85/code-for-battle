@@ -180,6 +180,18 @@ migrations[20] = state => ({
     : unit) : state.units
 })
 
+migrations[21] = state => ({
+  ...state,
+  units: Array.isArray(state.units)
+    ? state.units.map(unit => ({
+      ...unit,
+      coverAssociation: unit.coverAssociation ?? null,
+      coverOrder: unit.coverOrder ?? null,
+      coverCompromised: unit.coverCompromised === true
+    }))
+    : state.units
+})
+
 export function migrateLiveState(state, fromVersion, toVersion) {
   assertSchemaVersion(fromVersion, 'source version')
   assertSchemaVersion(toVersion, 'target version')
