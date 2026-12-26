@@ -1,0 +1,1 @@
+- [x] **Oil artwork density and leak roll refinement**: Draw the full translucent oil spot for more than two surrounding visible oil marks, use existing ordinary flame art, retain smooth sparse strands and eliminate tile-stencil clipping. Halve the previous abstract leak roll without changing existing fire state, service or expiry behavior. Spec: existing oil artwork (#1420).

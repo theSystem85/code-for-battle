@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "37d8bd90e01346d99af1178b2dfbf010",
+  "at": "2026-12-26T02:26:55.065Z",
+  "text": "Oil: 70% opacity; dense visible neighbours use full irregular oil puddle with ordinary fire rather than lattice, threshold >2, no clipped sprite, halve fictional oil leakage probability. Civilian spacecraft artwork: half speed with clear acceleration/deceleration, more launch smoke, longer and more prominent decorative exhaust.",
+  "harness": "dot",
+  "todoIds": [
+    "IMP-8f89c5e3326c44369d19b17a7a7faeb6",
+    "IMP-f5f6568459694eb793967f938a9757dc"
+  ],
+  "operation": "refine",
+  "previousPromptIds": []
+}

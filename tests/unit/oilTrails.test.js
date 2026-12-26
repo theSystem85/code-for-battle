@@ -204,10 +204,11 @@ describe('Fictional oil trail status', () => {
   })
 })
 
-it('[U09872] uses inverse armor odds on hits and keeps the standard tank chance', () => {
+it('[U09872] halves the previous fictional leak-roll odds including the capped case', () => {
   const { grid, state } = world()
-  for (const [type, armor, roll, leaks] of [['tankerTruck', undefined, 0.49, true], ['tank_v1', undefined, 0.26, false],
-    ['tank_v1', undefined, 0.24, true], ['harvester', 3, 0.09, false], ['harvester', 3, 0.08, true]]) {
+  for (const [type, armor, roll, leaks] of [['tankerTruck', undefined, 0.249, true], ['tankerTruck', undefined, 0.25, false],
+    ['tank_v1', undefined, 0.125, false], ['tank_v1', undefined, 0.124, true],
+    ['harvester', 3, 0.042, false], ['harvester', 3, 0.041, true], ['harvester', 0.1, 0.499, true], ['harvester', 0.1, 0.5, false]]) {
     const unit = { ...vehicle(), type, armor, health: 90, oilLeakObservedHealth: 100 }
     observeOilLeak(unit, state, grid, () => roll)
     expect(!!unit.oilLeakActive).toBe(leaks)

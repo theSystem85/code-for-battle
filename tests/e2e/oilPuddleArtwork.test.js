@@ -135,3 +135,54 @@ test('[E13101] actual ordinary vehicle movement samples real sub-tile oil artwor
   }, id)
   await page.locator('#gameCanvas').screenshot({ path: info.outputPath('real-moving-oil.png') })
 })
+
+test('[E13114] dense oil draws full translucent puddles with ordinary flame art, not track grids', async({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/__oil-density-fixture', route => route.fulfill({ contentType: 'text/html', body: '<html><body></body></html>' }))
+  await page.goto('/__oil-density-fixture')
+  const result = await page.evaluate(async() => {
+    const { prepareOilSprites, renderOilTrails } = await import('/src/rendering/oilTrailRenderer.js')
+    const { prepareFireSprites, getFireSprites } = await import('/src/rendering/fireSprites.js')
+    const { publishCanvasViewport } = await import('/src/rendering/prepared/canvasViewportRegistry.js')
+    prepareOilSprites()
+    await prepareFireSprites()
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 512
+    publishCanvasViewport(canvas, { logicalWidth: 256, logicalHeight: 256, density: 2 })
+    const ctx = canvas.getContext('2d')
+    ctx.scale(2, 2)
+    document.body.append(canvas)
+    const grid = Array.from({ length: 8 }, () => Array.from({ length: 8 }, () => ({ type: 'land' })))
+    const state = { simulationTime: 100, oilTrails: [[2, 2], [3, 2], [2, 3], [3, 3]].map(([x, y]) => ({ x, y, litAt: null, expiresAt: 5000 })) }
+    const fire = getFireSprites(), draws = []
+    let strokes = 0, clips = 0
+    const draw = ctx.drawImage.bind(ctx), stroke = ctx.stroke.bind(ctx), clip = ctx.clip.bind(ctx)
+    ctx.drawImage = (source, ...args) => { draws.push({ fire: source === fire, width: args.at(-2), alpha: ctx.globalAlpha }); draw(source, ...args) }
+    ctx.stroke = (...args) => { strokes++; stroke(...args) }
+    ctx.clip = (...args) => { clips++; clip(...args) }
+    renderOilTrails(ctx, state, { x: 0, y: 0 }, grid)
+    const still = { strokes, clips, draws: draws.slice(), image: canvas.toDataURL() }
+    state.oilTrails[0].litAt = 100
+    ctx.clearRect(0, 0, 256, 256)
+    draws.length = 0
+    renderOilTrails(ctx, state, { x: 7, y: 9 }, grid)
+    const burning = { draws: draws.slice(), image: canvas.toDataURL() }
+    state.oilTrails[0].litAt = null
+    state.oilTrails[3].expiresAt = 100
+    ctx.clearRect(0, 0, 256, 256)
+    strokes = 0; draws.length = 0
+    renderOilTrails(ctx, state, { x: 0, y: 0 }, grid)
+    return { still, burning, sparse: { strokes, draws, image: canvas.toDataURL() } }
+  })
+  for (const [name, frame] of Object.entries(result)) {
+    await writeFile(info.outputPath(name + '.png'), Buffer.from(frame.image.split(',')[1], 'base64'))
+  }
+  expect(result.still.strokes).toBe(0)
+  expect(result.still.clips).toBe(0)
+  expect(result.still.draws).toHaveLength(4)
+  expect(result.still.draws.every(item => item.width === 64 && item.alpha === 0.7)).toBe(true)
+  expect(result.burning.draws.filter(item => item.fire).some(item => item.width > 32)).toBe(true)
+  expect(result.burning.draws.filter(item => !item.fire).length).toBe(4)
+  expect(result.sparse.strokes).toBeGreaterThan(0)
+  expect(result.sparse.draws.every(item => item.width === 10 && !item.fire)).toBe(true)
+})

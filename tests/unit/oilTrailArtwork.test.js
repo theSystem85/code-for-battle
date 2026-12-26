@@ -175,3 +175,32 @@ it('[U10088] grid-fired oil keeps tile-owned child stamps and no duplicate centr
   renderOilTrails(ctx, state, { x: 0, y: 0 }, grid)
   expect(ctx.ellipse.mock.calls.map(call => call[0])).toEqual(positions.filter(x => x >= 64))
 }))
+
+it('[U13144] uses complete broad pools for three visible oil neighbours, not a grid of strokes', () => withSprites(() => {
+  const grid = landGrid()
+  const ctx = trackContext(), opacity = []
+  ctx.drawImage.mockImplementation(() => opacity.push(ctx.globalAlpha))
+  const state = { simulationTime: 100, oilTrails: [[1, 1], [2, 1], [1, 2], [2, 2]].map(([x, y]) => ({ x, y, litAt: null, expiresAt: 5000 })) }
+  renderOilTrails(ctx, state, { x: 0, y: 0 }, grid)
+  expect(ctx.stroke).not.toHaveBeenCalled()
+  expect(stamps(ctx)).toHaveLength(4)
+  expect(stamps(ctx).every(call => call.slice(-2).every(size => size === 64))).toBe(true)
+  expect(opacity).toEqual([0.7, 0.7, 0.7, 0.7])
+  expect(stamps(ctx)[0].slice(-4)).toEqual([16, 16, 64, 64])
+  // Removing one neighbour restores the existing thin turn; expired oil
+  // is neither a visible spot nor a hidden geometric contributor.
+  state.oilTrails[3].expiresAt = 100
+  clear(ctx)
+  renderOilTrails(ctx, state, { x: 0, y: 0 }, grid)
+  expect(ctx.stroke).toHaveBeenCalled()
+  expect(stamps(ctx).every(call => call.slice(-2).every(size => size === 10))).toBe(true)
+}))
+
+it('[U13145] ignores hidden oil neighbours when classifying visible isolated artwork', () => withSprites(() => {
+  const { ctx } = renderPattern([[1, 1], [2, 1], [1, 2], [2, 2]], state => {
+    state.shadowOfWarEnabled = true
+    state.visibilityMap = landGrid().map((row, y) => row.map((_, x) => ({ visible: x !== 2 || y !== 2 })))
+  })
+  expect(ctx.stroke).toHaveBeenCalled()
+  expect(stamps(ctx).every(call => call.slice(-2).every(size => size === 10))).toBe(true)
+}))

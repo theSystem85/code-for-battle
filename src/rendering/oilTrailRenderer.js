@@ -22,6 +22,9 @@ const links = [[1, 0], [0, 1], [1, 1], [-1, 1]]
 const TRACK_INK = 'rgba(12, 11, 19, 0.83)'
 const TRACK_SHEEN = 'rgba(124, 150, 188, 0.28)'
 const TRACK_WIDTH = 4
+const OIL_ART_OPACITY = 0.7
+const DENSE_POOL_STAMP = 64
+const neighbours = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]
 // Decorative flames should read as a chain, not as a solid orange stripe.
 const FLAME_SPACING = 7
 const MIN_FLAME_DISTANCE = 5.5
@@ -178,6 +181,19 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
     return mark && mark.kind !== 'carpet' && mark.expiresAt > now ? mark : null
   }
   const motion = sampleOilVisualHistory(state, visibleUnits, now, drawableMarkAt)
+  // At most eight indexed checks per existing mark, including diagonals.
+  // Count only visible, unexpired oil; hidden marks cannot affect presentation.
+  const dense = new Set()
+  for (const mark of state.oilTrails) {
+    if (drawableMarkAt(mark.x, mark.y) !== mark) continue
+    let count = 0
+    for (const [dx, dy] of neighbours) {
+      if (drawableMarkAt(mark.x + dx, mark.y + dy) && ++count > 2) {
+        dense.add(mark)
+        break
+      }
+    }
+  }
   const flames = []
   const normalFlames = []
   const alphaFor = mark => Math.min(1, (mark.expiresAt - now) / 550) *
@@ -193,9 +209,18 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
     if (covered(grid, layout, trail.x, trail.y)) continue
     const variant = (Math.imul(trail.x, 73856093) ^ Math.imul(trail.y, 19349663)) >>> 5 & 7
     const lit = trail.litAt != null
-    ctx.globalAlpha = alphaFor(trail)
+    const flameAlpha = alphaFor(trail)
+    ctx.globalAlpha = OIL_ART_OPACITY * flameAlpha
     const sampledLines = motion.segments.get(trail)
     const puddle = motion.markPuddle.get(trail)
+    // Dense oil reads as irregular spots, never a lattice of track strokes.
+    // A stationary recorded puddle still uses its single coherent growing stamp.
+    if (dense.has(trail)) {
+      if (puddle) continue
+      ctx.drawImage(atlas, variant * size, 0, size, size, x - DENSE_POOL_STAMP / 2, y - DENSE_POOL_STAMP / 2, DENSE_POOL_STAMP, DENSE_POOL_STAMP)
+      if (lit && !grid?.[trail.y]?.[trail.x]?.fire) normalFlames.push({ x, y, tx: trail.x, ty: trail.y, alpha: flameAlpha })
+      continue
+    }
     if (sampledLines?.length) {
       ctx.beginPath()
       for (const [ax, ay, bx, by] of sampledLines) {
@@ -206,7 +231,7 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
           for (let i = 0; i <= count; i++) {
             const t = i / count
             flames.push({ x: ax + (bx - ax) * t - scroll.x, y: ay + (by - ay) * t - scroll.y,
-              variant: (variant + i) & 7, alpha: ctx.globalAlpha })
+              variant: (variant + i) & 7, alpha: flameAlpha })
           }
         }
       }
@@ -220,8 +245,6 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
       ctx.stroke()
       continue
     }
-    // A stationary spill is painted once as a coherent expanding spot below;
-    // never join it to adjacent tile centres or double-stamp small flames.
     if (puddle) continue
     // IMP-6b8dce91b2744f5fa7171525c30b058f: a single smooth track through
     // the visible mark centres, in the style of the ground track renderer,
@@ -232,7 +255,7 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
       const dx = links[i][0], dy = links[i][1]
       const next = getOilTrailAt(state, trail.x + dx, trail.y + dy)
       if (!next || next.kind === 'carpet' || next.expiresAt <= now || (state.shadowOfWarEnabled && !state.visibilityMap?.[next.y]?.[next.x]?.visible)) continue
-      if (covered(grid, layout, next.x, next.y) || motion.segments.has(next) || motion.markPuddle.has(next)) continue
+      if (covered(grid, layout, next.x, next.y) || motion.segments.has(next) || motion.markPuddle.has(next) || dense.has(next)) continue
       if (dx && dy && (getOilTrailAt(state, trail.x + dx, trail.y) || getOilTrailAt(state, trail.x, trail.y + dy))) continue
       if (!track) {
         ctx.beginPath()
@@ -261,16 +284,36 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
           if (currentTile) currentHasFlame = true
           if (nextTile) nextHasFlame = true
           flames.push({ x: worldX - scroll.x, y: worldY - scroll.y,
-            variant: (variant + step) & 7, alpha: currentTile ? ctx.globalAlpha : nextAlpha })
+            variant: (variant + step) & 7, alpha: currentTile ? flameAlpha : nextAlpha })
         }
         // A short visible end inside a burning tile may fall between samples.
         // Keep one tile-owned child even when that tile also has normal fire.
-        for (const [mark, hasFlame, fraction, alpha] of [[trail, currentHasFlame, 0.05, ctx.globalAlpha], [next, nextHasFlame, 0.95, nextAlpha]]) {
+        for (const [mark, hasFlame, fraction, alpha] of [[trail, currentHasFlame, 0.05, flameAlpha], [next, nextHasFlame, 0.95, nextAlpha]]) {
           if (mark.litAt == null || hasFlame || !grid?.[mark.y]?.[mark.x]?.fire) continue
           const wx = cx + (nx - cx) * fraction, wy = cy + (ny - cy) * fraction
           if (Math.floor(wx / TILE_SIZE) !== mark.x || Math.floor(wy / TILE_SIZE) !== mark.y) continue
           flames.push({ x: wx - scroll.x, y: wy - scroll.y, variant, alpha })
         }
+      }
+    }
+    // A sparse endpoint can meet the edge of a spot, but never draws a
+    // centre-to-centre connector through that dense tile.
+    for (const [dx, dy] of neighbours) {
+      const next = drawableMarkAt(trail.x + dx, trail.y + dy)
+      if (!dense.has(next) && !motion.markPuddle.has(next)) continue
+      if (dx && dy && (drawableMarkAt(trail.x + dx, trail.y) || drawableMarkAt(trail.x, trail.y + dy))) continue
+      if (!track) { ctx.beginPath(); track = true }
+      const [nx, ny] = centre(next, positions)
+      const reach = 0.62
+      ctx.moveTo(x, y)
+      ctx.lineTo(x + (nx - cx) * reach, y + (ny - cy) * reach)
+      if (!lit) continue
+      const steps = Math.max(1, Math.round(Math.hypot(nx - cx, ny - cy) * reach / FLAME_SPACING))
+      for (let step = 1; step <= steps; step++) {
+        const t = reach * step / steps
+        const wx = cx + (nx - cx) * t, wy = cy + (ny - cy) * t
+        if (Math.floor(wx / TILE_SIZE) !== trail.x || Math.floor(wy / TILE_SIZE) !== trail.y) continue
+        flames.push({ x: wx - scroll.x, y: wy - scroll.y, variant: (variant + step) & 7, alpha: flameAlpha })
       }
     }
     if (track) {
@@ -287,10 +330,10 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
     // The ink spans roughly half the transparent stamp, about one 4 px tread.
     ctx.drawImage(atlas, variant * size, 0, size, size, x - 5, y - 5, 10, 10)
     if (!lit || grid?.[trail.y]?.[trail.x]?.fire) continue
-    flames.push({ x, y, variant, alpha: ctx.globalAlpha })
+    flames.push({ x, y, variant, alpha: flameAlpha })
   }
-  // Paint one dark irregular puddle per observed stationary leak, clipped to
-  // its still-existing visible tiles. The original ground-state is untouched.
+  // Paint one complete irregular sprite per observed stationary leak, not a
+  // tile-rectangle stencil. Only existing visible marks contribute to its size.
   for (const puddle of motion.puddles) {
     const visible = [...puddle.members].filter(mark => drawableMarkAt(mark.x, mark.y) === mark)
     if (!visible.length) continue
@@ -299,10 +342,7 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
     const variant = (Math.imul(puddle.tx, 73856093) ^ Math.imul(puddle.ty, 19349663)) >>> 5 & 7
     const stamp = puddleStampSize(puddle, visible.length)
     ctx.save()
-    ctx.beginPath()
-    for (const mark of visible) ctx.rect(mark.x * TILE_SIZE - scroll.x, mark.y * TILE_SIZE - scroll.y, TILE_SIZE, TILE_SIZE)
-    ctx.clip()
-    ctx.globalAlpha = Math.max(...visible.map(alphaFor))
+    ctx.globalAlpha = OIL_ART_OPACITY * Math.max(...visible.map(alphaFor))
     ctx.drawImage(atlas, variant * size, 0, size, size, x - stamp / 2, y - stamp / 2, stamp, stamp)
     ctx.restore()
     for (const mark of visible) {
