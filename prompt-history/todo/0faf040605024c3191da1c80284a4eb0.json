@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "0faf040605024c3191da1c80284a4eb0",
+  "at": "2026-12-26T01:10:14.143Z",
+  "text": "Owner explicitly requested Dot implement a distinct oil artwork improvement: expanding stationary puddle with normal fire, smooth moving trail like tire tracks rather than tile-by-tile, preserve existing tile fire mechanics.",
+  "harness": "Dot",
+  "todoIds": [
+    "IMP-8f89c5e3326c44369d19b17a7a7faeb6"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}
