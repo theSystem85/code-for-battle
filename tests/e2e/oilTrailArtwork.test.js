@@ -153,7 +153,7 @@ test('[E09927] the separate flame overlay still appears on lit oil without chang
   expect(result.flameDifferences).toBeGreaterThan(0)
 })
 
-test('[E10027] ordinary oil follows sampled arbitrary movement and paints touching upper flames', async({ page }, testInfo) => {
+test('[E10027] ordinary oil follows sampled arbitrary movement and paints spaced upper flames', async({ page }, testInfo) => {
   await page.route('**/__oil-track-fixture', route => route.fulfill({ contentType: 'text/html', body: '<html><body></body></html>' }))
   await page.goto('/__oil-track-fixture')
   const result = await page.evaluate(async() => {
@@ -193,15 +193,15 @@ test('[E10027] ordinary oil follows sampled arbitrary movement and paints touchi
     grid[1][1].fire = false
     paint()
     const gridFireAfter = canvas.toDataURL()
-    const leftChildGone = pixels(48.33, 41.33)[0] < 100
-    const rightChildRemains = pixels(65.55, 48.55)[0] > 150
+    const leftChildGone = Array.from({ length: 10 }, (_, i) => pixels(38 + i * 1.8, 37 + i * 1.8 * 13 / 31)).every(p => p[0] < 100)
+    const rightChildRemains = Array.from({ length: 8 }, (_, i) => pixels(65 + i * 0.75, 37 + (27 + i * 0.75) * 13 / 31)).some(p => p[0] > 150)
     a.litAt = 0
     grid[1][1].fire = grid[1][2].fire = false
     const { prepareFireSprites } = await import('/src/rendering/fireSprites.js')
     await prepareFireSprites()
     paint()
     const high = canvas.toDataURL()
-    return { darkContinuous: samples.every(p => p[3] > 64), wrongAngle, flameContinuous: flames.every(p => p[0] > 150 && p[1] > 70), base, lit, high, gridFireBefore, gridFireAfter, leftChildGone, rightChildRemains }
+    return { darkContinuous: samples.every(p => p[3] > 64), wrongAngle, flameCount: flames.filter(p => p[0] > 150 && p[1] > 70).length, base, lit, high, gridFireBefore, gridFireAfter, leftChildGone, rightChildRemains }
   })
   await writeFile(testInfo.outputPath('arbitrary-angle.png'), Buffer.from(result.base.split(',')[1], 'base64'))
   await testInfo.attach('arbitrary-angle', { path: testInfo.outputPath('arbitrary-angle.png'), contentType: 'image/png' })
@@ -216,5 +216,6 @@ test('[E10027] ordinary oil follows sampled arbitrary movement and paints touchi
   expect(result.high).not.toBe(result.base)
   expect(result.darkContinuous).toBe(true)
   expect(result.wrongAngle).toBe(0)
-  expect(result.flameContinuous).toBe(true)
+  expect(result.flameCount).toBeGreaterThan(12)
+  expect(result.flameCount).toBeLessThan(31)
 })

@@ -22,6 +22,9 @@ const links = [[1, 0], [0, 1], [1, 1], [-1, 1]]
 const TRACK_INK = 'rgba(12, 11, 19, 0.83)'
 const TRACK_SHEEN = 'rgba(124, 150, 188, 0.28)'
 const TRACK_WIDTH = 4
+// Decorative flames should read as a chain, not as a solid orange stripe.
+const FLAME_SPACING = 7
+const MIN_FLAME_DISTANCE = 5.5
 // Client-local art positions. Tile records remain unchanged and continue to be
 // the authoritative lifecycle. For newly observed, visible ordinary service
 // marks, retain the actual sub-tile centre sampled at rendering time.
@@ -199,7 +202,7 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
         ctx.moveTo(ax - scroll.x, ay - scroll.y)
         ctx.lineTo(bx - scroll.x, by - scroll.y)
         if (lit && !puddle) {
-          const count = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 4))
+          const count = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / FLAME_SPACING))
           for (let i = 0; i <= count; i++) {
             const t = i / count
             flames.push({ x: ax + (bx - ax) * t - scroll.x, y: ay + (by - ay) * t - scroll.y,
@@ -244,9 +247,10 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
       // skip only its centre stamp below, not the small path decorations.
       if (lit || next.litAt != null) {
         const distance = Math.hypot(nx - cx, ny - cy)
-        const steps = Math.max(1, Math.ceil(distance / 4))
+        const steps = Math.max(1, Math.round(distance / FLAME_SPACING))
         const nextAlpha = Math.min(1, (next.expiresAt - now) / 550) *
           Math.max(0.15, 1 - (next.suppression || 0) / FIRE_EXTINGUISH_SECONDS)
+        let currentHasFlame = false, nextHasFlame = false
         for (let step = 1; step < steps; step++) {
           const fraction = step / steps
           const worldX = cx + (nx - cx) * fraction, worldY = cy + (ny - cy) * fraction
@@ -254,8 +258,18 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
           const currentTile = tx === trail.x && ty === trail.y
           const nextTile = tx === next.x && ty === next.y
           if (!(currentTile && lit || nextTile && next.litAt != null)) continue
+          if (currentTile) currentHasFlame = true
+          if (nextTile) nextHasFlame = true
           flames.push({ x: worldX - scroll.x, y: worldY - scroll.y,
             variant: (variant + step) & 7, alpha: currentTile ? ctx.globalAlpha : nextAlpha })
+        }
+        // A short visible end inside a burning tile may fall between samples.
+        // Keep one tile-owned child even when that tile also has normal fire.
+        for (const [mark, hasFlame, fraction, alpha] of [[trail, currentHasFlame, 0.05, ctx.globalAlpha], [next, nextHasFlame, 0.95, nextAlpha]]) {
+          if (mark.litAt == null || hasFlame || !grid?.[mark.y]?.[mark.x]?.fire) continue
+          const wx = cx + (nx - cx) * fraction, wy = cy + (ny - cy) * fraction
+          if (Math.floor(wx / TILE_SIZE) !== mark.x || Math.floor(wy / TILE_SIZE) !== mark.y) continue
+          flames.push({ x: wx - scroll.x, y: wy - scroll.y, variant, alpha })
         }
       }
     }
@@ -300,7 +314,24 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
   }
   // Complete every dark ground stroke and pool before any flame sprite.
   // Adjacent marks can overlap the flame of an earlier mark.
+  // Segments can meet on adjacent tiles or at a turn. Suppress nearly
+  // coincident decorative flames with a bounded screen-space neighbourhood
+  // check without changing any of the authoritative tile fire states.
+  const flameBuckets = new Map()
   for (const { x, y, variant, alpha } of flames) {
+    const bx = Math.floor(x / MIN_FLAME_DISTANCE), by = Math.floor(y / MIN_FLAME_DISTANCE)
+    let crowded = false
+    for (let dy = -1; dy <= 1 && !crowded; dy++) {
+      for (let dx = -1; dx <= 1 && !crowded; dx++) {
+        const points = flameBuckets.get(`${bx + dx},${by + dy}`)
+        if (points?.some(([px, py]) => Math.hypot(x - px, y - py) < MIN_FLAME_DISTANCE)) crowded = true
+      }
+    }
+    if (crowded) continue
+    const key = `${bx},${by}`
+    const bucket = flameBuckets.get(key)
+    if (bucket) bucket.push([x, y])
+    else flameBuckets.set(key, [[x, y]])
     ctx.globalAlpha = alpha
     const frame = (Math.floor(now / 70) + variant * 3) & 15
     if (sheet) {

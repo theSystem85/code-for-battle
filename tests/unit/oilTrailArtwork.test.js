@@ -124,7 +124,7 @@ it('[U10085] samples new ordinary oil artwork positions at sub-tile vehicle cent
   expect(segments(ctx)).toEqual([[38, 40, 69, 53]])
 }))
 
-it('[U10086] draws every oil stroke and pool before a dense lit-only flame chain', () => withSprites(() => {
+it('[U10086] draws every oil stroke and pool before a spaced lit-only flame chain', () => withSprites(() => {
   const grid = landGrid(), ctx = trackContext(), order = []
   ctx.drawImage.mockImplementation((...args) => order.push(args.at(-1) === 10 ? 'pool' : 'flame'))
   ctx.stroke.mockImplementation(() => order.push('stroke'))
@@ -134,9 +134,11 @@ it('[U10086] draws every oil stroke and pool before a dense lit-only flame chain
   expect(order.indexOf('flame')).toBeGreaterThan(order.lastIndexOf('pool'))
   expect(order.indexOf('flame')).toBeGreaterThan(order.lastIndexOf('stroke'))
   const xs = ctx.ellipse.mock.calls.map(call => call[0]).sort((a, b) => a - b)
-  expect(xs.length).toBeGreaterThan(6)
+  expect(xs.length).toBeGreaterThanOrEqual(5)
+  expect(xs.length).toBeLessThan(12)
   expect(xs.at(-1)).toBeLessThan(TILE_SIZE * 3)
-  expect(Math.max(...xs.slice(1).map((x, i) => x - xs[i]))).toBeLessThanOrEqual(5)
+  expect(Math.min(...xs.slice(1).map((x, i) => x - xs[i]))).toBeGreaterThanOrEqual(5.5)
+  expect(Math.max(...xs.slice(1).map((x, i) => x - xs[i]))).toBeLessThanOrEqual(9)
 }))
 
 it('[U10087] all child flame artwork from extinguished marks disappears immediately', () => withSprites(() => {
@@ -164,10 +166,12 @@ it('[U10088] grid-fired oil keeps tile-owned child stamps and no duplicate centr
   const state = { simulationTime: 100, oilTrails: [first, second] }
   renderOilTrails(ctx, state, { x: 0, y: 0 }, grid)
   const positions = ctx.ellipse.mock.calls.map(call => call[0])
-  expect(positions).toEqual([52, 56, 60, 64, 68, 72, 76])
+  expect(positions).toHaveLength(4)
+  expect(positions.every(x => x > 48 && x < 80)).toBe(true)
+  expect(Math.min(...positions.slice(1).map((x, i) => x - positions[i]))).toBeGreaterThanOrEqual(5.5)
   first.litAt = null
   grid[1][1].fire = false
   ctx.ellipse.mockClear()
   renderOilTrails(ctx, state, { x: 0, y: 0 }, grid)
-  expect(ctx.ellipse.mock.calls.map(call => call[0])).toEqual([64, 68, 72, 76])
+  expect(ctx.ellipse.mock.calls.map(call => call[0])).toEqual(positions.filter(x => x >= 64))
 }))

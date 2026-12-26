@@ -1,3 +1,5 @@
 # Local oil and rear-effect rendering
 
 Client-local position history samples visible existing oil-producing vehicle sprites. Samples split at existing tile boundaries, remain bounded, and never create oil marks. Stationary presentation grows a cached dark puddle inside the currently visible existing footprint; resuming motion freezes the puddle. Unsampled legacy marks use their existing fallback. Existing tile fire state determines the decorative flame family and lifetime. Render dark artwork before flames. Rear effects rotate with visible sprite heading; existing fire art uses the rear-third anchor. The critical-health fallback uses existing cached smoke artwork only for eligible visible sprites below 25% HP and respects the renderer setting. No changes to authoritative gameplay or persistent state.
+
+The small-flame chain uses a seven-pixel nominal step and suppresses nearly coincident visual stamps at bends and tile boundaries. A short visible end of a burning tile retains a tile-owned child when necessary.

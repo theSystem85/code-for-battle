@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "6eac48972e094570a56bdec318bf7126",
+  "at": "2026-12-26T01:33:04.741Z",
+  "text": "Owner clarified that the small decorative flames on the moving oil should not be packed too tightly. Keep the visible chain, preserve per-tile ownership and normal puddle fire.",
+  "harness": "Dot",
+  "todoIds": [
+    "IMP-8f89c5e3326c44369d19b17a7a7faeb6"
+  ],
+  "operation": "refine",
+  "previousPromptIds": []
+}
