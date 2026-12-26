@@ -3,6 +3,7 @@ import { advancedBuildingTypes, getAdvancedBuildingRequirement } from '../produc
 import { UNIT_COSTS } from '../config.js'
 import { hasResearchCenterPrerequisites } from '../production/researchCenterRequirements.js'
 import { buildingData } from '../data/buildingData.js'
+import { isCivilianOrbitalPayloadType } from '../game/civilianOrbitalPayloads.js'
 
 const FULL_BUILDING_TECH_TREE = [
   { type: 'constructionYard', req: '-' },
@@ -119,7 +120,9 @@ export function computeAvailableBuildingTypes(buildings, factories, owner) {
     if (hasFactory) available.add('shipyard')
   }
   for (const type of advancedBuildingTypes) {
-    if (!getAdvancedBuildingRequirement(type, owned, owner)) available.add(type)
+    // This API feeds the physical map-placement queue. Orbital payloads
+    // are ledger purchases, not one-tile buildings, even after research.
+    if (!isCivilianOrbitalPayloadType(type) && !getAdvancedBuildingRequirement(type, owned, owner)) available.add(type)
   }
   return available
 }

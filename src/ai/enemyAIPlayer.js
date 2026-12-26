@@ -1,5 +1,7 @@
 import { assignAIQuadcopterOrders, nextQuadcopterForAI } from './quadcopterStrategy.js'
 import { getAdvancedBuildingRequirement } from '../production/advancedBuildingAccess.js'
+import { nextOrdinaryResearchInfrastructure } from '../production/ordinaryResearchInfrastructure.js'
+import { getPerk } from '../perks/perkCatalog.js'
 import { hasResearchCenterPrerequisites } from '../production/researchCenterRequirements.js'
 import { applyPerkPurchase } from '../perks/perkState.js'
 import { COMMAND_TYPES } from '../network/commandTypes.js'
@@ -511,8 +513,9 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
       (openingStep || elapsedSinceBuild >= STANDARD_BUILD_COOLDOWN)) {
     gameState[lastBuildingTimeKey] = now
     if (livingResearch) {
-      for (const [perkId, cost] of [['tc.foundation', 2], ['tc.autonomy', 3]]) {
-        if (applyPerkPurchase(aiPlayerId, perkId).ok) {
+      for (const perkId of ['tc.foundation', 'tc.autonomy', 'tc.orbit']) {
+        const cost = getPerk(perkId).cost
+        if (applyPerkPurchase(aiPlayerId, perkId, cost).ok) {
           recordAiReplayCommand(aiPlayerId, { type: COMMAND_TYPES.PERK_PURCHASE,
             payload: { actorId: aiPlayerId, perkId, expectedCost: cost } })
         }
@@ -761,6 +764,14 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
         cost = buildingType ? buildingData[buildingType].cost : 0
       }
       relocateBaseDefences(plan, aiPlayerId, gameState.buildings, aiFactory, now)
+    }
+
+    // Existing research infrastructure may use an otherwise idle ordinary
+    // building slot. Preserve all prior construction selection and placement
+    // rules; no new opponent/terrain analysis or operational behavior.
+    if (!buildingType && !openingStep && livingResearch && harvesterGoalMet && hasPowerPlant && currentPower > 0) {
+      buildingType = nextOrdinaryResearchInfrastructure(aiBuildings, aiPlayerId, aiFactory.budget)
+      cost = buildingType ? buildingData[buildingType].cost : 0
     }
 
     if (buildingType && buildingType !== 'powerPlant') {

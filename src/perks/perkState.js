@@ -1,4 +1,4 @@
-import { hasOperationalBuilding } from '../production/researchCenterRequirements.js'
+import { hasOperationalBuilding, hasOperationalResearchFacility } from '../production/researchCenterRequirements.js'
 import { gameState } from '../gameState.js'
 import { RESEARCH_PERKS } from './researchCatalog.js'
 import { CAPSTONE_PERK_ID, PERKS, START_PERK_BY_VARIANT, getPerk } from './perkCatalog.js'
@@ -82,7 +82,7 @@ export function hasRequiredPerks(ownerId, perkIds) {
   return true
 }
 export function hasLivingResearchCenter(ownerId) {
-  return hasOperationalBuilding(gameState.buildings || [], 'technologyResearchCenter', ownerId)
+  return hasOperationalResearchFacility(gameState.buildings || [], 'technologyResearchCenter', ownerId)
 }
 export function ownsResearchPerk(ownerId, perkId) {
   return getPerk(perkId)?.tree === 'research' && mutableLedger(ownerId).owned.includes(perkId)

@@ -4,8 +4,8 @@ import { waitForLoadingScreenHidden } from './helpers/loadingScreen.js'
 test('[E00273] research cards update when the player buys a blueprint branch', async({ page }) => {
   test.setTimeout(180000)
   await page.addInitScript(() => {
-    localStorage.setItem('tutorial-settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
-    localStorage.setItem('tutorial-progress', JSON.stringify({ completed: true, stepIndex: 0 }))
+    localStorage.setItem('rts_tutorial_settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
+    localStorage.setItem('rts_tutorial_progress', JSON.stringify({ completed: true, stepIndex: 0 }))
   })
   await page.goto('/?seed=11')
   await page.waitForFunction(() => window.gameInstance?.eventHandlers && window.gameInstance?.gameLoop)
