@@ -22,7 +22,7 @@ function baseState(buildings) {
 }
 
 describe('building power disconnect', () => {
-  it('[U11280] gates ordinary service buildings and grid contribution while disconnected', () => {
+  it('[U11284] gates ordinary service buildings and grid contribution while disconnected', () => {
     const hospital = {
       id: 'h1',
       type: 'hospital',
@@ -65,7 +65,7 @@ describe('building power disconnect', () => {
     expect(state.playerPowerSupply).toBe(180)
   })
 
-  it('[U11281] rejects non-owned and ineligible buildings', () => {
+  it('[U11285] rejects non-owned and ineligible buildings', () => {
     const turret = {
       id: 't1',
       type: 'turretGunV1',
@@ -93,7 +93,7 @@ describe('building power disconnect', () => {
     expect(canToggleBuildingPowerDisconnect(hospital, 'player1', state)).toBe(false)
   })
 
-  it('[U11282] stops gas station service while offline and resumes after restore', () => {
+  it('[U11286] stops gas station service while offline and resumes after restore', () => {
     const station = {
       id: 'g1',
       type: 'gasStation',
@@ -134,7 +134,7 @@ describe('building power disconnect', () => {
     expect(unit.gas).toBeGreaterThan(gasAfterDisconnect)
   })
 
-  it('[U11283] round-trips disconnected state through JSON save/load shape', () => {
+  it('[U11287] round-trips disconnected state through JSON save/load shape', () => {
     const building = {
       id: 'pp',
       type: 'powerPlant',
