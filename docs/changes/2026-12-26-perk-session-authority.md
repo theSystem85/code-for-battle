@@ -1,0 +1,1 @@
+- [x] **Bind multiplayer perk purchases to the invited party** — Validate the actual authenticated peer's party before debiting research stars, reject remote commands during replay, and preserve local purchases and recorded replay. Spec: none.

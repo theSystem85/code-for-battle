@@ -15,11 +15,11 @@ if (headless) {
 const { default: base } = await import('./playwright.config.js')
 export default defineConfig({
   ...base,
-  testMatch: ['**/multiplayerNetlifyFourParty.test.js', '**/multiplayerRematch.test.js', '**/multiplayerOwnerNotifications.test.js', '**/cfbSupervisedOwnerView.test.js', '**/multiplayerFlareCarpet.test.js', '**/multiplayerManualWait.test.js'],
+  testMatch: ['**/multiplayerNetlifyFourParty.test.js', '**/multiplayerRematch.test.js', '**/multiplayerOwnerNotifications.test.js', '**/cfbSupervisedOwnerView.test.js', '**/multiplayerFlareCarpet.test.js', '**/multiplayerManualWait.test.js', '**/multiplayerPerkAuthority.test.js'],
   testIgnore: [],
   projects: base.projects.filter(project => project.name === 'chromium-slow').map(project => ({
     ...project,
-    grep: headless ? /E00319|E09228|E09580|E09380|E09593|E09655|E09621|E09630|E09750|E09751/ : /E00074|E00075/
+    grep: headless ? /E00319|E09228|E09580|E09380|E09593|E09655|E09621|E09630|E09750|E09751|E13846/ : /E00074|E00075/
   })),
   workers: 1,
   ...(process.env.CFB_LOCAL_MULTIPLAYER_TEST_PORT ? { use: { ...base.use, launchOptions: { ...base.use.launchOptions, args: [...(base.use.launchOptions?.args || []), '--disable-gpu'] } } } : {}),

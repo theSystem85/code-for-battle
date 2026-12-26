@@ -28,7 +28,7 @@ const desktopChrome = { ...devices['Desktop Chrome'] }
 export default defineConfig({
   testDir: './tests/e2e',
   // Native narration playback needs its own app-audio-enabled server.
-  testIgnore: ['**/tutorialRecordedNarration.test.js', '**/multiplayerNetlifyFourParty.test.js', '**/multiplayerOwnerNotifications.test.js', '**/cfbSupervisedOwnerView.test.js', '**/multiplayerFlareCarpet.test.js', '**/multiplayerManualWait.test.js'],
+  testIgnore: ['**/tutorialRecordedNarration.test.js', '**/multiplayerNetlifyFourParty.test.js', '**/multiplayerOwnerNotifications.test.js', '**/cfbSupervisedOwnerView.test.js', '**/multiplayerFlareCarpet.test.js', '**/multiplayerManualWait.test.js', '**/multiplayerPerkAuthority.test.js'],
   /* Run tests in files in parallel */
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code */

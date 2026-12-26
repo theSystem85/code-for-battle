@@ -1,0 +1,3 @@
+- [x] **Stable perk hold across identical snapshots**
+  - Reuse the current perk dialog when its displayed ledger and match/permission context have not changed. Cancel and rebuild on actual changes, recheck at hold expiry, and retain read-only AI inspection gating.
+  - Spec: none (regression fix for existing perk UI)

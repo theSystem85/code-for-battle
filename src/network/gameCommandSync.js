@@ -262,6 +262,9 @@ export function handleReceivedCommand(command, sourceId, sourceSessionPartyId) {
     }
 
     if (command.commandType === COMMAND_TYPES.PERK_PURCHASE) {
+      // The WebRTC invite session identifies the purchasing party; neither
+      // the message's actor nor its claimed source ID can grant that authority.
+      if (sourceSessionPartyId !== sourceParty || sourceParty === gameState.humanPlayer || gameState.replayMode) return
       const payload = command.payload || {}
       if (payload.actorId !== sourceParty || !canPurchasePerk(sourceParty, payload.perkId).ok) return
       const result = applyPerkPurchase(sourceParty, payload.perkId, payload.expectedCost)

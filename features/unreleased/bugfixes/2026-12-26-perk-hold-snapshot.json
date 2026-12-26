@@ -1,0 +1,3 @@
+{
+  "description": "Unchanged multiplayer perk snapshots no longer interrupt the two-second unlock hold or rebuild the perk panel; real changes still invalidate the hold."
+}

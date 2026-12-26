@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { PERKS } from '../../src/perks/perkCatalog.js'
 import { RESEARCH_PERKS } from '../../src/perks/researchCatalog.js'
 import { gameState } from '../../src/gameState.js'
-import { applyPerkPurchase, exportPerkState, grantPerkStars, resetPerkState } from '../../src/perks/perkState.js'
+import { applyPerkPurchase, exportPerkState, grantPerkStars, resetPerkState, restorePerkState } from '../../src/perks/perkState.js'
 import { closePerkTree, openPerkTree, openAiPerkTree } from '../../src/ui/perks/perkTree.js'
 
 function dispatchPointer(node, type, pointerType = 'mouse') {
@@ -16,11 +16,83 @@ describe('perk tree overlay', () => {
     document.body.innerHTML = '<button id="outside">outside</button>'
     gameState.humanPlayer = 'player1'; gameState.gamePaused = false; gameState.multiplayerSession = null
     gameState.buildings = [{ type: 'commandCenter', owner: 'player1', health: 100 }]
-    Object.assign(gameState, { gameStarted: true, gameOver: false, shadowOfWarEnabled: false, mapEditMode: false, replayMode: false, isSpectator: false, partyStates: [{ partyId: 'player2', owner: 'AI', aiActive: true }] })
+    Object.assign(gameState, { gameStarted: true, gameOver: false, gameInstanceId: 'perk-match-test', localPlayerDefeated: false, hostPausedByRemote: false, shadowOfWarEnabled: false, mapEditMode: false, replayMode: false, isSpectator: false, partyStates: [{ partyId: 'player2', owner: 'AI', aiActive: true }] })
     resetPerkState(); grantPerkStars({ owner: 'player1' }, 10)
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   })
   afterEach(() => { closePerkTree(); vi.useRealTimers(); vi.restoreAllMocks() })
+  it('[U13990] preserves a two-second own purchase hold through identical 100ms perk snapshots', () => {
+    vi.useFakeTimers()
+    const overlay = openPerkTree('command')
+    const findNode = () => overlay.querySelector('[data-perk-id="cc.base.start"]')
+    const node = findNode()
+    node.click()
+    dispatchPointer(node, 'pointerdown')
+    for (let i = 0; i < 19; i++) {
+      vi.advanceTimersByTime(100)
+      restorePerkState(exportPerkState())
+      expect(findNode()).toBe(node)
+      expect(node.classList.contains('is-holding')).toBe(true)
+      expect(node.classList.contains('show-tooltip')).toBe(true)
+    }
+    expect(exportPerkState().owners.player1.owned).toEqual([])
+    vi.advanceTimersByTime(100)
+    expect(findNode().classList.contains('is-owned')).toBe(true)
+    expect(exportPerkState().owners.player1.spent).toBe(2)
+  })
+
+  it.each(['ledger', 'center', 'owner', 'fog', 'match', 'session'])('[U13991] cancels a held purchase when %s actually changes', context => {
+    vi.useFakeTimers()
+    const overlay = openPerkTree('command')
+    const findNode = () => overlay.querySelector('[data-perk-id="cc.base.start"]')
+    const node = findNode()
+    dispatchPointer(node, 'pointerdown')
+    vi.advanceTimersByTime(900)
+    expect(node.classList.contains('is-holding')).toBe(true)
+    if (context === 'ledger') grantPerkStars({ owner: 'player1' }, 1)
+    if (context === 'center') gameState.buildings = []
+    if (context === 'owner') gameState.humanPlayer = 'player2'
+    if (context === 'fog') gameState.shadowOfWarEnabled = true
+    if (context === 'match') gameState.gameInstanceId = 'another-match'
+    if (context === 'session') gameState.multiplayerSession = { isRemote: true, localRole: 'client', status: 'connected' }
+    if (context === 'fog') document.dispatchEvent(new Event('change'))
+    else if (context === 'session') document.dispatchEvent(new Event('multiplayerSessionChanged'))
+    else restorePerkState(exportPerkState())
+    expect(node.classList.contains('is-holding')).toBe(false)
+    expect(findNode()).not.toBe(node)
+    vi.advanceTimersByTime(2000)
+    expect(exportPerkState().owners.player1.spent).toBe(0)
+    expect(exportPerkState().owners.player2?.spent || 0).toBe(0)
+  })
+
+  it('[U13992] rechecks an unnotified match change at the hold deadline and ignores detached nodes', () => {
+    vi.useFakeTimers()
+    const overlay = openPerkTree('command')
+    const node = overlay.querySelector('[data-perk-id="cc.base.start"]')
+    dispatchPointer(node, 'pointerdown')
+    vi.advanceTimersByTime(1999)
+    gameState.gameInstanceId = 'another-match'
+    vi.advanceTimersByTime(1)
+    expect(exportPerkState().owners.player1.spent).toBe(0)
+    expect(node.classList.contains('is-holding')).toBe(false)
+    expect(overlay.querySelector('[data-perk-id="cc.base.start"]')).not.toBe(node)
+    dispatchPointer(node, 'pointerdown')
+    vi.advanceTimersByTime(2000)
+    expect(exportPerkState().owners.player1.spent).toBe(0)
+  })
+
+  it('[U13993] keeps unchanged AI inspection nodes stable but a fog snapshot still removes the read-only dialog', () => {
+    const overlay = openAiPerkTree('command', 'player2')
+    const node = overlay.querySelector('[data-perk-id="cc.base.start"]')
+    node.click()
+    restorePerkState(exportPerkState())
+    expect(overlay.querySelector('[data-perk-id="cc.base.start"]')).toBe(node)
+    expect(node.classList.contains('show-tooltip')).toBe(true)
+    gameState.shadowOfWarEnabled = true
+    restorePerkState(exportPerkState())
+    expect(document.querySelector('.perk-tree-overlay')).toBeNull()
+  })
+
   it('[U13980] inspects only the chosen AI ledger and never purchases or initializes one', () => {
     vi.useFakeTimers()
     gameState.buildings.push({ type: 'technologyResearchCenter', owner: 'player2', health: 100 })

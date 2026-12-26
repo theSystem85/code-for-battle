@@ -148,6 +148,7 @@ vi.mock('../../src/network/inputBuffer.js', () => ({
 
 import * as commandSync from '../../src/network/gameCommandSync.js'
 import { gameState } from '../../src/gameState.js'
+import { applyPerkPurchase, getPerkLedger, grantPerkStars, resetPerkState } from '../../src/perks/perkState.js'
 import { bullets as syncedBullets, units as syncedUnits } from '../../src/main.js'
 import { getActiveRemoteConnection } from '../../src/network/remoteConnection.js'
 import { getActiveHostMonitor } from '../../src/network/webrtcSession.js'
@@ -1306,5 +1307,67 @@ describe('crewless retrofit authoritative dispatch', () => {
       delete gameState.replay
       delete gameState.simulationTime
     }
+  })
+})
+
+
+describe('guest perk purchase authorization', () => {
+  const perk = 'tc.foundation'
+  const purchase = owner => ({ type: 'game-command', commandType: commandSync.COMMAND_TYPES.PERK_PURCHASE,
+    sourcePartyId: owner, isHost: false, payload: { actorId: owner, perkId: perk, expectedCost: 2 } })
+
+  function preparePerks() {
+    gameState.multiplayerSession = { localRole: 'host', isRemote: true }
+    gameState.partyStates = ['player1', 'player2', 'player3'].map(partyId => ({ partyId, aiActive: false }))
+    gameState.buildings = gameState.partyStates.map(({ partyId: owner }) => ({ type: 'technologyResearchCenter', owner, health: 100 }))
+    resetPerkState()
+    for (const { partyId: owner } of gameState.partyStates) grantPerkStars({ owner }, 5)
+  }
+
+  it('[U13846] rejects a guest forging another party or the host, including absent authenticated session binding', () => {
+    preparePerks()
+    const sendHostStatus = vi.fn()
+    vi.mocked(getActiveHostMonitor).mockReturnValue({ activeSession: { sendHostStatus } })
+    commandSync.handleReceivedCommand(purchase('player3'), 'relay', 'player2')
+    commandSync.handleReceivedCommand(purchase('player1'), 'relay', 'player2')
+    commandSync.handleReceivedCommand(purchase('player2'), 'relay')
+    commandSync.handleReceivedCommand({ ...purchase('player2'), payload: purchase('player3').payload }, 'relay', 'player2')
+    for (const { partyId } of gameState.partyStates) expect(getPerkLedger(partyId)).toMatchObject({ available: 5, spent: 0, owned: [] })
+    expect(sendHostStatus).not.toHaveBeenCalled()
+  })
+
+  it('[U13847] accepts a legitimate guest once, records replay, rejects duplicate and preserves other parties', () => {
+    preparePerks()
+    const sendHostStatus = vi.fn()
+    vi.mocked(getActiveHostMonitor).mockReturnValue({ activeSession: { sendHostStatus } })
+    gameState.replay = { recordingActive: true, recordingStartedAt: 0, commands: [] }
+    gameState.simulationTime = 500
+    try {
+      commandSync.handleReceivedCommand(purchase('player2'), 'relay', 'player2')
+      commandSync.handleReceivedCommand(purchase('player2'), 'relay', 'player2')
+      expect(getPerkLedger('player2')).toMatchObject({ available: 3, spent: 2, owned: [perk] })
+      for (const owner of ['player1', 'player3']) expect(getPerkLedger(owner)).toMatchObject({ available: 5, spent: 0, owned: [] })
+      expect(gameState.replay.commands).toEqual([expect.objectContaining({ command: expect.objectContaining({ type: 'perk-purchase', payload: purchase('player2').payload }) })])
+      // Each connected guest receives the one authoritative result.
+      expect(sendHostStatus).toHaveBeenCalledTimes(2)
+      expect(sendHostStatus).toHaveBeenLastCalledWith(expect.objectContaining({ isHost: true, sourcePartyId: 'player2' }))
+    } finally {
+      delete gameState.replay
+      delete gameState.simulationTime
+    }
+  })
+
+  it('[U13848] rejects remote purchases during replay, while the direct recorded replay application and local owner purchase still work', () => {
+    preparePerks()
+    gameState.replayMode = true
+    try {
+      commandSync.handleReceivedCommand(purchase('player2'), 'relay', 'player2')
+      expect(getPerkLedger('player2').spent).toBe(0)
+      // replaySystem applies recorded purchases directly, not via a live connection.
+      expect(applyPerkPurchase('player2', perk, 2).ok).toBe(true)
+      expect(getPerkLedger('player2').spent).toBe(2)
+    } finally { delete gameState.replayMode }
+    expect(applyPerkPurchase('player1', perk, 2).ok).toBe(true)
+    expect(getPerkLedger('player1').spent).toBe(2)
   })
 })

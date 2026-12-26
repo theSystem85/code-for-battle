@@ -19,6 +19,7 @@ let unsubscribe = null
 let pauseWasRunning = false
 let openTooltip = null
 let activeHold = null
+let renderedViewSignature = null
 
 const HOLD_DURATION_MS = 2000
 const HOLD_HINT = 'Hold for 2s to unlock!'
@@ -27,6 +28,27 @@ const owner = () => gameState.humanPlayer || 'player1'
 const viewedOwner = () => inspectionOwner || owner()
 const star = (gold = true) => `<svg class="perk-star${gold ? '' : ' is-dim'}" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.8 5.7 6.3.9-4.6 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2-4.6-4.4 6.3-.9z"/></svg>`
 const reasonText = { noResearchCenter: 'Build a Technology Research Center to purchase.', noCommandCenter: 'Rebuild the Command Center to purchase.', missingPrerequisite: 'Complete the previous perk in this lane.', insufficientStars: 'Earn more stars with unit veterancy.', owned: 'Owned' }
+
+// Host snapshots may replace the whole perk ledger even when its visible
+// contents have not changed. Compare stable displayed values and the current
+// match/permission context instead of object identity or snapshot cadence.
+function readView() {
+  const player = viewedOwner()
+  const ledger = inspectionOwner ? readAiPerkLedger(inspectionOwner) : getPerkLedger(player)
+  if (!ledger) return null
+  const research = activeTree === 'research'
+  const online = research ? hasLivingResearchCenter(player) : hasLivingCommandCenter(player)
+  const party = gameState.partyStates?.find(item => normalizePerkInspectionOwner(item.partyId) === normalizePerkInspectionOwner(owner()))
+  const session = gameState.multiplayerSession
+  const signature = JSON.stringify([
+    player, owner(), activeTree, inspectionOwner, online, ledger.earned, ledger.spent, ledger.available, ledger.owned,
+    gameState.shadowOfWarEnabled, gameState.gameInstanceId, gameState.gameStarted, gameState.gameOver,
+    gameState.gamePaused, gameState.mapEditMode, gameState.replayMode, gameState.isSpectator,
+    gameState.localPlayerDefeated, gameState.hostPausedByRemote, party?.owner, party?.aiActive, party?.localAutomationEnabled,
+    session?.isRemote, session?.localRole, session?.status
+  ])
+  return { ledger, research, online, signature }
+}
 
 function cancelHold() {
   if (!activeHold) return
@@ -37,8 +59,10 @@ function cancelHold() {
 
 function attachPurchaseHold(button, perkId) {
   const start = input => {
-    if (activeHold || inspectionOwner) return false
+    if (activeHold || inspectionOwner || !overlay?.contains(button)) return false
     const player = owner()
+    const view = readView()
+    if (!view || view.signature !== renderedViewSignature) { render(); return false }
     if (!canPurchasePerk(player, perkId).ok) return false
 
     button.classList.add('is-holding')
@@ -46,8 +70,13 @@ function attachPurchaseHold(button, perkId) {
       button,
       input,
       timer: setTimeout(() => {
+        // Recheck even if a direct context change has not emitted a subscriber
+        // notification yet. A stale hold must never submit a purchase.
+        const current = readView()
+        const unchanged = current?.signature === view.signature && renderedViewSignature === view.signature
         cancelHold()
-        if (!inspectionOwner && owner() === player && canPurchasePerk(player, perkId).ok) requestPerkPurchase(perkId)
+        if (unchanged && !inspectionOwner && overlay?.contains(button) && owner() === player && canPurchasePerk(player, perkId).ok) requestPerkPurchase(perkId)
+        else render()
       }, HOLD_DURATION_MS)
     }
     return true
@@ -173,12 +202,13 @@ function renderConnectors(canvas, ledger) {
 
 function render() {
   if (!overlay) return
+  const view = readView()
+  // Check eligibility before taking the unchanged-view fast path.
+  if (!view) { closePerkTree(); return }
+  if (renderedViewSignature === view.signature) return
   cancelHold()
   openTooltip = null
-  const ledger = inspectionOwner ? readAiPerkLedger(inspectionOwner) : getPerkLedger(owner())
-  if (!ledger) { closePerkTree(); return }
-  const research = activeTree === 'research'
-  const online = research ? hasLivingResearchCenter(viewedOwner()) : hasLivingCommandCenter(viewedOwner())
+  const { ledger, research, online } = view
   const canvas = overlay.querySelector('.perk-tree__canvas')
   connectorObserver?.disconnect()
   canvas.replaceChildren()
@@ -199,6 +229,7 @@ function render() {
   overlay.querySelector('.perk-ledger').innerHTML = `${star()} <b>${ledger.available} available</b> · ${ledger.earned} earned · ${ledger.spent} used <small>${inspectionOwner ? 'AI stars earned through unit veterancy.' : 'Earn stars when units gain veterancy.'}</small>`
   const name = research ? 'Technology Research Center' : 'Command Center'
   overlay.querySelector('.perk-tree__cc-state').textContent = inspectionOwner ? `AI ${inspectionOwner} · Read only · ${name} ${online ? 'online' : 'offline'}` : online ? `${name} online` : `View only · rebuild the ${name} to purchase perks`
+  renderedViewSignature = view.signature
 }
 
 function renderCommandTree(canvas, ledger, online) {
@@ -266,17 +297,13 @@ export function openAiPerkTree(tree, targetOwner) {
 
 // Watch eligibility only while the inspection dialog is open, including direct
 // host snapshot updates that do not originate from a settings input event.
-function closeInvalidInspection() {
-  if (inspectionOwner && !inspectableAiParty(inspectionOwner)) closePerkTree()
-}
-
 function watchInspection() {
   if (!inspectionOwner || !inspectableAiParty(inspectionOwner)) { closePerkTree(); return }
   inspectionFrame = window.requestAnimationFrame(watchInspection)
 }
 
 function openTree(tree, perkId, targetOwner) {
-  if (overlay && activeTree === tree && inspectionOwner === targetOwner) { focusPerk(perkId); return overlay }
+  if (overlay && activeTree === tree && inspectionOwner === targetOwner) { render(); focusPerk(perkId); return overlay }
   if (overlay) closePerkTree()
   activeTree = tree
   inspectionOwner = targetOwner
@@ -313,14 +340,13 @@ function openTree(tree, perkId, targetOwner) {
   overlay.addEventListener('dragstart', event => event.preventDefault())
   window.addEventListener('blur', cancelHold)
   unsubscribe = subscribePerks(render)
+  document.addEventListener('change', render)
+  document.addEventListener('partyOwnershipChanged', render)
+  document.addEventListener('multiplayerSessionChanged', render)
   pauseWasRunning = (research || inspectionOwner ? !isMultiplayerActive(gameState) : !gameState.multiplayerSession?.isRemote) && gameState.gamePaused === false
   if (pauseWasRunning) gameState.gamePaused = true
   render()
-  if (inspectionOwner) {
-    document.addEventListener('change', closeInvalidInspection)
-    document.addEventListener('partyOwnershipChanged', closeInvalidInspection)
-    watchInspection()
-  }
+  if (inspectionOwner) watchInspection()
   viewport.focus()
   focusPerk(perkId)
   return overlay
@@ -331,8 +357,10 @@ export function closePerkTree() {
   if (inspectionFrame !== null) window.cancelAnimationFrame(inspectionFrame)
   inspectionFrame = null
   inspectionOwner = null
-  document.removeEventListener('change', closeInvalidInspection)
-  document.removeEventListener('partyOwnershipChanged', closeInvalidInspection)
+  renderedViewSignature = null
+  document.removeEventListener('change', render)
+  document.removeEventListener('partyOwnershipChanged', render)
+  document.removeEventListener('multiplayerSessionChanged', render)
   unsubscribe?.(); unsubscribe = null
   connectorObserver?.disconnect(); connectorObserver = null
   cleanupPan?.destroy(); cleanupPan = null
