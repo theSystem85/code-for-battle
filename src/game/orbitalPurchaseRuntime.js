@@ -2,9 +2,11 @@
 // lane. All four entries remain nominal game purchases. No runtime entry
 // points are wired to this adapter yet; current multiplayer gate stays intact.
 import { createOrbitalPurchaseAccount, restoreOrbitalPurchaseAccount, applyOrbitalPurchaseCommand,
-  advanceOrbitalPurchases, projectOrbitalPurchaseAccount } from './orbitalPurchaseAuthority.js'
+  advanceOrbitalPurchases, projectOrbitalPurchaseAccount, chooseNominalOrbitalOrder, chooseNominalOrbitalResearch } from './orbitalPurchaseAuthority.js'
 import { isCivilianOrbitalPayloadType } from './civilianOrbitalPayloads.js'
 import { effectiveBuildingGridPower } from './buildingPowerDisconnect.js'
+import { gameState } from '../gameState.js'
+import { applyPerkPurchase } from '../perks/perkState.js'
 import { buildingData } from '../data/buildingData.js'
 import { ordinaryOrbitalLaneSupported, sameOrbitalOrderDisplay } from './orbitalOrderView.js'
 import { isMultiplayerActive } from '../pwa/liveUpdate.js'
@@ -155,6 +157,44 @@ export function acceptLocalOrbitalOrder(state, factories, command) {
     return { code: 'unauthorized', consumed: false }
   }
   return submit(state, factories, owner, command)
+}
+
+/** Only the real live host uses the shared research-ledger transaction. */
+export function procureNominalNpcOrbitalResearch(state, factories) {
+  const runtime = state?.[FIELD]
+  if (state !== gameState || !ordinaryOrbitalLaneSupported() || !hostRole(state) || runtime?.scope !== SCOPE || state.replayMode || state.gamePaused || state.gameOver || !isMultiplayerActive(state)) return EMPTY_EVENTS
+  const accepted = []
+  for (const owner in runtime.accounts) {
+    if (!Object.hasOwn(runtime.accounts, owner)) continue
+    const party = partyFor(state, owner)
+    if (owner === state.humanPlayer || party?.owner !== 'AI' || party.aiActive !== true || party.localAutomationEnabled || party.llmControlled) continue
+    const walletRef = ownerWallet(state, factories, owner)
+    if (!walletRef || walletRef.entity.currentlyBuilding) continue
+    const choice = chooseNominalOrbitalResearch(runtime.accounts[owner], walletRef.wallet, context(state, runtime, factories, owner))
+    if (choice && applyPerkPurchase(owner, choice.perkId, choice.expectedCost).ok) accepted.push(choice)
+  }
+  return accepted
+}
+
+/** Host-internal nominal economy orders only for existing unlocked classic NPCs. */
+export function procureNominalNpcOrbitalOrders(state, factories) {
+  const runtime = state?.[FIELD]
+  if (!ordinaryOrbitalLaneSupported() || !hostRole(state) || runtime?.scope !== SCOPE || state.replayMode || state.gamePaused || state.gameOver || !isMultiplayerActive(state)) return EMPTY_EVENTS
+  const accepted = []
+  for (const owner of Object.keys(runtime.accounts)) {
+    const party = partyFor(state, owner)
+    if (owner === state.humanPlayer || party?.owner !== 'AI' || party.aiActive !== true || party.localAutomationEnabled || party.llmControlled) continue
+    const account = runtime.accounts[owner]
+    const walletRef = ownerWallet(state, factories, owner)
+    // Do not interfere with an in-progress ordinary building; only use the
+    // same existing economy budget, never a new wallet or world effect.
+    if (!walletRef || walletRef.entity.currentlyBuilding) continue
+    const command = chooseNominalOrbitalOrder(account, walletRef.wallet, context(state, runtime, factories, owner))
+    if (!command) continue
+    const result = submit(state, factories, owner, command)
+    if (result.code === 'accepted' && result.consumed) accepted.push(command)
+  }
+  return accepted
 }
 
 /** Trusted replay adapter only; must not be used by a connection/message. */

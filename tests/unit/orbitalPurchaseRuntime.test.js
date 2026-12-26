@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ordinaryOrbitalLaneSupported, readDedicatedOrbitalView, sameOrbitalOrderDisplay } from '../../src/game/orbitalOrderView.js'
 import { runOrbitalAuthorityStep } from '../../src/game/orbitalPurchaseIntegration.js'
+import { chooseNominalOrbitalResearch } from '../../src/game/orbitalPurchaseAuthority.js'
 import { gameState } from '../../src/gameState.js'
 import { applyPerkPurchase, exportPerkState, grantPerkStars, resetPerkState } from '../../src/perks/perkState.js'
 import { buildingData } from '../../src/data/buildingData.js'
 import { createCivilianOrbitalHoldings, getCivilianOrbitalBuildBlock } from '../../src/game/civilianOrbitalPayloads.js'
 import { activateOrbitalPurchaseRuntime, hasLegacyOrbitalOrders, serializeOrbitalPurchaseRuntime,
   restoreOrbitalPurchaseRuntime, resetOrbitalPurchaseRuntime, orbitalOwnerPowerModifier, acceptRemoteOrbitalOrder,
-  acceptLocalOrbitalOrder, applyRecordedOrbitalOrder, advanceOrbitalPurchaseRuntime, makeOwnerOrbitalSnapshot,
+  acceptLocalOrbitalOrder, procureNominalNpcOrbitalOrders, applyRecordedOrbitalOrder, advanceOrbitalPurchaseRuntime, makeOwnerOrbitalSnapshot,
   applyOwnerOrbitalSnapshot, readOwnOrbitalOrderView } from '../../src/game/orbitalPurchaseRuntime.js'
 
 const P1 = 'player1', P2 = 'player2', P3 = 'player3'
@@ -266,5 +267,112 @@ describe('host adapter candidate for a dedicated abstract orbital order lane', (
     expect(readOwnOrbitalOrderView(guest)).not.toBe(active)
     expect(readOwnOrbitalOrderView(guest).counts.solar).toBe(1)
     expect(guest.money).toBe(1234)
+  })
+
+  it('[U13876] an eligible classic NPC uses the same nominal purchase admission and exact existing budget once', () => {
+    unlock(P1); unlock(P2); unlock(P3, ['tc.orbit.solar', 'tc.orbit.compute', 'tc.orbit.observation', 'tc.orbit.broadband'])
+    const state = fixture(), money = factories()
+    activateOrbitalPurchaseRuntime(state, emptyQueue)
+    const account = () => state.orbitalPurchaseRuntime.accounts[P3]
+    const baseCount = state.buildings.length
+    money[2].currentlyBuilding = 'powerPlant'
+    expect(procureNominalNpcOrbitalOrders(state, money)).toEqual([])
+    delete money[2].currentlyBuilding
+    const facility = state.buildings.find(building => building.owner === P3 && building.type === 'rocketLaunchBase')
+    facility.powerDisconnected = true
+    expect(procureNominalNpcOrbitalOrders(state, money)).toEqual([])
+    facility.powerDisconnected = false
+    money[2].budget = 100
+    expect(procureNominalNpcOrbitalOrders(state, money)).toEqual([])
+    money[2].budget = 50000
+    const first = procureNominalNpcOrbitalOrders(state, money)
+    expect(first).toEqual([{ action: 'enqueue', type: SOLAR, owner: P3, matchId: MATCH, sequence: 1 }])
+    expect(procureNominalNpcOrbitalOrders(state, money)).toEqual([])
+    expect(account().queue).toHaveLength(1)
+    expect(advanceOrbitalPurchaseRuntime(state, money, 100000)).toHaveLength(1)
+    expect(account().counts.solar).toBe(1)
+    expect(money[2].budget).toBe(48000)
+    for (const [type, category] of [['civilianComputeStation', 'compute'], ['civilianEarthObservation', 'observation'], ['civilianBroadbandRelay', 'broadband']]) {
+      expect(procureNominalNpcOrbitalOrders(state, money)[0].type).toBe(type)
+      expect(advanceOrbitalPurchaseRuntime(state, money, 100000)).toHaveLength(1)
+      expect(account().counts[category]).toBe(1)
+    }
+    expect(money[2].budget).toBe(34000)
+    expect(procureNominalNpcOrbitalOrders(state, money)).toEqual([])
+    expect(state.money).toBe(50000)
+    expect(money[1].budget).toBe(50000)
+    expect(state.buildings).toHaveLength(baseCount)
+    expect(makeOwnerOrbitalSnapshot(state, P2, P2).counts.solar).toBe(0)
+  })
+
+  it('[U13877] never fabricates NPC research or queues human, LLM or replay purchases', () => {
+    const state = unlockedFixture(), money = factories()
+    activateOrbitalPurchaseRuntime(state, emptyQueue)
+    expect(procureNominalNpcOrbitalOrders(state, money)).toEqual([])
+    unlock(P3)
+    state.perks = exportPerkState()
+    const party = state.partyStates.find(value => value.partyId === P3)
+    party.llmControlled = true
+    expect(procureNominalNpcOrbitalOrders(state, money)).toEqual([])
+    party.llmControlled = false
+    party.owner = 'Human'; party.aiActive = false
+    expect(procureNominalNpcOrbitalOrders(state, money)).toEqual([])
+    party.owner = 'AI'; party.aiActive = true
+    state.replayMode = true
+    expect(procureNominalNpcOrbitalOrders(state, money)).toEqual([])
+    state.replayMode = false
+    expect(procureNominalNpcOrbitalOrders(state, money)).toHaveLength(1)
+  })
+
+  it('[U13878] the actual authority tick initiates an eligible nominal NPC order, but replay never chooses another', () => {
+    unlock(P3)
+    const state = fixture(), money = factories()
+    state.orbitalPurchaseLaneEnabled = true
+    state.frameCount = 59
+    runOrbitalAuthorityStep(state, money, emptyQueue, 100000)
+    expect(state.orbitalPurchaseRuntime.accounts[P3].counts.solar).toBe(0)
+    state.frameCount = 60
+    runOrbitalAuthorityStep(state, money, emptyQueue, 100000)
+    expect(state.orbitalPurchaseRuntime.accounts[P3].counts.solar).toBe(1)
+    expect(money[2].budget).toBe(48000)
+    expect(applyPerkPurchase(P3, 'tc.orbit.compute').ok).toBe(true)
+    state.perks = exportPerkState()
+    state.replayMode = true
+    state.frameCount = 120
+    runOrbitalAuthorityStep(state, money, emptyQueue, 100000)
+    expect(state.orbitalPurchaseRuntime.accounts[P3].counts.compute).toBe(0)
+    expect(money[2].budget).toBe(48000)
+  })
+
+  it('[U13881] chooses individual nominal research only when parent, earned stars, facilities and funds are present', () => {
+    unlock(P3, [])
+    const state = fixture(), money = factories()
+    activateOrbitalPurchaseRuntime(state, emptyQueue)
+    const account = state.orbitalPurchaseRuntime.accounts[P3]
+    const wallet = { owner: P3, balance: money[2].budget }
+    const world = { ...state, authoritative: true, matchId: MATCH }
+    const eligible = { owner: P3, perkId: 'tc.orbit.solar', expectedCost: 2 }
+    expect(chooseNominalOrbitalResearch(account, wallet, world)).toEqual(eligible)
+    const ledger = world.perks.owners[P3]
+    const originalEarned = ledger.earned
+    ledger.earned = ledger.spent + 1
+    expect(chooseNominalOrbitalResearch(account, wallet, world)).toBeNull()
+    ledger.earned = originalEarned
+    expect(chooseNominalOrbitalResearch(account, { ...wallet, balance: 100 }, world)).toBeNull()
+    const launch = state.buildings.find(b => b.owner === P3 && b.type === 'rocketLaunchBase')
+    launch.constructionFinished = false
+    expect(chooseNominalOrbitalResearch(account, wallet, world)).toBeNull()
+    launch.constructionFinished = true
+    launch.powerDisconnected = true
+    expect(chooseNominalOrbitalResearch(account, wallet, world)).toBeNull()
+    launch.powerDisconnected = false
+    const originalOwned = [...ledger.owned]
+    ledger.owned = ledger.owned.filter(id => id !== 'tc.orbit')
+    expect(chooseNominalOrbitalResearch(account, wallet, world)).toBeNull()
+    ledger.owned = originalOwned
+    ledger.owned.push('tc.orbit.solar')
+    expect(chooseNominalOrbitalResearch(account, wallet, world)).toBeNull() // buy the unlocked entry first
+    expect(chooseNominalOrbitalResearch({ ...account, counts: { ...account.counts, solar: 1 } }, wallet, world))
+      .toEqual({ owner: P3, perkId: 'tc.orbit.compute', expectedCost: 2 })
   })
 })

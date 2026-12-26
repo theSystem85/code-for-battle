@@ -3,12 +3,13 @@
 // entry points yet. The host adapter must atomically install BOTH returned
 // account and wallet, bind commands to the authenticated session party, and
 // share the recipient-only projection. No map objects or operational effects.
-import { getCivilianOrbitalPayloadInfo, restoreCivilianOrbitalHoldings } from './civilianOrbitalPayloads.js'
+import { CIVILIAN_ORBITAL_PAYLOAD_TYPES, getCivilianOrbitalPayloadInfo, restoreCivilianOrbitalHoldings } from './civilianOrbitalPayloads.js'
 import { quoteCivilianVolumePrice } from './civilianVolumePricing.js'
 import { buildingPrerequisites } from '../production/buildingPrerequisites.js'
 import { hasOperationalBuilding } from '../production/researchCenterRequirements.js'
 import { getMissingBuildingRequirements } from '../production/buildingRequirements.js'
 import { getConstructionAssemblySpeedMultiplier } from '../production/assemblyBonuses.js'
+import { getPerk } from '../perks/perkCatalog.js'
 import { getProductionDuration } from '../production/timing.js'
 
 const SCOPE = 'orbitalPurchaseAuthorityV1'
@@ -79,18 +80,54 @@ function isAuthorityContext(account, wallet, world) {
 
 // Existing sidebar and research prerequisites, evaluated from authoritative
 // faction-owned facilities and purchased perk state; no guest-supplied flags.
-function hasRequirements(world, owner, type) {
+function hasOrbitalFacilities(world, owner, type) {
   const info = getCivilianOrbitalPayloadInfo(type)
   const metadata = buildingPrerequisites[type]
-  const ownedPerks = world.perks?.owners?.[owner]?.owned
-  if (!info || !metadata || !Array.isArray(world.buildings) || !Array.isArray(ownedPerks) ||
-    !ownedPerks.includes(info.researchPerk) || metadata.researchPerk !== info.researchPerk) return false
+  if (!info || !metadata || !Array.isArray(world.buildings) || metadata.researchPerk !== info.researchPerk) return false
   const owned = world.buildings.filter(building => building?.owner === owner && building.health > 0 &&
     !building.isBeingSold && building.constructionFinished !== false)
   const types = new Set(owned.map(building => building.type))
   return !getMissingBuildingRequirements(type, types).length && hasOperationalBuilding(owned, 'technologyResearchCenter', owner) &&
     Array.isArray(metadata.operationalPrerequisiteAll) && metadata.operationalPrerequisiteAll.every(required => hasOperationalBuilding(owned, required, owner)) &&
     hasOperationalBuilding(owned, 'constructionYard', owner)
+}
+
+function hasRequirements(world, owner, type) {
+  const info = getCivilianOrbitalPayloadInfo(type)
+  const owned = world.perks?.owners?.[owner]?.owned
+  return Boolean(info && Array.isArray(owned) && owned.includes(info.researchPerk) && hasOrbitalFacilities(world, owner, type))
+}
+
+/** An individual research choice only when the corresponding nominal first
+ * purchase is actually affordable and all ordinary facilities are operational.
+ * Existing parent research and facility construction remain independent.
+ */
+export function chooseNominalOrbitalResearch(account, wallet, world) {
+  if (!isAuthorityContext(account, wallet, world) || world.gamePaused || account.paused || account.active || account.queue.length || chooseNominalOrbitalOrder(account, wallet, world)) return null
+  const ledger = world.perks?.owners?.[account.owner]
+  if (!Array.isArray(ledger?.owned) || !safeCount(ledger.earned) || !safeCount(ledger.spent) || ledger.spent > ledger.earned) return null
+  for (const type of CIVILIAN_ORBITAL_PAYLOAD_TYPES) {
+    const info = getCivilianOrbitalPayloadInfo(type), perk = getPerk(info.researchPerk)
+    if (!perk || account.counts[info.category] !== 0 || ledger.owned.includes(perk.id) ||
+      ledger.earned - ledger.spent < perk.cost || wallet.balance < quote(type, account.counts) || !hasOrbitalFacilities(world, account.owner, type)) continue
+    if (perk.requires.all ? perk.requires.all.every(id => ledger.owned.includes(id)) : perk.requires.any.some(id => ledger.owned.includes(id))) {
+      return { owner: account.owner, perkId: perk.id, expectedCost: perk.cost }
+    }
+  }
+  return null
+}
+
+/** A nominal first purchase, from the exact same economy and perk gates.
+ * No autonomous research, construction, target selection or operational effects.
+ */
+export function chooseNominalOrbitalOrder(account, wallet, world) {
+  if (!isAuthorityContext(account, wallet, world) || world.gamePaused || account.paused || account.active || account.queue.length || account.lastSequence >= MAX_SEQUENCE) return null
+  for (const type of CIVILIAN_ORBITAL_PAYLOAD_TYPES) {
+    const category = getCivilianOrbitalPayloadInfo(type).category
+    if (account.counts[category] !== 0 || !hasRequirements(world, account.owner, type) || wallet.balance < quote(type, account.counts)) continue
+    return { action: 'enqueue', type, owner: account.owner, matchId: account.matchId, sequence: account.lastSequence + 1 }
+  }
+  return null
 }
 
 function durationFor(world, owner, price) {
