@@ -1,4 +1,4 @@
-import { flattening } from '../game/landRelief.js'
+import { flattening, landLevelBound } from '../game/landRelief.js'
 import { applyOwnerRepairSnapshot } from '../game/buildingRepairStatus.js'
 import { recordOwnTerminalNotification } from '../ui/notificationHistory.js'
 import { readContactPenaltyUntil, restoreContactPenaltyUntil } from '../game/passiveContactPenalty.js'
@@ -795,6 +795,8 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     mapShoreSouth: gameState.mapShoreSouth,
     mapCenterLake: gameState.mapCenterLake,
     mapLandFlattening: flattening(gameState.mapLandFlattening),
+    mapLandMaxLevel: landLevelBound(gameState.mapLandMaxLevel),
+    mapLandDeepLevel: landLevelBound(gameState.mapLandDeepLevel),
     mapRiver: gameState.mapRiver,
     activeSpriteSheetBiomeTag: gameState.activeSpriteSheetBiomeTag,
     mapBiomeRegionCount: gameState.mapBiomeRegionCount,
@@ -882,6 +884,8 @@ function syncClientMap(seed, width, height, playerCount, mapOreFieldCount, mapOr
       gameState.mapShoreSouth = !!terrainSettings.mapShoreSouth
       gameState.mapCenterLake = !!terrainSettings.mapCenterLake
       gameState.mapLandFlattening = flattening(terrainSettings.mapLandFlattening)
+      gameState.mapLandMaxLevel = landLevelBound(terrainSettings.mapLandMaxLevel)
+      gameState.mapLandDeepLevel = landLevelBound(terrainSettings.mapLandDeepLevel)
       gameState.mapRiver = !!terrainSettings.mapRiver
       gameState.activeSpriteSheetBiomeTag = ['soil', 'sand', 'grass', 'snow', 'mixed'].includes(terrainSettings.activeSpriteSheetBiomeTag) ? terrainSettings.activeSpriteSheetBiomeTag : 'grass'
       gameState.mapBiomeRegionCount = terrainSettings.mapBiomeRegionCount

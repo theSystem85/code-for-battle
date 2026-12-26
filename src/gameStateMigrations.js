@@ -182,6 +182,14 @@ migrations[20] = state => ({
 
 migrations[21] = state => ({ ...state, gameState: { ...state.gameState, mapLandFlattening: state.gameState.mapLandFlattening ?? 100 } })
 
+// Schema 22 adds independent highest/deepest ordinary land levels. Older
+// saves keep the legacy +/-1 behaviour by defaulting both bounds to 1.
+migrations[22] = state => ({ ...state, gameState: {
+  ...state.gameState,
+  mapLandMaxLevel: state.gameState.mapLandMaxLevel ?? 1,
+  mapLandDeepLevel: state.gameState.mapLandDeepLevel ?? 1
+} })
+
 export function migrateLiveState(state, fromVersion, toVersion) {
   assertSchemaVersion(fromVersion, 'source version')
   assertSchemaVersion(toVersion, 'target version')

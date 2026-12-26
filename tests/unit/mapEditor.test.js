@@ -954,3 +954,71 @@ it('[U11290] protects water, banks, roads, cliffs and occupied footprints in bot
   expect(grid[7][7].type).toBe('land')
   mapEditor.deactivateMapEditMode()
 })
+
+it('[U11291] raises a multi-tile relief footprint bounded by the configured levels',() => {
+  gameState.factories = []
+  gameState.buildings = []
+  gameState.mapLandMaxLevel = 2
+  gameState.mapLandDeepLevel = 1
+  const grid = gameState.mapGrid = Array.from({ length:12 },() => Array.from({ length:12 },() => ({ type:'land' })))
+  mapEditor.activateMapEditMode()
+  mapEditor.setBrushFromProduction('relief',null)
+  mapEditor.setReliefBrushSize(3)
+  const paint = (x,y,opts) => {
+    mapEditor.handlePointerDown(x,y,opts)
+    mapEditor.handlePointerUp(x,y,opts)
+  }
+  // A 3x3 footprint centred on (6,6) raises all nine ordinary tiles by one.
+  paint(6,6)
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    expect(grid[6 + dy][6 + dx].landLevel).toBe(1)
+  }
+  // The highest level is bounded by mapLandMaxLevel.
+  paint(6,6)
+  expect(grid[6][6].landLevel).toBe(2)
+  paint(6,6)
+  expect(grid[6][6].landLevel).toBe(2)
+  // Lowering is bounded by mapLandDeepLevel.
+  paint(6,6,{ shiftKey:true })
+  expect(grid[6][6].landLevel).toBe(1)
+  paint(6,6,{ shiftKey:true })
+  // Level zero is stored as an absent property (flat ordinary land).
+  expect(grid[6][6].landLevel).toBeUndefined()
+  paint(6,6,{ shiftKey:true })
+  expect(grid[6][6].landLevel).toBe(-1)
+  paint(6,6,{ shiftKey:true })
+  expect(grid[6][6].landLevel).toBe(-1)
+  // Undo reverses the whole multi-tile stroke.
+  mapEditor.undoRelief()
+  expect(grid[6][6].landLevel).toBeUndefined()
+  expect(grid[5][5].landLevel).toBeUndefined()
+  expect(grid[7][7].landLevel).toBeUndefined()
+  mapEditor.deactivateMapEditMode()
+  expect(mapEditor.getMapEditorState().reliefBrushSize).toBe(1)
+})
+
+it('[U11292] keeps protected tiles and water out of a multi-tile relief footprint',() => {
+  gameState.factories = []
+  gameState.buildings = []
+  gameState.mapLandMaxLevel = 1
+  gameState.mapLandDeepLevel = 1
+  const grid = gameState.mapGrid = Array.from({ length:12 },() => Array.from({ length:12 },() => ({ type:'land' })))
+  // Water in one corner of the 3x3 footprint centred on (6,6).
+  grid[5][5] = { type:'water' }
+  mapEditor.activateMapEditMode()
+  mapEditor.setBrushFromProduction('relief',null)
+  mapEditor.setReliefBrushSize(3)
+  mapEditor.handlePointerDown(6,6)
+  mapEditor.handlePointerUp(6,6)
+  // The water tile itself stays untouched.
+  expect(grid[5][5].landLevel).toBeUndefined()
+  // Every tile within one step of the water (the shoreline buffer) is protected.
+  for (const [x,y] of [[6,5],[5,6],[6,6]]) {
+    expect(grid[y][x].landLevel).toBeUndefined()
+  }
+  // Ordinary tiles away from the water are still raised.
+  for (const [x,y] of [[7,5],[5,7],[7,6],[6,7],[7,7]]) {
+    expect(grid[y][x].landLevel).toBe(1)
+  }
+  mapEditor.deactivateMapEditMode()
+})

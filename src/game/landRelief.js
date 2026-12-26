@@ -1,8 +1,26 @@
 // FEAT-0a09eb999bf5412eae0003d7b348e245
 // Optional signed ordinary land. Never write cliffLevel or change passability.
+export const MAX_LAND_LEVEL = 10
+
 export function flattening(value) {
   return value == null || value === '' || !Number.isFinite(Number(value))
     ? 100 : Math.min(100, Math.max(0, Math.round(Number(value))))
+}
+
+// Independent Map Settings bounds: highest raise 0..+10, deepest lower 0..-10.
+// Defaults keep the legacy +/-1 behaviour exactly.
+export function landLevelBound(value, fallback = 1) {
+  if (value == null || value === '') return fallback
+  const n = Number(value)
+  if (!Number.isFinite(n)) return fallback
+  return Math.min(MAX_LAND_LEVEL, Math.max(0, Math.round(n)))
+}
+
+export function reliefBounds(state) {
+  return {
+    max: landLevelBound(state?.mapLandMaxLevel),
+    deep: landLevelBound(state?.mapLandDeepLevel)
+  }
 }
 
 export function ordinary(tile) {
@@ -25,9 +43,23 @@ export function slopeMask(grid, x, y) {
   return mask
 }
 
-export function reserveRelief(grid, percent, random, protectedTiles) {
+// Alternate signs when both are allowed and cycle each sign independently.
+// Smaller or constrained maps then still contain both requested land forms,
+// rather than spending all their successful placements on the positive levels.
+// The default +/-1 sequence and all generation-stream draws are unchanged.
+function cycleLevel(placed, max, deep) {
+  if (!max) return deep ? -(placed % deep + 1) : 0
+  if (!deep) return placed % max + 1
+  const pair = Math.floor(placed / 2)
+  return placed % 2 ? -(pair % deep + 1) : pair % max + 1
+}
+
+export function reserveRelief(grid, percent, random, protectedTiles, maxLevel = 1, deepLevel = 1) {
   const amount = 100 - flattening(percent)
   if (!amount) return
+  const max = landLevelBound(maxLevel)
+  const deep = landLevelBound(deepLevel)
+  if (!max && !deep) return
   const w = grid[0].length, h = grid.length
   const count = Math.ceil(w * h * amount / 55000)
   let placed = 0
@@ -44,7 +76,8 @@ export function reserveRelief(grid, percent, random, protectedTiles) {
       cells.push([cx + x,cy + y])
     }
     if (!free) continue
-    const z = placed++ % 2 ? -1 : 1
+    const z = cycleLevel(placed++, max, deep)
+    if (!z) continue
     for (const [x,y] of cells) {
       grid[y][x].landLevel = z
       protectedTiles.add(`${x},${y}`)

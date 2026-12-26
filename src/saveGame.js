@@ -1,4 +1,4 @@
-import { flattening, reconcileRelief } from './game/landRelief.js'
+import { flattening, reconcileRelief, landLevelBound } from './game/landRelief.js'
 import { prepareRelief } from './rendering/landRelief.js'
 import { serializeOrdinaryBlueprint } from './planning/ordinaryBlueprintReservation.js'
 import { restoreScopedProductionLedger, serializeScopedProductionLedger } from './game/scopedProductionLedger.js'
@@ -470,7 +470,7 @@ function restoreStaticMapTiles(loaded, targetMapGrid) {
         const savedTile = loaded.mapTileState[y]?.[x]
         const targetTile = targetMapGrid[y][x]
         targetTile.type = typeof savedTile?.type === 'string' ? savedTile.type : 'land'
-        if (savedTile?.landLevel === 1 || savedTile?.landLevel === -1) targetTile.landLevel = savedTile.landLevel
+        if (Number.isInteger(savedTile?.landLevel) && Math.abs(savedTile.landLevel) <= 10) targetTile.landLevel = savedTile.landLevel
         else delete targetTile.landLevel
         if ([0.5, 1, 1.5, 2, 2.5, 3].includes(savedTile?.cliffLevel)) targetTile.cliffLevel = savedTile.cliffLevel
         else delete targetTile.cliffLevel
@@ -988,6 +988,8 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       mapTilesY: gameState.mapTilesY,
       mapSeed: gameState.mapSeed,
       mapLandFlattening: flattening(gameState.mapLandFlattening),
+      mapLandMaxLevel: landLevelBound(gameState.mapLandMaxLevel),
+      mapLandDeepLevel: landLevelBound(gameState.mapLandDeepLevel),
       mapRiver: !!gameState.mapRiver,
       mapTopologyFingerprint: gameState.mapTopologyFingerprint,
       ...(includeStaticConfiguration ? getCheckpointConfiguration() : {}),
@@ -1365,6 +1367,12 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
     gameState.mapLandFlattening = flattening(loaded?.gameState?.mapLandFlattening)
     const flatInput = document.getElementById('mapLandFlattening')
     if (flatInput) flatInput.value = gameState.mapLandFlattening
+    gameState.mapLandMaxLevel = landLevelBound(loaded?.gameState?.mapLandMaxLevel)
+    gameState.mapLandDeepLevel = landLevelBound(loaded?.gameState?.mapLandDeepLevel)
+    const maxLevelInput = document.getElementById('mapLandMaxLevel')
+    const deepLevelInput = document.getElementById('mapLandDeepLevel')
+    if (maxLevelInput) maxLevelInput.value = gameState.mapLandMaxLevel
+    if (deepLevelInput) deepLevelInput.value = gameState.mapLandDeepLevel
     gameState.mapRiver = loaded?.gameState?.mapRiver === true
     const flatValue = document.getElementById('landFlatValue')
     if (flatValue) flatValue.textContent = gameState.mapLandFlattening + '%'

@@ -1,4 +1,4 @@
-import { reserveRelief, reconcileRelief, flattening } from './game/landRelief.js'
+import { reserveRelief, reconcileRelief, flattening, reliefBounds } from './game/landRelief.js'
 import { prepareRelief } from './rendering/landRelief.js'
 import { routeStreet, restoreBridges, addLakeBridge } from './game/bridgeRoads.js'
 import { setRiverRoute } from './game/riverFlow.js'
@@ -889,7 +889,8 @@ function generateMapInTransaction(seed, mapGrid, MAP_TILES_X, MAP_TILES_Y) {
 
   const flat = flattening(gameState.mapLandFlattening)
   const baseTiles = flat === 100 ? protectedTiles : new Set(protectedTiles)
-  reserveRelief(mapGrid, flat, seededRandom((normalizedSeed ^ 0x48494c4c) >>> 0), protectedTiles)
+  const relief = reliefBounds(gameState)
+  reserveRelief(mapGrid, flat, seededRandom((normalizedSeed ^ 0x48494c4c) >>> 0), protectedTiles, relief.max, relief.deep)
 
   // -------- Step 2: Generate rock terrain lines first --------
   // Water is dominant and is drawn afterwards so rivers/lakes/coasts can break rock lines.

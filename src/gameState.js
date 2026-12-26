@@ -322,6 +322,8 @@ export const gameState = {
   mapOreTotalValue: 64000,
   mapWaterPercent: 10,
   mapLandFlattening: 100,
+  mapLandMaxLevel: 1,
+  mapLandDeepLevel: 1,
   mapRockPercent: 10,
   mapShoreNorth: true,
   mapShoreWest: true,

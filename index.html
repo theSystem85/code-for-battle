@@ -1109,6 +1109,17 @@
               <input type="range" id="mapLandFlattening" min="0" max="100" value="100" aria-describedby="reliefHint">
             </div>
             <small id="reliefHint" class="sidebar-hint">0% rolling hills · 100% flat land. Cliffs stay.</small>
+            <div class="sidebar-form-row">
+              <div class="floating-label-input">
+                <input type="number" class="sidebar-input" id="mapLandMaxLevel" min="0" max="10" step="1" value="1" placeholder=" ">
+                <label for="mapLandMaxLevel">Highest land</label>
+              </div>
+              <div class="floating-label-input">
+                <input type="number" class="sidebar-input" id="mapLandDeepLevel" min="0" max="10" step="1" value="1" placeholder=" ">
+                <label for="mapLandDeepLevel">Deepest land</label>
+              </div>
+            </div>
+            <small class="sidebar-hint">Highest raise 0…+10 · deepest lower 0…−10. Default ±1 applies on the next generation.</small>
             <span class="sidebar-hint">Shore / Lake</span>
             <label class="sidebar-check-row">
               <input type="checkbox" id="mapShoreNorthCheckbox" checked>
@@ -1158,6 +1169,17 @@
             </label>
             <button type="button" class="action-button" id="mapEditRelief" aria-pressed="false" aria-controls="mapEditReliefTools" disabled>↕ Terrain elevation</button>
             <div id="mapEditReliefTools" hidden>
+              <div class="sidebar-field">
+                <label for="mapEditBrushSize" class="sidebar-field-label">Brush size</label>
+                <select id="mapEditBrushSize" class="sidebar-input" aria-describedby="reliefBrushHint">
+                  <option value="1">1×1</option>
+                  <option value="2">2×2</option>
+                  <option value="3">3×3</option>
+                  <option value="4">4×4</option>
+                  <option value="5">5×5</option>
+                </select>
+              </div>
+              <small id="reliefBrushHint" class="sidebar-hint">Tiles raised or lowered per stroke.</small>
               <label class="sidebar-check-row"><input type="checkbox" id="mapEditLower">Lower land</label>
               <button type="button" class="action-button" id="mapEditDraw">Draw on map</button>
               <button type="button" class="action-button" id="mapEditUndoRelief">Undo elevation stroke</button>
@@ -1299,6 +1321,13 @@
   <canvas id="gameCanvasGL" aria-hidden="true"></canvas>
   <canvas id="gameCanvas"></canvas>
   <div id="landTools" role="group" aria-label="Terrain elevation" hidden>
+    <select id="landBrushSize" class="action-button" aria-label="Brush size in tiles">
+      <option value="1">1×1</option>
+      <option value="2">2×2</option>
+      <option value="3">3×3</option>
+      <option value="4">4×4</option>
+      <option value="5">5×5</option>
+    </select>
     <button class="action-button" type="button" id="landRaise" aria-pressed="true">↑ Raise</button>
     <button class="action-button" type="button" id="landLower" aria-pressed="false">↓ Lower</button>
     <button class="action-button" type="button" id="landUndo">Undo</button>

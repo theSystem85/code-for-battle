@@ -1,6 +1,6 @@
 import { it, expect, vi } from 'vitest'
 import '../setup.js'
-import { height, pitchSprite, drawTierRing, prepareRelief, drawRelief } from '../../src/rendering/landRelief.js'
+import { surfaceAt, pitchSprite, drawTierRing, prepareRelief, drawRelief } from '../../src/rendering/landRelief.js'
 
 it('[U11287] projects slope pitch along travel without changing a vehicle',() => {
   const grid = Array.from({ length:5 },() => Array.from({ length:5 },() => ({ landLevel:1 })))
@@ -12,8 +12,11 @@ it('[U11287] projects slope pitch along travel without changing a vehicle',() =>
   expect(ctx.transform.mock.calls[1][1]).toBeGreaterThan(0)
   expect(pitchSprite(ctx,grid,{ ...unit,x:64 },80,80)).toBe(false)
   expect(pitchSprite(ctx,grid,{ ...unit,isAirUnit:true },16,80)).toBe(false)
-  expect(height(148,0,0.5)).toBe(0)
-  expect(height(148,1,0.5)).toBe(1)
+  // The shared surface is exactly flat outside its support and level over a
+  // uniform plateau, replacing the old per-tile mask domes.
+  expect(surfaceAt(grid,7.5,2.5)).toBe(0)
+  expect(surfaceAt(grid,2,2)).toBeCloseTo(1,10)
+  expect(surfaceAt(grid,0.5,2.5)).toBeGreaterThan(surfaceAt(grid,-0.5,2.5))
 })
 
 it('[U11288] uses only supplied radii and culls offscreen tier boundaries',() => {

@@ -19,6 +19,7 @@ import {
   unlockMapEditor,
   resetBrush,
   setBrushFromProduction,
+  setReliefBrushSize,
   setTileBrushById,
   undoRelief,
   toggleRandomMode
@@ -690,6 +691,7 @@ function updateLockState() {
       ? 'Only available to host before other humans join'
       : 'Toggle map edit mode'
   }
+  syncControlsFromState()
 }
 
 function syncControlsFromState() {
@@ -700,10 +702,17 @@ function syncControlsFromState() {
     document.getElementById('landTools').hidden = !state.active || !relief
     document.getElementById('landRaise').setAttribute('aria-pressed',String(!state.lowerLand))
     document.getElementById('landLower').setAttribute('aria-pressed',String(state.lowerLand))
-    toggle.disabled = !state.active
+    // The elevation tool may enter Map Edit mode itself, so it stays available
+    // whenever editing is permitted, not only while edit mode is already on.
+    toggle.disabled = isMapEditorLocked()
     toggle.setAttribute('aria-pressed',String(relief))
     document.getElementById('mapEditReliefTools').hidden = !relief
     document.getElementById('mapEditLower').checked = state.lowerLand
+    const size = String(state.reliefBrushSize || 1)
+    const sidebarSize = document.getElementById('mapEditBrushSize')
+    if (sidebarSize && sidebarSize.value !== size) sidebarSize.value = size
+    const floatSize = document.getElementById('landBrushSize')
+    if (floatSize && floatSize.value !== size) floatSize.value = size
   }
   if (randomCheckbox) {
     randomCheckbox.checked = state.randomMode
@@ -737,19 +746,35 @@ export async function initMapEditorControls() {
   randomCheckbox = document.getElementById('mapEditRandomToggle')
   statusEl = document.getElementById('mapEditStatus')
   document.getElementById('mapEditRelief')?.addEventListener('click', () => {
+    if (isMapEditorLocked()) return
     const state = getMapEditorState()
-    if (!state.active) return
+    if (!state.active) {
+      // Selecting Terrain elevation enables Map Edit mode automatically.
+      activateMapEditMode()
+      if (editButton) editButton.textContent = 'Exit Edit Mode'
+      updatePauseIcon()
+    }
     state.lowerLand = false
     if (state.brushKind === 'relief') resetBrush()
     else setBrushFromProduction('relief', null)
     syncControlsFromState()
   })
+  for (const id of ['mapEditBrushSize','landBrushSize']) {
+    document.getElementById(id)?.addEventListener('change', event => {
+      setReliefBrushSize(event.target.value)
+      syncControlsFromState()
+    })
+  }
   document.getElementById('mapEditLower')?.addEventListener('change', event => {
     getMapEditorState().lowerLand = event.target.checked
     syncControlsFromState()
   })
-  // A quick tap after painting is a command, not a viewport double-tap.
-  document.getElementById('landTools')?.addEventListener('touchend', event => event.stopPropagation())
+  // Rapid taps on these controls are separate editor commands, not a
+  // viewport double-tap. Keep the existing viewport protection everywhere
+  // else, including the battlefield.
+  for (const id of ['mapEditRelief','mapEditReliefTools','landTools']) {
+    document.getElementById(id)?.addEventListener('touchend', event => event.stopPropagation())
+  }
   for (const id of ['landRaise','landLower']) {
     document.getElementById(id)?.addEventListener('click', () => {
       getMapEditorState().lowerLand = id === 'landLower'

@@ -2382,3 +2382,13 @@ body.mobile-portrait.sidebar-condensed #landTools:not([hidden]) {
   background: #f0cc75;
 }
 #landTools #landLower[aria-pressed="true"] { background: #ffa65a; }
+#landTools #landBrushSize {
+  min-height: 44px;
+  min-width: 54px;
+  padding: 0 6px;
+  color: #f0f0e8;
+  font: inherit;
+  background: #2c2e28;
+  border: 1px solid #6c6d62;
+  border-radius: 6px;
+}
