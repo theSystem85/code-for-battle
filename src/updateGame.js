@@ -11,6 +11,7 @@ import { orderBridgeRepair } from './game/bridgeRepair.js'
 import { resolveAiAllianceOffers } from './game/diplomacy.js'
 import { updateCombatStances } from './game/combatStances.js'
 import { isSellableBuilding, sellOwnedBuilding } from './buildingSellHandler.js'
+import { applyRemoteBuildingPowerDisconnect, canToggleBuildingPowerDisconnect } from './game/buildingPowerDisconnect.js'
 import { canCommandPolicy } from './policies/policyStore.js'
 import { beginCommandCenterTick, endCommandCenterTick, isCommandPerkActive } from './perks/perkState.js'
 import { updatePatrols } from './game/patrolRoutes.js'
@@ -319,6 +320,13 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
           if (isSellableBuilding(building, owner, gameState) &&
               (cmd.payload.source !== 'automation' || isCommandPerkActive(owner, 'cc.base.do.economy'))) {
             sellOwnedBuilding(building, owner, gameState, { source: cmd.payload.source || 'remote-human' })
+          }
+        } else if (cmd.commandType === COMMAND_TYPES.BUILDING_POWER_DISCONNECT && cmd.payload) {
+          const owner = cmd.sourcePartyId
+          const building = gameState.buildings.find(item => item.id === cmd.payload.buildingId)
+          if (building && canToggleBuildingPowerDisconnect(building, owner, gameState)) {
+            applyRemoteBuildingPowerDisconnect(building, cmd.payload.disconnected)
+            updatePowerSupply(gameState.buildings, gameState)
           }
         } else if (cmd.commandType === COMMAND_TYPES.UNIT_SELL && cmd.payload) {
           const owner = cmd.sourcePartyId

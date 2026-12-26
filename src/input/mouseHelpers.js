@@ -133,6 +133,17 @@ export function cancelActionMode(gameCanvas) {
     modeWasCanceled = true
   }
 
+  if (gameState.powerDisconnectMode) {
+    gameState.powerDisconnectMode = false
+    const powerDisconnectBtn = document.getElementById('powerDisconnectBtn')
+    if (powerDisconnectBtn) {
+      powerDisconnectBtn.classList.remove('active')
+      powerDisconnectBtn.setAttribute('aria-pressed', 'false')
+    }
+    gameCanvas.classList.remove('power-disconnect-mode', 'power-disconnect-blocked-mode')
+    modeWasCanceled = true
+  }
+
   if (modeWasCanceled) {
     gameCanvas.style.cursor = GAME_DEFAULT_CURSOR
     showNotification('Action mode canceled')

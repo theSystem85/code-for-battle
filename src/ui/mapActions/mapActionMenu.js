@@ -77,7 +77,8 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
   const owner = () => gameState.humanPlayer || 'player1'
   const locked = () => Boolean(gameState.mapEditMode || gameState.isSpectator || gameState.localPlayerDefeated ||
     gameState.hostPausedByRemote || gameState.replayMode || gameState.paused || gameState.buildingPlacementMode ||
-    gameState.mobileBuildPaintMode || gameState.repairMode || gameState.sellMode || isLocalPartyAutomationLocked())
+    gameState.mobileBuildPaintMode || gameState.repairMode || gameState.sellMode || gameState.powerDisconnectMode ||
+    isLocalPartyAutomationLocked())
   const world = point => {
     const rect = canvas.getBoundingClientRect()
     return { x: point.x - rect.left + gameState.scrollOffset.x, y: point.y - rect.top + gameState.scrollOffset.y }

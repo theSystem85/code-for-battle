@@ -24,12 +24,15 @@ import { getBuildingIdentifier } from '../utils.js'
 import { canHarvesterHarvestTile, getRequiredHarvesterLevelForTile } from '../game/harvesterEligibility.js'
 import { getNavalRenderLengthTiles } from '../utils/navalUtils.js'
 import { canRecoveryTankTowTarget } from '../game/jetFuel.js'
+import { canToggleBuildingPowerDisconnect, isPowerDisconnectEligible } from '../game/buildingPowerDisconnect.js'
 
 const CURSOR_CLASS_NAMES = [
   'repair-mode',
   'repair-blocked-mode',
   'sell-mode',
   'sell-blocked-mode',
+  'power-disconnect-mode',
+  'power-disconnect-blocked-mode',
   'move-mode',
   'move-into-mode',
   'move-blocked-mode',
@@ -476,6 +479,21 @@ export class CursorManager {
     const gridHeight = gridReady ? mapGrid.length : 0
     const tileWithinBounds = gridReady && tileX >= 0 && tileY >= 0 && tileX < gridWidth && tileY < gridHeight
     const hoveredTile = tileWithinBounds && mapGrid[tileY] ? mapGrid[tileY][tileX] : null
+
+    if (gameState.powerDisconnectMode && !gameState.repairMode && !gameState.sellMode) {
+      let eligible = false
+      if (this.isOverGameCanvas && tileWithinBounds) {
+        eligible = Boolean(gameState.buildings?.some(building =>
+          building.owner === gameState.humanPlayer &&
+          tileX >= building.x && tileX < building.x + building.width &&
+          tileY >= building.y && tileY < building.y + building.height &&
+          isPowerDisconnectEligible(building) &&
+          canToggleBuildingPowerDisconnect(building, gameState.humanPlayer, gameState)
+        ))
+      }
+      setCursor('pointer', eligible ? 'power-disconnect-mode' : 'power-disconnect-blocked-mode')
+      return
+    }
 
     if (gameState.sellMode && !gameState.repairMode) {
       this.isOverSellableBuilding = false

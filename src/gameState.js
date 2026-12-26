@@ -164,6 +164,8 @@ export const gameState = {
 
   // Repair mode
   repairMode: false,
+  sellMode: false,
+  powerDisconnectMode: false,
   sellPlanCancellationPreview: null,
   buildingsUnderRepair: [],
 

@@ -13,6 +13,7 @@ import { clearFlowFields } from './flowField.js'
 import { hasBuildingFire } from './fireQueries.js'
 import { notifyBuildingFire } from '../ui/fireNotifications.js'
 import { getOilTrailAt, suppressOilTrailEffect, OIL_GLOW_LIFETIME } from './oilTrails.js'
+import { isOrdinaryCivilianBuildingOperational } from './buildingPowerDisconnect.js'
 
 const neighbours = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 const ignitionRolls = new WeakMap()
@@ -165,7 +166,7 @@ export function updateFireSystem(units, state, grid, delta, findPath, random = g
   stationIndex.clear()
   stationLoads.clear()
   for (const building of state.buildings || []) {
-    if (building.type === 'fireDepartment' && building.health > 0) {
+    if (building.type === 'fireDepartment' && building.health > 0 && isOrdinaryCivilianBuildingOperational(building)) {
       stationIndex.set(building.id, building)
       stationLoads.set(building.id, 0)
     }

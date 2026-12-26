@@ -40,6 +40,7 @@ export function isAutomationEditPerkAllowed(command) {
  */
 
 import { gameState } from '../gameState.js'
+import { syncBuildingPowerRuntimeFlags } from '../game/buildingPowerDisconnect.js'
 
 // ============ IMPORT FROM SPECIALIZED MODULES ============
 
@@ -348,6 +349,17 @@ function applyCommand(command) {
           building.isBeingSold = true
           building.sellStartTime = sellStartTime
           // Note: Money is handled by the selling party, we just sync the visual state
+        }
+      }
+      break
+
+    case COMMAND_TYPES.BUILDING_POWER_DISCONNECT:
+      if (command.payload) {
+        const { buildingId, disconnected } = command.payload
+        const building = gameState.buildings.find(b => b.id === buildingId)
+        if (building) {
+          building.powerDisconnected = Boolean(disconnected)
+          syncBuildingPowerRuntimeFlags(building)
         }
       }
       break

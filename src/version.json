@@ -1,4 +1,5 @@
 {
-  "commit": "22fca975",
-  "message": "fix(ios): recover shoreline rendering and prevent stick selection"
+  "commit": "d58316dd",
+  "message": "feat: integrate terrain map visual preview, maintenance voice and sidebar layout",
+  "builtAt": "2026-12-26T00:00:07.053Z"
 }

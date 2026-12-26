@@ -1974,8 +1974,10 @@ body.mobile-portrait.sidebar-collapsed #mobilePortraitActions .action-button:foc
 
 body.mobile-portrait.sidebar-condensed #mobilePortraitActions #repairBtn.active,
 body.mobile-portrait.sidebar-condensed #mobilePortraitActions #sellBtn.active,
+body.mobile-portrait.sidebar-condensed #mobilePortraitActions #powerDisconnectBtn.active,
 body.mobile-portrait.sidebar-collapsed #mobilePortraitActions #repairBtn.active,
-body.mobile-portrait.sidebar-collapsed #mobilePortraitActions #sellBtn.active {
+body.mobile-portrait.sidebar-collapsed #mobilePortraitActions #sellBtn.active,
+body.mobile-portrait.sidebar-collapsed #mobilePortraitActions #powerDisconnectBtn.active {
   background-color: transparent;
   box-shadow: none;
 }

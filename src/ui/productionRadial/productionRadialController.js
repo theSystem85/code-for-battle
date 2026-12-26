@@ -30,7 +30,7 @@ function loadSelectItem() {
 function gestureBlocked() {
   if (gameState.mapEditMode) return true
   if (gameState.buildingPlacementMode || gameState.mobileBuildPaintMode) return true
-  if (gameState.repairMode || gameState.sellMode) return true
+  if (gameState.repairMode || gameState.sellMode || gameState.powerDisconnectMode) return true
   if (gameState.isSpectator || gameState.localPlayerDefeated) return true
   if (replayInteractionLocked() || isLocalPartyAutomationLocked()) return true
   return false

@@ -26,6 +26,7 @@ export const COMMAND_TYPES = {
   BUILDING_REPAIR: 'building-repair',
   BUILDING_REPAIR_MANUAL: 'building-repair-manual',
   BUILDING_SELL: 'building-sell',
+  BUILDING_POWER_DISCONNECT: 'building-power-disconnect',
   BUILDING_DAMAGE: 'building-damage',
   PRODUCTION_START: 'production-start',
   PRODUCTION_CANCEL: 'production-cancel',

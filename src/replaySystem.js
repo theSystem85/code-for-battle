@@ -15,6 +15,7 @@ import { getSimulationTime } from './game/time.js'
 import { startAutomationBuildingRepair } from './buildings.js'
 import { queueManualBuildingRepair } from './game/manualBuildingRepair.js'
 import { sellOwnedBuilding } from './buildingSellHandler.js'
+import { applyRemoteBuildingPowerDisconnect } from './game/buildingPowerDisconnect.js'
 import { appendMoveWaypoint } from './game/moveWaypoints.js'
 import { beginPatrol } from './game/patrolRoutes.js'
 import { sellUnitAtWorkshop } from './game/sellUnitAtWorkshop.js'
@@ -1043,6 +1044,13 @@ function executeReplayCommand(entry) {
       const building = resolveReplayEntityReference(command.targetRef)
       if (command.type === COMMAND_TYPES.BUILDING_REPAIR) startAutomationBuildingRepair(gameState, building, getSimulationTime(gameState))
       else sellOwnedBuilding(building, command.owner, gameState, { replay: true })
+      return
+    }
+    if (command.type === COMMAND_TYPES.BUILDING_POWER_DISCONNECT) {
+      const building = resolveReplayEntityReference(command.targetRef)
+      if (building && applyRemoteBuildingPowerDisconnect(building, command.disconnected)) {
+        updatePowerSupply(gameState.buildings, gameState)
+      }
       return
     }
     if (command.type === COMMAND_TYPES.UNIT_SELL) {

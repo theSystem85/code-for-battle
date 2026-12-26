@@ -580,6 +580,45 @@ body.is-touch .money-tooltip__meta {
   display: none;
 }
 
+#actions .power-disconnect-button[data-action-tip] {
+  position: relative;
+}
+
+#actions .power-disconnect-button[data-action-tip]::after {
+  content: attr(data-action-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  padding: 6px 8px;
+  max-width: 220px;
+  border-radius: 6px;
+  background: rgba(12, 18, 24, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f2f6fb;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: normal;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 20;
+}
+
+#actions .power-disconnect-button[data-action-tip]:hover::after,
+#actions .power-disconnect-button[data-action-tip]:focus-visible::after {
+  opacity: 1;
+}
+
+body.mobile-landscape #actions #powerDisconnectBtn {
+  display: inline-flex;
+}
+
+body.mobile-portrait #actions #powerDisconnectBtn {
+  display: inline-flex;
+}
+
 .action-button {
   padding: 8px 12px;
   background-color: #444;

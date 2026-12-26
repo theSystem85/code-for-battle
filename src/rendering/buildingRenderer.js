@@ -16,6 +16,7 @@ import { getShipyardServiceWaterTiles } from '../utils/navalUtils.js'
 import { getPreparedSprite as getPublishedPreparedSprite } from './prepared/preparedSpritePipeline.js'
 import { drawStatusBar, fillStatusBar, paintStatusBarOutline, paintStatusBarTrack } from '../utils/statusBarGradient.js'
 import { DEFENCE_VETERANCY_TYPES, drawLevelStars } from '../game/veterancy.js'
+import { isPowerDisconnectEligible } from '../game/buildingPowerDisconnect.js'
 
 const AMMO_TURRET_TYPES = new Set(['turretGunV1', 'turretGunV2', 'turretGunV3', 'rocketTurret', 'artilleryTurret'])
 const VETERAN_TURRET_TYPES = new Set(DEFENCE_VETERANCY_TYPES)
@@ -133,6 +134,11 @@ export class BuildingRenderer {
           colorProgress
         )
       } else {
+        const powerOffline = building.powerDisconnected && isPowerDisconnectEligible(building)
+        if (powerOffline) {
+          ctx.save()
+          ctx.globalAlpha = 0.68
+        }
         if (building.type === 'artilleryTurret') {
           const simulationNow = getSimulationTime(gameState)
           const centerX = screenX + width / 2
@@ -180,6 +186,9 @@ export class BuildingRenderer {
         } else if (building.type !== 'rocketLaunchBase' || !drawCivilianLaunch(ctx, building, gameState, screenX, screenY)) {
           this.drawBuildingImageNatural(ctx, img, screenX, screenY, width, height)
         }
+        if (powerOffline) {
+          ctx.restore()
+        }
       }
     } else {
       // No image available, use fallback
@@ -194,6 +203,33 @@ export class BuildingRenderer {
     }
     this.renderRepairAnimation(ctx, building, screenX, screenY, width, height)
     this.renderPendingRepairCountdown(ctx, building, screenX, screenY, width, height)
+    this.renderPowerDisconnectedBadge(ctx, building, screenX, screenY, width, height)
+  }
+
+  renderPowerDisconnectedBadge(ctx, building, screenX, screenY, width, height) {
+    if (!building.powerDisconnected || !isPowerDisconnectEligible(building) || building.isBeingSold) {
+      return
+    }
+
+    const badgeW = Math.min(56, Math.max(40, width * 0.42))
+    const badgeH = Math.min(22, Math.max(16, height * 0.18))
+    const x = screenX + width - badgeW - 4
+    const y = screenY + 4
+
+    ctx.save()
+    ctx.fillStyle = 'rgba(12, 18, 24, 0.92)'
+    ctx.strokeStyle = '#ffb020'
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.roundRect(x, y, badgeW, badgeH, 6)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#ffd27a'
+    ctx.font = 'bold 11px Rajdhani, "Arial Narrow", sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('OFFLINE', x + badgeW / 2, y + badgeH / 2 + 0.5)
+    ctx.restore()
   }
 
   renderBuildingOverlays(ctx, building, scrollOffset, entityIndex = null) {

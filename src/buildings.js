@@ -22,6 +22,10 @@ import {
 } from './config.js'
 import { updateDangerZoneMaps } from './game/dangerZoneMap.js'
 import { ensureServiceRadius } from './utils/serviceRadius.js'
+import {
+  effectiveBuildingGridPower,
+  syncAllBuildingPowerRuntimeFlags
+} from './game/buildingPowerDisconnect.js'
 import { getUniqueId } from './utils.js'
 import { getMapRenderer } from './rendering.js'
 import { getBuildingImage } from './buildingImageMap.js'
@@ -547,7 +551,7 @@ export function updatePowerSupply(buildings, gameState) {
     // Skip buildings with no owner
     if (!building.owner) return
 
-    const buildingPower = Number.isFinite(building.power) ? building.power : 0
+    const buildingPower = effectiveBuildingGridPower(building)
     powerSupplyByOwner[building.owner] = (powerSupplyByOwner[building.owner] || 0) + buildingPower
 
     if (building.owner === gameState.humanPlayer) {
@@ -645,6 +649,8 @@ export function updatePowerSupply(buildings, gameState) {
   gameState.powerSupply = playerTotalPower
   gameState.totalPowerProduction = playerTotalProduction
   gameState.powerConsumption = playerTotalConsumption
+
+  syncAllBuildingPowerRuntimeFlags(buildings)
 
   return playerTotalPower
 }

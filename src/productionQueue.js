@@ -6,6 +6,7 @@ import { bindStackedPlacementCancellation } from './ui/productionPlacementBridge
 import { getProductionPlacementSettings } from './ui/productionPlacementSettings.js'
 import { hasResearchCenterPrerequisites } from './production/researchCenterRequirements.js'
 import { getProductionDuration, vehicleFactorySpeedUnitTypes } from './production/timing.js'
+import { isOrdinaryCivilianBuildingOperational } from './game/buildingPowerDisconnect.js'
 import { completeProductionItem, failCompletionReceipt, noteProductionBlocked } from './policies/completionReceipts.js'
 import { spawnUnit, findPath } from './units.js'
 import { findClosestOre } from './logic.js'
@@ -87,7 +88,9 @@ export const productionQueue = {
       candidates = buildings.filter(b => b.type === 'shipyard' && b.owner === gameState.humanPlayer && b.health > 0)
       nextIndex = gameState.nextShipyardIndex ?? 0
     } else if (vehicleUnitTypes.includes(current.type)) {
-      candidates = buildings.filter(b => b.type === 'vehicleFactory' && b.owner === gameState.humanPlayer)
+      candidates = buildings.filter(b =>
+        b.type === 'vehicleFactory' && b.owner === gameState.humanPlayer && isOrdinaryCivilianBuildingOperational(b)
+      )
       nextIndex = gameState.nextVehicleFactoryIndex ?? 0
     }
     const resolution = resolveSpawnFactory(candidates, candidates, current.factoryId, nextIndex)
@@ -432,7 +435,8 @@ export const productionQueue = {
 
     // Count vehicle factories owned by player
     const vehicleFactories = gameState.buildings.filter(
-      building => building.type === 'vehicleFactory' && building.owner === gameState.humanPlayer
+      building => building.type === 'vehicleFactory' && building.owner === gameState.humanPlayer &&
+        isOrdinaryCivilianBuildingOperational(building)
     )
 
     // Speed multiplier is the number of factories (1 factory = 1x, 2 = 2x, etc.)
@@ -816,7 +820,7 @@ export const productionQueue = {
     } else if (vehicleUnitTypes.includes(unitType)) {
       // Find player-owned vehicle factories
       const vehicleFactories = gameState.buildings.filter(
-        b => b.type === 'vehicleFactory' && b.owner === gameState.humanPlayer
+        b => b.type === 'vehicleFactory' && b.owner === gameState.humanPlayer && isOrdinaryCivilianBuildingOperational(b)
       )
 
       if (vehicleFactories.length > 0) {

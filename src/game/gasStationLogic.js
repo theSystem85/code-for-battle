@@ -4,12 +4,14 @@ import { getServiceRadiusPixels } from '../utils/serviceRadius.js'
 import { requestRefuelPump } from '../audio/serviceLoops.js'
 import { playSound } from '../sound.js'
 import { clearOilLeakOnFuelService } from './oilTrails.js'
+import { isOrdinaryCivilianBuildingOperational } from './buildingPowerDisconnect.js'
 
 export const updateGasStationLogic = logPerformance(function(units, buildings, gameState, delta) {
   const stations = buildings.filter(b => b.type === 'gasStation')
   if (stations.length === 0) return
 
   stations.forEach(station => {
+    if (!isOrdinaryCivilianBuildingOperational(station)) return
     const serviceRadius = getServiceRadiusPixels(station)
     if (serviceRadius <= 0) return
 

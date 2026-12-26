@@ -15,6 +15,7 @@ import { setupMusicControls } from './musicControls.js'
 import { initMasterVolumeControl } from './volumeControl.js'
 import { buildingRepairHandler } from '../buildingRepairHandler.js'
 import { buildingSellHandler } from '../buildingSellHandler.js'
+import { buildingPowerDisconnectHandler } from '../buildingPowerDisconnectHandler.js'
 import { refreshGameCursor } from '../inputHandler.js'
 import { showNotification } from './notifications.js'
 import { milestoneSystem } from '../game/milestoneSystem.js'
@@ -253,6 +254,11 @@ export class EventHandlers {
         this.productionController?.updateVehicleButtonStates()
         this.productionController?.updateBuildingButtonStates()
       }
+    })
+
+    gameCanvas.addEventListener('click', (e) => {
+      if (gameState.mapEditMode || isReplayInteractionLocked()) return
+      buildingPowerDisconnectHandler(e, gameState, gameCanvas)
     })
   }
 
@@ -942,6 +948,11 @@ export class EventHandlers {
           gameState.sellMode = false
           document.getElementById('sellBtn').classList.remove('active')
         }
+        if (gameState.powerDisconnectMode) {
+          gameState.powerDisconnectMode = false
+          document.getElementById('powerDisconnectBtn')?.classList.remove('active')
+          gameCanvas.classList.remove('power-disconnect-mode', 'power-disconnect-blocked-mode')
+        }
 
         // Use CSS class for cursor
         gameCanvas.classList.add('repair-mode')
@@ -980,6 +991,11 @@ export class EventHandlers {
           gameState.repairMode = false
           document.getElementById('repairBtn').classList.remove('active')
         }
+        if (gameState.powerDisconnectMode) {
+          gameState.powerDisconnectMode = false
+          document.getElementById('powerDisconnectBtn')?.classList.remove('active')
+          gameCanvas.classList.remove('power-disconnect-mode', 'power-disconnect-blocked-mode')
+        }
 
         // Use CSS class for cursor
         gameCanvas.classList.add('sell-mode')
@@ -995,6 +1011,41 @@ export class EventHandlers {
         gameCanvas.style.cursor = GAME_DEFAULT_CURSOR
       }
       // Exit building placement mode if active (don't cancel the building)
+      if (gameState.buildingPlacementMode) {
+        productionQueue.exitBuildingPlacementMode()
+      }
+    })
+
+    const powerDisconnectBtn = document.getElementById('powerDisconnectBtn')
+    powerDisconnectBtn?.addEventListener('click', () => {
+      if (isReplayModeActive() || isReplayInteractionLocked()) {
+        showNotification('Replay mode: power commands are disabled.')
+        return
+      }
+      gameState.powerDisconnectMode = !gameState.powerDisconnectMode
+      if (gameState.powerDisconnectMode) {
+        powerDisconnectBtn.classList.add('active')
+        powerDisconnectBtn.setAttribute('aria-pressed', 'true')
+        showNotification('Power mode activated. Click an ordinary civilian building to toggle power.')
+
+        if (gameState.repairMode) {
+          gameState.repairMode = false
+          document.getElementById('repairBtn')?.classList.remove('active')
+          gameCanvas.classList.remove('repair-mode', 'repair-blocked-mode')
+        }
+        if (gameState.sellMode) {
+          gameState.sellMode = false
+          document.getElementById('sellBtn')?.classList.remove('active')
+          gameCanvas.classList.remove('sell-mode', 'sell-blocked-mode')
+        }
+        gameCanvas.classList.add('power-disconnect-mode')
+      } else {
+        powerDisconnectBtn.classList.remove('active')
+        powerDisconnectBtn.setAttribute('aria-pressed', 'false')
+        showNotification('Power mode deactivated.')
+        gameCanvas.classList.remove('power-disconnect-mode', 'power-disconnect-blocked-mode')
+        gameCanvas.style.cursor = GAME_DEFAULT_CURSOR
+      }
       if (gameState.buildingPlacementMode) {
         productionQueue.exitBuildingPlacementMode()
       }

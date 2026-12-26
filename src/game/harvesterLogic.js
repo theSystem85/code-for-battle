@@ -18,6 +18,7 @@ import {
   isAdjacentToBuilding,
   showUnloadingFeedback
 } from '../logic.js'
+import { isOrdinaryCivilianBuildingOperational } from './buildingPowerDisconnect.js'
 import { gameRandom } from '../utils/gameRandom.js'
 import { showNotification } from '../ui/notifications.js'
 import { getPlayableViewportHeight, getPlayableViewportWidth } from '../utils/layoutMetrics.js'
@@ -270,7 +271,8 @@ function getOperationalRefineriesForOwner(owner, gameState) {
   return gameState?.buildings?.filter(building =>
     building.type === 'oreRefinery' &&
     building.owner === owner &&
-    building.health > 0
+    building.health > 0 &&
+    isOrdinaryCivilianBuildingOperational(building)
   ) || []
 }
 

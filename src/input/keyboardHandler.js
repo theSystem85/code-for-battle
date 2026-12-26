@@ -150,6 +150,7 @@ export class KeyboardHandler {
         gameState.attackGroupMode ||
         gameState.repairMode ||
         gameState.sellMode ||
+        gameState.powerDisconnectMode ||
         (this.selectedUnits && this.selectedUnits.length > 0)
       )
 
@@ -526,6 +527,16 @@ export class KeyboardHandler {
       gameState.sellMode = false
       const sellBtn = document.getElementById('sellBtn')
       if (sellBtn) sellBtn.classList.remove('active')
+      modeWasCanceled = true
+    }
+
+    if (gameState.powerDisconnectMode) {
+      gameState.powerDisconnectMode = false
+      const powerDisconnectBtn = document.getElementById('powerDisconnectBtn')
+      if (powerDisconnectBtn) {
+        powerDisconnectBtn.classList.remove('active')
+        powerDisconnectBtn.setAttribute('aria-pressed', 'false')
+      }
       modeWasCanceled = true
     }
 

@@ -8,6 +8,7 @@ import { getWreckById, removeWreckById } from './unitWreckManager.js'
 import { getBaseStructures, isWithinBaseRange } from '../utils/baseUtils.js'
 import { getServiceRadiusPixels } from '../utils/serviceRadius.js'
 import { addMovableOccupancy } from './occupancyTags.js'
+import { isOrdinaryCivilianBuildingOperational } from './buildingPowerDisconnect.js'
 
 function initWorkshop(workshop) {
   if (!workshop.repairSlots) {
@@ -430,6 +431,7 @@ function processWorkshopRestoration(workshop, units, mapGrid, delta) {
 export const updateWorkshopLogic = logPerformance(function updateWorkshopLogic(units, buildings, mapGrid, delta) {
   const workshops = buildings.filter(b => b.type === 'vehicleWorkshop')
   workshops.forEach(workshop => {
+    if (!isOrdinaryCivilianBuildingOperational(workshop)) return
     initWorkshop(workshop)
 
     // Process workshop restoration queue

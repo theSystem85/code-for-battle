@@ -21,6 +21,14 @@
   cursor: url('/cursors/sell_blocked.svg') 16 16, auto !important;
 }
 
+.power-disconnect-mode {
+  cursor: pointer !important;
+}
+
+.power-disconnect-blocked-mode {
+  cursor: not-allowed !important;
+}
+
 /* Move cursor */
 .move-mode {
   cursor: url('/cursors/move.svg') 16 16, auto !important;

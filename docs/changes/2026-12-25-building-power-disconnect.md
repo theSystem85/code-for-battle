@@ -1,0 +1,1 @@
+- [ ] **Building power disconnect for ordinary civilians** — Lightning toggle beside Repair/Sell disconnects or restores power on eligible civilian buildings, shows an OFFLINE badge, pauses ordinary services, and persists through saves. Spec: [Building power disconnect](../specs/2026-12-25-building-power-disconnect.md). TODO: `FEAT-9c1a1d9c6dbf45d3a0682e876792488a`.

@@ -3,10 +3,12 @@ import { logPerformance } from '../performanceUtils.js'
 import { getServiceRadiusPixels } from '../utils/serviceRadius.js'
 import { normalizeServiceOwner } from './serviceUnitIndex.js'
 import { playSound } from '../sound.js'
+import { isOrdinaryCivilianBuildingOperational } from './buildingPowerDisconnect.js'
 export const updateHospitalLogic = logPerformance(function(units, buildings, gameState, delta) {
   const hospitals = buildings.filter(b => b.type === 'hospital')
   if (hospitals.length === 0) return
   hospitals.forEach(hospital => {
+    if (!isOrdinaryCivilianBuildingOperational(hospital)) return
     const serviceRadius = getServiceRadiusPixels(hospital)
     if (serviceRadius <= 0) return
 

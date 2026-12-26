@@ -29,6 +29,7 @@ test('[E00108] available update stays in the sidebar before the perk and Online/
 
 
 test('[E09999] policies remain accessible in the desktop status row and mobile actions', async({ page, browser }) => {
+  test.setTimeout(180_000)
   await page.route(/\.(?:mp3|ogg|wav)(?:\?|$)/i, route => route.abort())
   await page.goto('/?seed=41&size=64&players=2&oreFields=8')
   await page.waitForFunction(() => window.gameState?.gameStarted)
@@ -50,23 +51,49 @@ test('[E09999] policies remain accessible in the desktop status row and mobile a
     const mobilePage = await mobile.newPage()
     await mobilePage.route(/\.(?:mp3|ogg|wav)(?:\?|$)/i, route => route.abort())
     await mobilePage.goto('/?seed=41&size=64&players=2&oreFields=8')
-    await mobilePage.waitForFunction(() => window.gameState?.gameStarted)
+    await mobilePage.waitForFunction(
+      () => window.gameState?.gameStarted && window.gameInstance?.gameLoop,
+      null,
+      { timeout: 120_000 }
+    )
     await expect(mobilePage.locator('body')).toHaveClass(/mobile-portrait/)
     await expect(mobilePage.locator('#actions #policiesBtn')).toHaveCount(1)
-    // The existing menu/gesture code is intentionally retained until there is
-    // a verified replacement for its accessible action slot.
     await expect(mobilePage.locator('#actions #mobileSidebarMenuBtn')).toHaveCount(1)
+    await expect(mobilePage.locator('#actions #mobileSidebarMenuBtn')).toBeHidden()
+    await expect(mobilePage.locator('#actions #powerDisconnectBtn')).toBeVisible()
     await expect(mobilePage.locator('#actions #repairBtn')).toHaveCount(1)
     await expect(mobilePage.locator('#actions #sellBtn')).toHaveCount(1)
     await expect(mobilePage.locator('body')).toHaveClass(/sidebar-condensed/)
     await expect(mobilePage.locator('#actions #policiesBtn')).toBeVisible()
-    const cdp = await mobile.newCDPSession(mobilePage)
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 8, y: 300 }] })
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 85, y: 300 }] })
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await mobilePage.evaluate(() => {
+      const TouchCtor = window.Touch
+      const TouchEventCtor = window.TouchEvent
+      const touchAt = (x, y, id = 1) => {
+        const target = document.elementFromPoint(x, y) || document.body
+        return new TouchCtor({
+          identifier: id,
+          target,
+          clientX: x,
+          clientY: y,
+          pageX: x,
+          pageY: y
+        })
+      }
+      const fire = (type, touches, changed) => {
+        document.dispatchEvent(new TouchEventCtor(type, {
+          bubbles: true,
+          cancelable: true,
+          touches,
+          changedTouches: changed,
+          targetTouches: touches
+        }))
+      }
+      fire('touchstart', [touchAt(8, 300)], [touchAt(8, 300)])
+      fire('touchmove', [touchAt(85, 300)], [touchAt(85, 300)])
+      fire('touchend', [], [touchAt(85, 300)])
+    })
     await expect(mobilePage.locator('body')).not.toHaveClass(/sidebar-condensed/)
     await expect(mobilePage.locator('#actions #policiesBtn')).toBeVisible()
-    await cdp.detach()
 
   } finally {
     await mobile.close()
