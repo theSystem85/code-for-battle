@@ -40,7 +40,7 @@ export function isAutomationEditPerkAllowed(command) {
  */
 
 import { gameState } from '../gameState.js'
-import { syncBuildingPowerRuntimeFlags } from '../game/buildingPowerDisconnect.js'
+import { applyRemoteBuildingPowerDisconnect } from '../game/buildingPowerDisconnect.js'
 
 // ============ IMPORT FROM SPECIALIZED MODULES ============
 
@@ -358,8 +358,7 @@ function applyCommand(command) {
         const { buildingId, disconnected } = command.payload
         const building = gameState.buildings.find(b => b.id === buildingId)
         if (building) {
-          building.powerDisconnected = Boolean(disconnected)
-          syncBuildingPowerRuntimeFlags(building)
+          applyRemoteBuildingPowerDisconnect(building, disconnected)
         }
       }
       break

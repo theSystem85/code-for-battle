@@ -170,6 +170,29 @@ describe('Harvester Logic', () => {
     resetHarvesterRuntimeState(gameState)
   })
 
+  it('[U13163] holds ore cargo and revenue when an active refinery goes offline, then resumes loading time after reconnection', () => {
+    const refinery = createTestRefinery(8, 8)
+    const harvester = createTestHarvester('power-refinery', 9, 11)
+    harvester.oreCarried = 300
+    gameState.buildings.push(refinery)
+    units.push(harvester)
+    forceHarvesterUnloadPriority(harvester, refinery, units)
+    const update = t => updateHarvesterLogic(units, mapGrid, gameState.occupancyMap, gameState, factories, t)
+    update(now)
+    expect(harvester.unloadingAtRefinery).toBe(true)
+    refinery.powerDisconnected = true
+    update(now + 1000)
+    update(now + 7000)
+    expect(harvester.oreCarried).toBe(300)
+    expect(gameState.money).toBe(5000)
+    refinery.powerDisconnected = false
+    update(now + 8000)
+    expect(gameState.money).toBe(5000)
+    update(now + 12001)
+    expect(harvester.oreCarried).toBe(0)
+    expect(gameState.money).toBe(5300)
+  })
+
   it('[U07355] credits only the cargo on board when a harvester is ordered to unload early', () => {
     const refinery = createTestRefinery(8, 8)
     const harvester = createTestHarvester('partial-load', 9, 11)

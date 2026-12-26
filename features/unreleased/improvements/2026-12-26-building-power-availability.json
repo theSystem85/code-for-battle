@@ -1,0 +1,4 @@
+{
+  "description": "Allow the existing grid switch for registered buildings regardless of electricity draw, except roads and walls. Disconnecting ordinary infrastructure pauses its existing production and service availability; reconnecting restores it.",
+  "todoIds": ["FEAT-9c1a1d9c6dbf45d3a0682e876792488a"]
+}

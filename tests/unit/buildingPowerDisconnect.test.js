@@ -5,6 +5,7 @@ import {
   canToggleBuildingPowerDisconnect,
   effectiveBuildingGridPower,
   isOrdinaryCivilianBuildingOperational,
+  isPowerDisconnectEligible,
   applyLocalBuildingPowerDisconnect
 } from '../../src/game/buildingPowerDisconnect.js'
 import { updateGasStationLogic } from '../../src/game/gasStationLogic.js'
@@ -66,9 +67,9 @@ describe('building power disconnect', () => {
   })
 
   it('[U11285] rejects non-owned and ineligible buildings', () => {
-    const turret = {
-      id: 't1',
-      type: 'turretGunV1',
+    const wall = {
+      id: 'w1',
+      type: 'concreteWall',
       owner: 'player1',
       health: 100,
       constructionFinished: true,
@@ -88,8 +89,10 @@ describe('building power disconnect', () => {
       width: 2,
       height: 2
     }
-    const state = baseState([turret, hospital])
-    expect(canToggleBuildingPowerDisconnect(turret, 'player1', state)).toBe(false)
+    const street = { ...wall, id: 's1', type: 'street' }
+    const state = baseState([wall, street, hospital])
+    expect(canToggleBuildingPowerDisconnect(street, 'player1', state)).toBe(false)
+    expect(canToggleBuildingPowerDisconnect(wall, 'player1', state)).toBe(false)
     expect(canToggleBuildingPowerDisconnect(hospital, 'player1', state)).toBe(false)
   })
 
@@ -189,4 +192,46 @@ it('[U13146] refreshes the desktop and mobile balance immediately using the real
   } finally {
     fixture.remove()
   }
+})
+
+it('[U13160] allows ordinary zero-MW buildings and rejects roads, walls, unknown or incomplete structures', () => {
+  const ordinary = { isBuilding: true, type: 'technologyResearchCenter', owner: 'player1', health: 100, constructionFinished: true, power: 0 }
+  const state = baseState([ordinary])
+  expect(isPowerDisconnectEligible(ordinary)).toBe(true)
+  expect(isPowerDisconnectEligible({ type: 'street' })).toBe(false)
+  expect(isPowerDisconnectEligible({ type: 'concreteWall' })).toBe(false)
+  expect(isPowerDisconnectEligible({ type: 'unknown' })).toBe(false)
+  expect(canToggleBuildingPowerDisconnect({ ...ordinary, constructionFinished: false }, 'player1', state)).toBe(false)
+  expect(applyLocalBuildingPowerDisconnect(ordinary, 'player1', state, { notify: false })).toBe(true)
+  expect(isOrdinaryCivilianBuildingOperational(ordinary)).toBe(false)
+  expect(ordinary.powered).toBe(false)
+  expect(effectiveBuildingGridPower(ordinary)).toBe(0)
+  expect(applyLocalBuildingPowerDisconnect(ordinary, 'player1', state, { notify: false })).toBe(true)
+  expect(isOrdinaryCivilianBuildingOperational(ordinary)).toBe(true)
+  expect(ordinary.powered).toBe(true)
+})
+
+it('[U13161] preserves generic prerequisites, initial construction-yard accounting and workshop economy on restore', async() => {
+  const { hasOperationalBuilding } = await import('../../src/production/researchCenterRequirements.js')
+  const { getWorkshopUnitSalePrice } = await import('../../src/game/workshopUnitSales.js')
+  const yard = { id: 'player1', isBuilding: true, type: 'constructionYard', owner: 'player1', health: 100, constructionFinished: true, power: 50 }
+  const research = { id: 'research', isBuilding: true, type: 'technologyResearchCenter', owner: 'player1', health: 100, constructionFinished: true, power: 0 }
+  const workshop = { id: 'workshop', type: 'vehicleWorkshop', owner: 'player1', health: 100, constructionFinished: true, power: -20, x: 2, y: 2, width: 3, height: 3 }
+  const service = { type: 'harvester', owner: 'player1', health: 100, maxHealth: 100, x: 96, y: 96 }
+  const state = baseState([yard, research, workshop])
+  state.factories = [yard]
+  const before = updatePowerSupply(state.buildings, state)
+  const price = getWorkshopUnitSalePrice(service, [workshop], 'player1')
+  expect(price).toBeGreaterThan(0)
+  expect(hasOperationalBuilding(state.buildings, research.type, 'player1')).toBe(true)
+  expect(applyLocalBuildingPowerDisconnect(yard, 'player1', state, { notify: false })).toBe(true)
+  expect(applyLocalBuildingPowerDisconnect(research, 'player1', state, { notify: false })).toBe(true)
+  expect(applyLocalBuildingPowerDisconnect(workshop, 'player1', state, { notify: false })).toBe(true)
+  expect(updatePowerSupply(state.buildings, state)).toBe(0)
+  expect(hasOperationalBuilding(state.buildings, research.type, 'player1')).toBe(false)
+  expect(getWorkshopUnitSalePrice(service, [workshop], 'player1')).toBe(0)
+  for (const building of state.buildings) expect(applyLocalBuildingPowerDisconnect(building, 'player1', state, { notify: false })).toBe(true)
+  expect(updatePowerSupply(state.buildings, state)).toBe(before)
+  expect(hasOperationalBuilding(state.buildings, research.type, 'player1')).toBe(true)
+  expect(getWorkshopUnitSalePrice(service, [workshop], 'player1')).toBe(price)
 })

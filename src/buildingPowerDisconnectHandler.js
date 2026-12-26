@@ -68,6 +68,6 @@ export function buildingPowerDisconnectHandler(e, gameState, gameCanvas) {
     return toggled
   }
 
-  showNotification('Select one of your ordinary civilian buildings.')
+  showNotification('Select one of your buildings.')
   return true
 }

@@ -1402,6 +1402,36 @@ describe('Production Queue System', () => {
       ]
     })
 
+    it('[U13162] suspends ordinary construction and service vehicle progress and costs until facilities reconnect', () => {
+      const [factory, yard] = gameState.buildings
+      factory.powerDisconnected = true
+      yard.isBuilding = true
+      yard.powerDisconnected = true
+      productionQueue.unitItems = [{ type: 'harvester', button: mockButton }]
+      productionQueue.buildingItems = [{ type: 'powerPlant', button: mockButton }]
+      productionQueue.currentUnit = { type: 'harvester', button: mockButton, progress: 0.25, duration: 1000, startTime: 0 }
+      productionQueue.currentBuilding = { type: 'powerPlant', button: mockButton, progress: 0.25, duration: 1000, startTime: 0 }
+      productionQueue.unitPaid = 300
+      productionQueue.buildingPaid = 125
+      const balance = gameState.money
+      productionQueue.updateProgress(500)
+      expect(productionQueue.getVehicleFactoryMultiplier()).toBe(0)
+      expect(productionQueue.getConstructionYardMultiplier()).toBe(0)
+      expect(productionQueue.currentUnit.progress).toBe(0.25)
+      expect(productionQueue.currentBuilding.progress).toBe(0.25)
+      expect(gameState.money).toBe(balance)
+      factory.powerDisconnected = false
+      yard.powerDisconnected = false
+      productionQueue.updateProgress(1500)
+      expect(productionQueue.currentUnit.progress).toBe(0.25)
+      expect(productionQueue.currentBuilding.progress).toBe(0.25)
+      expect(gameState.money).toBe(balance)
+      productionQueue.updateProgress(1750)
+      expect(productionQueue.currentUnit.progress).toBe(0.5)
+      expect(productionQueue.currentBuilding.progress).toBe(0.5)
+      expect(gameState.money).toBe(balance - 425)
+    })
+
     it('[U03561] should not update if game is paused', () => {
       gameState.gamePaused = true
       productionQueue.unitItems = [{ type: 'tank_v1', button: mockButton }]

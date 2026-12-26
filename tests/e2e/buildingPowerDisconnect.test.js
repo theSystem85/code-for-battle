@@ -114,8 +114,8 @@ test('[E09997] portrait condensed keeps repair/sell swipe row and shows power in
   }
 })
 
-async function injectPowerClickFixture(page) {
-  return page.evaluate(async() => {
+async function injectPowerClickFixture(page, options = {}) {
+  return page.evaluate(async({ type = 'hospital', power = -50, id = 'power-click-fixture' }) => {
     const state = window.gameState
     const { updatePowerSupply } = await import('/src/buildings.js')
     const { updateEnergyBar } = await import('/src/ui/energyBar.js')
@@ -127,13 +127,13 @@ async function injectPowerClickFixture(page) {
     const candidates = [[tileX, tileY], [tileX - 3, tileY], [tileX + 3, tileY], [tileX, tileY - 3], [tileX, tileY + 3]]
     const [x, y] = candidates.find(([x, y]) => state.mapGrid[y]?.[x] &&
       !state.buildings.some(b => x >= b.x - 1 && x < b.x + b.width && y >= b.y - 1 && y < b.y + b.height))
-    state.buildings.push({ id: 'power-click-fixture', type: 'hospital', owner: state.humanPlayer, health: 100, maxHealth: 100, constructionFinished: true, x, y, width: 1, height: 1, power: -50, isBuilding: true })
+    state.buildings.push({ id, type, owner: state.humanPlayer, health: 100, maxHealth: 100, constructionFinished: true, x, y, width: 1, height: 1, power, isBuilding: true })
     updatePowerSupply(state.buildings, state)
     updateEnergyBar(state)
     // Remove the periodic HUD refresh from this test so it cannot hide a stale click.
     window.gameInstance.gameLoop.lastEnergyUpdate = performance.now() + 1_000_000
     return { x: rect.left + (x + 0.5) * 32 - sx, y: rect.top + (y + 0.5) * 32 - sy, balance: state.playerPowerSupply }
-  })
+  }, options)
 }
 
 test('[E13116] clicking a civilian building immediately updates the grid balance and shows a lightning cursor', async({ page }) => {
@@ -260,4 +260,58 @@ test('[E13118] owner-approved repair and power plates render together on the rea
       await context.close()
     }
   }
+})
+
+async function verifyExpandedOrdinaryPowerToggle(page, portrait) {
+  await startSkirmish(page)
+  const skip = page.getByRole('button', { name: 'Skip tutorial' })
+  if (await skip.isVisible()) await skip.click()
+  // Synthetic zero-MW research location tests eligibility independent of
+  // consumption; actual abstract orbital owned counts are not map entities.
+  const fixture = await injectPowerClickFixture(page, { type: 'technologyResearchCenter', power: 0 })
+  const wall = await injectPowerClickFixture(page, { type: 'concreteWall', power: 0, id: 'excluded-power-wall' })
+  const power = page.locator('#powerDisconnectBtn')
+  const canvas = page.locator('#gameCanvas')
+  const balance = portrait ? page.locator('#mobileEnergyValue') : page.locator('#energyText')
+  const click = async target => portrait ? page.touchscreen.tap(target.x, target.y) : page.mouse.click(target.x, target.y)
+  const getStatus = () => page.evaluate(async() => {
+    const { hasOperationalBuilding } = await import('/src/production/researchCenterRequirements.js')
+    const state = window.gameState
+    const building = state.buildings.find(b => b.id === 'power-click-fixture')
+    // Exclude other research-center records from this explicit fixture probe.
+    return { disconnected: building.powerDisconnected === true, powered: building.powered !== false,
+      operational: hasOperationalBuilding([building], building.type, state.humanPlayer),
+      wallDisconnected: state.buildings.find(b => b.id === 'excluded-power-wall').powerDisconnected === true }
+  })
+  if (portrait) await power.tap()
+  else await power.click()
+  if (!portrait) {
+    await page.mouse.move(fixture.x, fixture.y)
+    await expect(canvas).toHaveClass(/power-disconnect-mode/)
+  }
+  await click(fixture)
+  expect(await getStatus()).toEqual({ disconnected: true, powered: false, operational: false, wallDisconnected: false })
+  await expect(balance).toHaveText(`${fixture.balance} MW`)
+  if (!portrait) {
+    await page.mouse.move(wall.x, wall.y)
+    await expect(canvas).toHaveClass(/power-disconnect-blocked-mode/)
+  }
+  await click(wall)
+  expect((await getStatus()).wallDisconnected).toBe(false)
+  await click(fixture)
+  expect(await getStatus()).toEqual({ disconnected: false, powered: true, operational: true, wallDisconnected: false })
+  await expect(balance).toHaveText(`${fixture.balance} MW`)
+}
+
+test('[E13160] desktop accepts a zero-consumption ordinary facility and blocks concrete walls', async({ page }) => {
+  test.setTimeout(120_000)
+  await verifyExpandedOrdinaryPowerToggle(page, false)
+})
+
+test('[E13161] portrait accepts a zero-consumption ordinary facility and restores its prerequisite', async({ browser }) => {
+  test.setTimeout(180_000)
+  const mobile = await browser.newContext({ ...devices['iPhone 13'], storageState: undefined })
+  try {
+    await verifyExpandedOrdinaryPowerToggle(await mobile.newPage(), true)
+  } finally { await mobile.close() }
 })

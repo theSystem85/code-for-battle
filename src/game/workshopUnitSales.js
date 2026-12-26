@@ -15,7 +15,7 @@ export function getWorkshopUnitSalePrice(unit, buildings, owner) {
   const centerX = unit.x + TILE_SIZE / 2
   const centerY = unit.y + TILE_SIZE / 2
   const hasWorkshop = buildings?.some(workshop =>
-    workshop?.type === 'vehicleWorkshop' && workshop.health > 0 && !workshop.isBeingSold &&
+    workshop?.type === 'vehicleWorkshop' && workshop.health > 0 && !workshop.isBeingSold && !workshop.powerDisconnected &&
     workshop.constructionFinished !== false && normalizeServiceOwner(workshop.owner) === normalizeServiceOwner(owner) &&
     Math.hypot(centerX - (workshop.x + workshop.width / 2) * TILE_SIZE,
       centerY - (workshop.y + workshop.height / 2) * TILE_SIZE) <= getServiceRadiusPixels(workshop)

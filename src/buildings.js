@@ -531,7 +531,7 @@ export function updatePowerSupply(buildings, gameState) {
   // Add main factory power supply (+50) for each player if their factory is alive
   if (gameState.factories) {
     gameState.factories.forEach(factory => {
-      if (factory.health > 0) {
+      if (factory.health > 0 && !factory.powerDisconnected) {
         const factoryPower = buildingData.constructionYard.power // Use the building data value (+50)
         if (factory.owner) {
           powerSupplyByOwner[factory.owner] = (powerSupplyByOwner[factory.owner] || 0) + factoryPower
@@ -565,7 +565,7 @@ export function updatePowerSupply(buildings, gameState) {
       }
 
       // Check if player has a radar station
-      if (building.type === 'radarStation' && building.health > 0) {
+      if (building.type === 'radarStation' && building.health > 0 && !building.isBeingSold && !building.powerDisconnected) {
         playerHasRadarStation = true
       }
     } else if (building.owner !== gameState.humanPlayer) {

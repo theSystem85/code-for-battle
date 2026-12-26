@@ -395,6 +395,7 @@ function clearHarvesterUnloadingState(unit, gameState = null) {
 
   unit.unloadingAtRefinery = false
   unit.unloadStartTime = null
+  unit.unloadPowerBlockedAt = null
   unit.unloadRefinery = null
   unit.targetRefinery = null
   unit.queuePosition = 0
@@ -554,6 +555,7 @@ export const updateHarvesterLogic = logPerformance(function updateHarvesterLogic
       unit.harvesting = false
       unit.unloadingAtRefinery = false
       unit.unloadStartTime = null
+      unit.unloadPowerBlockedAt = null
       return
     }
 
@@ -789,11 +791,7 @@ function handleHarvesterUnloading(unit, factories, mapGrid, gameState, now, occu
   clearOreField(unit)
 
   // Find available refinery
-  const refineries = gameState.buildings?.filter(b =>
-    b.type === 'oreRefinery' &&
-    b.owner === unit.owner &&
-    b.health > 0
-  ) || []
+  const refineries = getOperationalRefineriesForOwner(unit.owner, gameState)
 
   if (refineries.length === 0) {
     // No refineries available - wait until one is built
@@ -1001,6 +999,18 @@ function handleHarvesterUnloading(unit, factories, mapGrid, gameState, now, occu
  * Completes the unloading process at a refinery
  */
 function completeUnloading(unit, factories, mapGrid, gameState, now, _occupancyMap) {
+  // Ordinary economy only: keep cargo and progress at a deliberately
+  // disconnected refinery. The simulation clock resumes on reconnection.
+  const refinery = gameState.buildings?.find(building => building.type === 'oreRefinery' &&
+    building.owner === unit.owner && getRefineryId(building) === unit.unloadRefinery)
+  if (refinery?.powerDisconnected) {
+    if (!Number.isFinite(unit.unloadPowerBlockedAt)) unit.unloadPowerBlockedAt = now
+    return
+  }
+  if (Number.isFinite(unit.unloadPowerBlockedAt)) {
+    unit.unloadStartTime += Math.max(0, now - unit.unloadPowerBlockedAt)
+    unit.unloadPowerBlockedAt = null
+  }
   const powerSupply = unit.owner === gameState.humanPlayer ? gameState.playerPowerSupply : gameState.enemyPowerSupply
   const unloadTime = powerSupply < 0 ? HARVESTER_UNLOAD_TIME * 2 : HARVESTER_UNLOAD_TIME
   if (now - unit.unloadStartTime >= unloadTime) {
@@ -1050,6 +1060,7 @@ function completeUnloading(unit, factories, mapGrid, gameState, now, _occupancyM
     unit.oreCarried = 0
     unit.unloadingAtRefinery = false
     unit.unloadStartTime = null
+    unit.unloadPowerBlockedAt = null
     unit.unloadRefinery = null
     unit.oreField = null // Clear any ore field reference
     unit.queuePosition = 0 // Clear queue position
@@ -1394,6 +1405,7 @@ function cleanupDestroyedRefineries(units, gameState) {
         unit.queuePosition = 0
         unit.unloadingAtRefinery = false
         unit.unloadStartTime = null
+        unit.unloadPowerBlockedAt = null
         unit.unloadRefinery = null
       }
     }
@@ -1482,7 +1494,7 @@ export function assignHarvesterToOptimalRefinery(harvester, gameState) {
 
 function sendUnitToWorkshop(unit, gameState, mapGrid) {
   const workshops = gameState.buildings.filter(b =>
-    b.type === 'vehicleWorkshop' && b.owner === unit.owner && b.health > 0
+    b.type === 'vehicleWorkshop' && b.owner === unit.owner && b.health > 0 && isOrdinaryCivilianBuildingOperational(b)
   )
   if (workshops.length === 0) return false
 

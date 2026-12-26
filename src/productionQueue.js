@@ -14,7 +14,7 @@ import { bindStackedPlacementCancellation } from './ui/productionPlacementBridge
 import { getProductionPlacementSettings } from './ui/productionPlacementSettings.js'
 import { hasResearchCenterPrerequisites } from './production/researchCenterRequirements.js'
 import { getProductionDuration, vehicleFactorySpeedUnitTypes } from './production/timing.js'
-import { isOrdinaryCivilianBuildingOperational } from './game/buildingPowerDisconnect.js'
+import { areOwnedFacilitiesDisconnected, isOrdinaryCivilianBuildingOperational } from './game/buildingPowerDisconnect.js'
 import { completeProductionItem, failCompletionReceipt, noteProductionBlocked } from './policies/completionReceipts.js'
 import { spawnUnit, findPath } from './units.js'
 import { findClosestOre } from './logic.js'
@@ -38,6 +38,33 @@ import { isReplayInteractionLocked, isReplayModeActive, recordReplayCommand } fr
 import { claimFirstProductionNarration, preloadMilestoneForProduction } from './ui/milestoneMediaCache.js'
 import { resolveSpawnFactory } from './production/spawnFactorySelection.js'
 import { applyUnitBuildDelivery } from './policies/unitBuildDelivery.js'
+
+// FEAT-9c1a1d9c6dbf45d3a0682e876792488a. Use only the existing abstract
+// production prerequisites. A switched-off facility pauses progress and cost,
+// unlike a destroyed or absent facility; no production capability is added.
+function vehicleProductionPowerBlocked(type) {
+  return vehicleFactorySpeedUnitTypes.includes(type) &&
+    areOwnedFacilitiesDisconnected(gameState.buildings, gameState.humanPlayer, 'vehicleFactory')
+}
+
+function buildingProductionPowerBlocked(type) {
+  if (areOwnedFacilitiesDisconnected(gameState.buildings, gameState.humanPlayer, 'constructionYard')) return true
+  if (!isCivilianOrbitalPayloadType(type)) return false
+  return (buildingData[type]?.operationalPrerequisiteAll || []).some(required =>
+    areOwnedFacilitiesDisconnected(gameState.buildings, gameState.humanPlayer, required))
+}
+
+function productionPowerPaused(current, blocked, timestamp) {
+  if (blocked) {
+    current.powerDisconnectBlocked = true
+    return true
+  }
+  if (current.powerDisconnectBlocked) {
+    current.startTime = timestamp - (current.progress || 0) * current.duration
+    current.powerDisconnectBlocked = false
+  }
+  return false
+}
 
 function playUnitReadySound(unitType) {
   if (claimFirstProductionNarration(unitType)) return
@@ -354,7 +381,7 @@ export const productionQueue = {
       return
     }
     if (type === 'fireEngine') {
-      const capacity = gameState.buildings.filter(b => b.type === 'fireDepartment' && b.health > 0 && b.owner === gameState.humanPlayer).length * 4
+      const capacity = gameState.buildings.filter(b => b.type === 'fireDepartment' && b.health > 0 && b.owner === gameState.humanPlayer && isOrdinaryCivilianBuildingOperational(b)).length * 4
       const existing = units.filter(u => u.type === 'fireEngine' && u.health > 0 && u.owner === gameState.humanPlayer).length
       const queued = this.unitItems.filter(item => item.type === 'fireEngine').length
       if (existing + queued >= capacity) { showNotification('Fire departments can host four engines each.'); return }
@@ -474,6 +501,8 @@ export const productionQueue = {
 
     if (!this.selectNextUnpausedItem(this.unitItems)) return
     const item = this.unitItems[0]
+    this.powerDisconnectUnitWaiting = vehicleProductionPowerBlocked(item.type)
+    if (this.powerDisconnectUnitWaiting) return
     const cost = unitCosts[item.type] || 0
 
     // Reset paid tracker for this production
@@ -585,7 +614,7 @@ export const productionQueue = {
       building =>
         building.type === 'constructionYard' &&
         building.owner === gameState.humanPlayer &&
-        building.health > 0
+        building.health > 0 && isOrdinaryCivilianBuildingOperational(building)
     )
 
     // If none exist, the player cannot construct buildings
@@ -609,6 +638,8 @@ export const productionQueue = {
     if (!this.selectNextUnpausedItem(this.buildingItems)) return
     const item = this.buildingItems[0]
     if (isCivilianOrbitalPayloadType(item.type) && getCivilianOrbitalBuildBlock(gameState)) return
+    this.powerDisconnectBuildingWaiting = buildingProductionPowerBlocked(item.type)
+    if (this.powerDisconnectBuildingWaiting) return
 
     const yardMultiplier = this.getConstructionYardMultiplier()
     if (yardMultiplier === 0) {
@@ -711,8 +742,15 @@ export const productionQueue = {
 
     const isRemoteClientSession = !isHost() && gameState.multiplayerSession?.isRemote
 
+    // A queued job waiting solely for an offline facility resumes automatically.
+    if (!this.currentUnit && this.powerDisconnectUnitWaiting && !this.pausedUnit && this.unitItems.length &&
+      !vehicleProductionPowerBlocked(this.unitItems[0].type)) this.startNextUnitProduction()
+    if (!this.currentBuilding && this.powerDisconnectBuildingWaiting && !this.pausedBuilding && this.buildingItems.length &&
+      !buildingProductionPowerBlocked(this.buildingItems[0].type)) this.startNextBuildingProduction()
+
     // Update unit production
-    if (this.currentUnit && !this.pausedUnit) {
+    if (this.currentUnit && !this.pausedUnit &&
+      !productionPowerPaused(this.currentUnit, vehicleProductionPowerBlocked(this.currentUnit.type), timestamp)) {
       const item = this.unitItems[0]
       const cost = unitCosts[item.type] || 0
       const elapsed = timestamp - this.currentUnit.startTime
@@ -768,7 +806,8 @@ export const productionQueue = {
     }
 
     // Update building production
-    if (this.currentBuilding && !this.pausedBuilding) {
+    if (this.currentBuilding && !this.pausedBuilding &&
+      !productionPowerPaused(this.currentBuilding, buildingProductionPowerBlocked(this.currentBuilding.type), timestamp)) {
       // Safety check: ensure there's a building item in the queue
       if (this.buildingItems.length === 0) {
         window.logger.warn('Current building exists but buildingItems queue is empty, clearing current building')
