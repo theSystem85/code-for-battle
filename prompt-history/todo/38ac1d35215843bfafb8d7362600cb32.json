@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "38ac1d35215843bfafb8d7362600cb32",
+  "at": "2026-12-26T02:40:10.248Z",
+  "text": "CFB-FOG-VISUAL-2612: cosmetic Shadow of War overlay refinement with smooth contours and cached rendering.",
+  "harness": "Grok Build Cloud Agent (composer-2.5)",
+  "todoIds": [
+    "FEAT-d4bf66c8f9ec430ab73cf03c367cc5a4"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}
