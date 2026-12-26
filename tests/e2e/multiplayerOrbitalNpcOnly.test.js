@@ -107,6 +107,8 @@ test('[E13863] single-player NPC ledger keeps the human queue independent then p
     await guest.evaluate(() => window.gameInstance.productionController.activateTab('buildings'))
     const guestCard = guest.locator('[data-building-type="civilianSolarArray"]')
     await expect(guestCard).toBeVisible()
+    await expect(guestCard).toHaveClass(/disabled/)
+    await host.evaluate(() => { const state = window.gameState; state.simulationTime = Math.max(state.simulationTime, state.orbitalPurchaseRuntime.accounts.player2.returnReadyAt) })
     await expect(guestCard).not.toHaveClass(/disabled/)
     await expect(guestCard.locator('.building-cost')).toHaveText('$1600')
     await guestCard.click()

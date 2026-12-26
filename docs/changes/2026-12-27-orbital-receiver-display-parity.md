@@ -1,0 +1,1 @@
+- [x] **Receiver Station capacity display:** Match the owning host or authenticated guest orbital count and private receiver status in the build card. The ordinary standalone display remains separate from the shared energy grid. Spec: none.

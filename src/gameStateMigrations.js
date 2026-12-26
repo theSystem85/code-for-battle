@@ -237,6 +237,9 @@ migrations[27] = state => ({ ...state })
 // Optional ordinary rescue facility orders are absent in older saves.
 migrations[28] = state => ({ ...state })
 
+// Existing owned-count ledgers and order accounts default missing return deadlines to zero on restore.
+migrations[29] = state => ({ ...state })
+
 export function migrateLiveState(state, fromVersion, toVersion) {
   assertSchemaVersion(fromVersion, 'source version')
   assertSchemaVersion(toVersion, 'target version')

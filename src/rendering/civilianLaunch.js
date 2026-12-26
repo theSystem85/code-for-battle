@@ -2,6 +2,7 @@ import { buildingPerspective } from './buildingPerspective.js'
 // FEAT-e011701c0c9e413aa30ac08afd441cd1, IMP-f5f6568459694eb793967f938a9757dc
 // Local authored visual test. No gameplay or actual rocket guidance.
 import { getSimulationTime } from '../game/time.js'
+import { ORBITAL_RETURN_SEQUENCE_SECONDS } from '../game/orbitalReturnTiming.js'
 import { SMOKE_RENDERING_ENABLED, TILE_SIZE } from '../config.js'
 import { getDevicePixelRatio } from './renderingUtils.js'
 import { createCivilianLaunchAudio } from '../audio/civilianLaunchAudio.js'
@@ -16,7 +17,7 @@ import { guestOrbitalLaunchConnectionEpoch } from '../game/guestOrbitalLaunchPre
 const LAUNCH_END = 14              // outbound phase ends (was 9)
 const BOOSTER = 27                 // booster catch (was 16)
 const SHIP = 213                   // ship catch (was 196)
-const END = SHIP + 5               // 218 (was 201)
+const END = ORBITAL_RETURN_SEQUENCE_SECONDS // same authored wait as abstract purchase cooldown
 const SHIP_APPROACH = SHIP - 13    // ship phase starts (was SHIP - 7)
 const ASCENT = 10                  // visible climb duration (was 5)
 const DESCENT = 12                 // each arrival duration (was 6)
@@ -75,7 +76,7 @@ export function registerCivilianLaunchPlayback(state, subscribe = subscribeCivil
     if (epoch === null) return
     // A changed match or guest connection drops the old visual queue.
     if (automaticSession !== state.currentSessionId || automaticMap !== state.mapGrid || automaticConnectionEpoch !== epoch) resetAutomaticMatch(state)
-    pendingAutomatic.push(event.launchBase.id)
+    pendingAutomatic.push({ baseId: event.launchBase.id, start: Number.isFinite(event.simulationTime) ? event.simulationTime : null })
   })
 }
 
@@ -104,7 +105,9 @@ export function tickCivilianLaunchPlayback(state, scrollOffset) {
         !state.buildings?.includes(preview.base) || preview.ratio !== pixelRatio()) resetPreview()
   }
   if (preview || automaticPreparing || !pendingAutomatic.length) return
-  const baseId = pendingAutomatic.shift()
+  const queued = pendingAutomatic.shift()
+  const { baseId } = queued
+  const start = queued.start ?? getSimulationTime(state)
   const base = state.buildings?.find(b => b.id === baseId && usableBase(b, state))
   if (!base) return
   const ratio = pixelRatio()
@@ -117,11 +120,11 @@ export function tickCivilianLaunchPlayback(state, scrollOffset) {
   Promise.resolve(automaticPrepared).then(layers => {
     if (generation !== automaticGeneration) return
     automaticPreparing = false
-    if (preview) { pendingAutomatic.unshift(baseId); return }
+    if (preview) { pendingAutomatic.unshift(queued); return }
     if (!usableBase(base, state) || !state.buildings?.includes(base)) return
     const top = state.scrollOffset?.y ?? scrollOffset?.y
     preview = { base, layers, ratio, until: END, automatic: true,
-      tops: [Number.isFinite(top) ? top : null, null, null], start: getSimulationTime(state) }
+      tops: [Number.isFinite(top) ? top : null, null, null], start }
   }).catch(() => {
     if (generation !== automaticGeneration) return
     automaticPreparing = false
@@ -155,7 +158,9 @@ function pixelRatio() {
 const cells = [
   [0, 0, 340, 530, 57, 92],
   [340, 0, 154, 396, 14, 40],
-  [494, 0, 176, 332, 16, 27],
+  // Restore the missing visual length of the upper-stage artwork while
+  // preserving its width and the lower-stage geometry.
+  [494, 0, 176, 332, 16, 40.5],
   [812, 20, 188, 280, 14, 25],
   [0, 530, 427, 225, 31, 15],
   [430, 530, 455, 256, 30, 16],
@@ -253,7 +258,9 @@ function drawShip(ctx, layers, phase, x, y, travel, ratio) {
   ctx.rotate(lean)
   if (phase !== 2) ctx.drawImage(lower, -lower.width / 2, -lower.height)
   if (phase === 0 || phase === 2) {
-    const top = phase === 0 ? -63 * scaleAt(index) * ratio : -upper.height
+    // The upper stage remains registered to the booster seam at every
+    // prepared size. Its extra length extends upward, not into the pad.
+    const top = phase === 0 ? -lower.height - upper.height + Math.round(4 * scaleAt(index) * ratio) : -upper.height
     ctx.drawImage(upper, -upper.width / 2, top)
   }
   ctx.restore()
@@ -434,7 +441,7 @@ export function installCivilianLaunchTest(state) {
     button.style.cssText = 'margin:6px 2px 0;padding:7px 5px;color:white;background:#38444b;border:1px solid #687980;border-radius:3px'
     button.onclick = async() => {
       const current = ++request
-      if (preview?.automatic && preview.base?.id) pendingAutomatic.unshift(preview.base.id)
+      if (preview?.automatic && preview.base?.id) pendingAutomatic.unshift({ baseId: preview.base.id, start: preview.start })
       resetPreview()
       label.textContent = 'Civilian launch · owner visual test'
       if (offset === -1) return

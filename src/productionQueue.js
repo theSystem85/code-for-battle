@@ -6,6 +6,7 @@ import {
   quoteNextCivilianOrbitalPrice,
   recordCivilianOrbitalPayloadCompletion
 } from './game/civilianOrbitalPayloads.js'
+import { ownOrbitalReturnPending } from './game/orbitalOrderView.js'
 import { recordCivilianOrbitalPayloadCompletionEvent } from './game/civilianOrbitalCompletionEvents.js'
 import { offerHangarStreet } from './ui/hangarStreetPrompt.js'
 import { getAssemblySpeedMultiplier, getConstructionAssemblySpeedMultiplier } from './production/assemblyBonuses.js'
@@ -215,8 +216,8 @@ export const productionQueue = {
     return true
   },
 
-  selectNextUnpausedItem: function(items) {
-    const index = items.findIndex(item => !item.stackPaused)
+  selectNextUnpausedItem: function(items, eligible = null) {
+    const index = items.findIndex(item => !item.stackPaused && (!eligible || eligible(item)))
     if (index < 0) return false
     if (index > 0) items.unshift(items.splice(index, 1)[0])
     return true
@@ -635,7 +636,14 @@ export const productionQueue = {
       return
     }
 
-    if (!this.selectNextUnpausedItem(this.buildingItems)) return
+    const waitingForReturn = ownOrbitalReturnPending(gameState)
+    // Legacy orders already stacked before the departure wait; independent
+    // structures can use the normal queue in the meantime.
+    this.orbitalReturnBuildingWaiting = false
+    if (!this.selectNextUnpausedItem(this.buildingItems, waitingForReturn ? item => !isCivilianOrbitalPayloadType(item.type) : null)) {
+      this.orbitalReturnBuildingWaiting = waitingForReturn && this.buildingItems.some(item => !item.stackPaused && isCivilianOrbitalPayloadType(item.type))
+      return
+    }
     const item = this.buildingItems[0]
     if (isCivilianOrbitalPayloadType(item.type) && getCivilianOrbitalBuildBlock(gameState)) return
     this.powerDisconnectBuildingWaiting = buildingProductionPowerBlocked(item.type)
@@ -747,6 +755,11 @@ export const productionQueue = {
       !vehicleProductionPowerBlocked(this.unitItems[0].type)) this.startNextUnitProduction()
     if (!this.currentBuilding && this.powerDisconnectBuildingWaiting && !this.pausedBuilding && this.buildingItems.length &&
       !buildingProductionPowerBlocked(this.buildingItems[0].type)) this.startNextBuildingProduction()
+
+    if (!this.currentBuilding && this.orbitalReturnBuildingWaiting && !this.pausedBuilding && !ownOrbitalReturnPending(gameState)) {
+      this.orbitalReturnBuildingWaiting = false
+      this.startNextBuildingProduction()
+    }
 
     // Update unit production
     if (this.currentUnit && !this.pausedUnit &&
@@ -1695,6 +1708,7 @@ export const productionQueue = {
     this.buildingPaid = 0
     this.pausedUnit = false
     this.pausedBuilding = false
+    this.orbitalReturnBuildingWaiting = false
 
     if (this.productionController) {
       if (this.productionController.unitButtons instanceof Map) {
@@ -1933,6 +1947,7 @@ export const productionQueue = {
 
     updateCountersFor(this.unitItems)
     updateCountersFor(this.buildingItems)
+    if (!this.currentBuilding && this.buildingItems.some(item => !item.stackPaused && isCivilianOrbitalPayloadType(item.type))) this.orbitalReturnBuildingWaiting = true
 
     if (Array.isArray(state.completedBuildings)) {
       state.completedBuildings.forEach(item => {

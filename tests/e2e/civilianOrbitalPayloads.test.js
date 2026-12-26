@@ -23,7 +23,7 @@ const NEW_PAYLOADS = [
 const counter = (payload, count) => `${count} owned · ${count * payload.capacity} ${payload.unit}`
 
 
-async function runCivilianOrbitalFlow(browser, width, [first, second] = OLDER_PAYLOADS) {
+async function runCivilianOrbitalFlow(browser, width, [first, second] = OLDER_PAYLOADS, gateOnly = false) {
   const isMobile = width === 390
   const context = await browser.newContext({
     viewport: { width, height: 844 },
@@ -199,6 +199,44 @@ async function runCivilianOrbitalFlow(browser, width, [first, second] = OLDER_PA
     expect(feed[0].launchBaseId).toBe(ownBaseId)
     await expect.poll(() => page.evaluate(() => window.civilianOrbitalLaunchDraws), { timeout: 15000 }).toBeGreaterThan(0)
 
+    // A real completion disables the card until the authored return ends.
+    await expect(solarButton).toHaveClass(/disabled/)
+    await expect(solarButton).toHaveAttribute('data-requirement', 'Waiting for Booster and Starship to return')
+    await solarButton.click({ force: true })
+    expect(await ownedSolar()).toBe(1)
+    if (gateOnly) {
+      // Unlock another nominal card during the ongoing presentation. The
+      // cooldown is shared by this faction, not by individual payload type.
+      await openResearch()
+      await holdUnlock(second.perk)
+      await page.getByRole('button', { name: 'Close perk tree' }).click()
+      await expect(computeButton).toBeVisible()
+      await expect(computeButton).toHaveClass(/disabled/)
+      await computeButton.click({ force: true })
+      const before = await page.evaluate(() => window.gameState.civilianOrbitalHoldings)
+      expect(before[second.category]).toBe(0)
+    }
+    const finishReturn = async() => {
+      // Fast-forward only fixture simulation time to the actual persisted
+      // deadline; the production gate and card refresh remain the real path.
+      await page.evaluate(() => {
+        const state = window.gameState
+        const readyAt = state.civilianOrbitalHoldings.returnReadyAt
+        state.simulationTime = Math.max(state.simulationTime, readyAt)
+      })
+    }
+    await finishReturn()
+    await expect(solarButton).not.toHaveClass(/disabled/)
+    if (gateOnly) {
+      await expect(computeButton).not.toHaveClass(/disabled/)
+      await computeButton.click()
+      await expect.poll(() => page.evaluate(category => window.gameState.civilianOrbitalHoldings[category], second.category)).toBe(1)
+      await expect(solarButton).toHaveClass(/disabled/)
+      await expect(computeButton).toHaveClass(/disabled/)
+      expect(errors).toEqual([])
+      return
+    }
+
     // Volume pricing: the second purchase costs 1600 and commits the ladder.
     await solarButton.click()
     await expect.poll(ownedSolar, { timeout: 60000 }).toBe(2)
@@ -231,6 +269,8 @@ async function runCivilianOrbitalFlow(browser, width, [first, second] = OLDER_PA
     await holdUnlock(second.perk)
     await page.getByRole('button', { name: 'Close perk tree' }).click()
     await expect(computeButton).toBeVisible()
+    await expect(computeButton).toHaveClass(/disabled/)
+    await finishReturn()
     await expect(computeButton).not.toHaveClass(/disabled/)
     await computeButton.scrollIntoViewIfNeeded()
     await expect(computeButton.locator('img')).toHaveAttribute('data-src', `images/sidebar/${second.image}`)
@@ -278,4 +318,9 @@ test('[E13342] builds civilian Earth observation and broadband relay through the
 test('[E13343] builds civilian Earth observation and broadband relay through the normal phone UI', async({ browser }) => {
   test.setTimeout(240000)
   await runCivilianOrbitalFlow(browser, 390, NEW_PAYLOADS)
+})
+
+test('[E15231] blocks every unlocked nominal orbital card through the return and enables new builds when it ends', async({ browser }) => {
+  test.setTimeout(120000)
+  await runCivilianOrbitalFlow(browser, 1240, OLDER_PAYLOADS, true)
 })

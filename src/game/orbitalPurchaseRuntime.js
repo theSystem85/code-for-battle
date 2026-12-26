@@ -3,6 +3,7 @@
 // points are wired to this adapter yet; current multiplayer gate stays intact.
 import { createOrbitalPurchaseAccount, restoreOrbitalPurchaseAccount, applyOrbitalPurchaseCommand,
   advanceOrbitalPurchases, projectOrbitalPurchaseAccount, chooseNominalOrbitalOrder, chooseNominalOrbitalResearch } from './orbitalPurchaseAuthority.js'
+import { ORBITAL_RETURN_SEQUENCE_MS } from './orbitalReturnTiming.js'
 import { isCivilianOrbitalPayloadType } from './civilianOrbitalPayloads.js'
 import { effectiveBuildingGridPower } from './buildingPowerDisconnect.js'
 import { gameState } from '../gameState.js'
@@ -177,7 +178,7 @@ export function orbitalOwnerPowerModifier(state, factories, owner) {
 }
 
 function context(state, runtime, factories, owner, needsDuration = false) {
-  return { authoritative: hostRole(state), matchId: runtime.matchId, tick: runtime.tick,
+  return { authoritative: hostRole(state), matchId: runtime.matchId, tick: runtime.tick, simulationTime: state.simulationTime,
     gameStarted: state.gameStarted, gamePaused: state.gamePaused, gameOver: state.gameOver,
     mapEditMode: state.mapEditMode, isSpectator: state.isSpectator, partyStates: state.partyStates,
     defeatedPlayers: state.defeatedPlayers, buildings: state.buildings, perks: state.perks,
@@ -305,7 +306,7 @@ export function advanceOrbitalPurchaseRuntime(state, factories, simulationDeltaM
 export function makeOwnerOrbitalSnapshot(state, recipient, authenticatedParty) {
   const runtime = state?.[FIELD]
   if (!ordinaryOrbitalLaneSupported() || !hostRole(state) || runtime?.scope !== SCOPE || runtime.npcOnly || recipient !== authenticatedParty || !partyFor(state, recipient)) return null
-  return projectOrbitalPurchaseAccount(runtime.accounts[recipient], { matchId: runtime.matchId, partyId: authenticatedParty })
+  return projectOrbitalPurchaseAccount(runtime.accounts[recipient], { matchId: runtime.matchId, partyId: authenticatedParty }, state.simulationTime)
 }
 
 /**
@@ -324,17 +325,21 @@ export function applyOwnerOrbitalSnapshot(state, projection, authenticatedHost) 
   if (projection.owner !== state.humanPlayer || !validMatch(projection.matchId)) return false
   // Validate exactly the same saved-account fields, excluding host-only tick.
   const restored = restoreOrbitalPurchaseAccount({ ...projection, scope: 'orbitalPurchaseAuthorityV1', lastTick: -1 }, projection.matchId, state.humanPlayer)
-  if (!restored) return false
+  if (!restored || (projection.returnBlocked !== undefined && typeof projection.returnBlocked !== 'boolean') ||
+      (projection.returnRemainingMs !== undefined && (!Number.isFinite(projection.returnRemainingMs) || projection.returnRemainingMs < 0 || projection.returnRemainingMs > ORBITAL_RETURN_SEQUENCE_MS))) return false
+  const restoredView = { ...restored, returnBlocked: projection.returnBlocked === true }
   const previous = state.remoteOrbitalPurchaseView
   if (previous?.instance === state.gameInstanceId && previous.view.owner === state.humanPlayer &&
-    (previous.view.matchId !== restored.matchId || previous.view.lastSequence > restored.lastSequence)) return false
-  if (!(previous?.instance === state.gameInstanceId && sameOrbitalOrderDisplay(previous.view, restored))) {
+    (previous.view.matchId !== restored.matchId || previous.view.lastSequence > restored.lastSequence ||
+      (previous.view.returnReadyAt ?? 0) > restored.returnReadyAt ||
+      ((previous.view.returnReadyAt ?? 0) === restored.returnReadyAt && previous.view.returnBlocked === false && restoredView.returnBlocked))) return false
+  if (!(previous?.instance === state.gameInstanceId && sameOrbitalOrderDisplay(previous.view, restoredView))) {
     state.remoteOrbitalPurchaseView = { instance: state.gameInstanceId,
-      view: projectOrbitalPurchaseAccount(restored, { matchId: restored.matchId, partyId: state.humanPlayer }) }
+      view: { ...projectOrbitalPurchaseAccount(restored, { matchId: restored.matchId, partyId: state.humanPlayer }), returnBlocked: restoredView.returnBlocked, returnRemainingMs: projection.returnRemainingMs ?? 0 } }
   }
   // Observe even an unchanged accepted projection: a rejoin of the same
   // account must first establish its new connection's baseline.
-  observeOwnGuestOrbitalCompletion(state, restored)
+  observeOwnGuestOrbitalCompletion(state, restored, projection.returnRemainingMs)
   return true
 }
 

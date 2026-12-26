@@ -110,11 +110,11 @@ it('[U13111] both incoming stages start at the phase camera edge and approach th
     expect(lowerLayer(frame(27)).h).toBe(Math.round(40 * sceneScale))
     state.scrollOffset.y = 200
     const initialShip = frame(200)
-    expect(initialShip.draws.some(({ w, h }) => w < 28 * sceneScale && w / h > 0.54 && w / h < 0.65 && h > 28 * sceneScale)).toBe(false)
+    expect(initialShip.draws.some(({ w, h }) => w < 28 * sceneScale && w / h > 0.37 && w / h < 0.43 && h > 42 * sceneScale)).toBe(false)
     const arrivingShip = frame(202)
-    expect(arrivingShip.draws.some(({ w, h }) => w < 28 * sceneScale && w / h > 0.54 && w / h < 0.65 && h >= 35 * sceneScale)).toBe(true)
+    expect(arrivingShip.draws.some(({ w, h }) => w < 28 * sceneScale && w / h > 0.37 && w / h < 0.43 && h >= 53 * sceneScale)).toBe(true)
     expect(arrivingShip.rotate[1][0]).toBeLessThan(-0.1)
-    expect(frame(216).draws.some(({ w, h }) => w === Math.round(16 * sceneScale) && h === Math.round(27 * sceneScale))).toBe(true)
+    expect(frame(216).draws.some(({ w, h }) => w === Math.round(16 * sceneScale) && h === Math.round(40.5 * sceneScale))).toBe(true)
   } finally {
     await clean()
   }
@@ -272,4 +272,43 @@ it('[U13154] paints the moving artwork and front arm in a separate single-use fo
     await buttons.Stop.onclick()
     expect(drawCivilianLaunchForeground(ctx, state)).toBe(false)
   } finally { await clean() }
+})
+
+// The extra visual length must extend upward from the same joint/landing anchor.
+it('[U15257] keeps the extended upper stage joined to the original booster and catch anchor', async() => {
+  const { buttons, frame, clean } = setup()
+  try {
+    await buttons.Replay.onclick()
+    const launch = frame(1)
+    const lower = launch.draws.find(({ w, h }) => w === Math.round(14 * sceneScale) && h === Math.round(40 * sceneScale))
+    const upper = launch.draws.find(({ w, h }) => w === Math.round(16 * sceneScale) && h === Math.round(40.5 * sceneScale))
+    expect(lower).toBeDefined()
+    expect(upper).toBeDefined()
+    expect(upper.y + upper.h).toBe(lower.y + Math.round(4 * sceneScale))
+    const caught = frame(216).draws.find(({ w, h }) => w === upper.w && h === upper.h)
+    expect(caught.y + caught.h).toBe(0)
+  } finally { await clean() }
+})
+
+it('[U15258] resumes an interrupted automatic presentation without losing its original clock', async() => {
+  const owned = { ...base, id: 'own-interrupt-base' }
+  const state = { gameStarted: true, humanPlayer: 'player1', currentSessionId: 'auto-session', mapGrid: [], buildings: [owned], simulationTime: 5000, scrollOffset: { x: 0, y: 160 } }
+  let emit
+  registerCivilianLaunchPlayback(state, listener => { emit = listener; return () => {} })
+  const ctx = document.createElement('canvas').getContext('2d')
+  const draw = () => drawCivilianLaunch(ctx, owned, state, owned.x * TILE_SIZE, owned.y * TILE_SIZE - 160)
+  installCivilianLaunchTest(state)
+  const panel = document.body.lastElementChild
+  try {
+    emit({ kind: 'civilian-orbital-payload-completed', owner: 'player1', launchBase: { id: owned.id }, simulationTime: 5000 })
+    tickCivilianLaunchPlayback(state, state.scrollOffset)
+    await vi.waitFor(() => expect(draw()).toBe(true))
+    state.simulationTime += 5000
+    await [...panel.querySelectorAll('button')].find(button => button.textContent === 'Stop').onclick()
+    tickCivilianLaunchPlayback(state, state.scrollOffset)
+    await vi.waitFor(() => expect(draw()).toBe(true))
+    state.simulationTime = 223000
+    tickCivilianLaunchPlayback(state, state.scrollOffset)
+    expect(draw()).toBe(false)
+  } finally { panel.remove(); registerCivilianLaunchPlayback(null) }
 })

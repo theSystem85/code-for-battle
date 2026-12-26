@@ -1,12 +1,15 @@
 import { CIVILIAN_ORBITAL_PAYLOAD_TYPES, describeCivilianOrbitalHoldings, isCivilianOrbitalPayloadType, quoteNextCivilianOrbitalPrice } from '../game/civilianOrbitalPayloads.js'
-import { countDedicatedOrbitalOrders, readDedicatedOrbitalView, sameOrbitalOrderDisplay } from '../game/orbitalOrderView.js'
+import { countDedicatedOrbitalOrders, readDedicatedOrbitalView, sameOrbitalOrderDisplay, ownOrbitalReturnPending } from '../game/orbitalOrderView.js'
 import { dispatchOrbitalPurchaseOrder } from '../network/gameCommandSync.js'
 import { showNotification } from './notifications.js'
+import { syncDedicatedReceiverCapacityDisplay } from './receiverCapacityDisplay.js'
+import { ORBITAL_RETURN_REQUIREMENT } from '../game/orbitalReturnTiming.js'
 
 const renderedViews = new WeakMap()
+const renderedReturnStates = new WeakMap()
 const pendingRequests = new WeakMap()
 const explanations = { requirements: 'Orbital order prerequisites are not available.', 'queue-full': 'The orbital order lane is full.',
-  paused: 'Unpause the game before queuing another orbital order.', 'invalid-item': 'That orbital order has already changed.',
+  'return-pending': ORBITAL_RETURN_REQUIREMENT, paused: 'Unpause the game before queuing another orbital order.', 'invalid-item': 'That orbital order has already changed.',
   'count-limit': 'Orbital order count limit reached.', 'refund-overflow': 'Orbital order refund cannot be applied.' }
 
 export function chooseDedicatedOrbitalCommand(view, type, intent) {
@@ -39,7 +42,7 @@ export function requestDedicatedOrbitalOrder(state, type, intent, disabled = fal
   const view = readDedicatedOrbitalView(state)
   const operation = chooseDedicatedOrbitalCommand(view, type, intent)
   if (!operation || state.replayMode || state.mapEditMode || state.isSpectator) return false
-  if (operation.action === 'enqueue' && (disabled || state.gamePaused)) return false
+  if (operation.action === 'enqueue' && (disabled || state.gamePaused || ownOrbitalReturnPending(state))) return false
   const pending = pendingFor(state, view)
   if (pending) {
     // One in-flight guest command makes reconnect/gap handling explicit. A
@@ -63,7 +66,19 @@ export function requestDedicatedOrbitalOrder(state, type, intent, disabled = fal
 /** Lightweight card refresh: no work for other production lanes or idle view. */
 export function syncDedicatedOrbitalButtons(controller, state, force = false) {
   if (!controller?.buildingButtons || !state) return
+  const waiting = Boolean(ownOrbitalReturnPending(state))
+  const previousWaiting = renderedReturnStates.get(controller)
+  if (waiting !== previousWaiting) {
+    renderedReturnStates.set(controller, waiting)
+    // Only on a boolean edge, including a reconnect; the existing full
+    // refresh retains every other prerequisite and cancellation gesture.
+    if (!force && (waiting || previousWaiting === true)) {
+      controller.updateBuildingButtonStates?.()
+      return
+    }
+  }
   const view = readDedicatedOrbitalView(state)
+  syncDedicatedReceiverCapacityDisplay(controller, state, view)
   const previous = renderedViews.get(controller)
   if (!force && sameOrbitalOrderDisplay(previous, view)) {
     renderedViews.set(controller, view)

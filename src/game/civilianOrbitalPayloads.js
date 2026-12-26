@@ -17,6 +17,7 @@ import { CIVILIAN_VOLUME_PRICING, createCivilianVolumeCounts, quoteCivilianVolum
 import { isOrdinaryLocalGameScope } from './scopedProductionLedger.js'
 import { isMultiplayerActive } from '../pwa/liveUpdate.js'
 import { readDedicatedOrbitalView } from './orbitalOrderView.js'
+import { isOrbitalReturnPending, orbitalReturnDeadline, validOrbitalReturnDeadline, ORBITAL_RETURN_REQUIREMENT } from './orbitalReturnTiming.js'
 
 const HOLDINGS_SCOPE = 'civilianOrbitalHoldingsV1'
 
@@ -92,7 +93,7 @@ export function createCivilianOrbitalHoldings(owner) {
   // counts in place, exactly like scopedProductionLedger. Only the display
   // snapshot returned by getCivilianOrbitalOwnedCounts is frozen.
   return ['player1', 'player2', 'player3', 'player4'].includes(normalized)
-    ? { scope: HOLDINGS_SCOPE, owner: normalized, solar: 0, compute: 0, observation: 0, broadband: 0, purchaseSequence: 0 }
+    ? { scope: HOLDINGS_SCOPE, owner: normalized, solar: 0, compute: 0, observation: 0, broadband: 0, purchaseSequence: 0, returnReadyAt: 0 }
     : null
 }
 
@@ -100,10 +101,11 @@ export function restoreCivilianOrbitalHoldings(value) {
   if (value?.scope !== HOLDINGS_SCOPE || !['player1', 'player2', 'player3', 'player4'].includes(normalizeOwner(value.owner)) ||
       !safeCount(value.solar) || !safeCount(value.compute) ||
       (value.observation !== undefined && !safeCount(value.observation)) ||
-      (value.broadband !== undefined && !safeCount(value.broadband))) return null
+      (value.broadband !== undefined && !safeCount(value.broadband)) ||
+      (value.returnReadyAt !== undefined && !validOrbitalReturnDeadline(value.returnReadyAt))) return null
   return { scope: HOLDINGS_SCOPE, owner: normalizeOwner(value.owner), solar: value.solar, compute: value.compute,
     observation: value.observation ?? 0, broadband: value.broadband ?? 0,
-    purchaseSequence: safeCount(value.purchaseSequence) ? value.purchaseSequence : 0 }
+    purchaseSequence: safeCount(value.purchaseSequence) ? value.purchaseSequence : 0, returnReadyAt: value.returnReadyAt ?? 0 }
 }
 
 /** Serialize only for the owning local human on the ordinary local game path. */
@@ -161,6 +163,7 @@ export function recordCivilianOrbitalPayloadCompletion(state, type, purchaseKey)
   if (seen.has(purchaseKey)) return false
   seen.add(purchaseKey)
   ledger[info.category] += 1
+  ledger.returnReadyAt = orbitalReturnDeadline(state.simulationTime)
   return true
 }
 
@@ -248,6 +251,7 @@ export function getCivilianOrbitalBuildBlock(state) {
   if (!isCivilianOrbitalLocalScope(state)) {
     return 'Orbital payloads require an ordinary local game without replay, editor or automated control.'
   }
+  if (state.civilianOrbitalHoldings?.owner === normalizeOwner(state.humanPlayer) && isOrbitalReturnPending(state.civilianOrbitalHoldings, state.simulationTime)) return ORBITAL_RETURN_REQUIREMENT
   return null
 }
 

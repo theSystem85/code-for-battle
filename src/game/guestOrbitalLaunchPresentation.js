@@ -3,6 +3,8 @@
 // No new transport, authority, saved state or operational orbital effects.
 import { CIVILIAN_ORBITAL_PAYLOADS } from './civilianOrbitalPayloads.js'
 import { findOwnCivilianLaunchBase, recordCivilianOrbitalPayloadCompletionEvent } from './civilianOrbitalCompletionEvents.js'
+import { getSimulationTime } from './time.js'
+import { ORBITAL_RETURN_SEQUENCE_MS } from './orbitalReturnTiming.js'
 import { ordinaryOrbitalLaneSupported } from './orbitalOrderView.js'
 
 const payloads = Object.entries(CIVILIAN_ORBITAL_PAYLOADS)
@@ -26,7 +28,7 @@ export function resetGuestOrbitalLaunchObservation(state) {
 // Called only after a recipient-bound, authenticated host projection passes
 // the existing account validator and is accepted by the guest adapter.
 // Initial or rejoined snapshots are a baseline, never historical launches.
-export function observeOwnGuestOrbitalCompletion(state, account) {
+export function observeOwnGuestOrbitalCompletion(state, account, returnRemainingMs) {
   const epoch = guestOrbitalLaunchConnectionEpoch(state)
   if (epoch == null || !state.gameStarted || state.gameOver || state.replayMode || state.mapEditMode || state.isSpectator ||
     account?.scope !== 'orbitalPurchaseAuthorityV1' || account.owner !== state.humanPlayer ||
@@ -57,8 +59,12 @@ export function observeOwnGuestOrbitalCompletion(state, account) {
   // No usable base in the current authoritative view means no visual. Consume
   // the ordinal regardless, so a rebuilt base never replays old purchases.
   if (!launchBase?.id) return
+  // Catch up the decorative timeline to the host's confirmed remaining
+  // wait, instead of extending it by the initial snapshot delivery delay.
+  const presentationStart = Number.isFinite(returnRemainingMs)
+    ? getSimulationTime(state) - (ORBITAL_RETURN_SEQUENCE_MS - returnRemainingMs) : undefined
   for (const [type, info] of payloads) {
     const count = account.counts[info.category] - previousCounts[info.category]
-    for (let i = 0; i < count; i++) recordCivilianOrbitalPayloadCompletionEvent({ type, owner: account.owner, state, launchBase })
+    for (let i = 0; i < count; i++) recordCivilianOrbitalPayloadCompletionEvent({ type, owner: account.owner, state, launchBase, presentationStart })
   }
 }

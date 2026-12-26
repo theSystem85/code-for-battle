@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { ORBITAL_RETURN_SEQUENCE_MS } from '../../src/game/orbitalReturnTiming.js'
 import { gameState } from '../../src/gameState.js'
 import {
   advanceOrbitalPurchases, applyOrbitalPurchaseCommand, createOrbitalPurchaseAccount,
@@ -127,6 +128,7 @@ describe('isolated authoritative orbital purchase transaction candidate', () => 
     let guest = { account: createOrbitalPurchaseAccount(MATCH, P2), wallet: wallet(P2) }
     const receipts = []
     for (const [index, type] of [SOLAR, SOLAR, COMPUTE, OBSERVATION, OBSERVATION, BROADBAND, BROADBAND].entries()) {
+      state.simulationTime = host.account.returnReadyAt
       host = advance(apply(host.account, host.wallet, state, index + 1, 'enqueue', { type }), state)
       receipts.push(host.event.price)
     }
@@ -208,6 +210,7 @@ describe('isolated authoritative orbital purchase transaction candidate', () => 
     unlock(P1)
     const state = world()
     const replay = () => {
+      state.simulationTime = 0
       let x = apply(createOrbitalPurchaseAccount(MATCH, P1), wallet(P1), state, 1)
       x = apply(x.account, x.wallet, state, 2, 'enqueue', { type: COMPUTE })
       x = advance(x, state, 300)
@@ -215,6 +218,7 @@ describe('isolated authoritative orbital purchase transaction candidate', () => 
       x = { account: restoreOrbitalPurchaseAccount(json(x.account), MATCH, P1), wallet: json(x.wallet) }
       x = advance(x, state, 650)
       const firstReceipt = x.event
+      state.simulationTime = x.account.returnReadyAt
       x = advance(x, state, 900)
       x = advance(x, state, 350)
       return { x, firstReceipt }
@@ -284,4 +288,37 @@ describe('isolated authoritative orbital purchase transaction candidate', () => 
     expect(restoreOrbitalPurchaseAccount(corrupt, MATCH, P1)).toBeNull()
     expect(getCivilianOrbitalBuildBlock({ multiplayerSession: { isRemote: true } })).toBeTruthy()
   })
+})
+
+it('[U15262] blocks all new orbital types after one completion and holds an earlier order without charging it', () => {
+  unlock(P1); unlock(P2)
+  const state = { ...world(), simulationTime: 4000 }
+  let x = apply(createOrbitalPurchaseAccount(MATCH, P1), wallet(P1), state, 1)
+  x = apply(x.account, x.wallet, state, 2, 'enqueue', { type: COMPUTE })
+  x = advance(x, state)
+  expect(x.account.returnReadyAt).toBe(4000 + ORBITAL_RETURN_SEQUENCE_MS)
+  expect(x.wallet.balance).toBe(48000)
+  const restored = restoreOrbitalPurchaseAccount(json(x.account), MATCH, P1)
+  for (const [index, type] of [SOLAR, COMPUTE, OBSERVATION, BROADBAND].entries()) {
+    const blocked = apply(x.account, x.wallet, state, 3 + index, 'enqueue', { type })
+    expect(blocked.code).toBe('return-pending')
+    expect(blocked.account.queue).toHaveLength(1)
+    expect(blocked.wallet.balance).toBe(48000)
+    x = blocked
+  }
+  expect(apply(createOrbitalPurchaseAccount(MATCH, P2), wallet(P2), state, 1).code).toBe('accepted')
+  expect(restored.returnReadyAt).toBe(x.account.returnReadyAt)
+  state.simulationTime = x.account.returnReadyAt - 1
+  const waiting = advance(x, state)
+  expect(waiting.code).toBe('return-pending')
+  expect(waiting.wallet.balance).toBe(48000)
+  expect(waiting.account.active).toBeNull()
+  const cancelled = apply(waiting.account, waiting.wallet, state, 7, 'cancel', { itemSequence: 2 })
+  expect(cancelled.code).toBe('accepted')
+  expect(cancelled.account.queue).toHaveLength(0)
+  state.simulationTime += 1
+  expect(apply(waiting.account, waiting.wallet, state, 7, 'enqueue', { type: SOLAR }).code).toBe('accepted')
+  const returned = advance(waiting, state)
+  expect(returned.event.type).toBe(COMPUTE)
+  expect(returned.wallet.balance).toBe(46000)
 })

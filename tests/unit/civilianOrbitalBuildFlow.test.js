@@ -96,6 +96,7 @@ function resetQueueState() {
   productionQueue.currentBuilding = null
   productionQueue.pausedUnit = false
   productionQueue.pausedBuilding = false
+  productionQueue.orbitalReturnBuildingWaiting = false
   productionQueue.completedBuildings = []
   productionQueue.unitPaid = 0
   productionQueue.buildingPaid = 0
@@ -245,6 +246,7 @@ describe('civilian orbital payload production and completion', () => {
     productionQueue.addItem('civilianSolarArray', mockButton, true)
     runToCompletion()
     expect(productionQueue.currentBuilding).toBeNull()
+    finishReturn()
 
     productionQueue.addItem('civilianSolarArray', mockButton, true)
     expect(productionQueue.currentBuilding.civilianPrice).toBe(1600)
@@ -252,11 +254,14 @@ describe('civilian orbital payload production and completion', () => {
     expect(getCivilianOrbitalOwnedCounts(gameState).solar).toBe(2)
 
     // Two queued purchases commit the third quote before it starts.
+    finishReturn()
     productionQueue.addItem('civilianSolarArray', mockButton, true)
     productionQueue.addItem('civilianSolarArray', mockButton, true)
     expect(productionQueue.currentBuilding.civilianPrice).toBe(1280)
     runToCompletion()
     expect(getCivilianOrbitalOwnedCounts(gameState).solar).toBe(3)
+    expect(productionQueue.currentBuilding).toBeNull()
+    finishReturn()
     expect(productionQueue.currentBuilding.civilianPrice).toBe(1024)
   })
 
@@ -268,8 +273,12 @@ describe('civilian orbital payload production and completion', () => {
     productionQueue.addItem('civilianSolarArray', mockButton, true)
     expect(productionQueue.currentBuilding.civilianPrice).toBe(2000)
     runToCompletion()
+    expect(productionQueue.currentBuilding).toBeNull()
+    finishReturn()
     expect(productionQueue.currentBuilding.civilianPrice).toBe(1600)
     runToCompletion()
+    expect(productionQueue.currentBuilding).toBeNull()
+    finishReturn()
     expect(productionQueue.currentBuilding.civilianPrice).toBe(1280)
     runToCompletion()
     expect(getCivilianOrbitalOwnedCounts(gameState).solar).toBe(3)
@@ -280,6 +289,7 @@ describe('civilian orbital payload production and completion', () => {
     unlockCivilianPerks('tc.orbit.solar', 'tc.orbit.compute')
     productionQueue.addItem('civilianSolarArray', mockButton, true)
     runToCompletion()
+    finishReturn()
     productionQueue.addItem('civilianComputeStation', mockButton, true)
     expect(productionQueue.currentBuilding.civilianPrice).toBe(2000)
     runToCompletion()
@@ -366,6 +376,7 @@ it('[U13350] builds the two independently unlocked civilian entries and emits on
   runToCompletion()
   expect(gameState.money).toBe(before - 10000)
   expect(applyPerkPurchase(OWNER, 'tc.orbit.broadband').ok).toBe(true)
+  finishReturn()
   productionQueue.addItem('civilianBroadbandRelay', mockButton, true)
   expect(productionQueue.currentBuilding.civilianPrice).toBe(2000)
   runToCompletion()
@@ -376,4 +387,23 @@ it('[U13350] builds the two independently unlocked civilian entries and emits on
   ])
   expect(gameState.buildings.some(b => ['civilianEarthObservation','civilianBroadbandRelay'].includes(b.type))).toBe(false)
   expect(gameState.buildingPlacementMode).toBeFalsy()
+})
+
+function finishReturn() {
+  gameState.simulationTime = gameState.civilianOrbitalHoldings.returnReadyAt
+  productionQueue.updateProgress(gameState.simulationTime)
+}
+
+it('[U15264] does not block ordinary structures behind earlier nominal orbital orders waiting for their return', () => {
+  unlockCivilianPerks('tc.orbit.solar')
+  productionQueue.addItem('civilianSolarArray', mockButton, true)
+  productionQueue.addItem('civilianSolarArray', mockButton, true)
+  runToCompletion()
+  expect(productionQueue.currentBuilding).toBeNull()
+  expect(productionQueue.buildingItems).toHaveLength(1)
+  productionQueue.addItem('civilianSolarArray', mockButton, true)
+  expect(productionQueue.buildingItems).toHaveLength(1)
+  productionQueue.addItem('powerPlant', mockButton, true)
+  expect(productionQueue.currentBuilding.type).toBe('powerPlant')
+  expect(productionQueue.buildingItems.map(item => item.type)).toEqual(['powerPlant', 'civilianSolarArray'])
 })

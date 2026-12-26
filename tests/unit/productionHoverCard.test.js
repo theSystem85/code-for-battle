@@ -174,3 +174,19 @@ describe('production hover sheet setup', () => {
   })
 
 })
+
+it('[U15265] retains the canonical dedicated orbital labels when the pointer enters after a return gate changes', () => {
+  loadProductionButtons()
+  const button = document.querySelector('[data-building-type="civilianEarthObservation"]')
+  const view = { owner: 'player2', counts: { solar: 0, compute: 0, observation: 1, broadband: 0 }, queue: [], active: null, returnBlocked: true }
+  const state = { gameInstanceId: 'match', humanPlayer: 'player2', multiplayerSession: { localRole: 'client', isRemote: true },
+    remoteOrbitalPurchaseView: { instance: 'match', view } }
+  const queue = { getConstructionYardMultiplier: () => 1 }
+  setupProductionHoverCard(button, { kind: 'building', type: 'civilianEarthObservation' }, state, queue)
+  expect(button.querySelector('.building-cost').textContent).toBe('$10000')
+  expect(button.querySelector('.building-power').textContent).toBe('1 owned · 1 abstract observation units · Orbital orders')
+  state.remoteOrbitalPurchaseView.view = { ...view, returnBlocked: false }
+  button.dispatchEvent(new Event('pointerenter'))
+  expect(button.querySelector('.building-cost').textContent).toBe('$10000')
+  expect(button.querySelector('.building-power').textContent).toBe('1 owned · 1 abstract observation units · Orbital orders')
+})

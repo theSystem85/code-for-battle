@@ -127,6 +127,12 @@ test('[E13861] real host and guest orbital cards queue, pause, refund and comple
     await clickHalf(host, type)
     await expect.poll(() => read(host)).toMatchObject({ own: { counts: { solar: 1 } }, money: 48000 })
     expect((await read(guest)).own.counts.solar).toBe(0)
+    const finishGuestReturn = async() => {
+      await host.evaluate(() => {
+        const state = window.gameState
+        state.simulationTime = Math.max(state.simulationTime, state.orbitalPurchaseRuntime.accounts.player2.returnReadyAt)
+      })
+    }
     for (const [payload, category, balance] of [
       [type, 'solar', 48000], ['civilianComputeStation', 'compute', 46000],
       ['civilianBroadbandRelay', 'broadband', 44000], ['civilianEarthObservation', 'observation', 34000]
@@ -134,6 +140,9 @@ test('[E13861] real host and guest orbital cards queue, pause, refund and comple
       await expect(card(guest, payload)).not.toHaveClass(/disabled/)
       await clickHalf(guest, payload)
       await expect.poll(() => read(guest), { timeout: 20000 }).toMatchObject({ own: { counts: { [category]: 1 } }, money: balance, nominalMapCount: 0 })
+      await expect(card(guest, payload)).toHaveClass(/disabled/)
+      await finishGuestReturn()
+      await expect(card(guest, payload)).not.toHaveClass(/disabled/)
     }
     await expect(card(guest, type).locator('.building-cost')).toHaveText('$1600')
     await expect(card(guest, type).locator('.building-power')).toContainText('1 owned')

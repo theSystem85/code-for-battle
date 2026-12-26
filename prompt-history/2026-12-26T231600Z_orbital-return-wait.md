@@ -1,0 +1,4 @@
+# Orbital return wait
+UTC request: 2026-12-26 23:15. Child task started approximately 23:16 UTC; candidate prepared approximately 23:22 UTC (6 min wall clock, overlapping browser/build checks separate).
+The user requested that new fictional orbital purchases become available again only after both decorative spacecraft have returned. Keep the queue gate and card UI aligned to the authored sequence; no operational equipment or effects.
+Implemented owner-scoped nominal purchase deadlines, shared animation duration, authoritative guest state, save compatibility and a separate local queue readiness rule. Four added focused unit tests and one added real browser regression, plus affected existing tests updated to use the return deadline. Focused 96 tests green, new browser test passed. Production build and existing save/load browser regression initiated; public deployment is parent-managed and pending.

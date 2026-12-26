@@ -2,12 +2,13 @@ import { AIRCRAFT_TYPES, aircraftProductionRequirement, findAircraftProducer } f
 import { getAdvancedBuildingRequirement, hasBuildingBlueprint } from '../production/advancedBuildingAccess.js'
 import { hasResearchCenterPrerequisites } from '../production/researchCenterRequirements.js'
 import { gameState } from '../gameState.js'
-import { readDedicatedOrbitalView } from '../game/orbitalOrderView.js'
+import { readDedicatedOrbitalView, ownOrbitalReturnPending } from '../game/orbitalOrderView.js'
 import { syncDedicatedOrbitalButtons } from './orbitalOrderControls.js'
+import { ORBITAL_RETURN_REQUIREMENT } from '../game/orbitalReturnTiming.js'
 import { getMissingBuildingRequirements } from '../production/buildingRequirements.js'
 import { buildingData } from '../data/buildingData.js'
 import { productionQueue } from '../productionQueue.js'
-import { describeCivilianReceiverCapacity, getCivilianReceiverCapacity } from '../game/civilianReceiver.js'
+import { refreshReceiverCapacityDisplay } from './receiverCapacityDisplay.js'
 import {
   CIVILIAN_ORBITAL_PAYLOAD_TYPES,
   describeCivilianOrbitalHoldings,
@@ -181,16 +182,7 @@ export function updateBuildingButtonStates(controller) {
   // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
   // keep the civilian volume price and owned display fresh (also in edit mode).
   updateCivilianOrbitalButtonDisplays(controller)
-  const receiverCard = controller?.buildingButtons?.get('civilianReceiverStation')
-  const receiverPower = receiverCard?.querySelector('.building-power')
-  if (receiverPower) receiverPower.textContent = describeCivilianReceiverCapacity(gameState)
-  const receiverCapacity = receiverCard?.querySelector('.civilian-receiver-capacity')
-  if (receiverCapacity) {
-    const { available, installed, online } = getCivilianReceiverCapacity(gameState)
-    receiverCapacity.textContent = `${available}/${installed} u`
-    receiverCapacity.dataset.online = String(online)
-    receiverCapacity.setAttribute('aria-label', describeCivilianReceiverCapacity(gameState))
-  }
+  refreshReceiverCapacityDisplay(controller, gameState)
   // In edit mode, enable all buildings regardless of tech tree
   if (gameState.mapEditMode) {
     const buildingButtons = document.querySelectorAll('.production-button[data-building-type]')
@@ -237,6 +229,7 @@ export function updateBuildingButtonStates(controller) {
     // explicitly gate the civilian entries in sessions that cannot own their
     // counts instead of silently diverging.
     const civilianBlock = isCivilianOrbitalPayloadType(type) && !readDedicatedOrbitalView(gameState) ? getCivilianOrbitalBuildBlock(gameState) : null
+    const returnBlock = isCivilianOrbitalPayloadType(type) && ownOrbitalReturnPending(gameState) ? ORBITAL_RETURN_REQUIREMENT : null
     const req = getMissingBuildingRequirements(type, ownedTypes)
     if (type === 'technologyResearchCenter' && !hasResearchCenterPrerequisites(playerBuildings, gameState.humanPlayer) && req.length === 0) {
       req.push('operational Radar Station and Command Center')
@@ -251,9 +244,9 @@ export function updateBuildingButtonStates(controller) {
       return
     }
 
-    if (req.length > 0 || advancedRequirement || civilianBlock) {
+    if (req.length > 0 || advancedRequirement || civilianBlock || returnBlock) {
       button.classList.add('disabled')
-      const requirementText = advancedRequirement || civilianBlock || 'Requires ' + req.join(' & ')
+      const requirementText = returnBlock || advancedRequirement || civilianBlock || 'Requires ' + req.join(' & ')
       button.dataset.requirement = requirementText
       if (!shouldForceVisible && !buildingData[type]?.researchPerk) {
         button.style.display = 'none'

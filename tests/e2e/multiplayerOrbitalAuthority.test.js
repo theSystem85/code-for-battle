@@ -103,6 +103,8 @@ test('[E13860] symmetric orbital accounting uses the real private host and guest
     expect(await request(guest, 'player2', 1)).toMatchObject({ code: 'requested' }) // duplicated receipt, not another purchase
     await expect.poll(() => read(host), { timeout: 20000 }).toMatchObject({ own: { counts: { solar: 1 }, lastSequence: 1 }, money: 48000, nominalMapCount: 0 })
     expect(await read(guest)).toMatchObject({ own: { counts: { solar: 1 }, lastSequence: 1 }, money: 48000, nominalMapCount: 0 })
+    await host.evaluate(() => { const state = window.gameState; state.simulationTime = Math.max(state.simulationTime, state.orbitalPurchaseRuntime.accounts.player2.returnReadyAt) })
+    await expect.poll(() => read(guest)).toMatchObject({ own: { returnBlocked: false } })
     expect(await request(guest, 'player2', 2)).toMatchObject({ code: 'requested' })
     await expect.poll(() => read(guest), { timeout: 20000 }).toMatchObject({ own: { counts: { solar: 2 }, lastSequence: 2 }, money: 46400 })
     expect(await read(host)).toMatchObject({ own: { counts: { solar: 1 }, lastSequence: 1 }, money: 48000 })

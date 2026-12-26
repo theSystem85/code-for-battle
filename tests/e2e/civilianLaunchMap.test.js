@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-async function verifyLaunch(browser, testInfo, width) {
+async function verifyLaunch(browser, testInfo, width, geometryOnly = false) {
   test.setTimeout(120000)
   const context = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2, isMobile: width === 390, hasTouch: width === 390, storageState: 'tests/e2e/headlessMutedStorageState.json' })
   const page = await context.newPage()
@@ -64,11 +64,9 @@ async function verifyLaunch(browser, testInfo, width) {
     await expect(panel).toBeVisible()
     const frame = () => page.evaluate(() => window.civilianLaunchFrame)
     const smoke = f => f.layers.filter(layer => layer.width / layer.height > 1.5 && layer.width / layer.height < 1.75)
-    const lower = f => f.layers.find(layer => layer.width / layer.height > 0.30 && layer.width / layer.height < 0.41)
-    const upper = f => f.layers.find(layer => layer.width < 28 && layer.width / layer.height > 0.54 && layer.width / layer.height < 0.65 && layer.height > 25)
-    // The decorative plume is the only layer between the lower stage (≤0.41)
-    // and the upper stage (≥0.54) aspect ratios; it is prepared 1.6× longer.
-    const plume = f => f.layers.find(layer => layer.width / layer.height > 0.42 && layer.width / layer.height < 0.52)
+    const lower = f => f.layers.find(layer => layer.role === 'lower')
+    const upper = f => f.layers.find(layer => layer.role === 'upper')
+    const plume = f => f.layers.find(layer => layer.role === 'plume')
     const startExcerpt = async title => {
       const before = await page.evaluate(() => window.civilianLaunchDraws)
       const loaded = title === 'Launch' ? page.waitForResponse(r => r.url().endsWith('/civilian_launch.webp') && r.ok()) : Promise.resolve()
@@ -97,6 +95,14 @@ async function verifyLaunch(browser, testInfo, width) {
     const launchStart = await startExcerpt('Launch')
     const dock = await waitElapsed(launchStart, 800)
     expect(lower(dock).height).toBeCloseTo(40, 0)
+    expect(upper(dock).height).toBeCloseTo(40.5, 0)
+    if (geometryOnly) {
+      expect(upper(dock).width).toBeCloseTo(16, 0)
+      await page.screenshot({ path: testInfo.outputPath('Extended-Starship.png') })
+      await panel.getByRole('button', { name: 'Stop', exact: true }).click()
+      expect(errors).toEqual([])
+      return
+    }
     const smoky = await waitElapsed(launchStart, 2700)
     expect(smoke(smoky).length).toBeGreaterThanOrEqual(5)
     expect(smoke(await waitElapsed(launchStart, 3050))).not.toEqual(smoke(smoky))
@@ -145,14 +151,14 @@ async function verifyLaunch(browser, testInfo, width) {
     await page.screenshot({ path: testInfo.outputPath('Booster-catch.png') })
     const shipStart = await startExcerpt('Ship')
     const ship = await waitElapsed(shipStart, 2600)
-    expect(upper(ship).height).toBeGreaterThan(35)
+    expect(upper(ship).height).toBeGreaterThan(53)
     expect(upper(ship).interveningDraws).toBeGreaterThan(0)
     expect(ship.layers.at(-1).role).toBe('front')
     expect(upper(ship).rotation).toBeLessThan(-0.10)
     expect(upper(ship).anchorY + ship.scrollY).toBeLessThan(70)
     await page.screenshot({ path: testInfo.outputPath('Ship-return.png') })
     const caughtShip = await waitElapsed(shipStart, 12600)
-    expect(upper(caughtShip).height).toBeCloseTo(27, 0)
+    expect(upper(caughtShip).height).toBeCloseTo(40.5, 0)
     await page.screenshot({ path: testInfo.outputPath('Ship-catch.png') })
     await panel.getByRole('button', { name: 'Stop', exact: true }).click({ timeout: 5000 })
     await page.waitForTimeout(300)
@@ -175,4 +181,9 @@ test('[E10040] previews the civilian launch on the existing owned map base at de
 
 test('[E10041] previews the civilian launch on the existing owned map base at phone width', async({ browser }, testInfo) => {
   await verifyLaunch(browser, testInfo, 390)
+})
+
+test('[E15227] renders the full-length upper-stage silhouette on the map in desktop and phone layouts', async({ browser }, testInfo) => {
+  await verifyLaunch(browser, testInfo, 1280, true)
+  await verifyLaunch(browser, testInfo, 390, true)
 })

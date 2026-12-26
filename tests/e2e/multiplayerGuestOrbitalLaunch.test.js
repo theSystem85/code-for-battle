@@ -150,6 +150,8 @@ test('[E14010] real guest own orbital completion draws once and rejoining never 
     await expect.poll(() => observe(rejoined)).toMatchObject({ counts: { solar: 1 }, feed: [], active: false, draws: { pads: 0, plumes: 0 } })
     await rejoined.waitForTimeout(500)
     expect(await observe(rejoined)).toMatchObject({ feed: [], active: false, draws: { pads: 0, plumes: 0 } })
+    await host.evaluate(() => { const state = window.gameState; state.simulationTime = Math.max(state.simulationTime, state.orbitalPurchaseRuntime.accounts.player2.returnReadyAt) })
+    await expect.poll(() => rejoined.evaluate(() => window.gameState.remoteOrbitalPurchaseView.view.returnBlocked)).toBe(false)
     await buy(rejoined)
     await expect.poll(() => observe(rejoined), { timeout: 20000 }).toMatchObject({ counts: { solar: 2 }, feed: [{ type: 'civilianSolarArray', owner: 'player2', base: guestBase }], active: true })
     await expect.poll(async() => (await observe(rejoined)).draws.plumes, { timeout: 30000 }).toBeGreaterThan(0)

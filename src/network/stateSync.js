@@ -22,6 +22,7 @@ import { applyProductionCompletionAck, getCompletionReceipt } from '../policies/
 import { exportAutomationSession, restoreAutomationSession, getPolicyStoreVersion } from '../policies/policyStore.js'
 import { exportPerkState, restorePerkState } from '../perks/perkState.js'
 import { applyOwnerOrbitalSnapshot } from '../game/orbitalPurchaseRuntime.js'
+import { applyOwnerReceiverDisplaySnapshot } from '../game/civilianReceiver.js'
 /**
  * Game State Synchronization Module
  * Handles state snapshots, interpolation, and synchronization between host and clients
@@ -1375,6 +1376,7 @@ export function applyGameStateSnapshot(snapshot) {
 
   applyOwnerRepairSnapshot(gameState, localPartyId, snapshot.ownerBuildingRepairs)
   applyOwnerOrbitalSnapshot(gameState, snapshot.ownerOrbitalPurchase, true)
+  applyOwnerReceiverDisplaySnapshot(gameState, snapshot.ownerReceiverDisplay, true)
 
   // Sync bullets - update the mainBullets array from main.js.
   // Positions are projected in updateUnitInterpolation from this baseline.

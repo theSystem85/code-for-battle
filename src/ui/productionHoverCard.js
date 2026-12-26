@@ -3,6 +3,7 @@ import { getAssemblySpeedMultiplier } from '../production/assemblyBonuses.js'
 import { UNIT_COSTS } from '../config.js'
 import { buildingData } from '../data/buildingData.js'
 import { describeCivilianReceiverCapacity } from '../game/civilianReceiver.js'
+import { readDedicatedOrbitalView } from '../game/orbitalOrderView.js'
 import { getBuildingRequirements } from '../production/buildingRequirements.js'
 import { productionUnlockRules } from '../production/techTree.js'
 import { getProductionDuration, vehicleFactorySpeedUnitTypes } from '../production/timing.js'
@@ -135,8 +136,14 @@ export function setupProductionHoverCard(button, context, state, queue) {
     }
     if (context.kind === 'building' && isCivilianOrbitalPayloadType(context.type)) {
       const price = quoteNextCivilianOrbitalPrice(state, context.type, queue?.buildingItems, queue?.currentBuilding)
-      if (cost && Number.isFinite(price)) cost.textContent = `Cost: $${price}`
-      if (power) power.textContent = `Abstract capacity: ${describeCivilianOrbitalHoldings(context.type, state)} (display only)`
+      // This is the same DOM label owned by the production-card refresh.
+      // Pointer entry after re-enabling a card must not replace its current
+      // price/capacity format until the next network or economy update.
+      if (cost && Number.isFinite(price)) cost.textContent = `$${price}`
+      if (power) {
+        const holdings = describeCivilianOrbitalHoldings(context.type, state)
+        power.textContent = readDedicatedOrbitalView(state) ? `${holdings} · Orbital orders` : holdings
+      }
     }
   }
   refreshDetails()

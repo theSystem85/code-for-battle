@@ -5,6 +5,8 @@
  * scope gating. Abstract fictional purchases only — no map structures.
  */
 import { describe, expect, it } from 'vitest'
+import { ORBITAL_RETURN_SEQUENCE_MS, ORBITAL_RETURN_REQUIREMENT } from '../../src/game/orbitalReturnTiming.js'
+import { ownOrbitalReturnPending } from '../../src/game/orbitalOrderView.js'
 import {
   CIVILIAN_ORBITAL_PAYLOAD_TYPES,
   createCivilianOrbitalHoldings,
@@ -245,4 +247,23 @@ it('[U13351] keeps new observation fixed-price and broadband volume pricing inde
   expect(restoreCivilianOrbitalHoldings(serializeCivilianOrbitalHoldings(state))).toMatchObject({ observation: 1, broadband: 1 })
   expect(restoreCivilianOrbitalHoldings({ ...serializeCivilianOrbitalHoldings(state), broadband: -1 })).toBeNull()
   expect(restoreCivilianOrbitalHoldings({ scope: 'civilianOrbitalHoldingsV1', owner: OWNER, solar: 4, compute: 2, purchaseSequence: 6 })).toMatchObject({ solar: 4, compute: 2, observation: 0, broadband: 0, purchaseSequence: 6 })
+})
+
+it('[U15261] retains the local return wait across save and restores the card eligibility at the exact simulation deadline', () => {
+  const local = freshState({ simulationTime: 2500 })
+  expect(recordCivilianOrbitalPayloadCompletion(local, 'civilianSolarArray', 'first')).toBe(true)
+  expect(getCivilianOrbitalBuildBlock(local)).toBe(ORBITAL_RETURN_REQUIREMENT)
+  const deadline = 2500 + ORBITAL_RETURN_SEQUENCE_MS
+  const restored = freshState({ simulationTime: deadline - 1, civilianOrbitalHoldings: restoreCivilianOrbitalHoldings(serializeCivilianOrbitalHoldings(local)) })
+  expect(restored.civilianOrbitalHoldings.returnReadyAt).toBe(deadline)
+  expect(ownOrbitalReturnPending(restored)).toBe(true)
+  expect(getCivilianOrbitalBuildBlock(restored)).toBe(ORBITAL_RETURN_REQUIREMENT)
+  expect(ownOrbitalReturnPending({ ...restored, humanPlayer: 'player2' })).toBe(false)
+  restored.simulationTime = deadline
+  expect(ownOrbitalReturnPending(restored)).toBe(false)
+  expect(getCivilianOrbitalBuildBlock(restored)).toBeNull()
+  const legacy = { ...serializeCivilianOrbitalHoldings(local) }
+  delete legacy.returnReadyAt
+  expect(restoreCivilianOrbitalHoldings(legacy).returnReadyAt).toBe(0)
+  expect(restoreCivilianOrbitalHoldings({ ...legacy, returnReadyAt: -1 })).toBeNull()
 })

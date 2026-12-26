@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ordinaryOrbitalLaneSupported, readDedicatedOrbitalView, sameOrbitalOrderDisplay } from '../../src/game/orbitalOrderView.js'
+import { ordinaryOrbitalLaneSupported, readDedicatedOrbitalView, sameOrbitalOrderDisplay, ownOrbitalReturnPending } from '../../src/game/orbitalOrderView.js'
 import { runOrbitalAuthorityStep } from '../../src/game/orbitalPurchaseIntegration.js'
 import { chooseNominalOrbitalResearch } from '../../src/game/orbitalPurchaseAuthority.js'
 import { gameState } from '../../src/gameState.js'
@@ -293,6 +293,8 @@ describe('host adapter candidate for a dedicated abstract orbital order lane', (
     expect(account().counts.solar).toBe(1)
     expect(money[2].budget).toBe(48000)
     for (const [type, category] of [['civilianComputeStation', 'compute'], ['civilianEarthObservation', 'observation'], ['civilianBroadbandRelay', 'broadband']]) {
+      expect(procureNominalNpcOrbitalOrders(state, money)).toEqual([])
+      state.simulationTime = account().returnReadyAt
       expect(procureNominalNpcOrbitalOrders(state, money)[0].type).toBe(type)
       expect(advanceOrbitalPurchaseRuntime(state, money, 100000)).toHaveLength(1)
       expect(account().counts[category]).toBe(1)
@@ -439,4 +441,29 @@ describe('host adapter candidate for a dedicated abstract orbital order lane', (
     expect(serializeOrbitalPurchaseRuntime(state)).toEqual(recorded)
     expect(money[2].budget).toBe(49000)
   })
+})
+
+it('[U15263] projects only the owning return state and ignores stale return snapshots at the guest', () => {
+  const state = unlockedFixture(), money = factories()
+  state.simulationTime = 5000
+  activateOrbitalPurchaseRuntime(state, emptyQueue)
+  expect(acceptRemoteOrbitalOrder(state, money, P2, purchase(P2, 1)).code).toBe('accepted')
+  expect(advanceOrbitalPurchaseRuntime(state, money, 100000)).toHaveLength(1)
+  const guest = { humanPlayer: P2, gameInstanceId: MATCH, gameStarted: true,
+    multiplayerSession: { localRole: 'client', isRemote: true, status: 'connected', connectedAt: 1 } }
+  const pending = makeOwnerOrbitalSnapshot(state, P2, P2)
+  expect(pending.returnBlocked).toBe(true)
+  expect(makeOwnerOrbitalSnapshot(state, P1, P1).returnBlocked).toBe(false)
+  expect(makeOwnerOrbitalSnapshot(state, P2, P1)).toBeNull()
+  expect(applyOwnerOrbitalSnapshot(guest, pending, true)).toBe(true)
+  expect(ownOrbitalReturnPending(guest)).toBe(true)
+  guest.simulationTime = pending.returnReadyAt + 50000
+  expect(ownOrbitalReturnPending(guest)).toBe(true) // client clock does not override the host
+  state.simulationTime = pending.returnReadyAt
+  const finished = makeOwnerOrbitalSnapshot(state, P2, P2)
+  expect(finished.returnBlocked).toBe(false)
+  expect(applyOwnerOrbitalSnapshot(guest, finished, true)).toBe(true)
+  expect(ownOrbitalReturnPending(guest)).toBe(false)
+  expect(applyOwnerOrbitalSnapshot(guest, pending, true)).toBe(false)
+  expect(ownOrbitalReturnPending(guest)).toBe(false)
 })
