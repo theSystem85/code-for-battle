@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "85793cdcdda34d9098a1c3d88d6da38b",
+  "at": "2026-12-26T01:38:37.480Z",
+  "text": "Retry: generic ordinary service sprite overlap regression. Neutral unarmed service vehicles (harvester/tanker/ambulance/fireEngine) pass through each other during crossing. Reproduce with a real neutral fixture, distinguish visual sprite overlap from generic ordinary placement, and fix safely without combat/tactical changes.",
+  "harness": "pi",
+  "todoIds": [
+    "BUG-0bcfe18078a545ecb6dbbfc67882ca34"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

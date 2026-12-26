@@ -470,7 +470,17 @@ function separatedByDeck(a, b, grid) {
   return grid?.[ground.tileY]?.[ground.tileX]?.bridge
 }
 
-export function checkUnitCollision(unit, mapGrid, occupancyMap, units, wrecks = []) {
+// BUG-0bcfe18078a545ecb6dbbfc67882ca34
+// Same-owner ordinary service traffic only; special modes use legacy geometry.
+const ordinaryServiceTypes = new Set(['ambulance', 'fireEngine', 'harvester', 'tankerTruck'])
+function isOrdinaryServiceUnit(unit) {
+  return ordinaryServiceTypes.has(unit?.type) && Boolean(unit.owner) &&
+    !unit.isAirUnit && !unit.isNaval && !unit.flightState &&
+    !unit.pendingTransportId && !unit.embarkedOnId && !unit.factoryExit &&
+    !unit.remoteControlActive && !unit.kamikazeMode
+}
+
+export function checkUnitCollision(unit, mapGrid, occupancyMap, units, wrecks = [], collisionIndex = null) {
   const tileX = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
   const tileY = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
 
@@ -533,85 +543,112 @@ export function checkUnitCollision(unit, mapGrid, occupancyMap, units, wrecks = 
   const collisionQueryRadius = unit.isNaval
     ? getNavalHullSegment(unit).boundingRadius + MAX_NAVAL_HULL_BOUNDING_RADIUS
     : Math.min(MOVEMENT_CONFIG.MIN_UNIT_DISTANCE, MOVEMENT_CONFIG.FORCE_FIELD_RADIUS)
-  const nearbyUnits = spatialTree
-    ? spatialTree.queryNearbyForUnit(unitCenterX, unitCenterY, collisionQueryRadius, unitAirborne, unit.id)
-    : []
+  const serviceMover = isOrdinaryServiceUnit(unit)
+  // Preserve the cached query for all other pairs. Service traffic uses the
+  // existing live movement index for earlier units' positions in this tick.
+  for (let pass = 0; pass <= Number(serviceMover); pass++) {
+    const liveServicePass = pass === 1
+    const centerX = liveServicePass ? unit.x + TILE_SIZE / 2 : unitCenterX
+    const centerY = liveServicePass ? unit.y + TILE_SIZE / 2 : unitCenterY
+    const nearbyUnits = liveServicePass && collisionIndex
+      ? collisionIndex.nearby(centerX, centerY, collisionQueryRadius)
+      : spatialTree
+        ? spatialTree.queryNearbyForUnit(centerX, centerY, collisionQueryRadius, unitAirborne, unit.id)
+        : []
 
-  for (let i = 0, len = nearbyUnits.length; i < len; i++) {
-    const otherUnit = nearbyUnits[i]
-    if ((otherUnit.quadcopterBattery === 0 || otherUnit.quadcopterLandingMs != null) || otherUnit.health <= 0 || separatedByDeck(unit, otherUnit, mapGrid)) continue
-    if (isCarrierAircraftCollisionPair(unit, otherUnit)) continue
+    for (let i = 0, len = nearbyUnits.length; i < len; i++) {
+      const otherUnit = nearbyUnits[i]
+      if (otherUnit.id === unit.id) continue
+      const servicePair = serviceMover && otherUnit.owner === unit.owner && isOrdinaryServiceUnit(otherUnit)
+      if (servicePair !== liveServicePass) continue
+      if ((otherUnit.quadcopterBattery === 0 || otherUnit.quadcopterLandingMs != null) || otherUnit.health <= 0 || separatedByDeck(unit, otherUnit, mapGrid)) continue
+      if (isCarrierAircraftCollisionPair(unit, otherUnit)) continue
 
-    const otherAirborne = isAirborneUnit(otherUnit)
-    if (unitAirborne !== otherAirborne) continue
+      const otherAirborne = isAirborneUnit(otherUnit)
+      if (unitAirborne !== otherAirborne) continue
 
-    // F22s should never collision-block or push any other unit (airborne or grounded).
-    if (unit.type === 'f22Raptor' || otherUnit.type === 'f22Raptor') continue
+      // F22s should never collision-block or push any other unit (airborne or grounded).
+      if (unit.type === 'f22Raptor' || otherUnit.type === 'f22Raptor') continue
 
-    const otherCenterX = otherUnit._cx ?? (otherUnit.x + TILE_SIZE / 2)
-    const otherCenterY = otherUnit._cy ?? (otherUnit.y + TILE_SIZE / 2)
-    const dx = unitCenterX - otherCenterX
-    const dy = unitCenterY - otherCenterY
-    const distSq = dx * dx + dy * dy
+      const otherCenterX = liveServicePass ? otherUnit.x + TILE_SIZE / 2 : (otherUnit._cx ?? (otherUnit.x + TILE_SIZE / 2))
+      const otherCenterY = liveServicePass ? otherUnit.y + TILE_SIZE / 2 : (otherUnit._cy ?? (otherUnit.y + TILE_SIZE / 2))
+      const dx = centerX - otherCenterX
+      const dy = centerY - otherCenterY
+      const distSq = dx * dx + dy * dy
 
-    // Coincident unit centres normally do not provide a usable separation
-    // normal. Naval hulls are the important exception: their oriented capsule
-    // geometry can still overlap substantially, and ignoring that overlap let
-    // ships remain stacked indefinitely.
-    if (distSq < 1 && !(unit.isNaval && otherUnit.isNaval)) continue
+      // Coincident unit centres normally do not provide a usable separation
+      // normal. Naval hulls are the important exception: their oriented capsule
+      // geometry can still overlap substantially, and ignoring that overlap let
+      // ships remain stacked indefinitely.
+      if (distSq < 1 && !(unit.isNaval && otherUnit.isNaval)) continue
 
-    const centerDistance = Math.sqrt(distSq)
-    const bothNaval = unit.isNaval && otherUnit.isNaval
-    const unitHull = bothNaval ? getNavalHullSegment(unit) : null
-    const otherHull = bothNaval ? getNavalHullSegment(otherUnit) : null
-    const contact = bothNaval ? navalContact(unitHull, otherHull) : null
-    const distance = bothNaval ? navalHullDistance(unitHull, otherHull) : centerDistance
-    const minimumDistance = bothNaval
-      ? unitHull.radius + otherHull.radius
-      : MOVEMENT_CONFIG.MIN_UNIT_DISTANCE
+      const centerDistance = Math.sqrt(distSq)
+      const bothNaval = unit.isNaval && otherUnit.isNaval
+      const unitHull = bothNaval ? getNavalHullSegment(unit) : null
+      const otherHull = bothNaval ? getNavalHullSegment(otherUnit) : null
+      const contact = bothNaval ? navalContact(unitHull, otherHull) : null
+      const distance = bothNaval ? navalHullDistance(unitHull, otherHull) : centerDistance
+      const minimumDistance = bothNaval
+        ? unitHull.radius + otherHull.radius
+        : MOVEMENT_CONFIG.MIN_UNIT_DISTANCE
 
-    if (distance < minimumDistance) {
-      const unitVelX = unit.movement?.velocity?.x || 0
-      const unitVelY = unit.movement?.velocity?.y || 0
+      if (distance < minimumDistance) {
+        const unitVelX = unit.movement?.velocity?.x || 0
+        const unitVelY = unit.movement?.velocity?.y || 0
 
-      const dotProduct = dx * unitVelX + dy * unitVelY
-      if (dotProduct > 0) {
-        continue
-      }
+        const dotProduct = dx * unitVelX + dy * unitVelY
+        if (dotProduct > 0) {
+          continue
+        }
 
-      const contactDistance = contact?.distance || 0
-      const fallbackAngle = unit.direction || 0
-      const separationDx = bothNaval && contactDistance > 0.001 ? contact.dx / contactDistance : (centerDistance > 0.001 ? dx / centerDistance : -Math.sin(fallbackAngle))
-      const separationDy = bothNaval && contactDistance > 0.001 ? contact.dy / contactDistance : (centerDistance > 0.001 ? dy / centerDistance : Math.cos(fallbackAngle))
-      const normalX = -separationDx
-      const normalY = -separationDy
-      const overlap = minimumDistance - distance
+        const contactDistance = contact?.distance || 0
+        const fallbackAngle = unit.direction || 0
+        const separationDx = bothNaval && contactDistance > 0.001 ? contact.dx / contactDistance : (centerDistance > 0.001 ? dx / centerDistance : -Math.sin(fallbackAngle))
+        const separationDy = bothNaval && contactDistance > 0.001 ? contact.dy / contactDistance : (centerDistance > 0.001 ? dy / centerDistance : Math.cos(fallbackAngle))
+        const normalX = -separationDx
+        const normalY = -separationDy
+        const overlap = minimumDistance - distance
 
-      const separationForce = overlap * MOVEMENT_CONFIG.FORCE_FIELD_STRENGTH * 0.1
+        const separationForce = overlap * MOVEMENT_CONFIG.FORCE_FIELD_STRENGTH * 0.1
 
-      // Note: Removed aggressive velocity damping that was causing exponential slowdown
-      // when units approached each other. The separation forces below are sufficient
-      // to push units apart without reducing their overall movement speed.
+        // Note: Removed aggressive velocity damping that was causing exponential slowdown
+        // when units approached each other. The separation forces below are sufficient
+        // to push units apart without reducing their overall movement speed.
 
-      const separationX = separationDx * separationForce
-      const separationY = separationDy * separationForce
+        const separationX = separationDx * separationForce
+        const separationY = separationDy * separationForce
 
-      if (!isBoardingPastIdle(otherUnit, unit)) {
-        unit.movement.velocity.x += separationX
-        unit.movement.velocity.y += separationY
-      }
+        if (!isBoardingPastIdle(otherUnit, unit)) {
+          unit.movement.velocity.x += separationX
+          unit.movement.velocity.y += separationY
+        }
 
-      if (otherUnit.movement && !isBoardingPastIdle(unit, otherUnit)) {
-        otherUnit.movement.velocity.x -= separationX * 0.5
-        otherUnit.movement.velocity.y -= separationY * 0.5
-      }
+        if (otherUnit.movement && !isBoardingPastIdle(unit, otherUnit)) {
+          otherUnit.movement.velocity.x -= separationX * 0.5
+          otherUnit.movement.velocity.y -= separationY * 0.5
+        }
 
-      const otherVelX = otherUnit.movement?.velocity?.x || 0
-      const otherVelY = otherUnit.movement?.velocity?.y || 0
-      const unitSpeed = Math.sqrt(unitVelX * unitVelX + unitVelY * unitVelY)
-      const otherSpeed = Math.sqrt(otherVelX * otherVelX + otherVelY * otherVelY)
+        const otherVelX = otherUnit.movement?.velocity?.x || 0
+        const otherVelY = otherUnit.movement?.velocity?.y || 0
+        const unitSpeed = Math.sqrt(unitVelX * unitVelX + unitVelY * unitVelY)
+        const otherSpeed = Math.sqrt(otherVelX * otherVelX + otherVelY * otherVelY)
 
-      if (unitAirborne && otherAirborne) {
+        if (unitAirborne && otherAirborne) {
+          return {
+            collided: true,
+            type: 'unit',
+            other: otherUnit,
+            data: {
+              normalX,
+              normalY,
+              overlap,
+              unitSpeed,
+              otherSpeed,
+              airCollision: true
+            }
+          }
+        }
+
         return {
           collided: true,
           type: 'unit',
@@ -622,23 +659,9 @@ export function checkUnitCollision(unit, mapGrid, occupancyMap, units, wrecks = 
             overlap,
             unitSpeed,
             otherSpeed,
-            airCollision: true
+            contactX: contact?.x,
+            contactY: contact?.y
           }
-        }
-      }
-
-      return {
-        collided: true,
-        type: 'unit',
-        other: otherUnit,
-        data: {
-          normalX,
-          normalY,
-          overlap,
-          unitSpeed,
-          otherSpeed,
-          contactX: contact?.x,
-          contactY: contact?.y
         }
       }
     }
@@ -1096,14 +1119,14 @@ export function applyBuildingCollisionResponse(unit, movement, collisionResult, 
   return false
 }
 
-export function trySlideMovement(unit, movement, mapGrid, occupancyMap, units = [], wrecks = []) {
+export function trySlideMovement(unit, movement, mapGrid, occupancyMap, units = [], wrecks = [], collisionIndex = null) {
   const originalX = unit.x
   const originalY = unit.y
 
   unit.x = originalX + movement.velocity.x
   unit.y = originalY
 
-  if (!checkUnitCollision(unit, mapGrid, occupancyMap, units, wrecks).collided) {
+  if (!checkUnitCollision(unit, mapGrid, occupancyMap, units, wrecks, collisionIndex).collided) {
     movement.velocity.y = 0
     return
   }
@@ -1111,7 +1134,7 @@ export function trySlideMovement(unit, movement, mapGrid, occupancyMap, units = 
   unit.x = originalX
   unit.y = originalY + movement.velocity.y
 
-  if (!checkUnitCollision(unit, mapGrid, occupancyMap, units, wrecks).collided) {
+  if (!checkUnitCollision(unit, mapGrid, occupancyMap, units, wrecks, collisionIndex).collided) {
     movement.velocity.x = 0
     return
   }

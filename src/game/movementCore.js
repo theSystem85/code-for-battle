@@ -786,7 +786,7 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
 
   const wrecks = Array.isArray(gameState?.unitWrecks) ? gameState.unitWrecks : []
 
-  const collisionResult = checkUnitCollision(unit, mapGrid, occupancyMap, units, wrecks)
+  const collisionResult = checkUnitCollision(unit, mapGrid, occupancyMap, units, wrecks, collisionIndex)
 
   if (collisionResult.collided) {
     unit.x = prevX
@@ -858,7 +858,7 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
         collisionIndex
       )
     } else {
-      trySlideMovement(unit, movement, mapGrid, occupancyMap, units, wrecks)
+      trySlideMovement(unit, movement, mapGrid, occupancyMap, units, wrecks, collisionIndex)
     }
   }
 

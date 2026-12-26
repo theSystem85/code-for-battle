@@ -1,0 +1,4 @@
+{
+  "description": "Prevent same-owner ordinary service vehicles from overlapping during passing and crossing by checking their current position rather than cached frame-start positions.",
+  "todoIds": ["BUG-0bcfe18078a545ecb6dbbfc67882ca34"]
+}
