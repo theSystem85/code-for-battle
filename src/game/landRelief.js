@@ -1,10 +1,17 @@
 // FEAT-0a09eb999bf5412eae0003d7b348e245
 // Optional signed ordinary land. Never write cliffLevel or change passability.
 export const MAX_LAND_LEVEL = 10
+export const NEW_MAP_LAND_FLATTENING = 70
 
 export function flattening(value) {
   return value == null || value === '' || !Number.isFinite(Number(value))
     ? 100 : Math.min(100, Math.max(0, Math.round(Number(value))))
+}
+
+// Only fresh selection defaults to 70%; legacy saves/snapshots remain flat.
+export function newMapFlattening(value) {
+  return value == null || value === '' || !Number.isFinite(Number(value))
+    ? NEW_MAP_LAND_FLATTENING : flattening(value)
 }
 
 // Independent Map Settings bounds: highest raise 0..+10, deepest lower 0..-10.

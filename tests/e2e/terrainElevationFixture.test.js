@@ -4,11 +4,12 @@ import { gzipSync } from 'node:zlib'
 import { writeFileSync } from 'node:fs'
 import { loadSharedScenario } from './helpers/loadSharedScenario.js'
 
-async function open(page) {
-  await page.addInitScript(() => {
+async function open(page, flat = '100') {
+  await page.addInitScript(flat => {
+    if (flat !== null && localStorage.getItem('mapLandFlattening') === null) localStorage.setItem('mapLandFlattening', flat)
     localStorage.setItem('rts_tutorial_settings', JSON.stringify({ showTutorial:false,speechEnabled:false }))
     localStorage.setItem('rts_tutorial_progress', JSON.stringify({ completed:true,stepIndex:0 }))
-  })
+  }, flat)
   await page.goto('/?seed=212&size=64&players=2')
   await ready(page)
 }
@@ -559,4 +560,16 @@ test('[E11288] keeps relief transitions seamless and the contour smooth on an ir
   await page.waitForTimeout(300)
   await page.screenshot({ path:info.outputPath('contour-edge.png') })
   await client.detach()
+})
+
+test('[E15191] generates new land with 70 percent flattening and preserves a flat choice', async({ page }) => {
+  test.setTimeout(120000)
+  await open(page, null)
+  await expect(page.locator('#mapLandFlattening')).toHaveValue('70')
+  await expect.poll(() => signature(page)).toContain('1')
+  await apply(page,100)
+  await expect.poll(() => signature(page)).not.toContain('1')
+  await page.reload()
+  await ready(page)
+  await expect(page.locator('#mapLandFlattening')).toHaveValue('100')
 })

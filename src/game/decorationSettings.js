@@ -31,8 +31,8 @@ const scaledReference = (key, scale) => Math.round(DECORATION_FULL_REFERENCE[key
 
 const PART_DEFAULTS = Object.freeze({
   stoneCount: scaledReference('stoneCount', DECORATION_DEFAULT_SCALE),
-  singleTreeCount: 80,
-  woodsCount: 10,
+  singleTreeCount: 400,
+  woodsCount: 50,
   otherVegetationCount: scaledReference('otherVegetationCount', DECORATION_DEFAULT_SCALE),
   groundDetailCount: scaledReference('groundDetailCount', DECORATION_DEFAULT_SCALE)
 })

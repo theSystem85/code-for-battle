@@ -1,6 +1,7 @@
 // gameState.js
 import { DEFAULT_MAP_TILES_X, DEFAULT_MAP_TILES_Y } from './config.js'
 import { normalizeDecorationSettings } from './game/decorationSettings.js'
+import { NEW_MAP_LAND_FLATTENING } from './game/landRelief.js'
 
 export const STARTING_BUILDING_TYPES = Object.freeze([
   'constructionYard', 'oreRefinery', 'powerPlant', 'vehicleFactory', 'vehicleWorkshop',
@@ -321,7 +322,7 @@ export const gameState = {
   mapOreFieldCount: 8,
   mapOreTotalValue: 64000,
   mapWaterPercent: 10,
-  mapLandFlattening: 100,
+  mapLandFlattening: NEW_MAP_LAND_FLATTENING,
   mapLandMaxLevel: 1,
   mapLandDeepLevel: 1,
   mapRockPercent: 10,

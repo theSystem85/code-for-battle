@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest'
 import '../setup.js'
 import { gameState } from '../../src/gameState.js'
 import { generateMap } from '../../src/gameSetup.js'
-import { ordinary, touchesWater, slopeMask, flattening } from '../../src/game/landRelief.js'
+import { ordinary, touchesWater, slopeMask, flattening, NEW_MAP_LAND_FLATTENING, newMapFlattening } from '../../src/game/landRelief.js'
 import { canPlaceBuilding } from '../../src/validation/buildingPlacement.js'
 import { migrateLiveState } from '../../src/gameStateMigrations.js'
 vi.mock('../../src/rendering.js', () => ({ preloadTileTextures: vi.fn() }))
@@ -14,7 +14,7 @@ function generate(seed,flat) {
   return grid
 }
 
-it('[U11284] keeps default maps flat and deterministic while scaling both relief signs', () => {
+it('[U11284] keeps legacy unspecified maps flat and deterministic while scaling both relief signs', () => {
   for (const seed of [212,7,301]) {
     const grid = generate(seed,0)
     const signature = tiles => tiles.map(row => row.map(t => [t.type,t.landLevel,t.cliffLevel,t.ore].join(':')).join(',')).join('/')
@@ -49,4 +49,15 @@ it('[U11286] defaults old maps to flat without mutating saves',() => {
   const state = Object.freeze({ schemaVersion:20,gameState:Object.freeze({}) })
   expect(migrateLiveState(state,20,21)).toEqual({ schemaVersion:21,gameState:{ mapLandFlattening:100 } })
   expect([null,undefined,'bad',101,-1,'50'].map(flattening)).toEqual([100,100,100,100,0,50])
+})
+
+it('[U15251] applies 70 percent only to a new map without overriding saved settings', () => {
+  expect(NEW_MAP_LAND_FLATTENING).toBe(70)
+  expect(newMapFlattening(null)).toBe(70)
+  expect(newMapFlattening('100')).toBe(100)
+  expect(newMapFlattening('25')).toBe(25)
+  expect(flattening(undefined)).toBe(100)
+  const grid = generate(212, NEW_MAP_LAND_FLATTENING)
+  expect(grid.flat().some(tile => tile.landLevel)).toBe(true)
+  expect(generate(212, 100).flat().some(tile => tile.landLevel)).toBe(false)
 })

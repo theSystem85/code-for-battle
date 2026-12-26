@@ -1,4 +1,4 @@
-import { flattening, landLevelBound } from './landRelief.js'
+import { newMapFlattening, flattening, landLevelBound } from './landRelief.js'
 import { createScopedProductionLedger } from './scopedProductionLedger.js'
 import { getResumableHostProof } from '../network/resumableContext.js'
 import { canHostProposeRound, runHostRoundChange } from '../network/roundTransition.js'
@@ -554,7 +554,7 @@ function loadPersistedSettings() {
     const centerLakeCheckbox = document.getElementById('mapCenterLakeCheckbox')
     const riverCheckbox = document.getElementById('mapRiverCheckbox')
     const flatInput = document.getElementById('mapLandFlattening')
-    gameState.mapLandFlattening = flattening(getStoredItem('mapLandFlattening'))
+    gameState.mapLandFlattening = newMapFlattening(getStoredItem('mapLandFlattening'))
     if (flatInput) flatInput.value = gameState.mapLandFlattening
     gameState.mapLandMaxLevel = landLevelBound(getStoredItem(MAP_LAND_MAX_LEVEL_STORAGE_KEY))
     gameState.mapLandDeepLevel = landLevelBound(getStoredItem(MAP_LAND_DEEP_LEVEL_STORAGE_KEY))

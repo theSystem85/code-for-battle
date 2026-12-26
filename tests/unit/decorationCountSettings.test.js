@@ -32,8 +32,8 @@ describe('decoration count settings', () => {
     const defaults = normalizeDecorationSettings()
     expect(defaults.lakeCount / DECORATION_FULL_REFERENCE.lakeCount).toBeCloseTo(LAKE_DEFAULT_SCALE, 2)
     expect(defaults.lakeCount).toBe(18)
-    expect(defaults.singleTreeCount).toBe(80)
-    expect(defaults.woodsCount).toBe(10)
+    expect(defaults.singleTreeCount).toBe(400)
+    expect(defaults.woodsCount).toBe(50)
     expect(defaults.woodClusterCount).toBe(8)
     for (const key of ['stoneCount', 'otherVegetationCount', 'groundDetailCount']) {
       expect(defaults[key]).toBe(Math.round(DECORATION_FULL_REFERENCE[key] * DECORATION_DEFAULT_SCALE))
@@ -48,7 +48,7 @@ describe('decoration count settings', () => {
     const doubled = distributeDecorativeTiles(defaults.decorativeTileCount * 2, defaults)
     expect(doubled.decorativeTileCount).toBe(defaults.decorativeTileCount * 2)
     expect(doubled.singleTreeCount).toBeGreaterThan(defaults.singleTreeCount)
-    expect(doubled.groundDetailCount).toBeGreaterThan(doubled.woodsCount)
+    expect(doubled.groundDetailCount).toBe(defaults.groundDetailCount * 2)
     const edited = syncDecorationSettings(defaults, 'stoneCount', defaults.stoneCount + 5)
     expect(edited.stoneCount).toBe(defaults.stoneCount + 5)
     expect(edited.decorativeTileCount).toBe(defaults.decorativeTileCount + 5)
@@ -84,6 +84,24 @@ describe('decoration count settings', () => {
     stones.dispatchEvent(new Event('input'))
     const nextSum = DECORATION_PART_KEYS.reduce((total, key) => total + Number(document.getElementById(key).value), 0)
     expect(Number(document.getElementById('decorativeTileCount').value)).toBe(nextSum)
+  })
+
+  it('[U15250] uses fivefold tree and woods budgets in deterministic map decoration generation and preserves requested values', () => {
+    const pools = buildDecorationPools([sprite('single', ['trees', 'impassable'], 2, 2), sprite('forest', ['trees', 'impassable'], 3, 3)])
+    const open = grid(200)
+    const count = settings => {
+      const placed = anchors(buildDecorationLayout(open, pools, { ...settings, salt: 4, citySeeds: 0, ruinSeeds: 0 }))
+      return [placed.filter(cell => isSingleTreeSprite(cell.group)).length, placed.filter(cell => isWoodSprite(cell.group)).length]
+    }
+    const old = normalizeDecorationSettings({ singleTreeCount: 80, woodsCount: 10 })
+    expect(old.singleTreeCount).toBe(80)
+    expect(old.woodsCount).toBe(10)
+    expect(count(old)).toEqual([80, 10])
+    const placed = count(normalizeDecorationSettings())
+    expect(placed[0]).toBeGreaterThan(80)
+    expect(placed[0]).toBeLessThanOrEqual(400)
+    expect(placed[1]).toBe(50)
+    expect(count(normalizeDecorationSettings())).toEqual(placed)
   })
 
   it('[U05502] places the requested counts and pulls trees and shrubs toward water', () => {
