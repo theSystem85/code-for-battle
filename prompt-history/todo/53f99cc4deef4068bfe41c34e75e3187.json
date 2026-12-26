@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "53f99cc4deef4068bfe41c34e75e3187",
+  "at": "2026-12-26T01:21:25.254Z",
+  "text": "Owner requested a wall-mounted variant of all three existing fictional tower building types with one extra map-grid tile of displayed range, 20% additional in-game HP, and an abstract wall interaction exception for the mounted variant. This is solely an arcade rules feature, without actual weapon engineering.",
+  "harness": "Dot",
+  "todoIds": [
+    "FEAT-c1661ff24e08413ca8efcecf7574aa5f"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

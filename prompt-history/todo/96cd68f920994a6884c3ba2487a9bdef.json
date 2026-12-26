@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "96cd68f920994a6884c3ba2487a9bdef",
+  "at": "2026-12-26T01:17:24.336Z",
+  "text": "Owner requested flames on burning vehicles at their rear third, and restoration of subtle rear engine smoke for fictional tank/howitzer sprites at red HP. Purely cosmetic, no simulation changes.",
+  "harness": "Dot",
+  "todoIds": [
+    "IMP-ebc7c4c6693e41ca8543c04c8631687f"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}
