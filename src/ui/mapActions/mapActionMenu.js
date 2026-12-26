@@ -24,6 +24,7 @@ import { isLocalPartyAutomationLocked } from '../../network/multiplayerStore.js'
 import { fitMapActionLabels } from './mapActionLabels.js'
 import { isCommandPerkActive, hasLivingCommandCenter, getPolicyLock } from '../../perks/perkState.js'
 import { showNotification } from '../notifications.js'
+import { inspectableAiParty, normalizePerkInspectionOwner } from '../perks/perkInspection.js'
 import './mapActionMenu.css'
 
 function showOrderFailure() { showNotification('No available service or reachable destination for this order', 2000) }
@@ -34,12 +35,19 @@ const perkMenus = {
   technologyResearchCenter: { tree: 'research', label: 'Research Perks' }
 }
 
+function isOwnPerkBuilding(building, owner) {
+  return normalizePerkInspectionOwner(building.owner) === normalizePerkInspectionOwner(owner)
+}
+
+function canInspectPerkBuilding(building, owner) {
+  return building && Object.hasOwn(perkMenus, building.type) && building.health > 0 && !building.isBeingSold &&
+    (isOwnPerkBuilding(building, owner) || inspectableAiParty(building.owner))
+}
+
 function perkBuildingAt(point, owner) {
   const x = Math.floor(point.x / TILE_SIZE)
   const y = Math.floor(point.y / TILE_SIZE)
-  return gameState.buildings?.find(building => Object.hasOwn(perkMenus, building.type) &&
-    (building.owner === owner || (building.owner === 'player' && owner === 'player1')) &&
-    building.health > 0 && !building.isBeingSold &&
+  return gameState.buildings?.find(building => canInspectPerkBuilding(building, owner) &&
     x >= building.x && x < building.x + building.width && y >= building.y && y < building.y + building.height)
 }
 
@@ -158,16 +166,23 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
     return [...recoveryOptions, ...unitActionOptions(selection, targetUnit, owner(), gameState.buildings), ...tileOptions.filter(action => action === 'c5Airdrop' || action === 'patrol' || action === 'quadPark' || action === 'quadResume' || groundOptions.includes(action))]
   }
   function openPerkBuilding(building, anchor) {
-    if (locked() || !building) return false
+    if (locked() || !canInspectPerkBuilding(building, owner())) return false
     const { tree, label } = perkMenus[building.type]
+    const own = isOwnPerkBuilding(building, owner())
+    const targetOwner = normalizePerkInspectionOwner(building.owner)
     targetUnit = null
     origin = null
     menu.open(anchor, [{
-      id: 'open-building-perks', label, text: 'Perks',
+      id: 'open-building-perks', label: own ? label : `View AI ${label}`, text: own ? 'Perks' : 'AI Perks',
       onSelect() {
         close()
-        const current = gameState.buildings?.includes(building) && building.health > 0 && !building.isBeingSold
-        if (current && !locked()) import('../perks/perkTree.js').then(({ openPerkTree }) => openPerkTree(tree))
+        const current = () => gameState.buildings?.includes(building) && !locked() &&
+          normalizePerkInspectionOwner(building.owner) === targetOwner && isOwnPerkBuilding(building, owner()) === own && canInspectPerkBuilding(building, owner())
+        if (current()) import('../perks/perkTree.js').then(({ openPerkTree, openAiPerkTree }) => {
+          if (!current()) return
+          if (own) openPerkTree(tree)
+          else openAiPerkTree(tree, targetOwner)
+        })
       }
     }])
     return true
@@ -311,7 +326,8 @@ export function installMapActionMenu(canvas, { selection, units, commands, handl
     if (event.target !== canvas || event.button !== 2 || locked() || menu.isOpen()) return
     const anchor = { x: event.clientX, y: event.clientY }
     const point = world(anchor)
-    const building = perkBuildingAt(point, owner())
+    const candidate = perkBuildingAt(point, owner())
+    const building = candidate && (isOwnPerkBuilding(candidate, owner()) || !groundSelection(selection, owner()).length) ? candidate : null
     const unit = !building && (stanceUnitAt(point) || rescueUnitAt(point))
     if (building || unit) rightDown = { ...anchor, building, unit }
   }, true)

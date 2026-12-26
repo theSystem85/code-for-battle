@@ -4,8 +4,8 @@ import { resolve } from 'node:path'
 import { PERKS } from '../../src/perks/perkCatalog.js'
 import { RESEARCH_PERKS } from '../../src/perks/researchCatalog.js'
 import { gameState } from '../../src/gameState.js'
-import { applyPerkPurchase, grantPerkStars, resetPerkState } from '../../src/perks/perkState.js'
-import { closePerkTree, openPerkTree } from '../../src/ui/perks/perkTree.js'
+import { applyPerkPurchase, exportPerkState, grantPerkStars, resetPerkState } from '../../src/perks/perkState.js'
+import { closePerkTree, openPerkTree, openAiPerkTree } from '../../src/ui/perks/perkTree.js'
 
 function dispatchPointer(node, type, pointerType = 'mouse') {
   node.dispatchEvent(new window.PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, isPrimary: true, pointerType }))
@@ -16,10 +16,73 @@ describe('perk tree overlay', () => {
     document.body.innerHTML = '<button id="outside">outside</button>'
     gameState.humanPlayer = 'player1'; gameState.gamePaused = false; gameState.multiplayerSession = null
     gameState.buildings = [{ type: 'commandCenter', owner: 'player1', health: 100 }]
+    Object.assign(gameState, { gameStarted: true, gameOver: false, shadowOfWarEnabled: false, mapEditMode: false, replayMode: false, isSpectator: false, partyStates: [{ partyId: 'player2', owner: 'AI', aiActive: true }] })
     resetPerkState(); grantPerkStars({ owner: 'player1' }, 10)
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   })
   afterEach(() => { closePerkTree(); vi.useRealTimers(); vi.restoreAllMocks() })
+  it('[U13980] inspects only the chosen AI ledger and never purchases or initializes one', () => {
+    vi.useFakeTimers()
+    gameState.buildings.push({ type: 'technologyResearchCenter', owner: 'player2', health: 100 })
+    grantPerkStars({ owner: 'player2' }, 12)
+    expect(applyPerkPurchase('player2', 'tc.foundation').ok).toBe(true)
+    const before = exportPerkState()
+    const overlay = openAiPerkTree('research', 'player2')
+    expect(overlay.dataset.perkInspectionOwner).toBe('player2')
+    expect(overlay.querySelector('.perk-ledger').textContent).toContain(`${before.owners.player2.earned - before.owners.player2.spent} available`)
+    expect(overlay.querySelector('[data-perk-id="tc.foundation"]').classList.contains('is-owned')).toBe(true)
+    const node = overlay.querySelector('.perk-node.is-available')
+    expect(node).toBeTruthy()
+    node.click()
+    expect(node.querySelector('.perk-tooltip__hold')).toBeNull()
+    expect(node.querySelector('.perk-node__progress')).toBeNull()
+    dispatchPointer(node, 'pointerdown')
+    node.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }))
+    vi.advanceTimersByTime(2500)
+    expect(node.classList.contains('is-holding')).toBe(false)
+    expect(exportPerkState()).toEqual(before)
+    closePerkTree()
+    gameState.partyStates.push({ partyId: 'player3', owner: 'AI', aiActive: true })
+    openAiPerkTree('command', 'player3')
+    expect(exportPerkState()).toEqual(before)
+  })
+
+  it('[U13981] refuses fogged, human, unknown or own parties and revokes an open inspection on fog change', () => {
+    vi.useFakeTimers()
+    const party = gameState.partyStates[0]
+    gameState.shadowOfWarEnabled = true
+    expect(openAiPerkTree('command', 'player2')).toBeNull()
+    gameState.shadowOfWarEnabled = false
+    expect(openAiPerkTree('command', 'unknown')).toBeNull()
+    expect(openAiPerkTree('command', 'player')).toBeNull()
+    party.owner = 'Human'; party.aiActive = false
+    expect(openAiPerkTree('command', 'player2')).toBeNull()
+    party.owner = 'AI'; party.aiActive = true
+    expect(openAiPerkTree('command', 'player2')).toBeTruthy()
+    gameState.shadowOfWarEnabled = true
+    document.dispatchEvent(new Event('change'))
+    expect(document.querySelector('.perk-tree-overlay')).toBeNull()
+    gameState.shadowOfWarEnabled = false
+    expect(openAiPerkTree('command', 'player2')).toBeTruthy()
+    gameState.shadowOfWarEnabled = true
+    vi.advanceTimersByTime(32)
+    expect(document.querySelector('.perk-tree-overlay')).toBeNull()
+  })
+
+  it('[U13982] closes inspection when party ownership changes and reopens the local purchase tree normally', () => {
+    const party = gameState.partyStates[0]
+    openAiPerkTree('command', 'player2')
+    party.owner = 'Human'; party.aiActive = false
+    document.dispatchEvent(new Event('partyOwnershipChanged'))
+    expect(document.querySelector('.perk-tree-overlay')).toBeNull()
+    party.owner = 'AI'; party.aiActive = true
+    const inspection = openAiPerkTree('command', 'player2')
+    const own = openPerkTree('command')
+    expect(own).not.toBe(inspection)
+    expect(own.dataset.perkInspectionOwner).toBeUndefined()
+    expect(own.querySelector('.perk-node__progress')).toBeTruthy()
+  })
+
   it('[U07390] opens and focuses the requested patrol perk in an existing or new tree', () => {
     const overlay = openPerkTree('command', 'cc.unit.do.patrol')
     const patrol = overlay.querySelector('[data-perk-id="cc.unit.do.patrol"]')

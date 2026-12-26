@@ -34,7 +34,7 @@ describe('map action DOM integration', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.clearAllMocks()
-    Object.assign(gameState, { humanPlayer: 'player1', paused: false, replayMode: false, mapEditMode: false, buildingPlacementMode: false, isSpectator: false, multiplayerSession: null, scrollOffset: { x: 0, y: 0 }, buildings: [], mapGrid: Array.from({ length: 30 }, () => Array.from({ length: 30 }, () => ({ type: 'grass' }))) })
+    Object.assign(gameState, { humanPlayer: 'player1', paused: false, replayMode: false, mapEditMode: false, buildingPlacementMode: false, isSpectator: false, multiplayerSession: null, scrollOffset: { x: 0, y: 0 }, buildings: [], shadowOfWarEnabled: false, partyStates: [], gameStarted: true, gameOver: false, mapGrid: Array.from({ length: 30 }, () => Array.from({ length: 30 }, () => ({ type: 'grass' }))) })
     allUnits.splice(1)
     handler.wasDragging = false
     handler.rightWasDragging = false
@@ -64,6 +64,35 @@ describe('map action DOM integration', () => {
     rightClick()
     expect(document.querySelector('[data-id="open-building-perks"]')?.getAttribute('aria-label')).toBe('Automation Perks')
     expect(gameState.suppressRightClickDeselect).toBe(true)
+  })
+
+  it('[U13983] offers read-only AI building perk context menus only while Shadow of War is off', () => {
+    selected.length = 0
+    gameState.partyStates.push({ partyId: 'player2', owner: 'AI', aiActive: true })
+    const building = { type: 'commandCenter', owner: 'player2', health: 100, x: 3, y: 3, width: 3, height: 3 }
+    gameState.buildings.push(building)
+    const rightClick = () => {
+      for (const type of ['mousedown', 'mouseup']) canvas.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 110, clientY: 110, button: 2 }))
+    }
+    gameState.shadowOfWarEnabled = true
+    rightClick()
+    expect(api.isOpen()).toBe(false)
+    gameState.shadowOfWarEnabled = false
+    selected.push(unit)
+    rightClick()
+    expect(api.isOpen()).toBe(false)
+    selected.length = 0
+    rightClick()
+    expect(document.querySelector('[data-id="open-building-perks"]')?.getAttribute('aria-label')).toBe('View AI Automation Perks')
+    api.close()
+    building.type = 'technologyResearchCenter'
+    pointer('pointerdown', 110, 1, true, 110)
+    vi.advanceTimersByTime(300)
+    expect(document.querySelector('[data-id="open-building-perks"]')?.getAttribute('aria-label')).toBe('View AI Research Perks')
+    pointer('pointercancel')
+    gameState.partyStates[0].owner = 'Human'; gameState.partyStates[0].aiActive = false
+    rightClick()
+    expect(api.isOpen()).toBe(false)
   })
 
   it('[U07332] opens research from a touch hold on the center without a selection', () => {

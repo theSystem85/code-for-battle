@@ -1,0 +1,3 @@
+- [x] **Read-only AI perk inspection**
+  - With Shadow of War disabled, inspect an AI party's existing research and automation perk ledger through its respective center's context menu. No purchases, hidden-state transport, or simulation changes.
+  - Spec: [AI perk inspection](../../specs/ai-perk-inspection.md)

@@ -6,9 +6,12 @@ import { RESEARCH_PERKS } from '../../perks/researchCatalog.js'
 import { PERKS, getPerk } from '../../perks/perkCatalog.js'
 import { canPurchasePerk, getPerkLedger, hasLivingCommandCenter, hasLivingResearchCenter, requestPerkPurchase, subscribePerks } from '../../perks/perkState.js'
 import { attachAutomationViewport } from '../policies/automationViewport.js'
+import { inspectableAiParty, inspectionPerkStatus, normalizePerkInspectionOwner, readAiPerkLedger } from './perkInspection.js'
 
 let overlay = null
 let activeTree = 'command'
+let inspectionOwner = null
+let inspectionFrame = null
 let cleanupViewport = null
 let cleanupPan = null
 let connectorObserver = null
@@ -21,6 +24,7 @@ const HOLD_DURATION_MS = 2000
 const HOLD_HINT = 'Hold for 2s to unlock!'
 
 const owner = () => gameState.humanPlayer || 'player1'
+const viewedOwner = () => inspectionOwner || owner()
 const star = (gold = true) => `<svg class="perk-star${gold ? '' : ' is-dim'}" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.8 5.7 6.3.9-4.6 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2-4.6-4.4 6.3-.9z"/></svg>`
 const reasonText = { noResearchCenter: 'Build a Technology Research Center to purchase.', noCommandCenter: 'Rebuild the Command Center to purchase.', missingPrerequisite: 'Complete the previous perk in this lane.', insufficientStars: 'Earn more stars with unit veterancy.', owned: 'Owned' }
 
@@ -33,7 +37,7 @@ function cancelHold() {
 
 function attachPurchaseHold(button, perkId) {
   const start = input => {
-    if (activeHold) return false
+    if (activeHold || inspectionOwner) return false
     const player = owner()
     if (!canPurchasePerk(player, perkId).ok) return false
 
@@ -43,7 +47,7 @@ function attachPurchaseHold(button, perkId) {
       input,
       timer: setTimeout(() => {
         cancelHold()
-        if (owner() === player && canPurchasePerk(player, perkId).ok) requestPerkPurchase(perkId)
+        if (!inspectionOwner && owner() === player && canPurchasePerk(player, perkId).ok) requestPerkPurchase(perkId)
       }, HOLD_DURATION_MS)
     }
     return true
@@ -90,22 +94,23 @@ function unlockedItems(perk) {
   return items.length ? items.join(' · ') : perk.summary
 }
 
-function node(perk, ledger) {
-  const status = canPurchasePerk(owner(), perk.id)
+function node(perk, ledger, online) {
+  const readOnly = Boolean(inspectionOwner)
+  const status = readOnly ? inspectionPerkStatus(perk, ledger, online) : canPurchasePerk(owner(), perk.id)
   const owned = ledger.owned.includes(perk.id)
   const state = owned ? 'owned' : status.ok ? 'available' : status.reason === 'insufficientStars' ? 'unaffordable' : ['noCommandCenter', 'noResearchCenter'].includes(status.reason) ? 'no-command-center' : 'locked'
   const button = document.createElement('button')
   button.type = 'button'
   button.className = `perk-node perk-node--${perk.lane} is-${state}`
   button.dataset.perkId = perk.id
-  button.setAttribute('aria-label', `${perk.name}, ${owned ? 'owned' : `${perk.cost} stars, ${reasonText[status.reason] || 'available'}`}`)
-  const progressRing = status.ok ? '<svg class="perk-node__progress" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" pathLength="100"/></svg>' : ''
+  button.setAttribute('aria-label', `${perk.name}, ${owned ? 'owned' : `${perk.cost} stars, ${reasonText[status.reason] || (readOnly ? 'available to AI' : 'available')}`}${readOnly ? ', read only' : ''}`)
+  const progressRing = status.ok && !readOnly ? '<svg class="perk-node__progress" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" pathLength="100"/></svg>' : ''
   button.innerHTML = `<span class="perk-node__badge"><img src="/${perk.badge}" alt=""><span class="perk-node__lock" aria-hidden="true">⌾</span>${progressRing}</span><strong>${perk.name}</strong><span class="perk-node__cost">${perk.auto ? 'included' : Array.from({ length: perk.cost }, () => star(owned)).join('')}</span>`
   const tooltip = document.createElement('aside')
   tooltip.className = 'perk-tooltip'
-  tooltip.innerHTML = `<button class="perk-tooltip__close" type="button" aria-label="Close tooltip">×</button><h3>${perk.name}</h3><p>${perk.summary}</p><p><b>How to use:</b> ${perk.howTo}</p><p><b>Unlocks:</b> ${unlockedItems(perk)}</p><p class="perk-tooltip__state">${owned ? 'Owned' : status.ok ? `${perk.cost}★ · ready to unlock` : reasonText[status.reason] || 'Locked'}</p>${owned ? '' : `<p class="perk-tooltip__hold"><b>${HOLD_HINT}</b></p>`}<a href="/docs/user-documentation.html#${perk.manualAnchor}">Manual →</a>`
+  tooltip.innerHTML = `<button class="perk-tooltip__close" type="button" aria-label="Close tooltip">×</button><h3>${perk.name}</h3><p>${perk.summary}</p><p><b>How to use:</b> ${perk.howTo}</p><p><b>Unlocks:</b> ${unlockedItems(perk)}</p><p class="perk-tooltip__state">${owned ? 'Owned' : status.ok ? `${perk.cost}★ · ${readOnly ? 'available to AI' : 'ready to unlock'}` : reasonText[status.reason] || 'Locked'}</p>${owned || readOnly ? '' : `<p class="perk-tooltip__hold"><b>${HOLD_HINT}</b></p>`}<a href="/docs/user-documentation.html#${perk.manualAnchor}">Manual →</a>`
   button.appendChild(tooltip)
-  if (status.ok) attachPurchaseHold(button, perk.id)
+  if (status.ok && !readOnly) attachPurchaseHold(button, perk.id)
   const closeTooltip = () => {
     button.classList.remove('show-tooltip')
     if (openTooltip === button) openTooltip = null
@@ -170,7 +175,10 @@ function render() {
   if (!overlay) return
   cancelHold()
   openTooltip = null
-  const ledger = getPerkLedger(owner())
+  const ledger = inspectionOwner ? readAiPerkLedger(inspectionOwner) : getPerkLedger(owner())
+  if (!ledger) { closePerkTree(); return }
+  const research = activeTree === 'research'
+  const online = research ? hasLivingResearchCenter(viewedOwner()) : hasLivingCommandCenter(viewedOwner())
   const canvas = overlay.querySelector('.perk-tree__canvas')
   connectorObserver?.disconnect()
   canvas.replaceChildren()
@@ -180,22 +188,20 @@ function render() {
     const [start, ...branches] = RESEARCH_PERKS
     const foundation = document.createElement('div')
     foundation.className = 'perk-branch__start'
-    foundation.appendChild(node(start, ledger))
+    foundation.appendChild(node(start, ledger, online))
     const lanes = document.createElement('div')
     lanes.className = 'research-perk-lanes'
-    for (const perk of branches) lanes.appendChild(node(perk, ledger))
+    for (const perk of branches) lanes.appendChild(node(perk, ledger, online))
     section.append(foundation, lanes)
     canvas.appendChild(section)
-  } else renderCommandTree(canvas, ledger)
+  } else renderCommandTree(canvas, ledger, online)
   renderConnectors(canvas, ledger)
-  overlay.querySelector('.perk-ledger').innerHTML = `${star()} <b>${ledger.available} available</b> · ${ledger.earned} earned · ${ledger.spent} used <small>Earn stars when units gain veterancy.</small>`
-  const research = activeTree === 'research'
-  const online = research ? hasLivingResearchCenter(owner()) : hasLivingCommandCenter(owner())
+  overlay.querySelector('.perk-ledger').innerHTML = `${star()} <b>${ledger.available} available</b> · ${ledger.earned} earned · ${ledger.spent} used <small>${inspectionOwner ? 'AI stars earned through unit veterancy.' : 'Earn stars when units gain veterancy.'}</small>`
   const name = research ? 'Technology Research Center' : 'Command Center'
-  overlay.querySelector('.perk-tree__cc-state').textContent = online ? `${name} online` : `View only · rebuild the ${name} to purchase perks`
+  overlay.querySelector('.perk-tree__cc-state').textContent = inspectionOwner ? `AI ${inspectionOwner} · Read only · ${name} ${online ? 'online' : 'offline'}` : online ? `${name} online` : `View only · rebuild the ${name} to purchase perks`
 }
 
-function renderCommandTree(canvas, ledger) {
+function renderCommandTree(canvas, ledger, online) {
   for (const tree of ['base', 'prod', 'unit', 'def']) {
     const perks = PERKS.filter(perk => perk.tree === tree && perk.lane !== 'capstone')
     const column = document.createElement('section')
@@ -203,8 +209,8 @@ function renderCommandTree(canvas, ledger) {
     const start = perks.find(perk => perk.lane === 'start')
     column.innerHTML = `<h2>${{ base: 'Base build', prod: 'Unit build', unit: 'Unit control', def: 'Base defence' }[tree]}</h2><div class="perk-branch__start"></div><div class="perk-lanes"></div>`
     const foundation = column.querySelector('.perk-branch__start')
-    foundation.appendChild(node(start, ledger))
-    for (const perk of perks.filter(item => item.lane === 'early')) foundation.appendChild(node(perk, ledger))
+    foundation.appendChild(node(start, ledger, online))
+    for (const perk of perks.filter(item => item.lane === 'early')) foundation.appendChild(node(perk, ledger, online))
     const lanes = column.querySelector('.perk-lanes')
     for (const type of ['if', 'do']) {
       const lanePerks = perks.filter(perk => perk.lane === type).sort((a, b) => a.order - b.order)
@@ -222,7 +228,7 @@ function renderCommandTree(canvas, ledger) {
       for (const chain of [lanePerks.filter(perk => !sideLanes.some(chain => chain.includes(perk))), ...sideLanes]) {
         const lane = document.createElement('div')
         lane.className = 'perk-lane'
-        for (const perk of chain) lane.appendChild(node(perk, ledger))
+        for (const perk of chain) lane.appendChild(node(perk, ledger, online))
         lanes.appendChild(lane)
       }
     }
@@ -231,7 +237,7 @@ function renderCommandTree(canvas, ledger) {
   const capstone = getPerk('cc.def.capstone')
   const cap = document.createElement('section')
   cap.className = 'perk-capstone'
-  cap.appendChild(node(capstone, ledger))
+  cap.appendChild(node(capstone, ledger, online))
   canvas.appendChild(cap)
 }
 
@@ -250,9 +256,30 @@ function focusPerk(perkId) {
 }
 
 export function openPerkTree(tree = 'command', perkId = null) {
-  if (overlay && activeTree === tree) { focusPerk(perkId); return overlay }
+  return openTree(tree, perkId, null)
+}
+
+export function openAiPerkTree(tree, targetOwner) {
+  if (!['command', 'research'].includes(tree) || !inspectableAiParty(targetOwner)) return null
+  return openTree(tree, null, normalizePerkInspectionOwner(targetOwner))
+}
+
+// Watch eligibility only while the inspection dialog is open, including direct
+// host snapshot updates that do not originate from a settings input event.
+function closeInvalidInspection() {
+  if (inspectionOwner && !inspectableAiParty(inspectionOwner)) closePerkTree()
+}
+
+function watchInspection() {
+  if (!inspectionOwner || !inspectableAiParty(inspectionOwner)) { closePerkTree(); return }
+  inspectionFrame = window.requestAnimationFrame(watchInspection)
+}
+
+function openTree(tree, perkId, targetOwner) {
+  if (overlay && activeTree === tree && inspectionOwner === targetOwner) { focusPerk(perkId); return overlay }
   if (overlay) closePerkTree()
   activeTree = tree
+  inspectionOwner = targetOwner
   const research = tree === 'research'
   overlay = document.createElement('div')
   overlay.className = 'perk-tree-overlay'
@@ -262,6 +289,10 @@ export function openPerkTree(tree = 'command', perkId = null) {
     overlay.classList.add('research-perk-overlay')
     overlay.querySelector('header p').textContent = 'TECHNOLOGY RESEARCH CENTER'
     overlay.querySelector('#perkTreeTitle').textContent = 'Research Perks'
+  }
+  if (inspectionOwner) {
+    overlay.dataset.perkInspectionOwner = inspectionOwner
+    overlay.querySelector('#perkTreeTitle').textContent += ' · AI'
   }
   document.body.appendChild(overlay)
   cleanupViewport = attachAutomationViewport(overlay, overlay.querySelector('.perk-tree'))
@@ -282,9 +313,14 @@ export function openPerkTree(tree = 'command', perkId = null) {
   overlay.addEventListener('dragstart', event => event.preventDefault())
   window.addEventListener('blur', cancelHold)
   unsubscribe = subscribePerks(render)
-  pauseWasRunning = (research ? !isMultiplayerActive(gameState) : !gameState.multiplayerSession?.isRemote) && gameState.gamePaused === false
+  pauseWasRunning = (research || inspectionOwner ? !isMultiplayerActive(gameState) : !gameState.multiplayerSession?.isRemote) && gameState.gamePaused === false
   if (pauseWasRunning) gameState.gamePaused = true
   render()
+  if (inspectionOwner) {
+    document.addEventListener('change', closeInvalidInspection)
+    document.addEventListener('partyOwnershipChanged', closeInvalidInspection)
+    watchInspection()
+  }
   viewport.focus()
   focusPerk(perkId)
   return overlay
@@ -292,6 +328,11 @@ export function openPerkTree(tree = 'command', perkId = null) {
 
 export function closePerkTree() {
   if (!overlay) return
+  if (inspectionFrame !== null) window.cancelAnimationFrame(inspectionFrame)
+  inspectionFrame = null
+  inspectionOwner = null
+  document.removeEventListener('change', closeInvalidInspection)
+  document.removeEventListener('partyOwnershipChanged', closeInvalidInspection)
   unsubscribe?.(); unsubscribe = null
   connectorObserver?.disconnect(); connectorObserver = null
   cleanupPan?.destroy(); cleanupPan = null
