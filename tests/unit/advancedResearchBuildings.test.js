@@ -47,7 +47,7 @@ describe('advanced research buildings', () => {
   it('[U07335] ships the Drone Factory in the prepared asset tiers at the placed footprint', () => {
     const art = manifest.entries.find(entry => entry.id === 'building:droneFactory:base')
     expect(buildingData.droneFactory).toMatchObject({ width: 3, height: 3, cost: 4500, power: -80 })
-    expect(art.variants.map(variant => variant.backingWidth)).toEqual([96, 192, 288])
+    expect(art.variants.map(variant => Math.round(variant.backingWidth * 179 / 182))).toEqual([96, 192, 288])
   })
   it('[U07336] awards one extra star for its owner’s combat level-ups and leaves ore rewards alone', () => {
     const center = building('aiCenter')

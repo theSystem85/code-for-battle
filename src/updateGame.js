@@ -38,6 +38,7 @@ import {
 } from './config.js'
 
 import { emitSmokeParticles } from './utils/smokeUtils.js'
+import { getProjectedBuildingSmokeSpots } from './rendering/buildingSmokeProjection.js'
 
 import { logPerformance } from './performanceUtils.js'
 import { FRAME_PHASE, framePhases } from './performance/framePhases.js'
@@ -867,8 +868,9 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
           }
         }
 
-        // Use pre-calculated cached smoke spot positions for performance
-        const cachedSpots = building.cachedSmokeSpots
+        // Keep the existing readiness and emission timing; align cosmetic
+        // source spots with perspective art without changing the saved cache.
+        const cachedSpots = getProjectedBuildingSmokeSpots(building, buildingConfig) || building.cachedSmokeSpots
         const buildingOriginX = building.x * TILE_SIZE
         const buildingOriginY = building.y * TILE_SIZE
 

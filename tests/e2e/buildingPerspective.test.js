@@ -15,9 +15,7 @@ test('[E14250] prepared building grid covers rear artwork only and respects disc
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
     const entries = (await (await fetch('/images/prepared/sprite-manifest.json')).json()).entries
     const sprites = new Map()
-    const types = [...Object.keys(buildingPerspective), 'droneFactory', 'fireDepartment', 'helipad',
-      'hospital', 'planeFactory', 'powerPlant', 'oreRefinery', 'shipyard', 'teslaCoil', 'vehicleFactory',
-      'vehicleWorkshop', 'turretGunV1', 'turretGunV2', 'turretGunV3', 'rocketTurret']
+    const types = [...Object.keys(buildingPerspective), 'teslaCoil', 'turretGunV1', 'turretGunV2', 'turretGunV3', 'rocketTurret']
     const references = ['airstrip', 'artilleryTurret', 'concreteWallCross', 'concreteWallHorizontal', 'concreteWallVertical', 'mineClearance']
     await Promise.all(entries.filter(e => types.includes(e.id.split(':')[1]) || references.includes(e.id.split(':')[1]) || e.id === 'unit:ambulance:base').map(async e => {
       const image = new Image()

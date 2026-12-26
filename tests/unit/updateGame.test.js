@@ -42,6 +42,7 @@ vi.mock('../../src/buildings.js', () => ({
   updateBuildingsAwaitingRepair: vi.fn(),
   buildingData: {
     constructionYard: { health: 1000 },
+    powerPlant: { health: 200, smokeSpots: [{ x: 80, y: 20 }, { x: 130, y: 40 }] },
     turretGunV1: {
       health: 500,
       fireRange: 5,
@@ -715,6 +716,24 @@ describe('updateGame.js', () => {
         expect.any(Number),
         expect.objectContaining({ count: 3, smokeShade: 0.9 })
       )
+    })
+
+    it('[U14991] places ordinary facility smoke at calibrated art anchors without changing the saved cache or emission timing', async() => {
+      const { emitSmokeParticles } = await import('../../src/utils/smokeUtils.js')
+      const { projectBuildingSourcePoint } = await import('../../src/rendering/buildingPerspective.js')
+      const cachedSmokeSpots = [{ scaledX: 400, scaledY: 400 }, { scaledX: 500, scaledY: 500 }]
+      const building = { type: 'powerPlant', owner: 'player1', health: 200, maxHealth: 200, x: 3, y: 4, width: 3, height: 3,
+        constructionFinished: true, smokeScalesCached: true, cachedSmokeSpots, smokeEmissionTrackers: [{ lastEmissionTime: 0, emissionStage: 0 }, { lastEmissionTime: 0, emissionStage: 0 }] }
+      const gameState = { gamePaused: false, simulationTime: 5000, occupancyMap: [], smokeParticles: [], buildings: [building], multiplayerSession: null }
+      updateGameModule.updateGame(16, [], [], [], [], gameState)
+      const points = [[80, 20], [130, 40]].map(([x, y]) => projectBuildingSourcePoint('powerPlant', 96, 96, x, y))
+      expect(emitSmokeParticles).toHaveBeenCalledTimes(2)
+      for (let i = 0; i < points.length; i++) expect(emitSmokeParticles).toHaveBeenNthCalledWith(i + 1, gameState, 96 + points[i].x, 128 + points[i].y, 5000, 5)
+      expect(building.cachedSmokeSpots).toBe(cachedSmokeSpots)
+      expect(cachedSmokeSpots).toEqual([{ scaledX: 400, scaledY: 400 }, { scaledX: 500, scaledY: 500 }])
+      expect(building).toMatchObject({ x: 3, y: 4, width: 3, height: 3 })
+      updateGameModule.updateGame(16, [], [], [], [], gameState)
+      expect(emitSmokeParticles).toHaveBeenCalledTimes(2)
     })
 
     it('[U04968] should not emit smoke for healthy units', async() => {

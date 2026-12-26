@@ -39,10 +39,13 @@ test('[E00272] draws land and the building footprint on the first frame after a 
       x: 7, y: 14, width: 2, height: 2, constructionFinished: true
     }
     const scroll = { x: 48, y: 160 }
-    const left = building.x * TILE_SIZE - scroll.x
-    const top = building.y * TILE_SIZE - scroll.y
-    const right = left + building.width * TILE_SIZE
-    const bottom = top + building.height * TILE_SIZE
+    // This synthetic solid source covers the calibrated power-plant bitmap,
+    // including the normally transparent ground-image margins.
+    const span = building.width * TILE_SIZE / 151
+    const left = building.x * TILE_SIZE - scroll.x - 13 * span
+    const top = building.y * TILE_SIZE - scroll.y + building.height * TILE_SIZE / 2 - 99.5 * span
+    const right = left + 192 * span
+    const bottom = top + 192 * span
 
     // Assigning the same backing width clears the transform without an event.
     canvas.width = logicalWidth * density

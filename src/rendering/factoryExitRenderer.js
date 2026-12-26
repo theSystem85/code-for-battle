@@ -1,4 +1,5 @@
 import { TILE_SIZE } from '../config.js'
+import { buildingPerspective } from './buildingPerspective.js'
 
 // Prepared with the sprite registry, then swapped atomically with its DPR generation.
 // A 16-pixel glow uses 9 KiB at DPR 3; factory shading uses the original artwork.
@@ -33,8 +34,22 @@ const HANGAR_SHADOW_X = 16
 const HANGAR_SHADOW_Y = 41
 const HANGAR_SHADOW_WIDTH = 24
 const HANGAR_SHADOW_HEIGHT = 28
+// Visual source projection only. The existing factory exit state, position,
+// timing and actual footprint stay untouched. These masks use the same
+// calibrated image source coordinates as the building renderer.
+function factoryArt(type) {
+  const art = buildingPerspective[type]
+  const width = TILE_SIZE * 3
+  return Object.freeze({ scale: width / (art.right - art.left), x: width * art.x, y: width / 2 + width * art.y })
+}
+const VEHICLE_ART = factoryArt('vehicleFactory')
+const HANGAR_ART = factoryArt('planeFactory')
+const HANGAR_SHADOW_SCALE = HANGAR_ART.scale * 2
+const HANGAR_SHADOW_RENDER_WIDTH = HANGAR_SHADOW_WIDTH * HANGAR_SHADOW_SCALE
+const HANGAR_SHADOW_RENDER_HEIGHT = HANGAR_SHADOW_HEIGHT * HANGAR_SHADOW_SCALE
 function prepareHangarShadow(registry) {
-  const ctx = makeExitEffect(registry, 'factoryExit:hangarShadow', HANGAR_SHADOW_WIDTH, HANGAR_SHADOW_HEIGHT)
+  const ctx = makeExitEffect(registry, 'factoryExit:hangarShadow', HANGAR_SHADOW_RENDER_WIDTH, HANGAR_SHADOW_RENDER_HEIGHT)
+  ctx.scale(HANGAR_SHADOW_SCALE, HANGAR_SHADOW_SCALE)
   const shade = ctx.createLinearGradient(17, 7, 5, 25)
   shade.addColorStop(0, 'rgba(8,8,8,0.62)')
   shade.addColorStop(1, 'rgba(8,8,8,0)')
@@ -58,9 +73,9 @@ export function renderFactoryExitEffects(ctx, unit, scroll, registry) {
     if (shade) {
       ctx.globalAlpha *= Math.min(1, (0.55 - progress) / 0.2)
       ctx.drawImage(shade,
-        state.factoryX * TILE_SIZE - scroll.x + HANGAR_SHADOW_X,
-        state.factoryY * TILE_SIZE - scroll.y + HANGAR_SHADOW_Y,
-        HANGAR_SHADOW_WIDTH, HANGAR_SHADOW_HEIGHT)
+        state.factoryX * TILE_SIZE - scroll.x + HANGAR_ART.x + HANGAR_SHADOW_X * HANGAR_SHADOW_SCALE,
+        state.factoryY * TILE_SIZE - scroll.y + HANGAR_ART.y + HANGAR_SHADOW_Y * HANGAR_SHADOW_SCALE,
+        HANGAR_SHADOW_RENDER_WIDTH, HANGAR_SHADOW_RENDER_HEIGHT)
     }
     return
   }
@@ -105,14 +120,14 @@ export function clipOutsideFactoryBody(ctx, unit, scroll) {
   if (!state) return false
   const originX = state.factoryX * TILE_SIZE - scroll.x
   const originY = state.factoryY * TILE_SIZE - scroll.y
-  const scale = (TILE_SIZE * 3) / 192
+  const art = state.planeFactory ? HANGAR_ART : VEHICLE_ART
   ctx.beginPath()
-  // The even-odd exterior must enclose the whole building polygon.
+  // Existing even-odd exterior encloses both calibrated image bounds.
   ctx.rect(originX - TILE_SIZE * 2, originY - TILE_SIZE, TILE_SIZE * 7, TILE_SIZE * 7)
   const outline = state.planeFactory ? HANGAR_BODY_OUTLINE : FACTORY_BODY_OUTLINE
   outline.forEach(([px, py], index) => {
-    const x = originX + px * scale
-    const y = originY + py * scale
+    const x = originX + art.x + px * art.scale
+    const y = originY + art.y + py * art.scale
     if (index === 0) ctx.moveTo(x, y)
     else ctx.lineTo(x, y)
   })
