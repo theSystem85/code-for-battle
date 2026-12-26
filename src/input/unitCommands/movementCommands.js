@@ -1,3 +1,4 @@
+import { cancelOrdinaryWorkshopService } from '../../game/ordinaryWorkshopLift.js'
 import { RESCUE_HELICOPTER, setRescueMove } from '../../game/rescueSupport.js'
 import { canOrderQuadcopter } from '../../game/quadcopterBattery.js'
 import { isQuadcopterType } from '../../production/aircraftProductionRules.js'
@@ -74,6 +75,7 @@ export function handleMovementCommand(handler, selectedUnits, targetX, targetY, 
   const mapWidth = mapGrid[0]?.length || 0
   let commandPathOptions
   unitsToCommand.forEach((unit, index) => {
+    if (cancelOrdinaryWorkshopService(unit, { x: Math.floor(targetX / TILE_SIZE), y: Math.floor(targetY / TILE_SIZE) })) { anyMoved = true; return }
     unit.guardTarget = null
     unit.guardTargets = null
     unit.guardMode = false

@@ -1,3 +1,4 @@
+import { requestOrdinaryWorkshopService } from './ordinaryWorkshopLift.js'
 import { isCrewlessOffline, isCrewlessUpgrading } from './crewlessRetrofits.js'
 import { updateBridgeRepair } from './bridgeRepair.js'
 import { serviceUnitDistanceTiles } from '../utils/serviceUnitDistance.js'
@@ -114,7 +115,9 @@ function handleTowTask(tank, task, wreck, units, gameState) {
       wreck.towedBy = tank.id
       wreck.assignedTankId = tank.id
       task.state = 'towingToWorkshop'
+      const targetWorkshop = resolveWorkshopForTask(gameState, task)
       playVisiblePositionalSound('recoveryWinchHook', tank.x + TILE_SIZE / 2, tank.y + TILE_SIZE / 2, 0.7, tank.owner)
+      if (requestOrdinaryWorkshopService(tank, targetWorkshop, gameState, wreck, task.originalPosition)) return
 
       const path = findPath(
         { x: tank.tileX, y: tank.tileY },
@@ -155,6 +158,7 @@ function handleTowTask(tank, task, wreck, units, gameState) {
     const dist = distanceBetweenPoints(tankCenterX, tankCenterY, entryCenterX, entryCenterY)
 
     if (dist <= TOW_DISTANCE_THRESHOLD) {
+      if (requestOrdinaryWorkshopService(tank, workshop, gameState, wreck, task.originalPosition)) return
       task.state = 'restoring'
       finalizeRestoration(tank, wreck, units, gameState)
     }
@@ -282,6 +286,10 @@ export const updateRecoveryTankLogic = logPerformance(function(units, gameState,
   const unitCommands = getUnitCommandsHandler ? getUnitCommandsHandler() : null
 
   tanks.forEach(tank => {
+    if (tank.ordinaryWorkshopService) {
+      if (['waiting', 'approach'].includes(tank.ordinaryWorkshopService.phase) && tank.towedWreck) updateWreckPositionFromTank(tank.towedWreck, tank, gameState.occupancyMap)
+      return
+    }
     if (tank.quadRecoveryOrder || isCrewlessOffline(tank) || isCrewlessUpgrading(tank)) return
     const friendly = serviceIndex?.friendly(tank.owner) || units
     const queueState = tank.utilityQueue

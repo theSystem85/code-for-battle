@@ -231,6 +231,9 @@ migrations[25] = state => ({ ...state, gameState: { ...state.gameState, orbitalP
 // marker or new account is fabricated on migration.
 migrations[26] = state => ({ ...state })
 
+// Ordinary workshop lift records are optional; old saves have no active lift reservation.
+migrations[27] = state => ({ ...state })
+
 export function migrateLiveState(state, fromVersion, toVersion) {
   assertSchemaVersion(fromVersion, 'source version')
   assertSchemaVersion(toVersion, 'target version')

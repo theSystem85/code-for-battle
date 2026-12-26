@@ -36,6 +36,7 @@ export const updateAmbulanceLogic = logPerformance(function(units, gameState, de
   const unitCommands = getUnitCommandsHandler ? getUnitCommandsHandler() : null
 
   ambulances.forEach(ambulance => {
+    if (ambulance.ordinaryWorkshopService) return
     if (isCrewlessOffline(ambulance) || isCrewlessUpgrading(ambulance)) return
     if (isReturningForSupplies(ambulance)) return
     const friendly = serviceIndex?.friendly(ambulance.owner) || units

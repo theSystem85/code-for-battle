@@ -1,3 +1,4 @@
+import { requestOrdinaryWorkshopService } from '../../game/ordinaryWorkshopLift.js'
 import { needsAmmo as targetNeedsAmmo } from '../../utils/ammunition.js'
 import { TILE_SIZE } from '../../config.js'
 import { playMoveOrderSound } from '../../audio/unitAcknowledgements.js'
@@ -213,6 +214,7 @@ export function handleRepairWorkshopCommand(handler, selectedUnits, workshop, ma
     unit.guardTarget = null
     unit.guardTargets = null
     unit.guardMode = false
+    if (requestOrdinaryWorkshopService(unit, workshop, gameState, null, { x: unit.tileX, y: unit.tileY })) return
     if (!workshop.repairQueue) workshop.repairQueue = []
     if (!workshop.repairQueue.includes(unit)) {
       workshop.repairQueue.push(unit)
@@ -267,6 +269,7 @@ export function handleWorkshopRepairHotkey(handler, selectedUnits, mapGrid, queu
       unit.commandQueue.push({ type: 'workshopRepair' })
     } else {
       unit.returnTile = { x: unit.tileX, y: unit.tileY }
+      if (requestOrdinaryWorkshopService(unit, nearest, gameState, null, unit.returnTile)) return
       if (!nearest.repairQueue) nearest.repairQueue = []
       if (!nearest.repairQueue.includes(unit)) {
         nearest.repairQueue.push(unit)

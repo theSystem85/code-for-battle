@@ -137,13 +137,14 @@ export class WreckRenderer {
 
     // Check if wreck is being restored (show as unit preview)
     const isBeingRestored = wreck.isBeingRestored || false
+    const useLegacyRestorationAngle = isBeingRestored && !wreck.ordinaryWorkshopLift
 
     if (isTank) {
       const images = this.preparedSprites?.tanks.get(getTankVariantForType(wreck.unitType))
       const pseudoUnit = {
         type: wreck.unitType,
-        direction: isBeingRestored ? WORKSHOP_RESTORATION_ROTATION : (wreck.direction || 0),
-        turretDirection: isBeingRestored ? WORKSHOP_RESTORATION_ROTATION : (wreck.turretDirection || wreck.direction || 0),
+        direction: useLegacyRestorationAngle ? WORKSHOP_RESTORATION_ROTATION : (wreck.direction || 0),
+        turretDirection: useLegacyRestorationAngle ? WORKSHOP_RESTORATION_ROTATION : (wreck.turretDirection || wreck.direction || 0),
         recoilStartTime: null,
         muzzleFlashStartTime: null
       }
@@ -161,14 +162,14 @@ export class WreckRenderer {
       })
       ctx.restore()
       if (!rendered) {
-        this.renderFallback(ctx, wreck, centerX, centerY, isBeingRestored ? WORKSHOP_RESTORATION_ROTATION : null)
+        this.renderFallback(ctx, wreck, centerX, centerY, useLegacyRestorationAngle ? WORKSHOP_RESTORATION_ROTATION : null)
       }
     } else {
       const sprite = this.preparedSprites?.singles.get(wreck.unitType)
       if (sprite) {
         ctx.save()
         ctx.translate(centerX, centerY)
-        const rotation = isBeingRestored
+        const rotation = useLegacyRestorationAngle
           ? WORKSHOP_RESTORATION_ROTATION
           : (wreck.unitType === 'f22Raptor' || wreck.unitType === 'f35')
             ? (wreck.direction || 0) + Math.PI / 2
@@ -188,7 +189,7 @@ export class WreckRenderer {
         )
         ctx.restore()
       } else {
-        this.renderFallback(ctx, wreck, centerX, centerY, isBeingRestored ? WORKSHOP_RESTORATION_ROTATION : null)
+        this.renderFallback(ctx, wreck, centerX, centerY, useLegacyRestorationAngle ? WORKSHOP_RESTORATION_ROTATION : null)
       }
     }
 

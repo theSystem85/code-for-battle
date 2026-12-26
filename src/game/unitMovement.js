@@ -85,6 +85,8 @@ export const updateUnitMovement = logPerformance(function updateUnitMovement(uni
       continue
     }
 
+    if (unit.ordinaryWorkshopMotionLocked === true) continue
+
     if (unit.type === RESCUE_HELICOPTER) {
       if (!indexedRescueHospitals && unit.rescueSupport?.allotment === 0) {
         rescueHospitalsById.clear()

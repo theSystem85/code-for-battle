@@ -1,3 +1,4 @@
+import { restoreOrdinaryWorkshopServices } from './game/ordinaryWorkshopLift.js'
 import { serializeOrdinaryBlueprint } from './planning/ordinaryBlueprintReservation.js'
 import { restoreScopedProductionLedger, serializeScopedProductionLedger } from './game/scopedProductionLedger.js'
 import { restoreCivilianOrbitalHoldings, serializeCivilianOrbitalHoldings } from './game/civilianOrbitalPayloads.js'
@@ -661,6 +662,14 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
   // Gather all units (human player and AI players)
   const allUnits = units.map(u => {
     const serialized = {
+      ...(u.ordinaryWorkshopService ? {
+        ordinaryWorkshopService: { ...u.ordinaryWorkshopService },
+        workshopRepairCost: u.workshopRepairCost,
+        workshopRepairPaid: u.workshopRepairPaid,
+        workshopStartHealth: u.workshopStartHealth,
+        ordinaryWorkshopMotionLocked: u.ordinaryWorkshopMotionLocked === true,
+        repairingAtWorkshop: u.repairingAtWorkshop === true
+      } : {}),
       aircraftDelivery: u.aircraftDelivery ? { ...u.aircraftDelivery } : null,
       factoryExit: u.factoryExit ? { ...u.factoryExit } : null,
       type: u.type,
@@ -895,6 +904,7 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       buildDuration: wreck.buildDuration,
       assignedTankId: wreck.assignedTankId,
       towedBy: wreck.towedBy,
+      ordinaryWorkshopLift: wreck.ordinaryWorkshopLift === true,
       isBeingRecycled: wreck.isBeingRecycled,
       recycleStartedAt: wreck.recycleStartedAt,
       recycleDuration: wreck.recycleDuration,
@@ -929,6 +939,10 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
     ammoReloadTime: typeof b.ammoReloadTime === 'number' ? b.ammoReloadTime : undefined,
     needsAmmo: typeof b.needsAmmo === 'boolean' ? b.needsAmmo : undefined,
     landedUnitId: b.landedUnitId,
+    ...(b.type === 'vehicleWorkshop' ? {
+      restorationQueue: b.restorationQueue?.filter(r => r.ordinaryLift).map(r => ({ ...r })),
+      currentRestoration: b.currentRestoration?.ordinaryLift ? { ...b.currentRestoration } : undefined
+    } : {}),
     ...(b.type === 'airstrip' ? {
       f22OccupiedSlotUnitIds: b.f22OccupiedSlotUnitIds?.slice(),
       f22ReservedSlotUnitIds: b.f22ReservedSlotUnitIds?.slice(),
@@ -1567,6 +1581,8 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
         buildDuration: typeof wreck.buildDuration === 'number' ? wreck.buildDuration : null,
         assignedTankId: typeof wreck.assignedTankId === 'string' ? wreck.assignedTankId : null,
         towedBy: typeof wreck.towedBy === 'string' ? wreck.towedBy : null,
+        ordinaryWorkshopLift: wreck.ordinaryWorkshopLift === true,
+        isBeingRestored: wreck.ordinaryWorkshopLift === true,
         isBeingRecycled: Boolean(wreck.isBeingRecycled),
         recycleStartedAt: typeof wreck.recycleStartedAt === 'number' ? wreck.recycleStartedAt : null,
         recycleDuration: typeof wreck.recycleDuration === 'number' ? wreck.recycleDuration : null,
@@ -2151,6 +2167,7 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
     }
     const textureManager = getTextureManager()
     gameState.occupancyMap = initializeOccupancyMap(units, mapGrid, textureManager)
+    restoreOrdinaryWorkshopServices(units, gameState.buildings, gameState)
     updateDangerZoneMaps(gameState)
 
     restoreHarvesterRuntimeState({

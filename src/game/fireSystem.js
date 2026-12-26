@@ -186,6 +186,7 @@ export function updateFireSystem(units, state, grid, delta, findPath, random = g
   }
   for (const unit of units) {
     if (unit.type !== 'fireEngine' || unit.health <= 0 || unit.factoryExit) continue
+    if (unit.ordinaryWorkshopService) { unit.extinguishing = null; continue }
     if (isCrewlessOffline(unit) || isCrewlessUpgrading(unit)) continue
     unit.maxWater ??= FIRE_WATER_CAPACITY
     unit.water ??= unit.maxWater

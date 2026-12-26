@@ -1,3 +1,4 @@
+import { cancelOrdinaryWorkshopService } from '../game/ordinaryWorkshopLift.js'
 import { cancelQuadcopterRecovery } from '../game/quadcopterRecovery.js'
 import { cancelStackedPlacement } from '../ui/productionPlacementBridge.js'
 import { getSimulationTime } from '../game/time.js'
@@ -1254,6 +1255,7 @@ export class KeyboardHandler {
       if (cancelQuadcopterRecovery(unit)) stoppedCount++
       // Stop ongoing movement but allow natural deceleration
       if (unit.scoutSupplyOrder || unit.quadcopterStrikeOrder || (unit.isAirUnit && unit.moveTarget)) stoppedCount++
+      cancelOrdinaryWorkshopService(unit)
       cancelUnitMovement(unit)
 
       // Clear attack queue if it exists

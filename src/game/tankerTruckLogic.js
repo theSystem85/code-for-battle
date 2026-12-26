@@ -46,6 +46,7 @@ export const updateTankerTruckLogic = logPerformance(function(units, gameState, 
       return
     }
 
+    if (tanker.ordinaryWorkshopService) return
     const queueState = tanker.utilityQueue
     const queueActive = queueState && queueState.mode === 'refuel' && (
       (Array.isArray(queueState.targets) && queueState.targets.length > 0) || queueState.currentTargetId
@@ -305,7 +306,7 @@ function handleEmergencyFuelRequests(units, gameState) {
       playerGroups[unit.owner] = { units: [], tankers: [] }
     }
     if (unit.type === 'tankerTruck' && unit.health > 0) {
-      playerGroups[unit.owner].tankers.push(unit)
+      if (!unit.ordinaryWorkshopService) playerGroups[unit.owner].tankers.push(unit)
     } else if (typeof unit.maxGas === 'number' && unit.health > 0 && !isAirborneServiceTarget(unit)) {
       playerGroups[unit.owner].units.push(unit)
     }

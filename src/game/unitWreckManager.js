@@ -51,6 +51,16 @@ function adjustWreckOccupancy(wreck, occupancyMap, tileX, tileY) {
   }
 }
 
+export function setOrdinaryWorkshopWreckPose(wreck, center, direction, occupancyMap) {
+  const x = Math.floor(center.x / TILE_SIZE), y = Math.floor(center.y / TILE_SIZE)
+  wreck.x = center.x - TILE_SIZE / 2
+  wreck.y = center.y - TILE_SIZE / 2
+  wreck.tileX = x
+  wreck.tileY = y
+  wreck.direction = direction
+  if (wreck.occupancyTileX !== x || wreck.occupancyTileY !== y) adjustWreckOccupancy(wreck, occupancyMap, x, y)
+}
+
 function cleanupWreck(wreck, gameState) {
   if (!wreck || !gameState) {
     return

@@ -1,3 +1,4 @@
+import { cancelOrdinaryWorkshopService } from '../../game/ordinaryWorkshopLift.js'
 import { planServiceAssignments } from '../../game/serviceTaskAllocation.js'
 import { canRescueCrew, RESCUE_HELICOPTER } from '../../game/rescueSupport.js'
 import { cancelQuadcopterRecovery } from '../../game/quadcopterRecovery.js'
@@ -22,6 +23,19 @@ export function clearAttackGroupState(unitsToClear) {
 }
 
 export function cancelRecoveryTask(unit) {
+  const service = unit?.ordinaryWorkshopService
+  if (service?.kind === 'tow' && ['waiting', 'approach'].includes(service.phase)) {
+    // Outside the protected lift, the existing explicit detach remains immediate.
+    const attached = getWreckById(gameState, service.wreckId)
+    if (attached?.towedBy === unit.id) releaseWreckAssignment(attached)
+    unit.towedWreck = null
+    unit.recoveryTask = null
+    unit.recoveryProgress = 0
+    unit.speed = unit.currentSpeed || 0.525
+    delete unit.targetWorkshop
+    delete unit.ordinaryWorkshopService
+    delete unit.ordinaryWorkshopMotionLocked
+  } else if (cancelOrdinaryWorkshopService(unit)) return
   cancelQuadcopterRecovery(unit)
   if (!unit || unit.type !== 'recoveryTank' || !unit.recoveryTask) {
     return
@@ -443,7 +457,7 @@ export function assignRecoveryTankToTarget(tank, targetUnit, mapGrid, { suppress
 }
 
 export function assignRecoveryTankToWreck(tank, wreck, mapGrid, { mode = 'tow', suppressNotifications = false } = {}) {
-  if (!tank || tank.type !== 'recoveryTank' || tank.health <= 0) {
+  if (!tank || tank.type !== 'recoveryTank' || tank.health <= 0 || tank.ordinaryWorkshopService) {
     return false
   }
   if (!wreck) {
