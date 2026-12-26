@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "a189a33cae054aa180d382709545cf1a",
+  "at": "2026-12-26T01:28:59.828Z",
+  "text": "Owner reported a fictional game UI regression: selected rocketTank shows a blocked cursor when hovering enemy air sprites such as Apache, while the existing AGF interaction is available. Restore the intended interactive cursor presentation consistent with the existing abstract game eligibility. No real-world targeting or guidance design.",
+  "harness": "Dot",
+  "todoIds": [
+    "BUG-c32823f5b1e6430bb398cf3068c71291"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}
