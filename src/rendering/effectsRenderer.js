@@ -11,6 +11,7 @@ import { renderSpriteSheetAnimation } from './spriteSheetAnimation.js'
 import { renderProfiler } from '../performance/renderProfiler.js'
 import { PROFILER_SPAN_IDS } from '../performance/profilerIds.js'
 import { PreparedSmokeBatch } from './preparedSmokeSprites.js'
+import { renderCriticalVehicleSmoke } from './criticalVehicleSmoke.js'
 
 export const BOW_WAKE_INNER_ANGLE_RADIANS = 70 * (Math.PI / 180)
 
@@ -611,7 +612,10 @@ export class EffectsRenderer {
     const span = renderProfiler.startSpan(PROFILER_SPAN_IDS.EFFECTS)
     try {
       this.renderBullets(ctx, bullets, scrollOffset)
-      if (SMOKE_RENDERING_ENABLED) this.renderSmoke(ctx, gameState, scrollOffset)
+      if (SMOKE_RENDERING_ENABLED) {
+        this.renderSmoke(ctx, gameState, scrollOffset)
+        renderCriticalVehicleSmoke(ctx, gameState, units, scrollOffset, this.gpuSmoke)
+      }
       this.renderDust(ctx, gameState, scrollOffset)
       this.renderDustParticles(ctx, gameState, scrollOffset)
       this.renderExplosions(ctx, gameState, scrollOffset)

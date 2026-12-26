@@ -4,6 +4,17 @@ import { getFireSprites } from './fireSprites.js'
 import { TILE_SIZE, FIRE_DETAIL, FIRE_EXTINGUISH_SECONDS, WIND_DIRECTION } from '../config.js'
 import { getCanvasLogicalSize } from './renderingUtils.js'
 
+// The burning-unit artwork is anchored to the rear third of the existing
+// sprite heading. This does not change hit positions or burning state.
+export function rearVehicleFireAnchor(unit) {
+  const heading = Number.isFinite(unit.direction) ? unit.direction : 0
+  const offset = TILE_SIZE / 3
+  return {
+    x: unit.x + TILE_SIZE / 2 - Math.cos(heading) * offset,
+    y: unit.y + TILE_SIZE / 2 - Math.sin(heading) * offset
+  }
+}
+
 // Per render frame: bounded atlas samples (high) or two paths (low) per
 // visible burning tile, plus one hose per visible engine. No map scans.
 export function renderFires(ctx, state, grid, units, scroll) {
@@ -88,8 +99,9 @@ export function renderFires(ctx, state, grid, units, scroll) {
       }
     }
     if (unit.oilBurningUntil > now) {
-      const px = unit.x + TILE_SIZE / 2 - scroll.x
-      const py = unit.y + TILE_SIZE / 2 - scroll.y
+      const rear = rearVehicleFireAnchor(unit)
+      const px = rear.x - scroll.x
+      const py = rear.y - scroll.y
       const tx = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
       const ty = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
       if (px >= -TILE_SIZE && px <= size.width + TILE_SIZE && py >= -TILE_SIZE && py <= size.height + TILE_SIZE &&
@@ -166,6 +178,21 @@ function drawJet(ctx, sheet, x, y, direction, reach, age, remaining) {
   ctx.quadraticCurveTo(2 + pulse, -core * 0.81, 3, -core * 0.51)
   ctx.quadraticCurveTo(0.5, -core * 0.39, 1.3, -11)
   ctx.fill()
+  ctx.restore()
+}
+
+// IMP-8f89c5e3326c44369d19b17a7a7faeb6. The oil puddle renderer reuses
+// the normal tile-size fire art without creating any simulation fire record.
+export function drawOrdinaryFireArt(ctx, x, y, tx, ty, strength, now) {
+  const sheet = FIRE_DETAIL === 'high' ? getFireSprites() : null
+  const windX = Math.max(-1, Math.min(1, WIND_DIRECTION.x))
+  const windY = Math.max(-1, Math.min(1, WIND_DIRECTION.y))
+  ctx.save()
+  if (sheet) {
+    const seed = (Math.imul(tx, 73856093) ^ Math.imul(ty, 19349663)) >>> 0
+    const frame = (Math.floor(now / (65 + (seed % 5) * 7)) + (seed >>> 8)) & 15
+    drawHighFire(ctx, sheet, x, y, tx, ty, 1, strength, now, windX, windY, null, frame, null)
+  } else drawLowFire(ctx, x, y, tx, ty, 1, strength, now, windX)
   ctx.restore()
 }
 

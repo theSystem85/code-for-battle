@@ -4,6 +4,8 @@ import { getRegisteredDecorationLayout } from '../game/decorationLayoutRegistry.
 import { FIRE_DETAIL, FIRE_EXTINGUISH_SECONDS, TILE_SIZE } from '../config.js'
 import { getOilTrailAt } from '../game/oilTrails.js'
 import { getCanvasLogicalSize } from './renderingUtils.js'
+import { sampleOilVisualHistory, puddleStampSize } from './oilVisualHistory.js'
+import { drawOrdinaryFireArt } from './fireRenderer.js'
 
 // FEAT-ab812e8e21be481eb8d04867a3f084db. Eight irregular oil pools and their
 // burning counterparts. All DPRs total <2 MiB.
@@ -167,7 +169,16 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
   const sheet = FIRE_DETAIL === 'high' ? getFireSprites() : null
   const now = state.simulationTime || 0
   const positions = sampleVisualPositions(state, visibleUnits, grid, layout, now)
+  const drawableMarkAt = (x, y) => {
+    if (!grid?.[y]?.[x] || (state.shadowOfWarEnabled && !state.visibilityMap?.[y]?.[x]?.visible) || covered(grid, layout, x, y)) return null
+    const mark = getOilTrailAt(state, x, y)
+    return mark && mark.kind !== 'carpet' && mark.expiresAt > now ? mark : null
+  }
+  const motion = sampleOilVisualHistory(state, visibleUnits, now, drawableMarkAt)
   const flames = []
+  const normalFlames = []
+  const alphaFor = mark => Math.min(1, (mark.expiresAt - now) / 550) *
+    Math.max(0.15, 1 - (mark.suppression || 0) / FIRE_EXTINGUISH_SECONDS)
   ctx.save()
   for (const trail of state.oilTrails) {
     if (trail.kind === 'carpet' || trail.expiresAt <= now) continue
@@ -179,8 +190,36 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
     if (covered(grid, layout, trail.x, trail.y)) continue
     const variant = (Math.imul(trail.x, 73856093) ^ Math.imul(trail.y, 19349663)) >>> 5 & 7
     const lit = trail.litAt != null
-    ctx.globalAlpha = Math.min(1, (trail.expiresAt - now) / 550) *
-      Math.max(0.15, 1 - (trail.suppression || 0) / FIRE_EXTINGUISH_SECONDS)
+    ctx.globalAlpha = alphaFor(trail)
+    const sampledLines = motion.segments.get(trail)
+    const puddle = motion.markPuddle.get(trail)
+    if (sampledLines?.length) {
+      ctx.beginPath()
+      for (const [ax, ay, bx, by] of sampledLines) {
+        ctx.moveTo(ax - scroll.x, ay - scroll.y)
+        ctx.lineTo(bx - scroll.x, by - scroll.y)
+        if (lit && !puddle) {
+          const count = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 4))
+          for (let i = 0; i <= count; i++) {
+            const t = i / count
+            flames.push({ x: ax + (bx - ax) * t - scroll.x, y: ay + (by - ay) * t - scroll.y,
+              variant: (variant + i) & 7, alpha: ctx.globalAlpha })
+          }
+        }
+      }
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.lineWidth = TRACK_WIDTH
+      ctx.strokeStyle = TRACK_INK
+      ctx.stroke()
+      ctx.lineWidth = 0.9
+      ctx.strokeStyle = TRACK_SHEEN
+      ctx.stroke()
+      continue
+    }
+    // A stationary spill is painted once as a coherent expanding spot below;
+    // never join it to adjacent tile centres or double-stamp small flames.
+    if (puddle) continue
     // IMP-6b8dce91b2744f5fa7171525c30b058f: a single smooth track through
     // the visible mark centres, in the style of the ground track renderer,
     // instead of stair-stepped per-tile connector stamps. Same connectivity
@@ -190,7 +229,7 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
       const dx = links[i][0], dy = links[i][1]
       const next = getOilTrailAt(state, trail.x + dx, trail.y + dy)
       if (!next || next.kind === 'carpet' || next.expiresAt <= now || (state.shadowOfWarEnabled && !state.visibilityMap?.[next.y]?.[next.x]?.visible)) continue
-      if (covered(grid, layout, next.x, next.y)) continue
+      if (covered(grid, layout, next.x, next.y) || motion.segments.has(next) || motion.markPuddle.has(next)) continue
       if (dx && dy && (getOilTrailAt(state, trail.x + dx, trail.y) || getOilTrailAt(state, trail.x, trail.y + dy))) continue
       if (!track) {
         ctx.beginPath()
@@ -236,6 +275,29 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
     if (!lit || grid?.[trail.y]?.[trail.x]?.fire) continue
     flames.push({ x, y, variant, alpha: ctx.globalAlpha })
   }
+  // Paint one dark irregular puddle per observed stationary leak, clipped to
+  // its still-existing visible tiles. The original ground-state is untouched.
+  for (const puddle of motion.puddles) {
+    const visible = [...puddle.members].filter(mark => drawableMarkAt(mark.x, mark.y) === mark)
+    if (!visible.length) continue
+    const x = puddle.x - scroll.x, y = puddle.y - scroll.y
+    if (x < -100 || x > width + 100 || y < -100 || y > height + 100) continue
+    const variant = (Math.imul(puddle.tx, 73856093) ^ Math.imul(puddle.ty, 19349663)) >>> 5 & 7
+    const stamp = puddleStampSize(puddle, visible.length)
+    ctx.save()
+    ctx.beginPath()
+    for (const mark of visible) ctx.rect(mark.x * TILE_SIZE - scroll.x, mark.y * TILE_SIZE - scroll.y, TILE_SIZE, TILE_SIZE)
+    ctx.clip()
+    ctx.globalAlpha = Math.max(...visible.map(alphaFor))
+    ctx.drawImage(atlas, variant * size, 0, size, size, x - stamp / 2, y - stamp / 2, stamp, stamp)
+    ctx.restore()
+    for (const mark of visible) {
+      if (mark.litAt == null || grid?.[mark.y]?.[mark.x]?.fire) continue
+      normalFlames.push({ x: mark.x === puddle.tx && mark.y === puddle.ty ? x : (mark.x + 0.5) * TILE_SIZE - scroll.x,
+        y: mark.x === puddle.tx && mark.y === puddle.ty ? y : (mark.y + 0.5) * TILE_SIZE - scroll.y,
+        tx: mark.x, ty: mark.y, alpha: alphaFor(mark) })
+    }
+  }
   // Complete every dark ground stroke and pool before any flame sprite.
   // Adjacent marks can overlap the flame of an earlier mark.
   for (const { x, y, variant, alpha } of flames) {
@@ -253,5 +315,6 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
       ctx.fill()
     }
   }
+  for (const f of normalFlames) drawOrdinaryFireArt(ctx, f.x, f.y + 5, f.tx, f.ty, f.alpha, now)
   ctx.restore()
 }
