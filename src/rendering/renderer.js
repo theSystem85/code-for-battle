@@ -733,8 +733,10 @@ export class Renderer {
     framePhases.begin(FRAME_PHASE.entities)
     const entityBasesSpan = renderProfiler.startSpan(PROFILER_SPAN_IDS.ENTITY_BASES)
     gameCtx.save()
-    // Oil and its small flames are ground decals, beneath shadows and every entity.
-    renderOilTrails(gameCtx, gameState, scrollOffset, mapGrid, visibleGroundedUnits)
+    // Dark oil is masked by existing decoration/crystal art; its flames
+    // remain in their normal ground-decal layer beneath entity shadows.
+    renderOilTrails(gameCtx, gameState, scrollOffset, mapGrid, visibleGroundedUnits,
+      maskCtx => this.mapRenderer.maskOilForeground?.(maskCtx, mapGrid, scrollOffset, gameCanvas, gameState))
     const landingMarkerAlpha = gameCtx.globalAlpha
     gameCtx.globalAlpha *= entityImageAlpha
     const exitRegistry = this.buildingRenderer.preparedSpriteRegistry

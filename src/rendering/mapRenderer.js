@@ -252,6 +252,8 @@ export class MapRenderer {
     this.crystalGlowRenderer = new CrystalGlowRenderer()
     this.resourceSpriteCache = new WeakMap()
     this.crystalGlowTime = 0
+    this.oilForegroundPages = []
+    this.captureOilForeground = false
     this.createGlowCanvas = (width, height) => {
       const canvas = document.createElement('canvas')
       canvas.width = width
@@ -1599,6 +1601,7 @@ export class MapRenderer {
     ctx.save()
     ctx.globalAlpha *= alpha
     ctx.drawImage(chunk.decorativeCanvas, drawX, drawY)
+    if (this.captureOilForeground) this.oilForegroundPages.push({ chunk, drawX, drawY, alpha })
     ctx.restore()
     return true
   }
@@ -3237,6 +3240,54 @@ export class MapRenderer {
     this.crystalGlowRenderer.draw(ctx, type, density, tileX, tileY, screenX, screenY, this.crystalGlowTime, this.createGlowCanvas)
   }
 
+  // IMP-8f89c5e3326c44369d19b17a7a7faeb6: erase dark oil behind the exact published decoration pages
+  // and existing crystal silhouettes. The caller supplies destination-out on
+  // the transparent oil-only surface; terrain, fog and flames are untouched.
+  maskOilForeground(ctx, mapGrid, scrollOffset, gameCanvas, gameState) {
+    if (!mapGrid?.[0]) return
+    const { width, height } = getCanvasLogicalSize(gameCanvas)
+    const startX = Math.max(0, Math.floor(scrollOffset.x / TILE_SIZE) - 1)
+    const startY = Math.max(0, Math.floor(scrollOffset.y / TILE_SIZE) - 1)
+    const endX = Math.min(mapGrid[0]?.length || 0, Math.ceil((scrollOffset.x + width) / TILE_SIZE) + 1)
+    const endY = Math.min(mapGrid.length, Math.ceil((scrollOffset.y + height) / TILE_SIZE) + 1)
+    const useTexture = USE_TEXTURES && this.textureManager.allTexturesLoaded
+    const previousGroupingMap = this.groupingMapGrid
+    this.groupingMapGrid = mapGrid
+    ctx.save()
+    try {
+      // Do not reveal silhouettes in fogged tiles through the ink's fringe.
+      if (gameState?.shadowOfWarEnabled) {
+        ctx.beginPath()
+        for (let y = startY; y < endY; y++) {
+          for (let x = startX; x < endX; x++) {
+            if (gameState.visibilityMap?.[y]?.[x]?.visible) ctx.rect(x * TILE_SIZE - scrollOffset.x, y * TILE_SIZE - scrollOffset.y, TILE_SIZE, TILE_SIZE)
+          }
+        }
+        ctx.clip()
+      }
+      // Match the native nearest-neighbour terrain resource raster.
+      ctx.imageSmoothingEnabled = false
+      for (let y = startY; y < endY; y++) {
+        for (let x = startX; x < endX; x++) {
+          const tile = mapGrid[y][x]
+          const sx = x * TILE_SIZE - scrollOffset.x
+          const sy = y * TILE_SIZE - scrollOffset.y
+          if (tile.seedCrystal) this.drawSeedOverlay(ctx, x, y, sx, sy, useTexture, tile.seedCrystalDensity || tile.oreDensity || 1)
+          else if (tile.ore) this.drawOreOverlay(ctx, x, y, sx, sy, useTexture, tile.oreDensity || 1)
+        }
+      }
+      // Use the actually painted page and fade, not a second decoration bake.
+      for (const { chunk, drawX, drawY, alpha } of this.oilForegroundPages) {
+        if (!chunk.decorativeCanvas) continue
+        ctx.globalAlpha = alpha
+        ctx.drawImage(chunk.decorativeCanvas, drawX, drawY)
+      }
+    } finally {
+      ctx.restore()
+      this.groupingMapGrid = previousGroupingMap
+    }
+  }
+
   render(ctx, mapGrid, scrollOffset, gameCanvas, gameState, occupancyMap = null, options = {}) {
     const { skipBaseLayer = false, skipWaterSot = false, skipWaterBase = false, separateWaterLayer = false } = options || {}
     // Guard against empty or invalid mapGrid
@@ -3244,6 +3295,8 @@ export class MapRenderer {
       return
     }
     this.resetFrameChunkStats()
+    this.oilForegroundPages.length = 0
+    this.captureOilForeground = Boolean(gameState?.oilTrails?.length)
     this.crystalGlowTime = typeof performance !== 'undefined' ? performance.now() : Date.now()
     this.dynamicWaterLandBlendEnabled = gameState?.dynamicWaterLandBlendEnabled !== false
     // Calculate visible tile range - improved for better performance

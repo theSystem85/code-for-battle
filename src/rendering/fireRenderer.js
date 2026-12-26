@@ -15,6 +15,13 @@ export function rearVehicleFireAnchor(unit) {
   }
 }
 
+// Visual-only fade. The simulation owns grid fire age in seconds; old saves
+// that do not provide an age remain visible rather than restarting on reload.
+export const MAX_FIRE_ART_OPACITY = 0.85
+export function flameFade(ageSeconds) {
+  return Number.isFinite(ageSeconds) ? Math.max(0, Math.min(1, ageSeconds / 2)) : 1
+}
+
 // Per render frame: bounded atlas samples (high) or two paths (low) per
 // visible burning tile, plus one hose per visible engine. No map scans.
 export function renderFires(ctx, state, grid, units, scroll) {
@@ -39,7 +46,10 @@ export function renderFires(ctx, state, grid, units, scroll) {
     const y = (fire.y + 0.8) * TILE_SIZE - scroll.y
     if (x < -TILE_SIZE * 6 || y < -TILE_SIZE * 6 || x > size.width + TILE_SIZE * 6 || y > size.height + TILE_SIZE * 6) continue
     const severity = getFireSeverity(fire)
-    const strength = Math.max(0.2, 1 - fire.suppression / (FIRE_EXTINGUISH_SECONDS * severity))
+    const normalStrength = MAX_FIRE_ART_OPACITY * Math.max(0.2, 1 - fire.suppression / (FIRE_EXTINGUISH_SECONDS * severity))
+    const fade = flameFade(fire.age)
+    if (fade <= 0) continue
+    const strength = normalStrength * fade
     if (sheet) {
       // A stable spatial hash avoids conspicuous repeated timing patterns;
       // connectors use separate phases, not the owning tile's flame frame.
@@ -51,10 +61,10 @@ export function renderFires(ctx, state, grid, units, scroll) {
       const right = grid[fire.y]?.[fire.x + 1]?.fire
       const below = grid[fire.y + 1]?.[fire.x]?.fire
       if (right && (!state.shadowOfWarEnabled || state.visibilityMap?.[fire.y]?.[fire.x + 1]?.visible)) {
-        drawHighFire(ctx, sheet, x + TILE_SIZE / 2, y, fire.x, fire.y, Math.min(severity, getFireSeverity(right)), strength * 0.7, now, windX, windY, base, (frame + 5) & 15, clip)
+        drawHighFire(ctx, sheet, x + TILE_SIZE / 2, y, fire.x, fire.y, Math.min(severity, getFireSeverity(right)), normalStrength * 0.7 * Math.min(fade, flameFade(right.age)), now, windX, windY, base, (frame + 5) & 15, clip)
       }
       if (below && (!state.shadowOfWarEnabled || state.visibilityMap?.[fire.y + 1]?.[fire.x]?.visible)) {
-        drawHighFire(ctx, sheet, x, y + TILE_SIZE / 2, fire.x, fire.y, Math.min(severity, getFireSeverity(below)), strength * 0.7, now, windX, windY, base, (frame + 11) & 15, clip)
+        drawHighFire(ctx, sheet, x, y + TILE_SIZE / 2, fire.x, fire.y, Math.min(severity, getFireSeverity(below)), normalStrength * 0.7 * Math.min(fade, flameFade(below.age)), now, windX, windY, base, (frame + 11) & 15, clip)
       }
       continue
     }
@@ -69,7 +79,7 @@ export function renderFires(ctx, state, grid, units, scroll) {
     const y = (mark.y + 0.8) * TILE_SIZE - scroll.y
     if (x < -TILE_SIZE * 3 || y < -TILE_SIZE * 3 || x > size.width + TILE_SIZE * 3 || y > size.height + TILE_SIZE * 3) continue
     const severity = carpetSeverity(mark, now)
-    const strength = Math.max(0.2, 1 - (mark.suppression || 0) / (FIRE_EXTINGUISH_SECONDS * severity)) * Math.min(1, (mark.expiresAt - now) / 800)
+    const strength = MAX_FIRE_ART_OPACITY * Math.max(0.2, 1 - (mark.suppression || 0) / (FIRE_EXTINGUISH_SECONDS * severity)) * Math.min(1, (mark.expiresAt - now) / 800)
     if (sheet) {
       const seed = (Math.imul(mark.x, 73856093) ^ Math.imul(mark.y, 19349663)) >>> 0
       const frame = (Math.floor(now / (65 + (seed % 5) * 7)) + (seed >>> 8)) & 15
@@ -106,7 +116,7 @@ export function renderFires(ctx, state, grid, units, scroll) {
       const ty = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
       if (px >= -TILE_SIZE && px <= size.width + TILE_SIZE && py >= -TILE_SIZE && py <= size.height + TILE_SIZE &&
           (!state.shadowOfWarEnabled || state.visibilityMap?.[ty]?.[tx]?.visible)) {
-        ctx.globalAlpha = 1
+        ctx.globalAlpha = MAX_FIRE_ART_OPACITY
         if (sheet) {
           const frame = (Math.floor(now / 90) + tx + ty) & 15
           ctx.drawImage(sheet, (frame % 8) * 64, Math.floor(frame / 8) * 128, 64, 128, px - 9, py - 17, 18, 22)

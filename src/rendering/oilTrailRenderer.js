@@ -5,7 +5,7 @@ import { FIRE_DETAIL, FIRE_EXTINGUISH_SECONDS, TILE_SIZE } from '../config.js'
 import { getOilTrailAt } from '../game/oilTrails.js'
 import { getCanvasLogicalSize } from './renderingUtils.js'
 import { sampleOilVisualHistory, puddleStampSize } from './oilVisualHistory.js'
-import { drawOrdinaryFireArt } from './fireRenderer.js'
+import { drawOrdinaryFireArt, flameFade, MAX_FIRE_ART_OPACITY } from './fireRenderer.js'
 
 // FEAT-ab812e8e21be481eb8d04867a3f084db. Eight irregular oil pools and their
 // burning counterparts. All DPRs total <2 MiB.
@@ -150,7 +150,7 @@ export function prepareOilSprites() {
   for (let dpr = 1; dpr <= 3; dpr++) sheets[dpr] ||= prepareDensity(dpr)
 }
 
-// Baked trees cannot be reordered. Omit covered segments at both endpoints.
+// Keep existing obstruction and visibility decisions for oil geometry.
 function covered(grid, layout, x, y) {
   if (!grid) return false
   if (isDecalBlockedTile(grid, x, y, 'impact')) return true
@@ -164,8 +164,43 @@ function covered(grid, layout, x, y) {
 // At 60 Hz and 192 visible marks, <= 46,080 indexed neighbour checks/s.
 // IMP-6b8dce91b2744f5fa7171525c30b058f. One pool stamp and one bounded
 // centre-to-centre stroke path (at most four segments) per visible mark.
-export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibleUnits = []) {
-  if (!state.oilTrails?.length) return
+const oilInkLayers = new WeakMap()
+const MAX_OIL_LAYER_PIXELS = 16 * 1024 * 1024
+
+// Composite only the dark artwork into a reusable transparent surface. This
+// leaves the existing flame pass and authoritative tile state untouched.
+function getOilInkContext(target) {
+  const { canvas } = target
+  if (!canvas?.width || !canvas.height || !target.getTransform) return null
+  let layer = oilInkLayers.get(canvas)
+  if (!layer) {
+    layer = document.createElement('canvas')
+    oilInkLayers.set(canvas, layer)
+  }
+  const scale = Math.min(1, Math.sqrt(MAX_OIL_LAYER_PIXELS / (canvas.width * canvas.height)))
+  const width = Math.max(1, Math.floor(canvas.width * scale))
+  const height = Math.max(1, Math.floor(canvas.height * scale))
+  if (layer.width !== width || layer.height !== height) {
+    layer.width = width
+    layer.height = height
+  }
+  const ctx = layer.getContext('2d')
+  if (!ctx) return null
+  ctx.resetTransform()
+  ctx.clearRect(0, 0, layer.width, layer.height)
+  const transform = target.getTransform()
+  const scaleX = width / canvas.width, scaleY = height / canvas.height
+  ctx.setTransform(transform.a * scaleX, transform.b * scaleY, transform.c * scaleX,
+    transform.d * scaleY, transform.e * scaleX, transform.f * scaleY)
+  ctx.imageSmoothingEnabled = target.imageSmoothingEnabled
+  return ctx
+}
+
+export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibleUnits = [], foregroundMask = null) {
+  if (!state.oilTrails?.length) {
+    oilInkLayers.delete(ctx.canvas)
+    return
+  }
   const { width, height, pixelRatio } = getCanvasLogicalSize(ctx.canvas)
   const density = Math.max(1, Math.min(3, Math.round(pixelRatio || 1)))
   const atlas = sheets[density]
@@ -198,6 +233,15 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
   const normalFlames = []
   const alphaFor = mark => Math.min(1, (mark.expiresAt - now) / 550) *
     Math.max(0.15, 1 - (mark.suppression || 0) / FIRE_EXTINGUISH_SECONDS)
+  const flameAlphaFor = mark => alphaFor(mark) * MAX_FIRE_ART_OPACITY * flameFade((now - mark.litAt) / 1000)
+  const targetCtx = ctx
+  const hasVisibleInk = foregroundMask && state.oilTrails.some(mark => {
+    if (drawableMarkAt(mark.x, mark.y) !== mark) return false
+    const [x, y] = centre(mark, positions)
+    return x - scroll.x >= -40 && x - scroll.x <= width + 40 && y - scroll.y >= -40 && y - scroll.y <= height + 40
+  })
+  const inkCtx = hasVisibleInk ? getOilInkContext(targetCtx) : null
+  if (inkCtx) ctx = inkCtx
   ctx.save()
   for (const trail of state.oilTrails) {
     if (trail.kind === 'carpet' || trail.expiresAt <= now) continue
@@ -209,8 +253,8 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
     if (covered(grid, layout, trail.x, trail.y)) continue
     const variant = (Math.imul(trail.x, 73856093) ^ Math.imul(trail.y, 19349663)) >>> 5 & 7
     const lit = trail.litAt != null
-    const flameAlpha = alphaFor(trail)
-    ctx.globalAlpha = OIL_ART_OPACITY * flameAlpha
+    const flameAlpha = flameAlphaFor(trail)
+    ctx.globalAlpha = OIL_ART_OPACITY * alphaFor(trail)
     const sampledLines = motion.segments.get(trail)
     const puddle = motion.markPuddle.get(trail)
     // Dense oil reads as irregular spots, never a lattice of track strokes.
@@ -271,8 +315,7 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
       if (lit || next.litAt != null) {
         const distance = Math.hypot(nx - cx, ny - cy)
         const steps = Math.max(1, Math.round(distance / FLAME_SPACING))
-        const nextAlpha = Math.min(1, (next.expiresAt - now) / 550) *
-          Math.max(0.15, 1 - (next.suppression || 0) / FIRE_EXTINGUISH_SECONDS)
+        const nextAlpha = flameAlphaFor(next)
         let currentHasFlame = false, nextHasFlame = false
         for (let step = 1; step < steps; step++) {
           const fraction = step / steps
@@ -349,8 +392,25 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
       if (mark.litAt == null || grid?.[mark.y]?.[mark.x]?.fire) continue
       normalFlames.push({ x: mark.x === puddle.tx && mark.y === puddle.ty ? x : (mark.x + 0.5) * TILE_SIZE - scroll.x,
         y: mark.x === puddle.tx && mark.y === puddle.ty ? y : (mark.y + 0.5) * TILE_SIZE - scroll.y,
-        tx: mark.x, ty: mark.y, alpha: alphaFor(mark) })
+        tx: mark.x, ty: mark.y, alpha: flameAlphaFor(mark) })
     }
+  }
+  if (inkCtx) {
+    // Remove only the foreground silhouette from oil ink. Existing visible
+    // decoration pixels remain untouched, including their transparent edges.
+    ctx.save()
+    ctx.globalAlpha = 1
+    ctx.globalCompositeOperation = 'destination-out'
+    foregroundMask(ctx)
+    ctx.restore()
+    ctx.restore()
+    ctx = targetCtx
+    ctx.save()
+    ctx.resetTransform()
+    ctx.globalAlpha = 1
+    ctx.drawImage(inkCtx.canvas, 0, 0, targetCtx.canvas.width, targetCtx.canvas.height)
+    ctx.restore()
+    ctx.save()
   }
   // Complete every dark ground stroke and pool before any flame sprite.
   // Adjacent marks can overlap the flame of an earlier mark.
@@ -359,6 +419,7 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
   // check without changing any of the authoritative tile fire states.
   const flameBuckets = new Map()
   for (const { x, y, variant, alpha } of flames) {
+    if (alpha <= 0) continue
     const bx = Math.floor(x / MIN_FLAME_DISTANCE), by = Math.floor(y / MIN_FLAME_DISTANCE)
     let crowded = false
     for (let dy = -1; dy <= 1 && !crowded; dy++) {
@@ -386,6 +447,6 @@ export function renderOilTrails(ctx, state, scroll, grid = state.mapGrid, visibl
       ctx.fill()
     }
   }
-  for (const f of normalFlames) drawOrdinaryFireArt(ctx, f.x, f.y + 5, f.tx, f.ty, f.alpha, now)
+  for (const f of normalFlames) if (f.alpha > 0) drawOrdinaryFireArt(ctx, f.x, f.y + 5, f.tx, f.ty, f.alpha, now)
   ctx.restore()
 }

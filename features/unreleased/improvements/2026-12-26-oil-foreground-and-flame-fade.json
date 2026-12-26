@@ -1,0 +1,4 @@
+{
+  "description": "Keep decorative map sprites and crystals visibly above dark oil tracks and puddles, and fade newly burning ordinary tile flames to at most 85% opacity over two simulation seconds without changing their artwork lifecycle.",
+  "todoIds": ["IMP-8f89c5e3326c44369d19b17a7a7faeb6"]
+}

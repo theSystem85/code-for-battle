@@ -163,6 +163,8 @@ test('[E13114] dense oil draws full translucent puddles with ordinary flame art,
     renderOilTrails(ctx, state, { x: 0, y: 0 }, grid)
     const still = { strokes, clips, draws: draws.slice(), image: canvas.toDataURL() }
     state.oilTrails[0].litAt = 100
+    // Established flame artwork after the new two-second visual fade.
+    state.simulationTime = 2100
     ctx.clearRect(0, 0, 256, 256)
     draws.length = 0
     renderOilTrails(ctx, state, { x: 7, y: 9 }, grid)
