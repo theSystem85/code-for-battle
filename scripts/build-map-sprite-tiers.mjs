@@ -16,6 +16,7 @@ export async function discoverBundledSheets(directory = sourceDirectory) {
     if (extension !== '.webp' && extension !== '.json') continue
     const stem = file.slice(0, -extension.length)
     if (stem === 'index') continue
+    if (/^building_rubble_3x3_source_v\d+$/.test(stem)) continue
     const entry = byStem.get(stem) || { name: stem }
     entry[extension.slice(1)] = join(directory, file)
     byStem.set(stem, entry)
