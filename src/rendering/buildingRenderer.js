@@ -3,6 +3,7 @@ import { diplomacyOwner, diplomacyPartyIds, diplomacyScore } from '../game/diplo
 // rendering/buildingRenderer.js
 import { TILE_SIZE, TURRET_RECOIL_DISTANCE, RECOIL_DURATION, MUZZLE_FLASH_DURATION, MUZZLE_FLASH_SIZE, ATTACK_TARGET_INDICATOR_SIZE, ATTACK_TARGET_BOUNCE_SPEED, PARTY_COLORS, WIND_DIRECTION, BUILDING_SELL_DURATION, VIEW_FRUSTUM_MARGIN } from '../config.js'
 import { getBuildingImage } from '../buildingImageMap.js'
+import { isBuildingHeavilyDamagedForCosmetics } from './buildingCosmeticDamage.js'
 import { drawCivilianLaunch, installCivilianLaunchTest, isCivilianLaunchArtworkVisible } from './civilianLaunch.js'
 import { gameState } from '../gameState.js'
 import { selectedUnits } from '../inputHandler.js'
@@ -106,8 +107,11 @@ export class BuildingRenderer {
       imageKey = this.getConcreteWallImageKey(building, mapGrid)
     }
 
-    // Try to get the building image synchronously first
-    const img = this.getPreparedSprite(`building:${imageKey}:base`) || getBuildingImage(imageKey)
+    const heavilyDamaged = isBuildingHeavilyDamagedForCosmetics(building)
+    const spriteType = building.type === 'concreteWall' ? imageKey : building.type
+    const layer = heavilyDamaged ? 'damaged' : 'base'
+    const img = this.getPreparedSprite(`building:${spriteType}:${layer}`)
+      || getBuildingImage(spriteType, heavilyDamaged)
 
     if (img) {
       if (building.isBeingSold) {

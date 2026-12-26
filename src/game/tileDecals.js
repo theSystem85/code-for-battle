@@ -94,15 +94,15 @@ export function setTileDecal(mapGrid, gameState, tileX, tileY, tag, options = {}
   tile.decalCounter = nextCounter
 
   const mapSeed = toSeedNumber(gameState?.mapSeed)
-  const seedInput = (
-    mapSeed ^
-    Math.imul(tileX + 1, 374761393) ^
-    Math.imul(tileY + 1, 668265263) ^
-    Math.imul(nextCounter, 2246822519) ^
-    hashTag(tag)
-  ) >>> 0
-
-  const variantSeed = mixHash(seedInput)
+  const variantSeed = Number.isFinite(options.variantSeed)
+    ? (options.variantSeed >>> 0)
+    : mixHash((
+      mapSeed ^
+      Math.imul(tileX + 1, 374761393) ^
+      Math.imul(tileY + 1, 668265263) ^
+      Math.imul(nextCounter, 2246822519) ^
+      hashTag(tag)
+    ) >>> 0)
   tile.decal = {
     tag,
     variantSeed,
@@ -130,6 +130,16 @@ export function setBuildingDebrisDecals(mapGrid, gameState, buildingLike) {
   const width = Math.max(1, Math.floor(buildingLike.width || 1))
   const height = Math.max(1, Math.floor(buildingLike.height || 1))
 
+  const mapSeed = toSeedNumber(gameState?.mapSeed)
+  const buildingSeed = toSeedNumber(buildingLike.id)
+  const footprintVariantSeed = mixHash((
+    mapSeed ^
+    buildingSeed ^
+    Math.imul(startX + 1, 2246822519) ^
+    Math.imul(startY + 1, 3266489917) ^
+    hashTag('debris')
+  ) >>> 0)
+
   const transaction = beginMapMutationTransaction(mapGrid)
   try {
     for (let y = startY; y < startY + height; y++) {
@@ -138,7 +148,8 @@ export function setBuildingDebrisDecals(mapGrid, gameState, buildingLike) {
           groupWidth: width,
           groupHeight: height,
           groupOriginX: startX,
-          groupOriginY: startY
+          groupOriginY: startY,
+          variantSeed: footprintVariantSeed
         })
       }
     }

@@ -2789,14 +2789,24 @@ export class MapRenderer {
       cached.defaultGroups !== manager.defaultCombatDecalGroupedTagCatalog) {
       let selected = null
       if (groupWidth > 1 || groupHeight > 1) {
-        selected = manager.selectGroupedTileVariant(tag, {
+        const groupOptions = {
           width: groupWidth,
           height: groupHeight,
           offsetX: groupOffsetX,
           offsetY: groupOffsetY,
           seed: variantSeed,
           includeDefaultDecals: true
-        })
+        }
+        if (tag === 'debris' && groupWidth === 3 && groupHeight === 3) {
+          groupOptions.requiredAllTags = ['building_rubble']
+        }
+        selected = manager.selectGroupedTileVariant(tag, groupOptions)
+        if (!selected?.rect && tag === 'debris' && groupWidth === 3 && groupHeight === 3) {
+          selected = manager.selectGroupedTileVariant(tag, {
+            ...groupOptions,
+            requiredAllTags: undefined
+          })
+        }
       }
       if (!selected?.rect || !selected?.image) {
         const candidates = manager.getDecalTileCandidatesByTags([tag])

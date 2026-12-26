@@ -6,7 +6,8 @@
 // caches and track marks. Capping iOS backing stores at 2× keeps the same three
 // canvases near 19 MB and leaves room for the shoreline pages.
 
-export const IOS_CANVAS_MEMORY_LIMIT_BYTES = 224 * 1024 * 1024
+// FEAT-8e783c762f2b449f95ed648f0e4ebc4b: damaged building layers raise DPR3 sprite planning by 8 MiB.
+export const IOS_CANVAS_MEMORY_LIMIT_BYTES = 232 * 1024 * 1024
 export const IOS_MAX_CANVAS_PIXEL_RATIO = 2
 export const IOS_TERRAIN_RESIDENT_BUDGET_BYTES = 96 * 1024 * 1024
 
@@ -14,7 +15,8 @@ export const IOS_TERRAIN_RESIDENT_BUDGET_BYTES = 96 * 1024 * 1024
 // can fit when checked against the actual viewport and a conservative budget.
 // Keep room for the previous 2× sprite registry during swaps and other canvas
 // caches; this is a planning bound, not a physical WebKit memory guarantee.
-export const IOS_DPR3_SPRITE_ALLOWANCE_BYTES = 44 * 1024 * 1024
+// FEAT-8e783c762f2b449f95ed648f0e4ebc4b: +30 damaged building prepared layers (~4 MiB at DPR 3 estimate).
+export const IOS_DPR3_SPRITE_ALLOWANCE_BYTES = 52 * 1024 * 1024
 export const IOS_DPR3_TERRAIN_STAGING_ALLOWANCE_BYTES = 5 * 1024 * 1024
 export const IOS_DPR3_OTHER_RESERVE_BYTES = 48 * 1024 * 1024
 

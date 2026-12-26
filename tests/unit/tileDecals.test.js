@@ -39,6 +39,23 @@ describe('tileDecals', () => {
     expect(mapGrid[0][0].decalCounter).toBe(1)
   })
 
+  it('[U09704] shares one variant seed across every tile in a building debris footprint', () => {
+    const mapGrid = [
+      [{ type: 'land' }, { type: 'land' }, { type: 'land' }],
+      [{ type: 'land' }, { type: 'land' }, { type: 'land' }],
+      [{ type: 'land' }, { type: 'land' }, { type: 'land' }]
+    ]
+    const gameState = { mapSeed: 'stable-rubble' }
+    setBuildingDebrisDecals(mapGrid, gameState, { id: 'bld-99', x: 0, y: 0, width: 3, height: 3 })
+    const seeds = new Set()
+    for (let y = 0; y < 3; y++) {
+      for (let x = 0; x < 3; x++) {
+        seeds.add(mapGrid[y][x].decal?.variantSeed)
+      }
+    }
+    expect(seeds.size).toBe(1)
+  })
+
   it('[U04470] applies debris decals to every tile of a building footprint', () => {
     const mapGrid = [
       [{ type: 'land' }, { type: 'land' }, { type: 'land' }],

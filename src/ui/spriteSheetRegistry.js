@@ -34,6 +34,7 @@ export function availableFutureSheets(files = {}, warn = console.warn) {
 // tail makes future dtv image/metadata pairs opt-out without another registry edit.
 export const DEFAULT_SSE_SHEETS = Object.freeze([
   `${SHEET_DIR}debris_craters_tracks.webp`,
+  `${SHEET_DIR}building_rubble_3x3.webp`,
   ...availableFutureSheets(futureSheetFiles)
 ])
 

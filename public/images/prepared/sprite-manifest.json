@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "assetVersion": "4a08543485dfb2af",
+  "assetVersion": "e7e28f136d8dfb0e",
   "generatedBy": "scripts/build-prepared-sprites.mjs",
   "webpQuality": 85,
   "unitWebpQuality": 95,
@@ -10,10 +10,10 @@
     3
   ],
   "inventory": {
-    "entryCount": 338,
-    "sourceCount": 83,
-    "generatedVariantCount": 1014,
-    "decodedVariantBytes": 62965744
+    "entryCount": 368,
+    "sourceCount": 113,
+    "generatedVariantCount": 1104,
+    "decodedVariantBytes": 78333936
   },
   "entries": [
     {
@@ -15510,6 +15510,54 @@
       ]
     },
     {
+      "id": "building:aiCenter:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/ai_center_map_damaged.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 96,
+      "logicalHeight": 96,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 48,
+          "y": 48
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/aiCenter/damaged@1x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/aiCenter/damaged@2x.webp",
+          "backingWidth": 192,
+          "backingHeight": 192,
+          "decodedBytes": 147456
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/aiCenter/damaged@3x.webp",
+          "backingWidth": 288,
+          "backingHeight": 288,
+          "decodedBytes": 331776
+        }
+      ]
+    },
+    {
       "id": "building:airstrip:base",
       "category": "building",
       "source": "/images/map/buildings/airstrip_map.webp",
@@ -15553,6 +15601,54 @@
         {
           "density": 3,
           "path": "/images/prepared/building/airstrip/base@3x.webp",
+          "backingWidth": 1152,
+          "backingHeight": 576,
+          "decodedBytes": 2654208
+        }
+      ]
+    },
+    {
+      "id": "building:airstrip:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/airstrip_map_damaged.webp",
+      "sourceWidth": 768,
+      "sourceHeight": 512,
+      "logicalWidth": 384,
+      "logicalHeight": 192,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 192,
+          "y": 96
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/airstrip/damaged@1x.webp",
+          "backingWidth": 384,
+          "backingHeight": 192,
+          "decodedBytes": 294912
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/airstrip/damaged@2x.webp",
+          "backingWidth": 768,
+          "backingHeight": 384,
+          "decodedBytes": 1179648
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/airstrip/damaged@3x.webp",
           "backingWidth": 1152,
           "backingHeight": 576,
           "decodedBytes": 2654208
@@ -15610,6 +15706,54 @@
       ]
     },
     {
+      "id": "building:ammunitionFactory:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/ammunition_factory_map_damaged.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 96,
+      "logicalHeight": 96,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 48,
+          "y": 48
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/ammunitionFactory/damaged@1x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/ammunitionFactory/damaged@2x.webp",
+          "backingWidth": 192,
+          "backingHeight": 192,
+          "decodedBytes": 147456
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/ammunitionFactory/damaged@3x.webp",
+          "backingWidth": 288,
+          "backingHeight": 288,
+          "decodedBytes": 331776
+        }
+      ]
+    },
+    {
       "id": "building:artilleryTurret:base",
       "category": "building",
       "source": "/images/map/buildings/artillery_turret.webp",
@@ -15653,6 +15797,54 @@
         {
           "density": 3,
           "path": "/images/prepared/building/artilleryTurret/base@3x.webp",
+          "backingWidth": 192,
+          "backingHeight": 192,
+          "decodedBytes": 147456
+        }
+      ]
+    },
+    {
+      "id": "building:artilleryTurret:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/artillery_turret_damaged.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 64,
+      "logicalHeight": 64,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 32,
+          "y": 32
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/artilleryTurret/damaged@1x.webp",
+          "backingWidth": 64,
+          "backingHeight": 64,
+          "decodedBytes": 16384
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/artilleryTurret/damaged@2x.webp",
+          "backingWidth": 128,
+          "backingHeight": 128,
+          "decodedBytes": 65536
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/artilleryTurret/damaged@3x.webp",
           "backingWidth": 192,
           "backingHeight": 192,
           "decodedBytes": 147456
@@ -15710,6 +15902,54 @@
       ]
     },
     {
+      "id": "building:commandCenter:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/command_center_damaged.webp",
+      "sourceWidth": 384,
+      "sourceHeight": 384,
+      "logicalWidth": 96,
+      "logicalHeight": 96,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 48,
+          "y": 48
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/commandCenter/damaged@1x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/commandCenter/damaged@2x.webp",
+          "backingWidth": 192,
+          "backingHeight": 192,
+          "decodedBytes": 147456
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/commandCenter/damaged@3x.webp",
+          "backingWidth": 288,
+          "backingHeight": 288,
+          "decodedBytes": 331776
+        }
+      ]
+    },
+    {
       "id": "building:concreteWallCross:base",
       "category": "building",
       "source": "/images/map/buildings/concrete_wall_cross.webp",
@@ -15753,6 +15993,54 @@
         {
           "density": 3,
           "path": "/images/prepared/building/concreteWallCross/base@3x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        }
+      ]
+    },
+    {
+      "id": "building:concreteWallCross:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/concrete_wall_cross_damaged.webp",
+      "sourceWidth": 72,
+      "sourceHeight": 72,
+      "logicalWidth": 32,
+      "logicalHeight": 32,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 16,
+          "y": 16
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/concreteWallCross/damaged@1x.webp",
+          "backingWidth": 32,
+          "backingHeight": 32,
+          "decodedBytes": 4096
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/concreteWallCross/damaged@2x.webp",
+          "backingWidth": 64,
+          "backingHeight": 64,
+          "decodedBytes": 16384
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/concreteWallCross/damaged@3x.webp",
           "backingWidth": 96,
           "backingHeight": 96,
           "decodedBytes": 36864
@@ -15810,6 +16098,54 @@
       ]
     },
     {
+      "id": "building:concreteWallHorizontal:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/concrete_wall_horizontal_damaged.webp",
+      "sourceWidth": 79,
+      "sourceHeight": 79,
+      "logicalWidth": 32,
+      "logicalHeight": 32,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 16,
+          "y": 16
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/concreteWallHorizontal/damaged@1x.webp",
+          "backingWidth": 32,
+          "backingHeight": 32,
+          "decodedBytes": 4096
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/concreteWallHorizontal/damaged@2x.webp",
+          "backingWidth": 64,
+          "backingHeight": 64,
+          "decodedBytes": 16384
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/concreteWallHorizontal/damaged@3x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        }
+      ]
+    },
+    {
       "id": "building:concreteWallVertical:base",
       "category": "building",
       "source": "/images/map/buildings/concrete_wall_vertical.webp",
@@ -15853,6 +16189,54 @@
         {
           "density": 3,
           "path": "/images/prepared/building/concreteWallVertical/base@3x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        }
+      ]
+    },
+    {
+      "id": "building:concreteWallVertical:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/concrete_wall_vertical_damaged.webp",
+      "sourceWidth": 64,
+      "sourceHeight": 64,
+      "logicalWidth": 32,
+      "logicalHeight": 32,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 16,
+          "y": 16
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/concreteWallVertical/damaged@1x.webp",
+          "backingWidth": 32,
+          "backingHeight": 32,
+          "decodedBytes": 4096
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/concreteWallVertical/damaged@2x.webp",
+          "backingWidth": 64,
+          "backingHeight": 64,
+          "decodedBytes": 16384
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/concreteWallVertical/damaged@3x.webp",
           "backingWidth": 96,
           "backingHeight": 96,
           "decodedBytes": 36864
@@ -15910,6 +16294,54 @@
       ]
     },
     {
+      "id": "building:constructionYard:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/construction_yard_damaged.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 96,
+      "logicalHeight": 96,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 48,
+          "y": 48
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/constructionYard/damaged@1x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/constructionYard/damaged@2x.webp",
+          "backingWidth": 192,
+          "backingHeight": 192,
+          "decodedBytes": 147456
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/constructionYard/damaged@3x.webp",
+          "backingWidth": 288,
+          "backingHeight": 288,
+          "decodedBytes": 331776
+        }
+      ]
+    },
+    {
       "id": "building:droneFactory:base",
       "category": "building",
       "source": "/images/map/buildings/drone_factory_map.webp",
@@ -15953,6 +16385,54 @@
         {
           "density": 3,
           "path": "/images/prepared/building/droneFactory/base@3x.webp",
+          "backingWidth": 288,
+          "backingHeight": 288,
+          "decodedBytes": 331776
+        }
+      ]
+    },
+    {
+      "id": "building:droneFactory:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/drone_factory_map_damaged.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 96,
+      "logicalHeight": 96,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 48,
+          "y": 48
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/droneFactory/damaged@1x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/droneFactory/damaged@2x.webp",
+          "backingWidth": 192,
+          "backingHeight": 192,
+          "decodedBytes": 147456
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/droneFactory/damaged@3x.webp",
           "backingWidth": 288,
           "backingHeight": 288,
           "decodedBytes": 331776
@@ -16010,6 +16490,54 @@
       ]
     },
     {
+      "id": "building:fireDepartment:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/fire_department_damaged.webp",
+      "sourceWidth": 384,
+      "sourceHeight": 384,
+      "logicalWidth": 96,
+      "logicalHeight": 96,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 48,
+          "y": 48
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/fireDepartment/damaged@1x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/fireDepartment/damaged@2x.webp",
+          "backingWidth": 192,
+          "backingHeight": 192,
+          "decodedBytes": 147456
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/fireDepartment/damaged@3x.webp",
+          "backingWidth": 288,
+          "backingHeight": 288,
+          "decodedBytes": 331776
+        }
+      ]
+    },
+    {
       "id": "building:gasStation:base",
       "category": "building",
       "source": "/images/map/buildings/gas_station.webp",
@@ -16053,6 +16581,54 @@
         {
           "density": 3,
           "path": "/images/prepared/building/gasStation/base@3x.webp",
+          "backingWidth": 288,
+          "backingHeight": 288,
+          "decodedBytes": 331776
+        }
+      ]
+    },
+    {
+      "id": "building:gasStation:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/gas_station_damaged.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 96,
+      "logicalHeight": 96,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 48,
+          "y": 48
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/gasStation/damaged@1x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/gasStation/damaged@2x.webp",
+          "backingWidth": 192,
+          "backingHeight": 192,
+          "decodedBytes": 147456
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/gasStation/damaged@3x.webp",
           "backingWidth": 288,
           "backingHeight": 288,
           "decodedBytes": 331776
@@ -16110,6 +16686,54 @@
       ]
     },
     {
+      "id": "building:helipad:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/helipad_map_damaged.webp",
+      "sourceWidth": 128,
+      "sourceHeight": 128,
+      "logicalWidth": 64,
+      "logicalHeight": 64,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 32,
+          "y": 32
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/helipad/damaged@1x.webp",
+          "backingWidth": 64,
+          "backingHeight": 64,
+          "decodedBytes": 16384
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/helipad/damaged@2x.webp",
+          "backingWidth": 128,
+          "backingHeight": 128,
+          "decodedBytes": 65536
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/helipad/damaged@3x.webp",
+          "backingWidth": 192,
+          "backingHeight": 192,
+          "decodedBytes": 147456
+        }
+      ]
+    },
+    {
       "id": "building:hospital:base",
       "category": "building",
       "source": "/images/map/buildings/hospital.webp",
@@ -16153,6 +16777,54 @@
         {
           "density": 3,
           "path": "/images/prepared/building/hospital/base@3x.webp",
+          "backingWidth": 288,
+          "backingHeight": 288,
+          "decodedBytes": 331776
+        }
+      ]
+    },
+    {
+      "id": "building:hospital:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/hospital_damaged.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 96,
+      "logicalHeight": 96,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 48,
+          "y": 48
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/hospital/damaged@1x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/hospital/damaged@2x.webp",
+          "backingWidth": 192,
+          "backingHeight": 192,
+          "decodedBytes": 147456
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/hospital/damaged@3x.webp",
           "backingWidth": 288,
           "backingHeight": 288,
           "decodedBytes": 331776
@@ -16210,6 +16882,54 @@
       ]
     },
     {
+      "id": "building:mineClearance:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/mineclearance_map_damaged.webp",
+      "sourceWidth": 64,
+      "sourceHeight": 64,
+      "logicalWidth": 32,
+      "logicalHeight": 32,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 16,
+          "y": 16
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/mineClearance/damaged@1x.webp",
+          "backingWidth": 32,
+          "backingHeight": 32,
+          "decodedBytes": 4096
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/mineClearance/damaged@2x.webp",
+          "backingWidth": 64,
+          "backingHeight": 64,
+          "decodedBytes": 16384
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/mineClearance/damaged@3x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        }
+      ]
+    },
+    {
       "id": "building:oreRefinery:base",
       "category": "building",
       "source": "/images/map/buildings/refinery.webp",
@@ -16253,6 +16973,54 @@
         {
           "density": 3,
           "path": "/images/prepared/building/oreRefinery/base@3x.webp",
+          "backingWidth": 288,
+          "backingHeight": 288,
+          "decodedBytes": 331776
+        }
+      ]
+    },
+    {
+      "id": "building:oreRefinery:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/refinery_damaged.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 96,
+      "logicalHeight": 96,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 48,
+          "y": 48
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/oreRefinery/damaged@1x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/oreRefinery/damaged@2x.webp",
+          "backingWidth": 192,
+          "backingHeight": 192,
+          "decodedBytes": 147456
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/oreRefinery/damaged@3x.webp",
           "backingWidth": 288,
           "backingHeight": 288,
           "decodedBytes": 331776
@@ -16310,6 +17078,54 @@
       ]
     },
     {
+      "id": "building:planeFactory:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/plane_factory_open_hangar_map_damaged.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 96,
+      "logicalHeight": 96,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 48,
+          "y": 48
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/planeFactory/damaged@1x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/planeFactory/damaged@2x.webp",
+          "backingWidth": 192,
+          "backingHeight": 192,
+          "decodedBytes": 147456
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/planeFactory/damaged@3x.webp",
+          "backingWidth": 288,
+          "backingHeight": 288,
+          "decodedBytes": 331776
+        }
+      ]
+    },
+    {
       "id": "building:powerPlant:base",
       "category": "building",
       "source": "/images/map/buildings/power_plant.webp",
@@ -16353,6 +17169,54 @@
         {
           "density": 3,
           "path": "/images/prepared/building/powerPlant/base@3x.webp",
+          "backingWidth": 288,
+          "backingHeight": 288,
+          "decodedBytes": 331776
+        }
+      ]
+    },
+    {
+      "id": "building:powerPlant:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/power_plant_damaged.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 96,
+      "logicalHeight": 96,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 48,
+          "y": 48
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/powerPlant/damaged@1x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/powerPlant/damaged@2x.webp",
+          "backingWidth": 192,
+          "backingHeight": 192,
+          "decodedBytes": 147456
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/powerPlant/damaged@3x.webp",
           "backingWidth": 288,
           "backingHeight": 288,
           "decodedBytes": 331776
@@ -16410,6 +17274,54 @@
       ]
     },
     {
+      "id": "building:radarStation:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/radar_station_damaged.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 64,
+      "logicalHeight": 64,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 32,
+          "y": 32
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/radarStation/damaged@1x.webp",
+          "backingWidth": 64,
+          "backingHeight": 64,
+          "decodedBytes": 16384
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/radarStation/damaged@2x.webp",
+          "backingWidth": 128,
+          "backingHeight": 128,
+          "decodedBytes": 65536
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/radarStation/damaged@3x.webp",
+          "backingWidth": 192,
+          "backingHeight": 192,
+          "decodedBytes": 147456
+        }
+      ]
+    },
+    {
       "id": "building:rocketLaunchBase:base",
       "category": "building",
       "source": "/images/map/buildings/rocket_launch_base_map.webp",
@@ -16453,6 +17365,54 @@
         {
           "density": 3,
           "path": "/images/prepared/building/rocketLaunchBase/base@3x.webp",
+          "backingWidth": 288,
+          "backingHeight": 288,
+          "decodedBytes": 331776
+        }
+      ]
+    },
+    {
+      "id": "building:rocketLaunchBase:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/rocket_launch_base_map_damaged.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 96,
+      "logicalHeight": 96,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 48,
+          "y": 48
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/rocketLaunchBase/damaged@1x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/rocketLaunchBase/damaged@2x.webp",
+          "backingWidth": 192,
+          "backingHeight": 192,
+          "decodedBytes": 147456
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/rocketLaunchBase/damaged@3x.webp",
           "backingWidth": 288,
           "backingHeight": 288,
           "decodedBytes": 331776
@@ -16510,6 +17470,54 @@
       ]
     },
     {
+      "id": "building:rocketTurret:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/rocket_gun_damaged.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 64,
+      "logicalHeight": 64,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 32,
+          "y": 32
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/rocketTurret/damaged@1x.webp",
+          "backingWidth": 64,
+          "backingHeight": 64,
+          "decodedBytes": 16384
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/rocketTurret/damaged@2x.webp",
+          "backingWidth": 128,
+          "backingHeight": 128,
+          "decodedBytes": 65536
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/rocketTurret/damaged@3x.webp",
+          "backingWidth": 192,
+          "backingHeight": 192,
+          "decodedBytes": 147456
+        }
+      ]
+    },
+    {
       "id": "building:shipyard:base",
       "category": "building",
       "source": "/images/map/buildings/shipyard_map.webp",
@@ -16553,6 +17561,54 @@
         {
           "density": 3,
           "path": "/images/prepared/building/shipyard/base@3x.webp",
+          "backingWidth": 480,
+          "backingHeight": 480,
+          "decodedBytes": 921600
+        }
+      ]
+    },
+    {
+      "id": "building:shipyard:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/shipyard_map_damaged.webp",
+      "sourceWidth": 256,
+      "sourceHeight": 256,
+      "logicalWidth": 160,
+      "logicalHeight": 160,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 80,
+          "y": 80
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/shipyard/damaged@1x.webp",
+          "backingWidth": 160,
+          "backingHeight": 160,
+          "decodedBytes": 102400
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/shipyard/damaged@2x.webp",
+          "backingWidth": 320,
+          "backingHeight": 320,
+          "decodedBytes": 409600
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/shipyard/damaged@3x.webp",
           "backingWidth": 480,
           "backingHeight": 480,
           "decodedBytes": 921600
@@ -16610,6 +17666,54 @@
       ]
     },
     {
+      "id": "building:spaceshipFactory:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/spaceship_factory_map_damaged.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 96,
+      "logicalHeight": 96,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 48,
+          "y": 48
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/spaceshipFactory/damaged@1x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/spaceshipFactory/damaged@2x.webp",
+          "backingWidth": 192,
+          "backingHeight": 192,
+          "decodedBytes": 147456
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/spaceshipFactory/damaged@3x.webp",
+          "backingWidth": 288,
+          "backingHeight": 288,
+          "decodedBytes": 331776
+        }
+      ]
+    },
+    {
       "id": "building:technologyResearchCenter:base",
       "category": "building",
       "source": "/images/map/buildings/technology_research_center_map.webp",
@@ -16660,6 +17764,54 @@
       ]
     },
     {
+      "id": "building:technologyResearchCenter:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/technology_research_center_map_damaged.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 96,
+      "logicalHeight": 96,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 48,
+          "y": 48
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/technologyResearchCenter/damaged@1x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/technologyResearchCenter/damaged@2x.webp",
+          "backingWidth": 192,
+          "backingHeight": 192,
+          "decodedBytes": 147456
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/technologyResearchCenter/damaged@3x.webp",
+          "backingWidth": 288,
+          "backingHeight": 288,
+          "decodedBytes": 331776
+        }
+      ]
+    },
+    {
       "id": "building:teslaCoil:base",
       "category": "building",
       "source": "/images/map/buildings/teslacoil.webp",
@@ -16703,6 +17855,54 @@
         {
           "density": 3,
           "path": "/images/prepared/building/teslaCoil/base@3x.webp",
+          "backingWidth": 192,
+          "backingHeight": 192,
+          "decodedBytes": 147456
+        }
+      ]
+    },
+    {
+      "id": "building:teslaCoil:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/teslacoil_damaged.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 64,
+      "logicalHeight": 64,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 32,
+          "y": 32
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/teslaCoil/damaged@1x.webp",
+          "backingWidth": 64,
+          "backingHeight": 64,
+          "decodedBytes": 16384
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/teslaCoil/damaged@2x.webp",
+          "backingWidth": 128,
+          "backingHeight": 128,
+          "decodedBytes": 65536
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/teslaCoil/damaged@3x.webp",
           "backingWidth": 192,
           "backingHeight": 192,
           "decodedBytes": 147456
@@ -16799,6 +17999,54 @@
         {
           "density": 3,
           "path": "/images/prepared/building/turretGunV1/base@3x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        }
+      ]
+    },
+    {
+      "id": "building:turretGunV1:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/turret01_base_damaged.webp",
+      "sourceWidth": 256,
+      "sourceHeight": 256,
+      "logicalWidth": 32,
+      "logicalHeight": 32,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 16,
+          "y": 16
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/turretGunV1/damaged@1x.webp",
+          "backingWidth": 32,
+          "backingHeight": 32,
+          "decodedBytes": 4096
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/turretGunV1/damaged@2x.webp",
+          "backingWidth": 64,
+          "backingHeight": 64,
+          "decodedBytes": 16384
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/turretGunV1/damaged@3x.webp",
           "backingWidth": 96,
           "backingHeight": 96,
           "decodedBytes": 36864
@@ -16948,6 +18196,54 @@
       ]
     },
     {
+      "id": "building:turretGunV2:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/turret02_base_damaged.webp",
+      "sourceWidth": 256,
+      "sourceHeight": 256,
+      "logicalWidth": 32,
+      "logicalHeight": 32,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 16,
+          "y": 16
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/turretGunV2/damaged@1x.webp",
+          "backingWidth": 32,
+          "backingHeight": 32,
+          "decodedBytes": 4096
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/turretGunV2/damaged@2x.webp",
+          "backingWidth": 64,
+          "backingHeight": 64,
+          "decodedBytes": 16384
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/turretGunV2/damaged@3x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        }
+      ]
+    },
+    {
       "id": "building:turretGunV2:top",
       "category": "building",
       "source": "/images/map/buildings/turret02_top.webp",
@@ -17090,6 +18386,54 @@
       ]
     },
     {
+      "id": "building:turretGunV3:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/turret03_base_damaged.webp",
+      "sourceWidth": 256,
+      "sourceHeight": 256,
+      "logicalWidth": 32,
+      "logicalHeight": 32,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 16,
+          "y": 16
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/turretGunV3/damaged@1x.webp",
+          "backingWidth": 32,
+          "backingHeight": 32,
+          "decodedBytes": 4096
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/turretGunV3/damaged@2x.webp",
+          "backingWidth": 64,
+          "backingHeight": 64,
+          "decodedBytes": 16384
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/turretGunV3/damaged@3x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        }
+      ]
+    },
+    {
       "id": "building:turretGunV3:top",
       "category": "building",
       "source": "/images/map/buildings/turret03_top.webp",
@@ -17186,6 +18530,54 @@
       ]
     },
     {
+      "id": "building:vehicleFactory:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/vehicle_factory_damaged.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 96,
+      "logicalHeight": 96,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 48,
+          "y": 48
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/vehicleFactory/damaged@1x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/vehicleFactory/damaged@2x.webp",
+          "backingWidth": 192,
+          "backingHeight": 192,
+          "decodedBytes": 147456
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/vehicleFactory/damaged@3x.webp",
+          "backingWidth": 288,
+          "backingHeight": 288,
+          "decodedBytes": 331776
+        }
+      ]
+    },
+    {
       "id": "building:vehicleWorkshop:base",
       "category": "building",
       "source": "/images/map/buildings/vehicle_workshop.webp",
@@ -17229,6 +18621,54 @@
         {
           "density": 3,
           "path": "/images/prepared/building/vehicleWorkshop/base@3x.webp",
+          "backingWidth": 288,
+          "backingHeight": 288,
+          "decodedBytes": 331776
+        }
+      ]
+    },
+    {
+      "id": "building:vehicleWorkshop:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/vehicle_workshop_damaged.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 96,
+      "logicalHeight": 96,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 48,
+          "y": 48
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/vehicleWorkshop/damaged@1x.webp",
+          "backingWidth": 96,
+          "backingHeight": 96,
+          "decodedBytes": 36864
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/vehicleWorkshop/damaged@2x.webp",
+          "backingWidth": 192,
+          "backingHeight": 192,
+          "decodedBytes": 147456
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/vehicleWorkshop/damaged@3x.webp",
           "backingWidth": 288,
           "backingHeight": 288,
           "decodedBytes": 331776

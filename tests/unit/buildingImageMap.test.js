@@ -264,7 +264,11 @@ describe('buildingImageMap.js', () => {
 
     it('[U00532] should preload correct number of images', async() => {
       const callback = vi.fn()
-      const expectedCount = Object.keys(buildingImageMap).length
+      const { getBuildingDamagedImagePath } = await import('../../src/buildingDamagedPaths.js')
+      const buildingTypes = Object.keys(buildingImageMap)
+      const damagedTypes = buildingTypes
+        .filter(type => type !== 'concreteWall' && getBuildingDamagedImagePath(type, buildingImageMap))
+      const expectedCount = buildingTypes.length + damagedTypes.length
 
       preloadBuildingImages(callback)
 

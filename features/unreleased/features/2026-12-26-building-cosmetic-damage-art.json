@@ -1,0 +1,4 @@
+{
+  "description": "Buildings below 25% health show matching battle-damaged map art, and destroyed 3×3 structures leave one of five full-footprint rubble decals.",
+  "todoIds": ["FEAT-8e783c762f2b449f95ed648f0e4ebc4b"]
+}

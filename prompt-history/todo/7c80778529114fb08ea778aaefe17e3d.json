@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "7c80778529114fb08ea778aaefe17e3d",
+  "at": "2026-12-26T02:05:52.186Z",
+  "text": "Implement Code for Battle TODO #1419 (FEAT-8e783c762f2b449f95ed648f0e4ebc4b): original damaged building map art below 25% HP and five 3×3 rubble decal variants; cosmetic rendering only (job CFB-BUILDING-DAMAGE-ART-1419-2612).",
+  "harness": "composer-2.5 Cursor Cloud Agent",
+  "todoIds": [
+    "FEAT-8e783c762f2b449f95ed648f0e4ebc4b"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": [
+    "364235d22392445cb13514ba0553e2b7"
+  ]
+}

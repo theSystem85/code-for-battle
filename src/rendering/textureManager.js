@@ -37,6 +37,8 @@ const PREPARED_MAP_SPRITE_ROOT = '/images/prepared-map-sprites/'
 
 const DEFAULT_COMBAT_DECAL_SHEET_PATH = 'images/map/sprite_sheets/debris_craters_tracks.webp'
 const DEFAULT_COMBAT_DECAL_METADATA_PATH = 'images/map/sprite_sheets/debris_craters_tracks.json'
+const BUILDING_RUBBLE_3X3_SHEET_PATH = 'images/map/sprite_sheets/building_rubble_3x3.webp'
+const BUILDING_RUBBLE_3X3_METADATA_PATH = 'images/map/sprite_sheets/building_rubble_3x3.json'
 const DEFAULT_CRYSTAL_SHEET_PATH = 'images/map/sprite_sheets/crystals_q90_1024x1024.webp'
 const DEFAULT_CRYSTAL_METADATA_PATH = 'images/map/sprite_sheets/crystals_q90_1024x1024.json'
 const STREET_DIRECTION_MASKS = {
@@ -578,25 +580,36 @@ export class TextureManager {
         return
       }
 
-      this.defaultCombatDecalSheetImage = image
-      this.defaultCombatDecalSheetMetadata = {
-        ...metadata,
-        sheetPath: DEFAULT_COMBAT_DECAL_SHEET_PATH
+      const decalSheetEntries = [{
+        sheetPath: DEFAULT_COMBAT_DECAL_SHEET_PATH,
+        metadata: { ...metadata, sheetPath: DEFAULT_COMBAT_DECAL_SHEET_PATH },
+        image,
+        blendMode: normalizeSpriteSheetBlendMode(metadata?.blendMode),
+        blackKey: metadata?.blackKey || null
+      }]
+
+      try {
+        const rubbleOriginal = expandCompactSpriteSheetMetadata(await fetchAssetJson(BUILDING_RUBBLE_3X3_METADATA_PATH))
+        if (this.hasTaggedIntegratedTiles(rubbleOriginal)) {
+          const rubbleLoaded = await this.loadGameplaySheet(BUILDING_RUBBLE_3X3_SHEET_PATH, rubbleOriginal)
+          if (rubbleLoaded.image) {
+            decalSheetEntries.push({
+              sheetPath: BUILDING_RUBBLE_3X3_SHEET_PATH,
+              metadata: { ...rubbleLoaded.metadata, sheetPath: BUILDING_RUBBLE_3X3_SHEET_PATH },
+              image: rubbleLoaded.image,
+              blendMode: normalizeSpriteSheetBlendMode(rubbleLoaded.metadata?.blendMode),
+              blackKey: rubbleLoaded.metadata?.blackKey || null
+            })
+          }
+        }
+      } catch (rubbleError) {
+        window.logger.warn('Building rubble 3x3 decal sheet unavailable:', rubbleError)
       }
-      this.defaultCombatDecalTagBuckets = this.buildIntegratedTagBuckets([{
-        sheetPath: DEFAULT_COMBAT_DECAL_SHEET_PATH,
-        metadata: this.defaultCombatDecalSheetMetadata,
-        image,
-        blendMode: normalizeSpriteSheetBlendMode(metadata?.blendMode),
-        blackKey: metadata?.blackKey || null
-      }])
-      this.defaultCombatDecalGroupedTagCatalog = this.buildGroupedTagCatalog([{
-        sheetPath: DEFAULT_COMBAT_DECAL_SHEET_PATH,
-        metadata: this.defaultCombatDecalSheetMetadata,
-        image,
-        blendMode: normalizeSpriteSheetBlendMode(metadata?.blendMode),
-        blackKey: metadata?.blackKey || null
-      }])
+
+      this.defaultCombatDecalSheetImage = image
+      this.defaultCombatDecalSheetMetadata = decalSheetEntries[0].metadata
+      this.defaultCombatDecalTagBuckets = this.buildIntegratedTagBuckets(decalSheetEntries)
+      this.defaultCombatDecalGroupedTagCatalog = this.buildGroupedTagCatalog(decalSheetEntries)
     } catch (err) {
       this.defaultCombatDecalSheetMetadata = null
       this.defaultCombatDecalTagBuckets = {}

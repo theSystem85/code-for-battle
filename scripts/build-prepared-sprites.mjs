@@ -28,6 +28,11 @@ const APACHE_TILT_STATES = Object.freeze(['neutral', 'forward', 'backward', 'lef
 const unitSource = name => `images/map/units/${name}`
 const buildingSource = name => `images/map/buildings/${name}`
 
+function damagedBuildingSource(filename) {
+  const base = filename.replace(/\.webp$/i, '')
+  return `images/map/buildings/damaged/${base}_damaged.webp`
+}
+
 const tankMount = (variant, key) => {
   const point = tankImageConfigData.tankImageConfig[variant][key]
   return [point.x, point.y]
@@ -250,15 +255,29 @@ const definitions = [
     ['rocketLaunchBase', 'rocket_launch_base_map.webp', 3, 3],
     ['aiCenter', 'ai_center_map.webp', 3, 3],
     ['droneFactory', 'drone_factory_map.webp', 3, 3]
-  ].map(([type, filename, widthTiles, heightTiles]) => ({
-    id: `building:${type}:base`,
-    source: buildingSource(filename),
-    target: { width: widthTiles * TILE_SIZE, height: heightTiles * TILE_SIZE },
-    anchors: { topLeft: [0, 0], center: [0.5, 0.5] },
-    states: type === 'teslaCoil'
+  ].flatMap(([type, filename, widthTiles, heightTiles]) => {
+    const target = { width: widthTiles * TILE_SIZE, height: heightTiles * TILE_SIZE }
+    const anchors = { topLeft: [0, 0], center: [0.5, 0.5] }
+  const baseStates = type === 'teslaCoil'
       ? ['base', 'charging-clip', 'firing']
       : ['base', 'construction-clip', 'selling-clip']
-  })),
+    return [
+      {
+        id: `building:${type}:base`,
+        source: buildingSource(filename),
+        target,
+        anchors,
+        states: baseStates
+      },
+      {
+        id: `building:${type}:damaged`,
+        source: damagedBuildingSource(filename),
+        target,
+        anchors,
+        states: ['damaged']
+      }
+    ]
+  }),
   ...['turretGunV1', 'turretGunV2', 'turretGunV3'].map((type, index) => ({
     id: `building:${type}:barrel`,
     source: buildingSource(`turret0${index + 1}_barrel.webp`),

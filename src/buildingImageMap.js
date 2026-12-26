@@ -1,5 +1,6 @@
 import { loadPreparedImage } from './rendering/prepared/imagePreparation.js'
 import { getPreparedBuildingLayer } from './rendering/prepared/preparedSpritePipeline.js'
+import { getBuildingDamagedImagePath } from './buildingDamagedPaths.js'
 const buildingImageLoads = new Map()
 
 // buildingImageMap.js
@@ -47,42 +48,51 @@ export const buildingImageMap = {
 let buildingImagesPreloaded = false
 let buildingImagesLoading = false
 
+function resolveBuildingImagePath(buildingType, preferDamaged) {
+  if (preferDamaged) {
+    return getBuildingDamagedImagePath(buildingType, buildingImageMap) || buildingImageMap[buildingType]
+  }
+  return buildingImageMap[buildingType]
+}
+
 // Get cached building image or load and cache it
-export function getBuildingImage(buildingType, callback) {
-  // Return cached image if available
-  if (buildingImageCache[buildingType]) {
-    if (callback) {
-      callback(buildingImageCache[buildingType])
-    }
-    return buildingImageCache[buildingType]
+export function getBuildingImage(buildingType, preferDamaged = false, callback = null) {
+  if (typeof preferDamaged === 'function') {
+    callback = preferDamaged
+    preferDamaged = false
   }
 
-  const prepared = getPreparedBuildingLayer(buildingType)
+  const cacheKey = preferDamaged ? `${buildingType}:damaged` : buildingType
+  if (buildingImageCache[cacheKey]) {
+    callback?.(buildingImageCache[cacheKey])
+    return buildingImageCache[cacheKey]
+  }
+
+  const preparedLayer = preferDamaged ? 'damaged' : 'base'
+  const prepared = getPreparedBuildingLayer(buildingType, preparedLayer)
+    || (!preferDamaged ? getPreparedBuildingLayer(buildingType) : null)
   if (prepared) {
     callback?.(prepared.image)
     return prepared.image
   }
 
-  // Get the image path from the mapping
-  const imagePath = buildingImageMap[buildingType]
-
+  const imagePath = resolveBuildingImagePath(buildingType, preferDamaged)
   if (!imagePath) {
     window.logger.warn(`No image mapping found for building type: ${buildingType}`)
-    if (callback) callback(null)
+    callback?.(null)
     return null
   }
 
-  // Load the source image
-  let pending = buildingImageLoads.get(buildingType)
+  let pending = buildingImageLoads.get(cacheKey)
   if (!pending) {
     pending = loadPreparedImage(imagePath).then(img => {
-      buildingImageCache[buildingType] = img
+      buildingImageCache[cacheKey] = img
       return img
     }, () => null)
-    buildingImageLoads.set(buildingType, pending)
+    buildingImageLoads.set(cacheKey, pending)
   }
   pending.then(img => callback?.(img))
-  return null // Return null for async loading
+  return null
 }
 
 // Preload all building images
@@ -103,21 +113,27 @@ export function preloadBuildingImages(callback, onProgress) {
   buildingImagesLoading = true
 
   // Count total images to preload
-  const totalImages = Object.keys(buildingImageMap).length
+  const buildingTypes = Object.keys(buildingImageMap)
+  const damagedTypes = buildingTypes
+    .filter(type => type !== 'concreteWall' && getBuildingDamagedImagePath(type, buildingImageMap))
+  const totalImages = buildingTypes.length + damagedTypes.length
   let loadedImages = 0
 
-  // For each building type
-  for (const buildingType of Object.keys(buildingImageMap)) {
-    getBuildingImage(buildingType, (_img) => {
-      loadedImages++
-      reportProgress(totalImages === 0 ? 1 : loadedImages / totalImages)
+  const tick = () => {
+    loadedImages++
+    reportProgress(totalImages === 0 ? 1 : loadedImages / totalImages)
+    if (loadedImages === totalImages) {
+      buildingImagesPreloaded = true
+      buildingImagesLoading = false
+      callback?.()
+    }
+  }
 
-      if (loadedImages === totalImages) {
-        buildingImagesPreloaded = true
-        buildingImagesLoading = false
-        if (callback) callback()
-      }
-    })
+  for (const buildingType of buildingTypes) {
+    getBuildingImage(buildingType, () => tick())
+  }
+  for (const buildingType of damagedTypes) {
+    getBuildingImage(buildingType, true, () => tick())
   }
 }
 

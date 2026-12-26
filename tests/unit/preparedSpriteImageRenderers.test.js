@@ -93,7 +93,8 @@ describe('prepared sprite generation and registry', () => {
 
     expect(manifest.webpQuality).toBe(85)
     expect(manifest.densities).toEqual([1, 2, 3])
-    expect(manifest.inventory.entryCount).toBe(330 + navalUnitTypes.length)
+    const damagedBuildingLayers = manifest.entries.filter(entry => entry.id.endsWith(':damaged')).length
+    expect(manifest.inventory.entryCount).toBe(330 + navalUnitTypes.length + damagedBuildingLayers)
     expect(manifest.entries).toHaveLength(manifest.inventory.entryCount)
     expect(manifest.entries.every(entry =>
       entry.hasAlpha &&
@@ -104,7 +105,7 @@ describe('prepared sprite generation and registry', () => {
     )).toBe(true)
 
     const turretLayers = manifest.entries.filter(entry => entry.id.startsWith('building:turretGun'))
-    expect(turretLayers).toHaveLength(9)
+    expect(turretLayers).toHaveLength(12)
     for (const entry of turretLayers) {
       for (const variant of entry.variants) {
         expect(entry.sourceWidth).toBeGreaterThanOrEqual(variant.backingWidth)

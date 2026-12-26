@@ -1,0 +1,1 @@
+- [x] **Strongly damaged building map art below 25% HP** — Original Grok Imagine damaged sprites for all map buildings plus mine clearance; cosmetic swap only via `buildingCosmeticDamage` and prepared `damaged` layers. Spec: `specs/2026-12-26-building-cosmetic-damage-art.md`
