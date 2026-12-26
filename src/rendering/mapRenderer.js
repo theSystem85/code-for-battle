@@ -46,10 +46,8 @@ import { StaticTerrainPages, staticTerrainPageBytes, STATIC_TERRAIN_PAGE_LIMIT }
 // FEAT-4876a677595045ad8d7b27d0f6b36866 — opt-in decorative elevation fixture.
 // Purely visual; inert unless the terrainElevationTest query parameter is set.
 import { drawElevationFixture } from './elevationFixture.js'
+import { ShadowOfWarOverlayRenderer } from './shadowOfWarOverlay.js'
 
-const UNDISCOVERED_COLOR = '#111111'
-const FOG_OVERLAY_STYLE = 'rgba(30, 30, 30, 0.6)'
-const SHADOW_GRADIENT_SIZE = 6
 const MIN_SOT_CLUSTER_SIZE = 5
 const SHORE_SOURCE_OFFSETS = [[0, -1], [-1, 0], [1, 0], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]
 
@@ -249,6 +247,7 @@ export class MapRenderer {
     this.textureManager = textureManager
     this.decalSpriteCache = new WeakMap()
     this.trackMarksRenderer = new TrackMarksRenderer()
+    this.shadowOfWarOverlay = new ShadowOfWarOverlayRenderer()
     this.crystalGlowRenderer = new CrystalGlowRenderer()
     this.resourceSpriteCache = new WeakMap()
     this.crystalGlowTime = 0
@@ -2842,85 +2841,15 @@ export class MapRenderer {
 
     if (!shadowEnabled) return
 
-    for (let y = startTileY; y < endTileY; y++) {
-      for (let x = startTileX; x < endTileX; x++) {
-        const tileVisibility = visibilityMap[y] ? visibilityMap[y][x] : null
-        const screenX = x * TILE_SIZE - scrollOffset.x
-        const screenY = y * TILE_SIZE - scrollOffset.y
-
-        if (!tileVisibility || !tileVisibility.discovered) {
-          this.drawUndiscoveredOverlay(ctx, x, y, screenX, screenY, visibilityMap)
-          continue
-        }
-
-        if (!tileVisibility.visible) {
-          ctx.fillStyle = FOG_OVERLAY_STYLE
-          ctx.fillRect(screenX, screenY, TILE_SIZE + 1, TILE_SIZE + 1)
-        }
-      }
-    }
-  }
-
-  drawUndiscoveredOverlay(ctx, tileX, tileY, screenX, screenY, visibilityMap) {
-    const tilePixelSize = TILE_SIZE + 1
-    ctx.fillStyle = UNDISCOVERED_COLOR
-    ctx.fillRect(screenX, screenY, tilePixelSize, tilePixelSize)
-
-    if (SHADOW_GRADIENT_SIZE <= 0) return
-
-    const gradientWidth = Math.min(SHADOW_GRADIENT_SIZE, Math.floor(tilePixelSize / 2))
-    const mapHeight = visibilityMap.length
-    const mapWidth = visibilityMap[0]?.length || 0
-
-    if (!gradientWidth || !mapHeight || !mapWidth) return
-
-    const neighborDiscovered = {
-      left: tileX > 0 && Boolean(visibilityMap[tileY]?.[tileX - 1]?.discovered),
-      right: tileX < mapWidth - 1 && Boolean(visibilityMap[tileY]?.[tileX + 1]?.discovered),
-      top: tileY > 0 && Boolean(visibilityMap[tileY - 1]?.[tileX]?.discovered),
-      bottom: tileY < mapHeight - 1 && Boolean(visibilityMap[tileY + 1]?.[tileX]?.discovered)
-    }
-
-    if (!neighborDiscovered.left && !neighborDiscovered.right && !neighborDiscovered.top && !neighborDiscovered.bottom) {
-      return
-    }
-
-    ctx.save()
-    ctx.globalCompositeOperation = 'destination-out'
-
-    if (neighborDiscovered.left) {
-      const gradient = ctx.createLinearGradient(screenX, screenY, screenX + gradientWidth, screenY)
-      gradient.addColorStop(0, 'rgba(0, 0, 0, 1)')
-      gradient.addColorStop(1, 'rgba(0, 0, 0, 0)')
-      ctx.fillStyle = gradient
-      ctx.fillRect(screenX, screenY, gradientWidth, tilePixelSize)
-    }
-
-    if (neighborDiscovered.right) {
-      const gradient = ctx.createLinearGradient(screenX + tilePixelSize, screenY, screenX + tilePixelSize - gradientWidth, screenY)
-      gradient.addColorStop(0, 'rgba(0, 0, 0, 1)')
-      gradient.addColorStop(1, 'rgba(0, 0, 0, 0)')
-      ctx.fillStyle = gradient
-      ctx.fillRect(screenX + tilePixelSize - gradientWidth, screenY, gradientWidth, tilePixelSize)
-    }
-
-    if (neighborDiscovered.top) {
-      const gradient = ctx.createLinearGradient(screenX, screenY, screenX, screenY + gradientWidth)
-      gradient.addColorStop(0, 'rgba(0, 0, 0, 1)')
-      gradient.addColorStop(1, 'rgba(0, 0, 0, 0)')
-      ctx.fillStyle = gradient
-      ctx.fillRect(screenX, screenY, tilePixelSize, gradientWidth)
-    }
-
-    if (neighborDiscovered.bottom) {
-      const gradient = ctx.createLinearGradient(screenX, screenY + tilePixelSize, screenX, screenY + tilePixelSize - gradientWidth)
-      gradient.addColorStop(0, 'rgba(0, 0, 0, 1)')
-      gradient.addColorStop(1, 'rgba(0, 0, 0, 0)')
-      ctx.fillStyle = gradient
-      ctx.fillRect(screenX, screenY + tilePixelSize - gradientWidth, tilePixelSize, gradientWidth)
-    }
-
-    ctx.restore()
+    this.shadowOfWarOverlay.drawViewport(
+      ctx,
+      scrollOffset,
+      startTileX,
+      startTileY,
+      endTileX,
+      endTileY,
+      visibilityMap
+    )
   }
 
   /**

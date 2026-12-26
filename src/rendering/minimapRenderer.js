@@ -6,23 +6,13 @@ import { gameState } from '../gameState.js'
 import { renderProfiler } from '../performance/renderProfiler.js'
 import { PROFILER_SPAN_IDS } from '../performance/profilerIds.js'
 import { getCanvasViewportRecord } from './prepared/canvasViewportRegistry.js'
+import { installVisibilityMapRevisionWatchers } from './visibilityMapRevision.js'
 
 const MINIMAP_UNDISCOVERED_COLOR = '#111111'
 const MINIMAP_FOG_COLOR = 'rgba(30, 30, 30, 0.6)'
 const TERRAIN_REVISION = Symbol('minimapTerrainRevision')
 const RESOURCE_REVISION = Symbol('minimapResourceRevision')
 const TILE_WATCHERS_INSTALLED = Symbol('minimapTileWatchersInstalled')
-const VISIBILITY_STATE = Symbol('minimapVisibilityState')
-const VISIBILITY_WATCHER_INSTALLED = Symbol('minimapVisibilityWatcherInstalled')
-const CELL_HASH_SEEDS = Object.freeze([0x45d9f3b, 0x119de1f3, 0x344b5409, 0x27d4eb2d])
-
-function getCellToken(index, channel) {
-  let value = Math.imul(index + 1, CELL_HASH_SEEDS[channel])
-  value ^= value >>> 16
-  value = Math.imul(value, 0x45d9f3b)
-  return (value ^ (value >>> 16)) >>> 0
-}
-
 function isFriendlyOwner(owner, humanPlayer) {
   return owner === humanPlayer || owner === 'player' ||
     (humanPlayer === 'player1' && owner === 'player1')
@@ -464,7 +454,7 @@ export class MinimapRenderer {
   }
 
   ensureVisibilityCache(visibilityMap, mapWidth, mapHeight, backingWidth, backingHeight) {
-    const state = this.installVisibilityWatchers(visibilityMap)
+    const state = installVisibilityMapRevisionWatchers(visibilityMap)
     if (!state) return
     const visibilityChanged = visibilityMap !== this.cachedVisibilityMap ||
       state.hashA !== this.cachedVisibilityHashA ||
@@ -623,68 +613,4 @@ export class MinimapRenderer {
     mapGrid[TILE_WATCHERS_INSTALLED] = true
   }
 
-  installVisibilityWatchers(visibilityMap) {
-    if (!Array.isArray(visibilityMap) || visibilityMap.length === 0) return null
-    const existingState = visibilityMap[VISIBILITY_STATE]
-    if (existingState) return existingState
-
-    const state = { hashA: 0, hashB: 0 }
-    let cellIndex = 0
-    for (let y = 0; y < visibilityMap.length; y++) {
-      const row = visibilityMap[y]
-      if (!Array.isArray(row)) continue
-      for (let x = 0; x < row.length; x++, cellIndex++) {
-        const cell = row[x]
-        if (!cell || cell[VISIBILITY_WATCHER_INSTALLED]) continue
-
-        let discoveredValue = cell.discovered
-        const discoveredTokenA = getCellToken(cellIndex, 0)
-        const discoveredTokenB = getCellToken(cellIndex, 2)
-        if (discoveredValue) {
-          state.hashA = (state.hashA ^ discoveredTokenA) >>> 0
-          state.hashB = (state.hashB ^ discoveredTokenB) >>> 0
-        }
-        Object.defineProperty(cell, 'discovered', {
-          get() {
-            return discoveredValue
-          },
-          set(newValue) {
-            if (Boolean(discoveredValue) !== Boolean(newValue)) {
-              state.hashA = (state.hashA ^ discoveredTokenA) >>> 0
-              state.hashB = (state.hashB ^ discoveredTokenB) >>> 0
-            }
-            discoveredValue = newValue
-          },
-          configurable: true,
-          enumerable: true
-        })
-
-        let visibleValue = cell.visible
-        const visibleTokenA = getCellToken(cellIndex, 1)
-        const visibleTokenB = getCellToken(cellIndex, 3)
-        if (visibleValue) {
-          state.hashA = (state.hashA ^ visibleTokenA) >>> 0
-          state.hashB = (state.hashB ^ visibleTokenB) >>> 0
-        }
-        Object.defineProperty(cell, 'visible', {
-          get() {
-            return visibleValue
-          },
-          set(newValue) {
-            if (Boolean(visibleValue) !== Boolean(newValue)) {
-              state.hashA = (state.hashA ^ visibleTokenA) >>> 0
-              state.hashB = (state.hashB ^ visibleTokenB) >>> 0
-            }
-            visibleValue = newValue
-          },
-          configurable: true,
-          enumerable: true
-        })
-
-        cell[VISIBILITY_WATCHER_INSTALLED] = true
-      }
-    }
-    visibilityMap[VISIBILITY_STATE] = state
-    return state
-  }
 }

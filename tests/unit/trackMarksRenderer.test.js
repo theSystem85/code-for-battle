@@ -54,7 +54,7 @@ describe('Ground trace visibility layering', () => {
     vi.spyOn(renderer.trackMarksRenderer, 'render').mockImplementation(() => order.push('tracks'))
     vi.spyOn(renderer, 'renderGrid').mockImplementation(() => {})
     vi.spyOn(renderer, 'renderOccupancyMap').mockImplementation(() => {})
-    ctx.fillRect = vi.fn(() => order.push('fog'))
+    vi.spyOn(renderer.shadowOfWarOverlay, 'drawViewport').mockImplementation(() => order.push('fog'))
 
     renderer.render(ctx, [[{ type: 'land' }]], scroll, ctx.canvas, state, null, { skipBaseLayer })
 
