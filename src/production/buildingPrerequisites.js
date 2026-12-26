@@ -9,6 +9,7 @@ export const buildingPrerequisites = {
   // purely abstract civilian orbital payloads. Each unlocks individually under
   // Orbital Engineering and additionally requires an existing own operational
   // Rocket Launch Base AND Spaceship Factory (ordinary civilian prerequisites).
+  civilianReceiverStation: { researchPerk: 'tc.orbit.solar' },
   civilianSolarArray: { researchPerk: 'tc.orbit.solar', operationalPrerequisiteAll: ['rocketLaunchBase', 'spaceshipFactory'] },
   civilianComputeStation: { researchPerk: 'tc.orbit.compute', operationalPrerequisiteAll: ['rocketLaunchBase', 'spaceshipFactory'] },
   civilianEarthObservation: { researchPerk: 'tc.orbit.observation', operationalPrerequisiteAll: ['rocketLaunchBase', 'spaceshipFactory'] },

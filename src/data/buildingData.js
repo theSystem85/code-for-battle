@@ -164,6 +164,20 @@ export const buildingData = {
     limit: 1,
     smokeSpots: []
   },
+  // Ordinary civilian ground utility; separate from abstract orbital payloads
+  // and from the shared MW balance. Capacity is a standalone civilian counter.
+  civilianReceiverStation: {
+    ...buildingPrerequisites.civilianReceiverStation,
+    width: 3,
+    height: 3,
+    cost: 1500,
+    power: 0,
+    image: 'civilian_receiver_station_map.webp',
+    displayName: 'Civilian Receiver Station',
+    health: 200,
+    limit: 1,
+    smokeSpots: []
+  },
   // FEAT-36d89a5c21d244fe85edf2ac2c19b292 (#1405) / FEAT-c95624c1df0b4e4191cb9a3ac31edec0 (#1406):
   // purely abstract civilian orbital payloads. They are ordinary fictional
   // production purchases, NEVER map buildings: no placement, no map sprite and

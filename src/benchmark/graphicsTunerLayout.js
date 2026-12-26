@@ -15,6 +15,7 @@ const BASE = [
   ['planeFactory', 15, 4],
   ['spaceshipFactory', 12, 4],
   ['rocketLaunchBase', 8, 19],
+  ['civilianReceiverStation', 15, 14],
   ['aiCenter', 8, 15],
   ['droneFactory', 8, 11],
   ['gasStation', 19, 18], ['ammunitionFactory', 24, 18], ['fireDepartment', 29, 18],

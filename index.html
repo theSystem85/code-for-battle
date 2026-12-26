@@ -79,6 +79,37 @@
       /* Prevent clicks */
     }
 
+    /* A placed receiver is limited to one, but its informational long press
+       remains usable. The disabled production handler still rejects builds. */
+    .production-button[data-building-type="civilianReceiverStation"].disabled[data-receiver-details="true"] {
+      pointer-events: auto;
+      opacity: 1;
+    }
+    .production-button[data-building-type="civilianReceiverStation"].disabled[data-receiver-details="true"] img {
+      opacity: 0.6;
+    }
+    .production-button .civilian-receiver-capacity {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      bottom: auto;
+      left: auto;
+      width: auto;
+      padding: 2px 4px;
+      background: rgba(15, 23, 30, 0.92);
+      border: 1px solid #66788a;
+      border-radius: 3px;
+      color: #e0e9f2;
+      font-size: 11px;
+      line-height: 1.1;
+      z-index: 4;
+      pointer-events: none;
+    }
+    .production-button .civilian-receiver-capacity[data-online="true"] {
+      border-color: #61bb90;
+      color: #a4e7c2;
+    }
+
     /* ...existing styles... */
   </style>
 </head>
@@ -628,6 +659,12 @@
                 <button class="production-button" data-building-type="civilianSolarArray">
                   <img draggable="true" src="images/sidebar/placeholder.webp" data-src="images/sidebar/orbital_solar_array_sidebar.webp" alt="Civilian Solar Array" loading="lazy">
                   <span class="building-name">Civilian Solar Array</span><span class="building-cost"></span><span class="building-power"></span>
+                  <div class="production-progress"></div><div class="batch-counter" style="display:none">0</div><div class="new-label" style="display:none">NEW</div>
+                </button>
+                <button class="production-button" data-building-type="civilianReceiverStation">
+                  <img draggable="true" src="images/sidebar/placeholder.webp" data-src="images/sidebar/civilian_receiver_station_sidebar.webp" alt="Civilian Receiver Station" loading="lazy">
+                  <span class="building-name">Civilian Receiver Station</span><span class="building-cost"></span><span class="building-power"></span>
+                  <span class="civilian-receiver-capacity" aria-label="Civilian capacity: 0/0 units, offline" data-online="false">0/0 u</span>
                   <div class="production-progress"></div><div class="batch-counter" style="display:none">0</div><div class="new-label" style="display:none">NEW</div>
                 </button>
                 <button class="production-button" data-building-type="civilianComputeStation">

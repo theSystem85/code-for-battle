@@ -48,6 +48,7 @@ export function sellOwnedBuilding(building, owner, state, { source, replay = fal
     productionQueue?.tryResumeProduction?.()
   }
   building.isBeingSold = true
+  if (building.type === 'civilianReceiverStation') state.pendingButtonUpdate = true
   building.sellStartTime = getSimulationTime(state)
   if (!replay) {
     if (local) {

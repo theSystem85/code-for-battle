@@ -2,6 +2,7 @@ import { AIRCRAFT_TYPES, findAircraftProducer, getAircraftProductionSpeed } from
 import { getAssemblySpeedMultiplier } from '../production/assemblyBonuses.js'
 import { UNIT_COSTS } from '../config.js'
 import { buildingData } from '../data/buildingData.js'
+import { describeCivilianReceiverCapacity } from '../game/civilianReceiver.js'
 import { getBuildingRequirements } from '../production/buildingRequirements.js'
 import { productionUnlockRules } from '../production/techTree.js'
 import { getProductionDuration, vehicleFactorySpeedUnitTypes } from '../production/timing.js'
@@ -129,6 +130,9 @@ export function setupProductionHoverCard(button, context, state, queue) {
     requirement.hidden = !requirement.textContent
     // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
     // keep the civilian volume price and abstract, display-only capacity fresh.
+    if (context.kind === 'building' && context.type === 'civilianReceiverStation' && power) {
+      power.textContent = describeCivilianReceiverCapacity(state)
+    }
     if (context.kind === 'building' && isCivilianOrbitalPayloadType(context.type)) {
       const price = quoteNextCivilianOrbitalPrice(state, context.type, queue?.buildingItems, queue?.currentBuilding)
       if (cost && Number.isFinite(price)) cost.textContent = `Cost: $${price}`

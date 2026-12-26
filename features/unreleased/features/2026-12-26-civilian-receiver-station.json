@@ -1,0 +1,4 @@
+{
+  "description": "Build a Civilian Receiver Station after researching Civilian Solar Array. Each owned array provides 100 standalone fictional civilian power units while the completed receiver is connected; the counter is separate from the shared MW grid.",
+  "todoIds": ["FEAT-36d89a5c21d244fe85edf2ac2c19b292"]
+}

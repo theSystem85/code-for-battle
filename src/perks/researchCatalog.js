@@ -13,8 +13,9 @@ const projects = [
   // Orbital Engineering. They reuse the existing tc.orbit badge art; no new or
   // regenerated images. Descriptive, non-brand names per
   // docs/civilian-orbital-artwork-naming.md.
-  ['tc.orbit.solar', 'Civilian Solar Array', 2, ['tc.orbit'], 'Unlock the fictional civilian solar-array orbital payload. Abstract display-only capacity; no power-grid or combat linkage.', [
-    ['civilianSolarArray', 'Civilian Solar Array', 'orbital_solar_array_sidebar']
+  ['tc.orbit.solar', 'Civilian Solar Array', 2, ['tc.orbit'], 'Unlock the fictional civilian solar array and receiver station. Standalone civilian capacity; no shared power-grid or combat linkage.', [
+    ['civilianSolarArray', 'Civilian Solar Array', 'orbital_solar_array_sidebar'],
+    ['civilianReceiverStation', 'Civilian Receiver Station', 'civilian_receiver_station_sidebar']
   ], 'images/perks/tc.orbit.webp'],
   ['tc.orbit.compute', 'Civilian Compute Station', 2, ['tc.orbit'], 'Unlock the fictional civilian compute-station orbital payload. Abstract display-only capacity; no combat, reconnaissance or engineering linkage.', [
     ['civilianComputeStation', 'Civilian Compute Station', 'orbital_compute_station_sidebar']

@@ -64,7 +64,7 @@ export const updateBuildings = logPerformance(function updateBuildings(gameState
       const building = gameState.buildings[i]
 
       if (building.health > 0 && !building.isBeingSold && advanceBuildingConstruction(building, now)) {
-        if (building.type === 'droneFactory' && building.owner === gameState.humanPlayer) gameState.pendingButtonUpdate = true
+        if ((building.type === 'droneFactory' || building.type === 'civilianReceiverStation') && building.owner === gameState.humanPlayer) gameState.pendingButtonUpdate = true
         if (!building.aiApiCompletionRecorded && gameState.gameStarted && !gameState.mapEditMode) {
           recordBuildingCompleted({
             building,

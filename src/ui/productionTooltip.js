@@ -14,6 +14,7 @@ import {
   isCivilianOrbitalPayloadType,
   quoteNextCivilianOrbitalPrice
 } from '../game/civilianOrbitalPayloads.js'
+import { describeCivilianReceiverCapacity } from '../game/civilianReceiver.js'
 
 let tooltipOpen = false
 let tooltipListenersAttached = false
@@ -79,7 +80,8 @@ const buildingDescriptions = {
   concreteWall: 'Hardened barrier that blocks enemy movement.',
   // FEAT-36d89a5c21d244fe85edf2ac2c19b292 (#1405) / FEAT-c95624c1df0b4e4191cb9a3ac31edec0 (#1406):
   // fictional civilian orbital payloads with abstract, display-only counters.
-  civilianSolarArray: 'Fictional civilian solar infrastructure with an abstract, display-only capacity counter. Not connected to the power grid or any weapon system.',
+  civilianSolarArray: 'Fictional civilian solar infrastructure. Build an operational Civilian Receiver Station to make its standalone civilian capacity available. No shared grid or weapon linkage.',
+  civilianReceiverStation: 'Enables 100 standalone fictional civilian power units per owned solar array when complete and connected. This separate counter does not feed the shared MW grid.',
   civilianComputeStation: 'Fictional civilian compute infrastructure with an abstract, display-only capacity counter. Not connected to combat, reconnaissance or engineering systems.',
   civilianEarthObservation: 'Fictional civilian Earth observation payload. Owned count and abstract capacity are display-only; no map visibility or operational surveillance.',
   civilianBroadbandRelay: 'Fictional civilian broadband relay payload. Owned count and abstract bandwidth are display-only; no operational command or control linkage.'
@@ -332,6 +334,7 @@ function renderBuildingTooltipContent(buildingType) {
         <div class="production-tooltip__summary">
           <span class="money-tooltip__chip">💵 ${formatMoney(getCivilianOrbitalInvestedTotal(buildingType, count))} invested</span>
           <span class="money-tooltip__chip">${count * info.abstractCapacityPerPurchase} ${info.capacityUnit} (display only)</span>
+          ${buildingType === 'civilianSolarArray' ? `<span class="money-tooltip__chip">${describeCivilianReceiverCapacity(gameState)}</span>` : ''}
         </div>
       </div>
     `
@@ -341,6 +344,8 @@ function renderBuildingTooltipContent(buildingType) {
   const totalCost = buildings.length * (data.cost || 0)
   const totalPower = buildings.reduce((sum, building) => sum + (building.power || 0), 0)
   const description = buildingDescriptions[buildingType] || 'Operational support structure.'
+  const isReceiver = buildingType === 'civilianReceiverStation'
+  const onlineCount = isReceiver ? buildings.filter(b => !b.powerDisconnected && !b.isBeingSold && b.constructionFinished !== false).length : buildings.length
 
   const buildingRows = buildings.length
     ? buildings.map((building, index) => {
@@ -352,7 +357,7 @@ function renderBuildingTooltipContent(buildingType) {
       return `
         <button class="money-tooltip__item production-tooltip__row production-tooltip__link" type="button" data-building-id="${buildingId}">
           <span class="production-tooltip__title">${data.displayName || buildingType} ${index + 1}</span>
-          <span class="production-tooltip__status">online</span>
+          <span class="production-tooltip__status">${isReceiver && (building.powerDisconnected || building.isBeingSold || building.constructionFinished === false) ? 'offline' : 'online'}</span>
           <span class="money-tooltip__meta production-tooltip__stats">
             <span class="money-tooltip__chip">❤️ ${healthDisplay}</span>
             <span class="money-tooltip__chip">💥 ${damageValue}</span>
@@ -373,9 +378,10 @@ function renderBuildingTooltipContent(buildingType) {
     <div class="money-tooltip__section">
       <div class="money-tooltip__section-header">Summary</div>
       <div class="production-tooltip__summary">
-        <span class="money-tooltip__chip">🏗 ${buildings.length} online</span>
+        <span class="money-tooltip__chip">🏗 ${onlineCount} online</span>
         <span class="money-tooltip__chip">💵 ${formatMoney(totalCost)} invested</span>
         <span class="money-tooltip__chip">⚡ ${formatPower(totalPower)} net power</span>
+        ${isReceiver ? `<span class="money-tooltip__chip">${describeCivilianReceiverCapacity(gameState)}</span>` : ''}
       </div>
     </div>
     <div class="money-tooltip__section">

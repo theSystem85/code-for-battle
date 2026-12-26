@@ -18,6 +18,26 @@
   white-space: nowrap;
 }
 
+/* Condensed portrait has no onscreen desktop status row. Keep its actual
+   star control in the existing pointer-transparent HUD, away from the top
+   notification row and the bottom action/build bar. Only the button catches
+   map touches; expanded and landscape placement is unchanged. */
+body.mobile-portrait.sidebar-condensed #mobilePortraitHud > .perk-star-control {
+  position: absolute;
+  top: calc(var(--safe-area-top) + 56px);
+  left: calc(var(--safe-area-left) + 12px);
+  margin: 0;
+  pointer-events: auto;
+  z-index: var(--z-hud-float);
+}
+
+body.mobile-portrait.sidebar-condensed #mobilePortraitHud > .perk-star-control .perk-star-chip {
+  min-width: 52px;
+  min-height: 44px;
+  justify-content: center;
+  font-size: 15px;
+}
+
 .perk-star-menu {
   position: fixed;
   z-index: calc(var(--z-modal-raised) + 1);

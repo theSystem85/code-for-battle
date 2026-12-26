@@ -764,6 +764,25 @@ function restoreMinimap() {
   }
 }
 
+// Keep the one existing Perks control reachable when the entire desktop
+// sidebar is translated offscreen. Reparenting preserves its event handlers,
+// star count, aria-controls and the original flyout; no duplicate button.
+function placePortraitPerkControl(condensed) {
+  const chip = document.getElementById('perkStarChip')
+  const control = chip?.closest('.perk-star-control')
+  const statusRow = document.getElementById('sidebarStatusRow')
+  const target = condensed ? mobileLayoutState.portraitHud : statusRow
+  if (!control || !target || control.parentNode === target) return
+  const menu = document.getElementById('perkStarMenu')
+  if (menu) menu.hidden = true
+  chip.setAttribute('aria-expanded', 'false')
+  if (condensed) target.appendChild(control)
+  else {
+    const online = document.getElementById('offlineModeButton')
+    target.insertBefore(control, online?.parentNode === target ? online : null)
+  }
+}
+
 function applyPortraitCondensedLayout() {
   const {
     productionArea,
@@ -784,6 +803,7 @@ function applyPortraitCondensedLayout() {
   mobileContainer.setAttribute('data-orientation', 'portrait-condensed')
 
   ensureMobileStatusBar(mobileContainer, 'portrait-condensed')
+  placePortraitPerkControl(true)
 
   const { portraitActionsLeft } = mobileLayoutState
   if (actions && portraitActionsLeft && actions.parentNode !== portraitActionsLeft) {
@@ -798,6 +818,7 @@ function applyPortraitCondensedLayout() {
 
 function clearPortraitCondensedLayout() {
   const { mobileContainer, portraitHud } = mobileLayoutState
+  placePortraitPerkControl(false)
   restoreProductionArea()
   restoreActions()
   if (mobileContainer) {
@@ -960,6 +981,7 @@ export function applyMobileSidebarLayout(mode, _options = {}) {
   const isCondensed = isPortrait && document.body.classList.contains('sidebar-condensed')
 
   if (isLandscape) {
+    placePortraitPerkControl(false)
     restoreMinimap()
     if (mobileLayoutState.portraitHud) {
       mobileLayoutState.portraitHud.setAttribute('aria-hidden', 'true')

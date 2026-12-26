@@ -75,6 +75,7 @@ export function syncAllBuildingPowerRuntimeFlags(buildings = []) {
 export function applyLocalBuildingPowerDisconnect(building, owner, state, { notify = true } = {}) {
   if (!canToggleBuildingPowerDisconnect(building, owner)) return false
   building.powerDisconnected = !building.powerDisconnected
+  if (building.type === 'civilianReceiverStation') state.pendingButtonUpdate = true
   syncBuildingPowerRuntimeFlags(building)
   if (notify && canCommandPolicy(owner, state.humanPlayer)) {
     playSound(building.powerDisconnected ? 'uiToggleOff' : 'uiToggleOn', 0.9)
