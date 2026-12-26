@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "dca496baae944cb7b91a485094328438",
+  "at": "2026-12-26T01:30:55.474Z",
+  "text": "Owner clarified: the selected Rocket Tank cannot attack the Apache at all via the direct game command, not merely a wrong cursor; AGF is the reported available path.",
+  "harness": "Dot",
+  "todoIds": [
+    "BUG-c32823f5b1e6430bb398cf3068c71291"
+  ],
+  "operation": "refine",
+  "previousPromptIds": []
+}
