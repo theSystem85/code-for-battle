@@ -882,6 +882,8 @@ export class Renderer {
     this.unitRenderer.renderBases(gameCtx, visibleDescendingUnits, scrollOffset, true)
     this.unitRenderer.renderC5Canopies(gameCtx, visibleDescendingUnits, scrollOffset)
     this.unitRenderer.renderBases(gameCtx, visibleAirborneUnits, scrollOffset, true)
+    // Late ordinary world art must not expose uncharted terrain or objects.
+    this.mapRenderer.paintFinalShadowOfWar?.(gameCtx, scrollOffset, logicalCanvasWidth, logicalCanvasHeight, gameState)
     // The decorative launch artwork flies over ordinary map assets; its front
     // catch arm is drawn last within this pass, while interface layers remain above.
     drawCivilianLaunchForeground(gameCtx, gameState)

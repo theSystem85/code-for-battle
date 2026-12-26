@@ -1,0 +1,4 @@
+{
+  "description": "Fog-of-war edges feather smoothly within explored terrain, with completely opaque uncharted areas, stable scrolling at fractional display scales, and no grid or tile seams in explored-hidden map areas.",
+  "todoIds": ["FEAT-d4bf66c8f9ec430ab73cf03c367cc5a4"]
+}
