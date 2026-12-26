@@ -3,6 +3,7 @@ import { isQuadcopterType } from './production/aircraftProductionRules.js'
 import { readCrewlessRetrofitState } from './game/crewlessRetrofitState.js'
 import { normalizeDecorationSettings } from './game/decorationSettings.js'
 import { GAME_STATE_SCHEMA_VERSION } from './gameStateSchema.js'
+import { isNavalUnitType } from './utils/navalUtils.js'
 
 // Add one pure function under the version it produces whenever the serialized
 // live/save state shape changes. Version 1 is the original, unmigrated shape.
@@ -200,6 +201,14 @@ migrations[21] = state => ({
 migrations[22] = state => ({
   ...state,
   gameState: { ...state.gameState, civilianOrbitalHoldings: state.gameState?.civilianOrbitalHoldings ?? null }
+})
+
+// Older naval units have no ordinary fire episode; preserve all prior state.
+migrations[23] = state => ({
+  ...state,
+  units: Array.isArray(state.units) ? state.units.map(unit => isNavalUnitType(unit?.type) ? {
+    navalFireStartedAt: null, navalFireEpisodeSeen: false, navalFireClearedMask: 0, navalFireSuppressionMs: 0, ...unit
+  } : unit) : state.units
 })
 
 export function migrateLiveState(state, fromVersion, toVersion) {

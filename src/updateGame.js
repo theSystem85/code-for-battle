@@ -21,6 +21,7 @@ import { AIRCRAFT_TYPES, getAircraftSpawnBlock, isAircraftProducer } from './pro
 import { updateAircraftDeliveries } from './game/aircraftDelivery.js'
 import { igniteTile, updateFireSystem } from './game/fireSystem.js'
 import { observeOilLeak, updateOilBurningUnit, updateOilTrailEffects } from './game/oilTrails.js'
+import { updateNavalFireStatuses, updateLocalNavalFireService } from './game/navalFireStatus.js'
 import { findCityBuildingById } from './game/cityBuildings.js'
 import { applyMapAction } from './ui/mapActions/mapActionCommands.js'
 import { updateFactoryExits } from './game/factoryExit.js'
@@ -701,7 +702,9 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
       updateAmbulanceLogic(units, gameState, delta, serviceUnitIndex)
       updateGasStationLogic(units, gameState.buildings, gameState, delta)
       updateAmmunitionSystem(units, gameState.buildings, gameState, delta)
+      updateNavalFireStatuses(units, gameState, delta)
       updateShipyardServiceLogic(units, gameState.buildings, mapGrid, delta)
+      updateLocalNavalFireService(units, gameState, delta)
       updateHelipadLogic(units, gameState.buildings, gameState, delta)
       updateFireSystem(units, gameState, mapGrid, delta, factoryExitFindPath)
       updateOilTrailEffects(gameState, mapGrid, units, delta)

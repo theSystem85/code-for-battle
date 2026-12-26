@@ -1,0 +1,6 @@
+{
+  "description": "In local games, burning ships show along-hull fire artwork, and nearby stationary supply ships can extinguish other owned ships.",
+  "todoIds": [
+    "FEAT-9b4209d7de3a418294a9249e73273fc4"
+  ]
+}

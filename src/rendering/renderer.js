@@ -1,5 +1,6 @@
 import { prepareFireSprites } from './fireSprites.js'
 import { renderFires } from './fireRenderer.js'
+import { renderNavalFireArtwork } from './navalFireArtwork.js'
 import { prepareOilSprites, renderOilTrails } from './oilTrailRenderer.js'
 import { updateContrailTrails, renderContrailTrails } from './contrailTrails.js'
 import { getSimulationTime } from '../game/time.js'
@@ -277,6 +278,7 @@ export class Renderer {
         unit?.refuelTarget?.id !== undefined ||
         unit?.ammoResupplyTarget?.id !== undefined ||
         unit?.targetRefinery ||
+        unit?.navalFireHose?.targetId != null ||
         unit?.utilityQueue?.currentTargetId ||
         unit?.utilityQueue?.targets?.length ||
         (unit?.selected && unit?.embarkedUnitIds?.length)
@@ -822,6 +824,7 @@ export class Renderer {
     framePhases.begin(FRAME_PHASE.effects)
     this.effectsRenderer.render(gameCtx, bullets, gameState, units, scrollOffset)
     renderFires(gameCtx, gameState, mapGrid, units, scrollOffset)
+    renderNavalFireArtwork(gameCtx, gameState, visibleGroundedUnits, scrollOffset, frameEntityIndex)
 
     // Render mine indicators (skull overlays)
     renderMineIndicators(gameCtx, scrollOffset)

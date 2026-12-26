@@ -18,6 +18,7 @@ import { addMapReplacedListener, getMapMutationRevisionStore } from './rendering
 import { OIL_TRAIL_LIFETIME, setOilTrailLifetime, FIRE_SPREAD_PROBABILITY, FIRE_DAMAGE_PER_SECOND, setFireSpreadProbability, setFireDamagePerSecond, WIND_DIRECTION, setWindDirectionX, setWindDirectionY } from './config.js'
 import { restoreFires } from './game/fireSystem.js'
 import { readOilLeakState, readFlareCarpetState, restoreOilTrails } from './game/oilTrails.js'
+import { readNavalFireState, serializeLocalNavalFireState } from './game/navalFireStatus.js'
 import { BIOMES, biomeLayersSignature, upgradeBiomeTransitions } from './game/mapBiomes.js'
 import { findCityBuildingById } from './game/cityBuildings.js'
 import { normalizeDecorationSettings } from './game/decorationSettings.js'
@@ -675,6 +676,7 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       gas: u.gas,
       maxGas: u.maxGas,
       ...readOilLeakState(u),
+      ...serializeLocalNavalFireState(u, gameState),
       ...readFlareCarpetState(u),
       water: u.water, maxWater: u.maxWater, fireHomeId: u.fireHomeId, fireRepathAt: u.fireRepathAt,
       supplyGas: u.supplyGas,
@@ -1652,7 +1654,7 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
       hydrated.y = u.y
       hydrated.gas = u.gas
       hydrated.maxGas = u.maxGas
-      Object.assign(hydrated, readOilLeakState(u), readFlareCarpetState(u))
+      Object.assign(hydrated, readOilLeakState(u), readFlareCarpetState(u), readNavalFireState(u))
       if (hydrated.type === 'fireEngine') { hydrated.water = u.water ?? 1000; hydrated.maxWater = u.maxWater ?? 1000; hydrated.fireHomeId = u.fireHomeId; hydrated.fireRepathAt = u.fireRepathAt ?? 0 }
       if (typeof u.supplyGas === 'number') {
         hydrated.supplyGas = u.supplyGas
