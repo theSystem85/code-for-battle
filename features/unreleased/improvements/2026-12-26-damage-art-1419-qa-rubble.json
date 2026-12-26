@@ -1,0 +1,4 @@
+{
+  "description": "Building rubble decals and damaged sprites use true transparency without baked checkerboard halos.",
+  "todoIds": ["FEAT-8e783c762f2b449f95ed648f0e4ebc4b"]
+}

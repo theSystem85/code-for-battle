@@ -39,7 +39,7 @@ describe('tileDecals', () => {
     expect(mapGrid[0][0].decalCounter).toBe(1)
   })
 
-  it('[U09704] shares one variant seed across every tile in a building debris footprint', () => {
+  it('[U13146] shares one variant seed across every tile in a building debris footprint', () => {
     const mapGrid = [
       [{ type: 'land' }, { type: 'land' }, { type: 'land' }],
       [{ type: 'land' }, { type: 'land' }, { type: 'land' }],

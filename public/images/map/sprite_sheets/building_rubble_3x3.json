@@ -3,12 +3,8 @@
   "sheetPath": "images/map/sprite_sheets/building_rubble_3x3.webp",
   "tileSize": 64,
   "rowHeight": 64,
-  "borderWidth": 1,
-  "blendMode": "black",
-  "blackKey": {
-    "cutoffBrightness": 8,
-    "softenBrightness": 24
-  },
+  "borderWidth": 0,
+  "blendMode": "alpha",
   "tags": [
     "debris",
     "building_rubble",
@@ -17,10 +13,10 @@
   "columns": 3,
   "rows": 15,
   "runtimeNormalization": {
-    "sourceTileSize": 62,
+    "sourceTileSize": 64,
     "targetTileSize": 64,
-    "scale": 1.032258064516129,
-    "requiresUpscale": true
+    "scale": 1,
+    "requiresUpscale": false
   },
   "tiles": {
     "0,0": {
@@ -30,10 +26,10 @@
         "group_10"
       ],
       "rect": {
-        "x": 1,
-        "y": 1,
-        "width": 62,
-        "height": 62
+        "x": 0,
+        "y": 0,
+        "width": 64,
+        "height": 64
       },
       "col": 0,
       "row": 0
@@ -46,9 +42,9 @@
       ],
       "rect": {
         "x": 64,
-        "y": 1,
-        "width": 62,
-        "height": 62
+        "y": 0,
+        "width": 64,
+        "height": 64
       },
       "col": 1,
       "row": 0
@@ -60,10 +56,10 @@
         "group_10"
       ],
       "rect": {
-        "x": 127,
-        "y": 1,
-        "width": 62,
-        "height": 62
+        "x": 128,
+        "y": 0,
+        "width": 64,
+        "height": 64
       },
       "col": 2,
       "row": 0
@@ -75,10 +71,10 @@
         "group_10"
       ],
       "rect": {
-        "x": 1,
-        "y": 65,
-        "width": 62,
-        "height": 62
+        "x": 0,
+        "y": 64,
+        "width": 64,
+        "height": 64
       },
       "col": 0,
       "row": 1
@@ -91,9 +87,9 @@
       ],
       "rect": {
         "x": 64,
-        "y": 65,
-        "width": 62,
-        "height": 62
+        "y": 64,
+        "width": 64,
+        "height": 64
       },
       "col": 1,
       "row": 1
@@ -105,10 +101,10 @@
         "group_10"
       ],
       "rect": {
-        "x": 127,
-        "y": 65,
-        "width": 62,
-        "height": 62
+        "x": 128,
+        "y": 64,
+        "width": 64,
+        "height": 64
       },
       "col": 2,
       "row": 1
@@ -120,10 +116,10 @@
         "group_10"
       ],
       "rect": {
-        "x": 1,
-        "y": 129,
-        "width": 62,
-        "height": 62
+        "x": 0,
+        "y": 128,
+        "width": 64,
+        "height": 64
       },
       "col": 0,
       "row": 2
@@ -136,9 +132,9 @@
       ],
       "rect": {
         "x": 64,
-        "y": 129,
-        "width": 62,
-        "height": 62
+        "y": 128,
+        "width": 64,
+        "height": 64
       },
       "col": 1,
       "row": 2
@@ -150,10 +146,10 @@
         "group_10"
       ],
       "rect": {
-        "x": 127,
-        "y": 129,
-        "width": 62,
-        "height": 62
+        "x": 128,
+        "y": 128,
+        "width": 64,
+        "height": 64
       },
       "col": 2,
       "row": 2
@@ -165,10 +161,10 @@
         "group_11"
       ],
       "rect": {
-        "x": 1,
-        "y": 193,
-        "width": 62,
-        "height": 62
+        "x": 0,
+        "y": 194,
+        "width": 64,
+        "height": 64
       },
       "col": 0,
       "row": 3
@@ -181,9 +177,9 @@
       ],
       "rect": {
         "x": 64,
-        "y": 193,
-        "width": 62,
-        "height": 62
+        "y": 194,
+        "width": 64,
+        "height": 64
       },
       "col": 1,
       "row": 3
@@ -195,10 +191,10 @@
         "group_11"
       ],
       "rect": {
-        "x": 127,
-        "y": 193,
-        "width": 62,
-        "height": 62
+        "x": 128,
+        "y": 194,
+        "width": 64,
+        "height": 64
       },
       "col": 2,
       "row": 3
@@ -210,10 +206,10 @@
         "group_11"
       ],
       "rect": {
-        "x": 1,
-        "y": 257,
-        "width": 62,
-        "height": 62
+        "x": 0,
+        "y": 258,
+        "width": 64,
+        "height": 64
       },
       "col": 0,
       "row": 4
@@ -226,9 +222,9 @@
       ],
       "rect": {
         "x": 64,
-        "y": 257,
-        "width": 62,
-        "height": 62
+        "y": 258,
+        "width": 64,
+        "height": 64
       },
       "col": 1,
       "row": 4
@@ -240,10 +236,10 @@
         "group_11"
       ],
       "rect": {
-        "x": 127,
-        "y": 257,
-        "width": 62,
-        "height": 62
+        "x": 128,
+        "y": 258,
+        "width": 64,
+        "height": 64
       },
       "col": 2,
       "row": 4
@@ -255,10 +251,10 @@
         "group_11"
       ],
       "rect": {
-        "x": 1,
-        "y": 321,
-        "width": 62,
-        "height": 62
+        "x": 0,
+        "y": 322,
+        "width": 64,
+        "height": 64
       },
       "col": 0,
       "row": 5
@@ -271,9 +267,9 @@
       ],
       "rect": {
         "x": 64,
-        "y": 321,
-        "width": 62,
-        "height": 62
+        "y": 322,
+        "width": 64,
+        "height": 64
       },
       "col": 1,
       "row": 5
@@ -285,10 +281,10 @@
         "group_11"
       ],
       "rect": {
-        "x": 127,
-        "y": 321,
-        "width": 62,
-        "height": 62
+        "x": 128,
+        "y": 322,
+        "width": 64,
+        "height": 64
       },
       "col": 2,
       "row": 5
@@ -300,10 +296,10 @@
         "group_12"
       ],
       "rect": {
-        "x": 1,
-        "y": 385,
-        "width": 62,
-        "height": 62
+        "x": 0,
+        "y": 388,
+        "width": 64,
+        "height": 64
       },
       "col": 0,
       "row": 6
@@ -316,9 +312,9 @@
       ],
       "rect": {
         "x": 64,
-        "y": 385,
-        "width": 62,
-        "height": 62
+        "y": 388,
+        "width": 64,
+        "height": 64
       },
       "col": 1,
       "row": 6
@@ -330,10 +326,10 @@
         "group_12"
       ],
       "rect": {
-        "x": 127,
-        "y": 385,
-        "width": 62,
-        "height": 62
+        "x": 128,
+        "y": 388,
+        "width": 64,
+        "height": 64
       },
       "col": 2,
       "row": 6
@@ -345,10 +341,10 @@
         "group_12"
       ],
       "rect": {
-        "x": 1,
-        "y": 449,
-        "width": 62,
-        "height": 62
+        "x": 0,
+        "y": 452,
+        "width": 64,
+        "height": 64
       },
       "col": 0,
       "row": 7
@@ -361,9 +357,9 @@
       ],
       "rect": {
         "x": 64,
-        "y": 449,
-        "width": 62,
-        "height": 62
+        "y": 452,
+        "width": 64,
+        "height": 64
       },
       "col": 1,
       "row": 7
@@ -375,10 +371,10 @@
         "group_12"
       ],
       "rect": {
-        "x": 127,
-        "y": 449,
-        "width": 62,
-        "height": 62
+        "x": 128,
+        "y": 452,
+        "width": 64,
+        "height": 64
       },
       "col": 2,
       "row": 7
@@ -390,10 +386,10 @@
         "group_12"
       ],
       "rect": {
-        "x": 1,
-        "y": 513,
-        "width": 62,
-        "height": 62
+        "x": 0,
+        "y": 516,
+        "width": 64,
+        "height": 64
       },
       "col": 0,
       "row": 8
@@ -406,9 +402,9 @@
       ],
       "rect": {
         "x": 64,
-        "y": 513,
-        "width": 62,
-        "height": 62
+        "y": 516,
+        "width": 64,
+        "height": 64
       },
       "col": 1,
       "row": 8
@@ -420,10 +416,10 @@
         "group_12"
       ],
       "rect": {
-        "x": 127,
-        "y": 513,
-        "width": 62,
-        "height": 62
+        "x": 128,
+        "y": 516,
+        "width": 64,
+        "height": 64
       },
       "col": 2,
       "row": 8
@@ -435,10 +431,10 @@
         "group_13"
       ],
       "rect": {
-        "x": 1,
-        "y": 577,
-        "width": 62,
-        "height": 62
+        "x": 0,
+        "y": 582,
+        "width": 64,
+        "height": 64
       },
       "col": 0,
       "row": 9
@@ -451,9 +447,9 @@
       ],
       "rect": {
         "x": 64,
-        "y": 577,
-        "width": 62,
-        "height": 62
+        "y": 582,
+        "width": 64,
+        "height": 64
       },
       "col": 1,
       "row": 9
@@ -465,10 +461,10 @@
         "group_13"
       ],
       "rect": {
-        "x": 127,
-        "y": 577,
-        "width": 62,
-        "height": 62
+        "x": 128,
+        "y": 582,
+        "width": 64,
+        "height": 64
       },
       "col": 2,
       "row": 9
@@ -480,10 +476,10 @@
         "group_13"
       ],
       "rect": {
-        "x": 1,
-        "y": 641,
-        "width": 62,
-        "height": 62
+        "x": 0,
+        "y": 646,
+        "width": 64,
+        "height": 64
       },
       "col": 0,
       "row": 10
@@ -496,9 +492,9 @@
       ],
       "rect": {
         "x": 64,
-        "y": 641,
-        "width": 62,
-        "height": 62
+        "y": 646,
+        "width": 64,
+        "height": 64
       },
       "col": 1,
       "row": 10
@@ -510,10 +506,10 @@
         "group_13"
       ],
       "rect": {
-        "x": 127,
-        "y": 641,
-        "width": 62,
-        "height": 62
+        "x": 128,
+        "y": 646,
+        "width": 64,
+        "height": 64
       },
       "col": 2,
       "row": 10
@@ -525,10 +521,10 @@
         "group_13"
       ],
       "rect": {
-        "x": 1,
-        "y": 705,
-        "width": 62,
-        "height": 62
+        "x": 0,
+        "y": 710,
+        "width": 64,
+        "height": 64
       },
       "col": 0,
       "row": 11
@@ -541,9 +537,9 @@
       ],
       "rect": {
         "x": 64,
-        "y": 705,
-        "width": 62,
-        "height": 62
+        "y": 710,
+        "width": 64,
+        "height": 64
       },
       "col": 1,
       "row": 11
@@ -555,10 +551,10 @@
         "group_13"
       ],
       "rect": {
-        "x": 127,
-        "y": 705,
-        "width": 62,
-        "height": 62
+        "x": 128,
+        "y": 710,
+        "width": 64,
+        "height": 64
       },
       "col": 2,
       "row": 11
@@ -570,10 +566,10 @@
         "group_14"
       ],
       "rect": {
-        "x": 1,
-        "y": 769,
-        "width": 62,
-        "height": 62
+        "x": 0,
+        "y": 776,
+        "width": 64,
+        "height": 64
       },
       "col": 0,
       "row": 12
@@ -586,9 +582,9 @@
       ],
       "rect": {
         "x": 64,
-        "y": 769,
-        "width": 62,
-        "height": 62
+        "y": 776,
+        "width": 64,
+        "height": 64
       },
       "col": 1,
       "row": 12
@@ -600,10 +596,10 @@
         "group_14"
       ],
       "rect": {
-        "x": 127,
-        "y": 769,
-        "width": 62,
-        "height": 62
+        "x": 128,
+        "y": 776,
+        "width": 64,
+        "height": 64
       },
       "col": 2,
       "row": 12
@@ -615,10 +611,10 @@
         "group_14"
       ],
       "rect": {
-        "x": 1,
-        "y": 833,
-        "width": 62,
-        "height": 62
+        "x": 0,
+        "y": 840,
+        "width": 64,
+        "height": 64
       },
       "col": 0,
       "row": 13
@@ -631,9 +627,9 @@
       ],
       "rect": {
         "x": 64,
-        "y": 833,
-        "width": 62,
-        "height": 62
+        "y": 840,
+        "width": 64,
+        "height": 64
       },
       "col": 1,
       "row": 13
@@ -645,10 +641,10 @@
         "group_14"
       ],
       "rect": {
-        "x": 127,
-        "y": 833,
-        "width": 62,
-        "height": 62
+        "x": 128,
+        "y": 840,
+        "width": 64,
+        "height": 64
       },
       "col": 2,
       "row": 13
@@ -660,10 +656,10 @@
         "group_14"
       ],
       "rect": {
-        "x": 1,
-        "y": 897,
-        "width": 62,
-        "height": 62
+        "x": 0,
+        "y": 904,
+        "width": 64,
+        "height": 64
       },
       "col": 0,
       "row": 14
@@ -676,9 +672,9 @@
       ],
       "rect": {
         "x": 64,
-        "y": 897,
-        "width": 62,
-        "height": 62
+        "y": 904,
+        "width": 64,
+        "height": 64
       },
       "col": 1,
       "row": 14
@@ -690,10 +686,10 @@
         "group_14"
       ],
       "rect": {
-        "x": 127,
-        "y": 897,
-        "width": 62,
-        "height": 62
+        "x": 128,
+        "y": 904,
+        "width": 64,
+        "height": 64
       },
       "col": 2,
       "row": 14
