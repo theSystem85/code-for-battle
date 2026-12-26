@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "364235d22392445cb13514ba0553e2b7",
+  "at": "2026-12-26T01:06:05.397Z",
+  "text": "Owner explicitly requested original strongly damaged map images for every building below 25% HP and five randomized 3x3 rubble decal images replacing nine crater tiles for destroyed 3x3 game buildings, and direct autonomous Grok-Bot cloud execution.",
+  "harness": "Dot",
+  "todoIds": [
+    "FEAT-8e783c762f2b449f95ed648f0e4ebc4b"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}
