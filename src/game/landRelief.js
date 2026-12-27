@@ -38,6 +38,21 @@ export function level(grid, x, y) {
   return grid?.[y]?.[x]?.landLevel || 0
 }
 
+// Shared with the continuous relief shader: it samples a 5x5 window around
+// each tile. Any differing sample, including diagonals, means the visible
+// tile is not an entirely flat surface on either side of the elevation seam.
+export const RELIEF_SURFACE_RADIUS = 2
+
+export function touchesReliefEdge(grid, x, y) {
+  const z = level(grid, x, y)
+  for (let dy = -RELIEF_SURFACE_RADIUS; dy <= RELIEF_SURFACE_RADIUS; dy++) {
+    for (let dx = -RELIEF_SURFACE_RADIUS; dx <= RELIEF_SURFACE_RADIUS; dx++) {
+      if ((dx || dy) && level(grid, x + dx, y + dy) !== z) return true
+    }
+  }
+  return false
+}
+
 // Slopes face inward from the perimeter, leaving level zero entirely flat.
 export function slopeMask(grid, x, y) {
   const z = level(grid,x,y)

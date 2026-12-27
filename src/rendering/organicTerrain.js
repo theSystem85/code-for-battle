@@ -1,3 +1,4 @@
+import { touchesReliefEdge } from '../game/landRelief.js'
 import { buildCliffDepth, cliffContourMask, cliffHeightClass, cliffMacroRect, cliffTallRect, isPlateauTile, CLIFF_LEVELS, CLIFF_CELL, CLIFF_PADDING, CLIFF_TILE, CLIFF_TALL_CELL, CLIFF_TALL_PADDING, CLIFF_VARIANTS } from './cliffTerrain.js'
 import { loadPreparedImage } from './prepared/imagePreparation.js'
 import { TERRAIN_ASSET_MANIFEST } from './prepared/terrainAssetManifest.js'
@@ -781,7 +782,7 @@ export class OrganicTerrain {
     const tile = grid[y][x], h = terrainHash(x, y, 91)
     if (tile.type !== 'land' || tile.airstripStreet || tile.ore || tile.seedCrystal || tile.building || sotInfo || h % 19 !== 0) return
     // The fallback details row is green summer vegetation; never on snow.
-    if (tile.biome === 'snow') return
+    if (tile.biome === 'snow' || touchesReliefEdge(grid, x, y)) return
     for (const [dx, dy] of DIRECTIONS) if (grid[y + dy]?.[x + dx]?.type !== 'land') return
     const variant = (h >>> 8) % 12
     ctx.drawImage(this.details, variant * 32, 192, 32, 32, sx, sy, size, size)

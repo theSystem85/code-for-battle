@@ -1,3 +1,4 @@
+import { RELIEF_SURFACE_RADIUS, touchesReliefEdge } from '../game/landRelief.js'
 import { getCityBuildingDensity, getCityMaximumDensity, getCityDensityLimit } from './cityDensity.js'
 import { normalizeDecorationSettings } from '../game/decorationSettings.js'
 
@@ -235,7 +236,7 @@ export function buildDecorationLayout(mapGrid, pools, { defaultBiome = 'grass', 
         const cx = anchorX + gx
         if (cells[((anchorY + gy) * width) + cx]) return false
         const tile = row[cx]
-        if (!isLayoutLand(tile) || resolveBiome(tile, fallbackBiome) !== biome) return false
+        if (!isLayoutLand(tile) || touchesReliefEdge(mapGrid, cx, anchorY + gy) || resolveBiome(tile, fallbackBiome) !== biome) return false
       }
     }
     return true
@@ -274,7 +275,7 @@ export function buildDecorationLayout(mapGrid, pools, { defaultBiome = 'grass', 
     for (let x = 0; x < width; x++) {
       if (cells[(y * width) + x]) continue
       const tile = mapGrid[y][x]
-      if (!isLayoutLand(tile)) continue
+      if (!isLayoutLand(tile) || touchesReliefEdge(mapGrid, x, y)) continue
       const hash = decorationHash(x, y, salt + 7919)
       if (hash % SINGLE_DECORATION_INTERVAL !== 0 && !ruins?.anchorKeys.has(`${x},${y}`)) continue
       const biome = resolveBiome(tile, fallbackBiome)
@@ -341,6 +342,7 @@ export function getValidDecorationCell(layout, mapGrid, x, y, defaultBiome = 'gr
     for (let gx = 0; gx < (cell.footprintWidth || group.width); gx++) {
       const tile = mapGrid?.[anchorY + gy]?.[anchorX + gx]
       const water = shoreWaterAt(cell, anchorX + gx, anchorY + gy)
+      if (touchesReliefEdge(mapGrid, anchorX + gx, anchorY + gy)) return null
       if (water) {
         if (tile?.type !== 'water' || tile.building || tile.ore || tile.seedCrystal) return null
         continue
@@ -349,6 +351,33 @@ export function getValidDecorationCell(layout, mapGrid, x, y, defaultBiome = 'gr
     }
   }
   return cell
+}
+
+/** On a relief edit, rotate no layout or prop: only invalidate the shader
+ * seam halo and the complete spans of existing props touching it. */
+export function reliefDecorationBounds(layout, changes, width, height) {
+  if (!changes.length) return null
+  let left = width, top = height, right = 0, bottom = 0
+  for (const { x, y } of changes) {
+    for (let cy = Math.max(0, y - RELIEF_SURFACE_RADIUS); cy <= Math.min(height - 1, y + RELIEF_SURFACE_RADIUS); cy++) {
+      for (let cx = Math.max(0, x - RELIEF_SURFACE_RADIUS); cx <= Math.min(width - 1, x + RELIEF_SURFACE_RADIUS); cx++) {
+        left = Math.min(left, cx)
+        top = Math.min(top, cy)
+        right = Math.max(right, cx + 1)
+        bottom = Math.max(bottom, cy + 1)
+        if (!layout) continue
+        const index = cy * layout.width + cx
+        for (const cell of [layout.cells?.[index], layout.groundDetails?.[index]]) {
+          if (!cell) continue
+          left = Math.min(left, cell.anchorX)
+          top = Math.min(top, cell.anchorY)
+          right = Math.max(right, cell.anchorX + (cell.footprintWidth || cell.group.width))
+          bottom = Math.max(bottom, cell.anchorY + (cell.footprintHeight || cell.group.height))
+        }
+      }
+    }
+  }
+  return { left, top, right, bottom }
 }
 
 /** Convert numeric or textual map seeds into a stable 32-bit salt. */
@@ -504,6 +533,7 @@ export function buildDecorationConstraints(mapGrid, startPositions = []) {
   const height = mapGrid.length
   const width = mapGrid[0]?.length || 0
   const keepClear = new Uint8Array(width * height)
+  const reliefEdge = new Uint8Array(width * height)
   const roadDistance = new Uint8Array(width * height).fill(255)
   const shoreDistance = new Uint8Array(width * height).fill(255)
   const landDistance = new Uint8Array(width * height).fill(255)
@@ -521,6 +551,7 @@ export function buildDecorationConstraints(mapGrid, startPositions = []) {
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const tile = mapGrid[y][x]
+      reliefEdge[y * width + x] = Number(touchesReliefEdge(mapGrid, x, y))
       if (tile.ore || tile.seedCrystal) markRadius(x, y, 2)
       if (tile.startPosition || tile.basePosition) markRadius(x, y, 8)
       if (isLayoutLand(tile)) {
@@ -557,12 +588,12 @@ export function buildDecorationConstraints(mapGrid, startPositions = []) {
       }
     }
   }
-  return { width, height, keepClear, roadDistance, shoreDistance, landDistance }
+  return { width, height, keepClear, roadDistance, shoreDistance, landDistance, reliefEdge }
 }
 
 export function decorationEnvironmentAllows(group, x, y, constraints, footprint = false) {
   const index = y * constraints.width + x
-  if (constraints.keepClear[index]) return false
+  if (constraints.keepClear[index] || constraints.reliefEdge?.[index]) return false
   // Roadside props sit directly next to a road (anchor on the first ring;
   // other footprint cells extend inland at their native size). Everything else keeps
   // a one-tile buffer from roads.

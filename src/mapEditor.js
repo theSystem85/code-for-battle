@@ -1,3 +1,5 @@
+import { getRegisteredDecorationLayout } from './game/decorationLayoutRegistry.js'
+import { reliefDecorationBounds } from './rendering/decorationLayout.js'
 import { ordinary, touchesWater, level, reliefBounds } from './game/landRelief.js'
 import { hasRelief, prepareReliefEditedTiles } from './rendering/landRelief.js'
 import { TILE_SIZE } from './config.js'
@@ -10,6 +12,7 @@ import {
   beginMapMutationTransaction,
   commitMapMutationTransaction,
   notifyResourceTileMutation,
+  notifyDecorationLayoutMutation,
   notifySurfaceMutation,
   notifyTopologyTileMutation
 } from './rendering/prepared/mapMutationNotifier.js'
@@ -337,6 +340,9 @@ function writeLevels(grid, changes, field) {
     else delete grid[y][x].landLevel
   }
   prepareReliefEditedTiles(grid, changes)
+  notifyDecorationLayoutMutation(grid, reliefDecorationBounds(
+    getRegisteredDecorationLayout(grid), changes, grid[0].length, grid.length
+  ))
   for (const { x,y } of changes) {
     notifyTopologyTileMutation(grid,x,y)
     tileMutationNotifier?.(grid,x,y)

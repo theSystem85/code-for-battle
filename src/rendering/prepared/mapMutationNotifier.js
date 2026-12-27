@@ -251,6 +251,12 @@ export function notifySurfaceMutation(source, oldBounds, newBounds = oldBounds) 
   )
 }
 
+// Elevation edits invalidate a decoration footprint independently of
+// water/ground and asset-tier changes. Callers include the full prop span.
+export function notifyDecorationLayoutMutation(source, bounds) {
+  invalidate(source, RENDER_REVISION_DOMAINS.LAYOUT, bounds, bounds, 0)
+}
+
 export function notifyResourceMutation(source, oldBounds, newBounds = oldBounds) {
   invalidate(
     source,

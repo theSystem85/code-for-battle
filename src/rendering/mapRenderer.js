@@ -892,6 +892,7 @@ export class MapRenderer {
       decorativeCanvas: null,
       decorativeCtx: null,
       decorativeKey: null,
+      decorativeLayoutRevision: 0,
       decorativeReadyAt: 0,
       decorativeResidentBytes: 0,
       decorativeResidentToken: null,
@@ -1581,6 +1582,7 @@ export class MapRenderer {
     chunk.decorativeCanvas = entry.canvas
     chunk.decorativeCtx = entry.ctx
     chunk.decorativeKey = key
+    chunk.decorativeLayoutRevision = chunk.revisionSnapshot.layout
     this.decorativePageDependencies.replacePage(chunk.key, entry.pageAssets || [])
     if (firstPublication) {
       chunk.decorativeReadyAt = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()
@@ -1593,7 +1595,9 @@ export class MapRenderer {
     // Keep the last atomically published page visible while a replacement is
     // prepared. Capacity pressure may delay freshness, but never removes art
     // that the player can still see.
-    if (!chunk.decorativeCanvas) return false
+    // A changed layout revision invalidates prop geometry, not just asset
+    // quality. Never composite the old page across a newly edited slope.
+    if (!chunk.decorativeCanvas || chunk.decorativeLayoutRevision !== chunk.revisionSnapshot.layout) return false
     const alpha = fadeEnabled
       ? Math.min(1, Math.max(0, (now - chunk.decorativeReadyAt) / this.decorativeFadeMs))
       : 1
