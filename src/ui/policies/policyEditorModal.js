@@ -2,6 +2,7 @@
 // while it is open. No source code: states, rules and conditions are blocks.
 
 import './policies.css'
+import { createEconomyReview } from './economyReview.js'
 import { createAutomationDraft } from '../../automation/automationDraft.js'
 import { createCFBLEditor } from './cfblEditor.js'
 import { createSwipePicker } from './swipePicker.js'
@@ -157,7 +158,8 @@ export function openPolicyEditor(options = {}) {
     closeButton,
     alertIcon
   )
-  const footer = h('footer', { class: 'policy-editor__footer' }, stateCount, h('div', { class: 'policy-editor__save-actions' }, cancelButton, saveButton), swipeLaunch)
+  const economy = draft.variant === 'unitBuild' ? createEconomyReview() : null
+  const footer = h('footer', { class: 'policy-editor__footer' }, economy ? h('div', {}, stateCount, economy.launch) : stateCount, h('div', { class: 'policy-editor__save-actions' }, cancelButton, saveButton), swipeLaunch)
   dialog.append(header, summary, reason, body, footer)
   backdrop.appendChild(dialog)
   document.body.appendChild(backdrop)
@@ -1078,6 +1080,7 @@ export function openPolicyEditor(options = {}) {
     swipeSession?.dispose?.()
     unsubscribeDraft()
     unsubscribePerks()
+    economy?.dismiss()
     textView.destroy()
     controller.cancel()
     cleanupViewport()
@@ -1088,6 +1091,10 @@ export function openPolicyEditor(options = {}) {
   }
 
   function onKeyDown(event) {
+    if (economy?.isOpen()) {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); economy.dismiss() }
+      return
+    }
     if (event.key === 'Escape') {
       if (swipeSession) { event.preventDefault(); event.stopPropagation(); endSwipe(); return }
       if (view === 'atv' && textView.hasChoices()) { event.preventDefault(); event.stopPropagation(); textView.closeChoices(); return }

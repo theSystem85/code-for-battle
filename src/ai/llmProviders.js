@@ -518,38 +518,42 @@ export async function requestLlmCompletion(providerId, {
         usage: payload.usage || null
       }
     }
-    case 'ollama': {
-      const response = await fetch(`${baseUrl}/api/chat`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          model: normalizeRequestModel(providerId, model),
-          messages: [
-            ...(system ? [{ role: 'system', content: system }] : []),
-            ...messages
-          ],
-          stream: false,
-          options: {
-            temperature
-          }
-        })
-      })
-      if (!response.ok) {
-        throw new Error(`Ollama completion failed: ${response.status}`)
-      }
-      const payload = await response.json()
-      return {
-        text: payload.message?.content || '',
-        usage: payload.usage || {
-          prompt_tokens: payload.prompt_eval_count,
-          completion_tokens: payload.eval_count,
-          total_tokens: payload.prompt_eval_count + payload.eval_count
-        }
-      }
-    }
+    case 'ollama':
+      return requestOllamaChat(baseUrl, { model, messages, system, temperature })
     default:
       throw new Error(`Unsupported provider: ${providerId}`)
+  }
+}
+
+export async function requestOllamaChat(baseUrl, { model, messages, system, temperature }, transport = {}) {
+  const response = await fetch(`${baseUrl}/api/chat`, {
+    method: 'POST',
+    ...transport,
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      model,
+      messages: [
+        ...(system ? [{ role: 'system', content: system }] : []),
+        ...messages
+      ],
+      stream: false,
+      options: {
+        temperature
+      }
+    })
+  })
+  if (!response.ok) {
+    throw new Error(`Ollama completion failed: ${response.status}`)
+  }
+  const payload = await response.json()
+  return {
+    text: payload.message?.content || '',
+    usage: payload.usage || {
+      prompt_tokens: payload.prompt_eval_count,
+      completion_tokens: payload.eval_count,
+      total_tokens: payload.prompt_eval_count + payload.eval_count
+    }
   }
 }

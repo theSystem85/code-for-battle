@@ -19,6 +19,14 @@ function renderJevModelPool(settings) {
   if (!list) return
 
   const pool = normalizeJevModelPool(settings.economicModelPool)
+  const mapping = document.getElementById('jevDraftModel')
+  if (mapping) {
+    mapping.replaceChildren(new window.Option('Off · choose an economy model', ''),
+      ...pool.filter(entry => entry.provider === 'ollama').map(entry => new window.Option(entry.displayName, entry.key)))
+    mapping.value = settings.draftModelKey || ''
+    if (mapping.selectedIndex < 0) mapping.value = ''
+    mapping.onchange = () => updateJevSettings({ draftModelKey: mapping.value })
+  }
   if (pool.length === 0) {
     list.textContent = 'No JEV ordinary economy models configured yet.'
     return
@@ -43,7 +51,7 @@ function renderJevModelPool(settings) {
     removeButton.addEventListener('click', () => {
       const current = getJevSettings()
       const nextPool = normalizeJevModelPool(current.economicModelPool).filter(item => item.key !== entry.key)
-      updateJevSettings({ economicModelPool: nextPool })
+      updateJevSettings({ economicModelPool: nextPool, draftModelKey: current.draftModelKey === entry.key ? '' : current.draftModelKey })
       renderJevModelPool(getJevSettings())
       emitJevModelPoolChanged()
     })

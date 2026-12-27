@@ -1121,3 +1121,32 @@
   justify-self: end;
   margin: 0;
 }
+
+.economy-review {
+  width: min(540px, 90vw);
+  max-height: 88dvh;
+  box-sizing: border-box;
+  background: #131c25;
+  color: #e8f1fa;
+  border: 1px solid #536e89;
+  border-radius: 12px;
+  font: 14px/1.4 var(--game-font-family);
+  overflow-wrap: anywhere;
+}
+.economy-review::backdrop { background: rgba(4, 8, 12, 0.72); }
+.economy-review h3 { margin-top: 0; }
+.economy-review p { color: #c1d5e9; margin: 10px 0; }
+.economy-review [role=status] { color: #ffd492; }
+.economy-review textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 5px;
+  background: #09121c;
+  border: 1px solid #536e89;
+  border-radius: 5px;
+  padding: 8px;
+  resize: vertical;
+  color: inherit;
+}
+.economy-review [aria-pressed=true] { background: #8d3434; }

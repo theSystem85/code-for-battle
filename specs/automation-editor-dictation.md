@@ -1,3 +1,7 @@
 # Future: voice dictation into the Automation Editor
 
 Separate future requirement; implementation pending. Reuse the shared browser/self-hosted speech-to-text adapter and English-first language selection to insert spoken text into the editor as an editable draft. Clearly identify listening state, support explicit start/stop/cancel, preserve the current cursor and undo behavior, and never activate the microphone automatically. Dictation is text entry only: no automatic execution, submission, command parsing, or conversion of speech into attack/weapon automation. Existing editor validation and deliberate user controls remain unchanged. Test with deterministic mock speech, including selection replacement, errors, cancellation, and no execution. Further editor requirements are still under discussion.
+
+## First separate LLM-assisted draft slice
+
+The [Economy draft assistant](economy-draft.md) now supports typed or dictated English requests and a separately selected configured model. It deliberately sends only a fixed ordinary economy mapping instruction, and locally builds a validated, editable own-economy draft from a vehicle token and fixed count. It neither activates nor modifies the open automation; the player uses Copy validated draft and manually pastes the result. Dynamic ratios (such as four harvesters per refinery), multiple rules, wider grammar coverage and the self-hosted speech adapter remain separate future requirements. The browser recognition adapter is now shared with live voice input.

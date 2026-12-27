@@ -1,7 +1,7 @@
 import { gameState } from '../gameState.js'
 import { focusLatestOwnNotification } from './notificationHistory.js'
 import { commands, defaults, compileMappings } from '../voice/commandRegistry.js'
-import { language } from '../voice/englishCommands.js'
+import { recognitionType, openRecognition, abortRecognition } from '../voice/recognition.js'
 import './voiceInput.css'
 import { selectVisibleOwnVoiceType } from '../inputHandler.js'
 import { isMultiplayerActive } from '../pwa/liveUpdate.js'
@@ -18,7 +18,6 @@ try {
   for (const key of Object.keys(mappings)) if (typeof saved[key] === 'string') mappings[key] = saved[key]
 } catch { /* Defaults remain available without storage. */ }
 const persist = () => { try { localStorage.setItem(storageKey, JSON.stringify(mappings)) } catch { /* private mode */ } }
-const available = () => window.SpeechRecognition || window.webkitSpeechRecognition
 let badge
 let panelStatus
 let toggle
@@ -34,7 +33,7 @@ function stop(text = 'Muted') {
   active = false
   const prior = recognition
   recognition = null
-  if (prior) { prior.onend = null; prior.onresult = null; prior.onerror = null; prior.onstart = null; prior.abort() }
+  abortRecognition(prior)
   report(text)
 }
 function playable() {
@@ -123,17 +122,15 @@ function execute(match) {
   return command.label
 }
 function begin() {
-  const Recognition = available()
+  const Recognition = recognitionType()
   if (!Recognition) { report('Speech recognition unavailable in this browser'); return }
   if (!playable()) { report('Start a game before listening'); return }
   const grammar = compileMappings(mappings)
   if (grammar.errors.length) { report(grammar.errors[0]); return }
+  let session
+  try { session = openRecognition(Recognition, true, stop) } catch { stop('Microphone could not start'); return }
   active = true
-  const session = new Recognition()
   recognition = session
-  session.lang = language
-  session.continuous = true
-  session.interimResults = false
   session.onstart = () => { if (recognition === session) report('Listening · English') }
   session.onresult = event => {
     if (!active || recognition !== session) return
