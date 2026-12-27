@@ -105,7 +105,11 @@ function addOilTrail(state, grid, x, y) {
 function leakChance(unit) {
   // Standard tanks have implicit armor. Unrated support vehicles are more vulnerable.
   const armor = unit.armor > 0 ? unit.armor : isTankUnit(unit) ? 1 : 0.5
-  return 0.5 * Math.min(1, 0.25 / armor)
+  const previousChance = 0.5 * Math.min(1, 0.25 / armor)
+  // Ordinary service fleet maintenance balancing; other game entities keep
+  // their existing status odds. No change to marker or fire behavior.
+  const ordinaryService = ['harvester', 'tankerTruck', 'ambulance', 'fireEngine'].includes(unit.type)
+  return ordinaryService ? previousChance * 0.5 : previousChance
 }
 
 function resetSpill(unit) {
