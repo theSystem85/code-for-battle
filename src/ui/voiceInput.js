@@ -3,6 +3,9 @@ import { focusLatestOwnNotification } from './notificationHistory.js'
 import { commands, defaults, compileMappings } from '../voice/commandRegistry.js'
 import { language } from '../voice/englishCommands.js'
 import './voiceInput.css'
+import { isMultiplayerActive } from '../pwa/liveUpdate.js'
+import { isOrdinaryLocalGameScope } from '../game/scopedProductionLedger.js'
+import { runOrdinaryServiceAction } from '../voice/ordinaryServiceActions.js'
 
 const storageKey = 'cfb-voice-input-v1'
 let recognition = null
@@ -37,9 +40,38 @@ function playable() {
   return gameState.gameStarted && !gameState.gameOver && !gameState.replayMode && !gameState.mapEditMode && !document.hidden
 }
 function execute(match) {
-  if (!playable() || document.body.classList.contains('config-modal-open')) return 'Close settings to use a command'
+  if (!playable()) return 'Command unavailable'
   const { command, quantity } = match
   const id = command.id
+  const local = !isMultiplayerActive(gameState) && isOrdinaryLocalGameScope(gameState)
+  if (command.cheatCode) {
+    // Voice cannot type arbitrary text: only the fixed, own-party money codes.
+    // The existing dialog applies and validates the ordinary cheat submission.
+    const input = document.getElementById('cheat-input')
+    const submit = document.getElementById('cheat-submit')
+    if (!local || !input || !submit || submit.disabled) return 'Open the local cheat console first'
+    input.value = command.cheatCode
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    submit.click()
+    return command.label
+  }
+  if (document.body.classList.contains('config-modal-open')) return 'Close settings to use a command'
+  if (id === 'open-cheats') {
+    if (!local) return 'Cheats unavailable outside local play'
+    const button = document.getElementById('cheatMenuBtn')
+    if (!button || button.disabled) return 'Cheat console unavailable'
+    button.click()
+    return command.label
+  }
+  if (id === 'save') {
+    const button = document.getElementById('saveGameBtn')
+    if (!button || button.disabled) return 'Save unavailable'
+    button.click()
+    return 'Save requested'
+  }
+  if (id.startsWith('return-') || id.startsWith('request-') || id === 'cancel-workshop-service') {
+    return runOrdinaryServiceAction(id, gameState, window.debugGetSelectedUnits?.(), window.gameInstance?.units, window.unitCommandsHandler)
+  }
   if (id === 'pause' || id === 'resume') {
     if (gameState.gamePaused !== (id === 'pause')) document.getElementById('pauseBtn')?.click()
     return command.label
@@ -119,7 +151,7 @@ export function mountVoiceInput(panel) {
   if (panel.querySelector('.voice-input')) return
   const section = document.createElement('section')
   section.className = 'voice-input'
-  section.innerHTML = '<h3>Voice Input</h3><p>English only. Uses your browser speech service; microphone permission is required and audio may be processed by that service. Listening is off by default and stops when the game loses visibility.</p><label><input type="checkbox" class="voice-enabled"> Enable voice input</label> <button type="button" class="voice-toggle">Start listening</button><p class="voice-status" role="status"></p><p>Use semicolons for alternatives and {number} for quantity (1–20). Edit any phrase or test typed input without executing it.</p><div class="voice-grid"><strong>Action</strong><strong>Spoken command</strong></div><p class="voice-errors" role="alert"></p><button type="button" class="voice-reset">Reset to defaults</button><label class="voice-test-label">Test phrase <input class="voice-test" type="text"></label><p class="voice-test-result" role="status"></p>'
+  section.innerHTML = '<h3>Voice Input</h3><p>English only. Uses your browser speech service; microphone permission is required and audio may be processed by that service. Listening is off by default and stops when the game loses visibility.</p><label><input type="checkbox" class="voice-enabled"> Enable voice input</label> <button type="button" class="voice-toggle">Start listening</button><p class="voice-status" role="status"></p><p>Use semicolons for alternatives and {number} for quantity (1–20). Edit any phrase or test typed input without executing it. Local-only cheat commands accept only the listed fixed money codes.</p><div class="voice-grid"><strong>Action</strong><strong>Spoken command</strong></div><p class="voice-errors" role="alert"></p><button type="button" class="voice-reset">Reset to defaults</button><label class="voice-test-label">Test phrase <input class="voice-test" type="text"></label><p class="voice-test-result" role="status"></p>'
   panel.append(section)
   panelStatus = section.querySelector('.voice-status')
   toggle = section.querySelector('.voice-toggle')

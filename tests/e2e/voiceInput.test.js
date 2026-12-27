@@ -56,3 +56,53 @@ test('[E99090] voice input is opt-in, editable and exercises mocked ordinary UI 
   await page.evaluate(() => window.dispatchEvent(new Event('blur')))
   expect(await page.evaluate(() => window.mockVoice.aborted)).toBe(true)
 })
+
+test('[E99100] local cheat console and save commands use normal UI via mocked speech', async({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('tutorial-settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
+    window.SpeechRecognition = class {
+      constructor() { window.mockVoice = this }
+      start() { this.onstart?.() }
+      abort() { this.aborted = true }
+      say(text) {
+        this.onresult?.({ resultIndex: 0, results: [{ 0: { transcript: text }, isFinal: true }] })
+      }
+    }
+  })
+  await page.goto('/?seed=31&size=32&players=1')
+  await waitForLoadingScreenHidden(page)
+  // Establish an isolated local, non-recording one-player test match; never a live peer.
+  await page.evaluate(() => {
+    const s = window.gameState
+    s.partyStates = [{ partyId: s.humanPlayer, owner: 'Human', aiActive: false }]
+    s.multiplayerSession = { localRole: 'host', isRemote: false, status: 'idle' }
+    if (s.replay) s.replay.recordingActive = false
+  })
+  await page.keyboard.press('i')
+  await page.locator('#settingsAudioTab').click()
+  await page.locator('.voice-toggle').click()
+  await page.locator('#configModalCloseBtn').click()
+  await page.evaluate(() => window.mockVoice.say('open cheat menu'))
+  await expect(page.locator('#cheat-dialog-overlay')).toBeVisible()
+  expect(await page.evaluate(() => {
+    const before = window.gameState.money
+    window.mockVoice.say('cheat give 1000')
+    return window.gameState.money - before
+  })).toBe(1000)
+  await page.evaluate(() => window.mockVoice.say('cheat give 7777'))
+  await expect(page.locator('.voice-badge')).toContainText('Command not recognised')
+  await page.locator('#cheat-close').click()
+  await page.evaluate(() => {
+    document.getElementById('saveLabelInput').value = 'Voice test'
+    window.mockVoice.say('save game')
+  })
+  await expect(page.locator('#saveGamesList')).toContainText('Voice test')
+  // Connected peer state must not open the cheat dialogue.
+  await page.evaluate(() => {
+    window.gameState.multiplayerSession.status = 'connected'
+    window.mockVoice.say('open cheat menu')
+  })
+  await expect(page.locator('#cheat-dialog-overlay')).toHaveCount(0)
+  await expect(page.locator('.voice-badge')).toContainText('Cheats unavailable outside local play')
+  await page.locator('.voice-badge').click()
+})
