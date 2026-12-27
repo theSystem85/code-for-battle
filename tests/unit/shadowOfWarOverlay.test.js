@@ -152,7 +152,7 @@ it('[U13507] fails closed when the cached alpha upload fails', () => {
   expect(ctx.fillStyle).toBe('#111111')
 })
 
-it('[U15251] locks observed, explored-hidden and uncharted overlay opacity plateaus', () => {
+it('[U15273] locks observed, explored-hidden and uncharted overlay opacity plateaus', () => {
   const map = createVisibilityMap(24, 24, (x, y) => {
     const distance = Math.hypot(x - 12, y - 12)
     return { discovered: distance < 10, visible: distance < 5 }
@@ -167,7 +167,7 @@ it('[U15251] locks observed, explored-hidden and uncharted overlay opacity plate
   expect(sample(12, 19) - sample(12, 12)).toBeGreaterThan(110)
 })
 
-it('[U15252] matches a full overlay rebuild after incremental vision movement', () => {
+it('[U15274] matches a full overlay rebuild after incremental vision movement', () => {
   const map = createVisibilityMap(32, 32, (x, y) => {
     const distance = Math.hypot(x - 16, y - 16)
     return { discovered: distance < 12, visible: distance < 7 }
