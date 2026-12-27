@@ -1,3 +1,4 @@
+import { newMapFlattening, flattening, landLevelBound } from './landRelief.js'
 import { createScopedProductionLedger } from './scopedProductionLedger.js'
 import { createCivilianOrbitalHoldings } from './civilianOrbitalPayloads.js'
 import { resetOrbitalPurchaseRuntime } from './orbitalPurchaseRuntime.js'
@@ -169,6 +170,8 @@ const MAP_SHORE_EAST_STORAGE_KEY = 'rts-map-shore-east'
 const MAP_SHORE_SOUTH_STORAGE_KEY = 'rts-map-shore-south'
 const MAP_CENTER_LAKE_STORAGE_KEY = 'rts-map-center-lake'
 const MAP_RIVER_STORAGE_KEY = 'rts-map-river'
+const MAP_LAND_MAX_LEVEL_STORAGE_KEY = 'rts-map-land-max-level'
+const MAP_LAND_DEEP_LEVEL_STORAGE_KEY = 'rts-map-land-deep-level'
 const MAP_BIOME_STORAGE_KEY = 'rts-integrated-spritesheet-biome'
 const MAP_BIOME_REGION_COUNT_STORAGE_KEY = 'rts-map-biome-region-count'
 const MAP_BIOME_DISTRIBUTION_STORAGE_KEY = 'rts-map-biome-distribution'
@@ -552,6 +555,15 @@ function loadPersistedSettings() {
     const shoreSouthCheckbox = document.getElementById('mapShoreSouthCheckbox')
     const centerLakeCheckbox = document.getElementById('mapCenterLakeCheckbox')
     const riverCheckbox = document.getElementById('mapRiverCheckbox')
+    const flatInput = document.getElementById('mapLandFlattening')
+    gameState.mapLandFlattening = newMapFlattening(getStoredItem('mapLandFlattening'))
+    if (flatInput) flatInput.value = gameState.mapLandFlattening
+    gameState.mapLandMaxLevel = landLevelBound(getStoredItem(MAP_LAND_MAX_LEVEL_STORAGE_KEY))
+    gameState.mapLandDeepLevel = landLevelBound(getStoredItem(MAP_LAND_DEEP_LEVEL_STORAGE_KEY))
+    const maxLevelInput = document.getElementById('mapLandMaxLevel')
+    const deepLevelInput = document.getElementById('mapLandDeepLevel')
+    if (maxLevelInput) maxLevelInput.value = gameState.mapLandMaxLevel
+    if (deepLevelInput) deepLevelInput.value = gameState.mapLandDeepLevel
     const storedWater = getStoredItem(MAP_WATER_PERCENT_STORAGE_KEY)
     const storedRock = getStoredItem(MAP_ROCK_PERCENT_STORAGE_KEY)
     const storedShoreNorth = getStoredItem(MAP_SHORE_NORTH_STORAGE_KEY)
@@ -1095,6 +1107,15 @@ class Game {
     const oreSpreadIntervalInput = document.getElementById('mapOreSpreadIntervalSeconds')
     const startMoneyInput = document.getElementById('startMoney')
     const waterPercentInput = document.getElementById('mapWaterPercent')
+    const flatInput = document.getElementById('mapLandFlattening')
+    const maxLevelInput = document.getElementById('mapLandMaxLevel')
+    const deepLevelInput = document.getElementById('mapLandDeepLevel')
+    const flatValue = document.getElementById('landFlatValue')
+    const showFlat = () => {
+      if (flatInput && flatValue) flatValue.textContent = flatInput.value + '%'
+    }
+    flatInput?.addEventListener('input', showFlat)
+    showFlat()
     const rockPercentInput = document.getElementById('mapRockPercent')
     const shoreNorthCheckbox = document.getElementById('mapShoreNorthCheckbox')
     const shoreWestCheckbox = document.getElementById('mapShoreWestCheckbox')
@@ -1211,6 +1232,15 @@ class Game {
       gameState.mapShoreEast = shoreEast
       gameState.mapShoreSouth = shoreSouth
       gameState.mapCenterLake = centerLake
+      gameState.mapLandFlattening = flattening(flatInput?.value)
+      if (flatInput) flatInput.value = gameState.mapLandFlattening
+      persistSetting('mapLandFlattening', gameState.mapLandFlattening, 'land flattening')
+      gameState.mapLandMaxLevel = landLevelBound(maxLevelInput?.value)
+      gameState.mapLandDeepLevel = landLevelBound(deepLevelInput?.value)
+      if (maxLevelInput) maxLevelInput.value = gameState.mapLandMaxLevel
+      if (deepLevelInput) deepLevelInput.value = gameState.mapLandDeepLevel
+      persistSetting(MAP_LAND_MAX_LEVEL_STORAGE_KEY, gameState.mapLandMaxLevel, 'highest land level')
+      persistSetting(MAP_LAND_DEEP_LEVEL_STORAGE_KEY, gameState.mapLandDeepLevel, 'deepest land level')
       gameState.mapRiver = river
       gameState.activeSpriteSheetBiomeTag = biome
       gameState.mapBiomeRegionCount = biomeRegionCount
@@ -1367,7 +1397,7 @@ class Game {
     bindDecorationCountInputs(document)
     const mapSettingInputs = [
       seedInput, mapWidthInput, mapHeightInput, oreFieldInput, oreTotalValueInput, startMoneyInput,
-      waterPercentInput, rockPercentInput, shoreNorthCheckbox, shoreWestCheckbox, shoreEastCheckbox,
+      flatInput, maxLevelInput, deepLevelInput, waterPercentInput, rockPercentInput, shoreNorthCheckbox, shoreWestCheckbox, shoreEastCheckbox,
       shoreSouthCheckbox, centerLakeCheckbox, riverCheckbox, biomeSelect, biomeRegionCountInput, biomeDistributionSelect,
       shorelineWidthInput, transitionPixelsInput, snowOnPlateausCheckbox, ...Object.values(biomeWeightInputs),
       ...Object.keys(DECORATION_SETTINGS).map(key => document.getElementById(key))
@@ -1964,6 +1994,9 @@ function regenerateMapForClient(seed, widthTiles, heightTiles, playerCount, mapO
     gameState.mapShoreEast = !!terrainSettings.mapShoreEast
     gameState.mapShoreSouth = !!terrainSettings.mapShoreSouth
     gameState.mapCenterLake = !!terrainSettings.mapCenterLake
+    gameState.mapLandFlattening = flattening(terrainSettings.mapLandFlattening)
+    gameState.mapLandMaxLevel = landLevelBound(terrainSettings.mapLandMaxLevel)
+    gameState.mapLandDeepLevel = landLevelBound(terrainSettings.mapLandDeepLevel)
     gameState.mapRiver = !!terrainSettings.mapRiver
     gameState.activeSpriteSheetBiomeTag = ['soil', 'sand', 'grass', 'snow', 'mixed'].includes(terrainSettings.activeSpriteSheetBiomeTag) ? terrainSettings.activeSpriteSheetBiomeTag : 'grass'
     gameState.mapBiomeRegionCount = sanitizeBiomeRegionCount(terrainSettings.mapBiomeRegionCount, gameState.mapBiomeRegionCount)

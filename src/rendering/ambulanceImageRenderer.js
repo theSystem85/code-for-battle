@@ -34,7 +34,7 @@ export function isAmbulanceImageLoaded() {
   return ambulanceLoaded && ambulanceImg && ambulanceImg.complete
 }
 
-export function renderAmbulanceWithImage(ctx, unit, centerX, centerY) {
+export function renderAmbulanceWithImage(ctx, unit, centerX, centerY, tilt = 0) {
   const prepared = getPreparedSprite('unit:ambulance:base')
   if (!prepared && !isAmbulanceImageLoaded()) return false
 
@@ -43,7 +43,7 @@ export function renderAmbulanceWithImage(ctx, unit, centerX, centerY) {
 
   // Image faces downwards by default. Rotate so unit.direction=0 faces right.
   const rotation = unit.direction - Math.PI / 2
-  ctx.rotate(rotation)
+  ctx.rotate(rotation + tilt)
 
   if (prepared) {
     drawPreparedSpriteCentered(ctx, prepared, 0, 0)

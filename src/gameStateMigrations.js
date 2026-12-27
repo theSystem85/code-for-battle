@@ -240,6 +240,17 @@ migrations[28] = state => ({ ...state })
 // Existing owned-count ledgers and order accounts default missing return deadlines to zero on restore.
 migrations[29] = state => ({ ...state })
 
+// Absence of landLevel denotes flat ground. Keep existing tile arrays intact.
+migrations[30] = state => ({
+  ...state,
+  gameState: {
+    mapLandFlattening: 100,
+    mapLandMaxLevel: 1,
+    mapLandDeepLevel: 1,
+    ...state.gameState
+  }
+})
+
 export function migrateLiveState(state, fromVersion, toVersion) {
   assertSchemaVersion(fromVersion, 'source version')
   assertSchemaVersion(toVersion, 'target version')
@@ -248,6 +259,12 @@ export function migrateLiveState(state, fromVersion, toVersion) {
   }
 
   validateState(state, fromVersion)
+  // The unversioned preview fork reused Dev's 21/22 for incompatible data.
+  if ((fromVersion === 21 || fromVersion === 22) && toVersion >= 30 &&
+    (['mapLandFlattening', 'mapLandMaxLevel', 'mapLandDeepLevel'].some(key => Object.hasOwn(state.gameState || {}, key)) ||
+      state.mapTileState?.some(row => row?.some(tile => tile?.landLevel != null)))) {
+    throw new Error('Ambiguous terrain preview save. Load it in its original preview.')
+  }
   let migrated = state
   for (let version = fromVersion + 1; version <= toVersion; version += 1) {
     const migrate = migrations[version]

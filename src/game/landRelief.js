@@ -1,0 +1,109 @@
+// Optional signed ordinary land. Never write cliffLevel or change passability.
+export const MAX_LAND_LEVEL = 10
+export const NEW_MAP_LAND_FLATTENING = 70
+
+export function flattening(value) {
+  return value == null || value === '' || !Number.isFinite(Number(value))
+    ? 100 : Math.min(100, Math.max(0, Math.round(Number(value))))
+}
+
+// Only fresh selection defaults to 70%; legacy saves/snapshots remain flat.
+export function newMapFlattening(value) {
+  return value == null || value === '' || !Number.isFinite(Number(value))
+    ? NEW_MAP_LAND_FLATTENING : flattening(value)
+}
+
+// Independent Map Settings bounds: highest raise 0..+10, deepest lower 0..-10.
+// Defaults keep the legacy +/-1 behaviour exactly.
+export function landLevelBound(value, fallback = 1) {
+  if (value == null || value === '') return fallback
+  const n = Number(value)
+  if (!Number.isFinite(n)) return fallback
+  return Math.min(MAX_LAND_LEVEL, Math.max(0, Math.round(n)))
+}
+
+export function reliefBounds(state) {
+  return {
+    max: landLevelBound(state?.mapLandMaxLevel),
+    deep: landLevelBound(state?.mapLandDeepLevel)
+  }
+}
+
+export function ordinary(tile) {
+  return tile?.type === 'land' && !tile.cliffLevel && !tile.cliffApproach &&
+    !tile.bridge && !tile.bridgeGap && !tile.airstripStreet && !tile.cityStreet && !tile.cityBuilding
+}
+
+export function level(grid, x, y) {
+  return grid?.[y]?.[x]?.landLevel || 0
+}
+
+// Slopes face inward from the perimeter, leaving level zero entirely flat.
+export function slopeMask(grid, x, y) {
+  const z = level(grid,x,y)
+  if (!z) return 0
+  let mask = 0
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    if (dx || dy) mask = mask * 2 + Number(level(grid,x + dx,y + dy) !== z)
+  }
+  return mask
+}
+
+// Alternate signs when both are allowed and cycle each sign independently.
+// Smaller or constrained maps then still contain both requested land forms,
+// rather than spending all their successful placements on the positive levels.
+// The default +/-1 sequence and all generation-stream draws are unchanged.
+function cycleLevel(placed, max, deep) {
+  if (!max) return deep ? -(placed % deep + 1) : 0
+  if (!deep) return placed % max + 1
+  const pair = Math.floor(placed / 2)
+  return placed % 2 ? -(pair % deep + 1) : pair % max + 1
+}
+
+export function reserveRelief(grid, percent, random, protectedTiles, maxLevel = 1, deepLevel = 1) {
+  const amount = 100 - flattening(percent)
+  if (!amount) return
+  const max = landLevelBound(maxLevel)
+  const deep = landLevelBound(deepLevel)
+  if (!max && !deep) return
+  const w = grid[0].length, h = grid.length
+  const count = Math.ceil(w * h * amount / 55000)
+  let placed = 0
+  for (let attempt = 0; attempt < count * 15 && placed < count; attempt++) {
+    const rx = 3 + Math.floor(random() * 4), ry = 3 + Math.floor(random() * 3)
+    const cx = Math.floor(random() * w), cy = Math.floor(random() * h)
+    if (cx <= rx || cy <= ry || cx + rx >= w - 1 || cy + ry >= h - 1) continue
+    const skew = random() * 0.6 - 0.3
+    const cells = []
+    let free = true
+    for (let y = -ry; y <= ry && free; y++) for (let x = -rx; x <= rx; x++) {
+      if ((x / rx) ** 2 + (y / ry) ** 2 + skew * x * y / (rx * ry) > 1.06) continue
+      if (protectedTiles.has(`${cx + x},${cy + y}`)) { free = false; break }
+      cells.push([cx + x,cy + y])
+    }
+    if (!free) continue
+    const z = cycleLevel(placed++, max, deep)
+    if (!z) continue
+    for (const [x,y] of cells) {
+      grid[y][x].landLevel = z
+      protectedTiles.add(`${x},${y}`)
+    }
+  }
+}
+
+// Fixed shores, lake, river fallback and mandatory road connections win
+// conflicts. Erode the affected edge by one tile for the shoreline artwork.
+export function reconcileRelief(grid) {
+  for (let y = 0; y < grid.length; y++) for (let x = 0; x < grid[y].length; x++) {
+    const tile = grid[y][x]
+    if (!tile.landLevel) continue
+    if (!ordinary(tile) || touchesWater(grid,x,y)) delete tile.landLevel
+  }
+}
+
+export function touchesWater(grid,x,y) {
+  for (let j = y - 1; j <= y + 1; j++) for (let i = x - 1; i <= x + 1; i++) {
+    if (grid[j]?.[i]?.type === 'water') return true
+  }
+  return false
+}

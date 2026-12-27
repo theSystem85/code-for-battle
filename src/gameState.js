@@ -1,3 +1,4 @@
+import { NEW_MAP_LAND_FLATTENING } from './game/landRelief.js'
 // gameState.js
 import { DEFAULT_MAP_TILES_X, DEFAULT_MAP_TILES_Y } from './config.js'
 import { ordinaryOrbitalLaneSupported } from './game/orbitalOrderView.js'
@@ -332,6 +333,9 @@ export const gameState = {
   mapOreFieldCount: 8,
   mapOreTotalValue: 64000,
   mapWaterPercent: 10,
+  mapLandFlattening: NEW_MAP_LAND_FLATTENING,
+  mapLandMaxLevel: 1,
+  mapLandDeepLevel: 1,
   mapRockPercent: 10,
   mapShoreNorth: true,
   mapShoreWest: true,

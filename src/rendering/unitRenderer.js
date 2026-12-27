@@ -9,6 +9,7 @@ import { getAircraftAltitudeLift } from '../game/aircraftTargeting.js'
 import { isCrewlessActive, RETROFIT_DURATION_MS } from '../game/crewlessRetrofits.js'
 import { renderC5Airdrop } from './c5AirdropRenderer.js'
 import { getC5GalaxyRenderedSize } from './c5GalaxyImageRenderer.js'
+import { spriteTilt } from './terrainPreview.js'
 import { C5_MAX_PAYLOAD_TONS } from '../config.js'
 import { drawPreparedSpriteCentered, getPreparedSprite } from './prepared/preparedSpritePipeline.js'
 import { drawZippoMapLayers } from './zippoMapVisual.js'
@@ -2035,7 +2036,7 @@ export class UnitRenderer {
     const useTankImage = gameState.useTankImages && isTank && areTankImagesLoaded(unit.type)
 
     if (unit.type === 'harvester' && isHarvesterImageLoaded()) {
-      const ok = renderHarvesterWithImage(ctx, unit, centerX, centerY)
+      const ok = renderHarvesterWithImage(ctx, unit, centerX, centerY, spriteTilt(gameState, unit, TILE_SIZE))
       if (ok) {
         this.renderUtilityServiceRange(ctx, unit, centerX, centerY)
         this.renderSelection(ctx, unit, centerX, centerY)
@@ -2065,7 +2066,7 @@ export class UnitRenderer {
     }
 
     if (unit.type === 'ambulance' && isAmbulanceImageLoaded()) {
-      const ok = renderAmbulanceWithImage(ctx, unit, centerX, centerY)
+      const ok = renderAmbulanceWithImage(ctx, unit, centerX, centerY, spriteTilt(gameState, unit, TILE_SIZE))
       if (ok) {
         this.renderUtilityServiceRange(ctx, unit, centerX, centerY)
         this.renderSelection(ctx, unit, centerX, centerY)
@@ -2093,7 +2094,7 @@ export class UnitRenderer {
       }
     }
     if (unit.type === 'tankerTruck' && isTankerTruckImageLoaded()) {
-      const ok = renderTankerTruckWithImage(ctx, unit, centerX, centerY)
+      const ok = renderTankerTruckWithImage(ctx, unit, centerX, centerY, spriteTilt(gameState, unit, TILE_SIZE))
       if (ok) {
         this.renderUtilityServiceRange(ctx, unit, centerX, centerY)
         this.renderSelection(ctx, unit, centerX, centerY)

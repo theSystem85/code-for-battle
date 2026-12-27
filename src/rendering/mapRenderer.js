@@ -1,3 +1,4 @@
+import { drawRelief } from './landRelief.js'
 import { renderBridges } from './bridgeRenderer.js'
 // rendering/mapRenderer.js
 import {
@@ -2041,6 +2042,7 @@ export class MapRenderer {
         { skipWaterBase, skipWaterSot }
       )
       // FEAT-4876a677595045ad8d7b27d0f6b36866 — fixture layer over direct tiles.
+      drawRelief(ctx, mapGrid, scrollOffset, startTileX, startTileY, endTileX, endTileY)
       this.drawElevationFixtureLayer(ctx, mapGrid, scrollOffset, startTileX, startTileY, endTileX, endTileY, gameState)
       ctx.imageSmoothingEnabled = true
       return
@@ -2172,6 +2174,7 @@ export class MapRenderer {
     // FEAT-4876a677595045ad8d7b27d0f6b36866 — decorative elevation fixture.
     // Drawn after every ground page and before the decoration pass so the
     // existing road, water, rock and decoration art stays in front.
+    drawRelief(ctx, mapGrid, scrollOffset, startTileX, startTileY, endTileX, endTileY)
     this.drawElevationFixtureLayer(ctx, mapGrid, scrollOffset, startTileX, startTileY, endTileX, endTileY, gameState)
 
     // Ground pages include padding beyond their tile bounds. Composite every
@@ -3299,6 +3302,7 @@ export class MapRenderer {
         gpuRenderedResources: Boolean(options?.gpuRenderedResources)
       })
       // FEAT-4876a677595045ad8d7b27d0f6b36866 — fixture over the GPU ground.
+      drawRelief(ctx, mapGrid, scrollOffset, startTileX, startTileY, endTileX, endTileY)
       this.drawElevationFixtureLayer(ctx, mapGrid, scrollOffset, startTileX, startTileY, endTileX, endTileY, gameState)
     }
     renderBridges(ctx, mapGrid, scrollOffset, startTileX, startTileY, endTileX, endTileY)

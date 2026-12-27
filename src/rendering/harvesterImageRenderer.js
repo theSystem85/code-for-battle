@@ -37,7 +37,7 @@ export function isHarvesterImageLoaded() {
   return harvesterLoaded && harvesterImg && harvesterImg.complete
 }
 
-export function renderHarvesterWithImage(ctx, unit, centerX, centerY) {
+export function renderHarvesterWithImage(ctx, unit, centerX, centerY, tilt = 0) {
   const prepared = getPreparedSprite('unit:harvester:base')
   if (!prepared && !isHarvesterImageLoaded()) {
     return false
@@ -48,7 +48,7 @@ export function renderHarvesterWithImage(ctx, unit, centerX, centerY) {
 
   // Image faces down by default; rotate so unit.direction=0 faces right
   const rotation = unit.direction - Math.PI / 2
-  ctx.rotate(rotation)
+  ctx.rotate(rotation + tilt)
 
   const scale = prepared ? prepared.logicalWidth / prepared.sourceWidth : TILE_SIZE / Math.max(harvesterImg.width, harvesterImg.height)
   const width = prepared?.logicalWidth || harvesterImg.width * scale

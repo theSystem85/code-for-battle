@@ -1,6 +1,6 @@
 import { TILE_SIZE } from '../config.js'
 import { gameState } from '../gameState.js'
-import { handlePointerDown as handleMapEditPointerDown, handlePointerMove as handleMapEditPointerMove, handlePointerUp as handleMapEditPointerUp } from '../mapEditor.js'
+import { getMapEditorState, handlePointerDown as handleMapEditPointerDown, handlePointerMove as handleMapEditPointerMove, handlePointerUp as handleMapEditPointerUp } from '../mapEditor.js'
 import { setupMapPanning } from './mapPanning.js'
 import { setupOreTooltip } from './oreTooltip.js'
 import { hideLlmQueueTooltip } from '../ui/llmQueueTooltip.js'
@@ -24,6 +24,24 @@ export function setupMouseEvents(handler, gameCanvas, units, factories, mapGrid,
   }, { capture: true })
 
   gameCanvas.addEventListener('contextmenu', e => e.preventDefault())
+
+  // Consume single-finger relief strokes before the normal touch gestures.
+  const touchRelief = event => {
+    if (event.pointerType !== 'touch' || !gameState.mapEditMode || getMapEditorState().brushKind !== 'relief') return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    if (!event.isPrimary) return
+    if (event.type === 'pointerdown') gameCanvas.setPointerCapture(event.pointerId)
+    const rect = gameCanvas.getBoundingClientRect()
+    const x = Math.floor((event.clientX - rect.left + gameState.scrollOffset.x) / TILE_SIZE)
+    const y = Math.floor((event.clientY - rect.top + gameState.scrollOffset.y) / TILE_SIZE)
+    if (event.type === 'pointerdown') handleMapEditPointerDown(x,y)
+    else if (event.type === 'pointermove') handleMapEditPointerMove(x,y,1)
+    else handleMapEditPointerUp(x,y)
+  }
+  for (const type of ['pointerdown','pointermove','pointerup','pointercancel']) {
+    gameCanvas.addEventListener(type,touchRelief,{ capture:true, passive:false })
+  }
 
   gameCanvas.addEventListener('mousedown', e => {
     const rect = gameCanvas.getBoundingClientRect()

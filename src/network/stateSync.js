@@ -1,3 +1,4 @@
+import { flattening, landLevelBound } from '../game/landRelief.js'
 import { applyOwnerRepairSnapshot } from '../game/buildingRepairStatus.js'
 import { recordOwnTerminalNotification } from '../ui/notificationHistory.js'
 import { readContactPenaltyUntil, restoreContactPenaltyUntil } from '../game/passiveContactPenalty.js'
@@ -792,6 +793,9 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     cityBuildings: getCityBuildings(gameState.mapGrid).map(building => ({ ...building })),
     mapOreFieldCount: gameState.mapOreFieldCount,
     mapOreTotalValue: gameState.mapOreTotalValue,
+    mapLandFlattening: flattening(gameState.mapLandFlattening),
+    mapLandMaxLevel: landLevelBound(gameState.mapLandMaxLevel),
+    mapLandDeepLevel: landLevelBound(gameState.mapLandDeepLevel),
     mapWaterPercent: gameState.mapWaterPercent,
     mapRockPercent: gameState.mapRockPercent,
     mapShoreNorth: gameState.mapShoreNorth,
@@ -878,6 +882,9 @@ function syncClientMap(seed, width, height, playerCount, mapOreFieldCount, mapOr
         gameState.useIntegratedSpriteSheetMode = terrainSettings.useIntegratedSpriteSheetMode
         gameState.activeSpriteSheetSelections = terrainSettings.activeSpriteSheetSelections
       }
+      gameState.mapLandFlattening = flattening(terrainSettings.mapLandFlattening)
+      gameState.mapLandMaxLevel = landLevelBound(terrainSettings.mapLandMaxLevel)
+      gameState.mapLandDeepLevel = landLevelBound(terrainSettings.mapLandDeepLevel)
       gameState.mapWaterPercent = terrainSettings.mapWaterPercent
       gameState.mapRockPercent = terrainSettings.mapRockPercent
       gameState.mapShoreNorth = !!terrainSettings.mapShoreNorth
@@ -1026,6 +1033,9 @@ export function applyGameStateSnapshot(snapshot) {
       useIntegratedSpriteSheetMode: snapshot.useIntegratedSpriteSheetMode,
       activeSpriteSheetSelections: snapshot.activeSpriteSheetSelections,
       ...normalizeDecorationSettings(snapshot),
+      mapLandFlattening: snapshot.mapLandFlattening,
+      mapLandMaxLevel: snapshot.mapLandMaxLevel,
+      mapLandDeepLevel: snapshot.mapLandDeepLevel,
       mapWaterPercent: snapshot.mapWaterPercent,
       mapRockPercent: snapshot.mapRockPercent,
       mapShoreNorth: snapshot.mapShoreNorth,

@@ -21,13 +21,13 @@ export function isTankerTruckImageLoaded() {
   return tankerLoaded && tankerImg && tankerImg.complete
 }
 
-export function renderTankerTruckWithImage(ctx, unit, centerX, centerY) {
+export function renderTankerTruckWithImage(ctx, unit, centerX, centerY, tilt = 0) {
   const prepared = getPreparedSprite('unit:tankerTruck:base')
   if (!prepared && !isTankerTruckImageLoaded()) return false
   ctx.save()
   ctx.translate(centerX, centerY)
   const rotation = unit.direction - Math.PI / 2
-  ctx.rotate(rotation)
+  ctx.rotate(rotation + tilt)
   if (prepared) {
     drawPreparedSpriteCentered(ctx, prepared, 0, 0)
   } else {

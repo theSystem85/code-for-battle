@@ -1,3 +1,5 @@
+import { flattening, reconcileRelief, landLevelBound } from './game/landRelief.js'
+import { prepareRelief } from './rendering/landRelief.js'
 import { restoreOrdinaryWorkshopServices } from './game/ordinaryWorkshopLift.js'
 import { serializeOrdinaryBlueprint } from './planning/ordinaryBlueprintReservation.js'
 import { restoreScopedProductionLedger, serializeScopedProductionLedger } from './game/scopedProductionLedger.js'
@@ -413,6 +415,7 @@ function createSerializableMapTile(tile = {}) {
   return {
     cityBuilding: tile.cityBuilding ? { ...tile.cityBuilding } : undefined,
     cityStreet: tile.cityStreet ? true : undefined,
+    landLevel: tile.landLevel || undefined,
     cliffLevel: tile.cliffLevel || undefined,
     cliffApproach: tile.cliffApproach || undefined,
     burnedFuel: tile.burnedFuel ? true : undefined,
@@ -472,6 +475,8 @@ function restoreStaticMapTiles(loaded, targetMapGrid) {
         const savedTile = loaded.mapTileState[y]?.[x]
         const targetTile = targetMapGrid[y][x]
         targetTile.type = typeof savedTile?.type === 'string' ? savedTile.type : 'land'
+        if (Number.isInteger(savedTile?.landLevel) && Math.abs(savedTile.landLevel) <= 10) targetTile.landLevel = savedTile.landLevel
+        else delete targetTile.landLevel
         if ([0.5, 1, 1.5, 2, 2.5, 3].includes(savedTile?.cliffLevel)) targetTile.cliffLevel = savedTile.cliffLevel
         else delete targetTile.cliffLevel
         if (savedTile?.cliffApproach) targetTile.cliffApproach = true
@@ -532,6 +537,7 @@ function restoreStaticMapTiles(loaded, targetMapGrid) {
       delete tile.walkable
       delete tile.passable
 
+      delete tile.landLevel
       if (loaded?.mapGridTypes) {
         delete tile.cliffLevel
         delete tile.cliffApproach
@@ -1008,6 +1014,9 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       mapTilesX: gameState.mapTilesX,
       mapTilesY: gameState.mapTilesY,
       mapSeed: gameState.mapSeed,
+      mapLandFlattening: flattening(gameState.mapLandFlattening),
+      mapLandMaxLevel: landLevelBound(gameState.mapLandMaxLevel),
+      mapLandDeepLevel: landLevelBound(gameState.mapLandDeepLevel),
       mapRiver: !!gameState.mapRiver,
       mapTopologyFingerprint: gameState.mapTopologyFingerprint,
       ...(includeStaticConfiguration ? getCheckpointConfiguration() : {}),
@@ -1397,7 +1406,18 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
     gameState.mapTilesX = appliedWidth
     gameState.mapTilesY = appliedHeight
 
+    gameState.mapLandFlattening = flattening(loaded?.gameState?.mapLandFlattening)
+    const flatInput = document.getElementById('mapLandFlattening')
+    if (flatInput) flatInput.value = gameState.mapLandFlattening
+    gameState.mapLandMaxLevel = landLevelBound(loaded?.gameState?.mapLandMaxLevel)
+    gameState.mapLandDeepLevel = landLevelBound(loaded?.gameState?.mapLandDeepLevel)
+    const maxLevelInput = document.getElementById('mapLandMaxLevel')
+    const deepLevelInput = document.getElementById('mapLandDeepLevel')
+    if (maxLevelInput) maxLevelInput.value = gameState.mapLandMaxLevel
+    if (deepLevelInput) deepLevelInput.value = gameState.mapLandDeepLevel
     gameState.mapRiver = loaded?.gameState?.mapRiver === true
+    const flatValue = document.getElementById('landFlatValue')
+    if (flatValue) flatValue.textContent = gameState.mapLandFlattening + '%'
     const riverCheckbox = document.getElementById('mapRiverCheckbox')
     if (riverCheckbox) riverCheckbox.checked = gameState.mapRiver
     const savedSeed = typeof loaded?.gameState?.mapSeed === 'string'
@@ -2143,6 +2163,8 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
       restoreStaticMapTiles(loaded, mapGrid)
       restoreRiverRoute(mapGrid, loaded.riverRoute)
       restoreBridges(mapGrid, loaded.riverBridges)
+      reconcileRelief(mapGrid)
+      prepareRelief(mapGrid)
       setOilTrailLifetime(loaded.fireSettings?.oilLifetimeMs)
       if (loaded.fireSettings) { setFireSpreadProbability(loaded.fireSettings.spread); setFireDamagePerSecond(loaded.fireSettings.damage); if (Number.isFinite(loaded.fireSettings.windX)) setWindDirectionX(loaded.fireSettings.windX); if (Number.isFinite(loaded.fireSettings.windY)) setWindDirectionY(loaded.fireSettings.windY) }
       restoreFires(gameState, mapGrid, loaded.fires || [])
@@ -2447,6 +2469,7 @@ export async function prepareAuthorizedMultiplayerGuestMap(verifiedTransfer, app
     const transaction = beginMapMutationTransaction({ width: manifest.width, height: manifest.height }, { replace: true })
     try {
       restoreStaticMapTiles({ mapTileState }, mapGrid)
+      prepareRelief(mapGrid)
       restoreRiverRoute(mapGrid, riverRoute)
     } finally { commitMapMutationTransaction(transaction) }
     gameState.simulationTime = manifest.simulationTime
