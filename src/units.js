@@ -940,7 +940,9 @@ export function spawnUnit(factory, type, units, mapGrid, rallyPointTarget = null
     options.airstripParkingSlotIndex = slotIndex
     options.airstripId = getBuildingIdentifier(factory)
   } else if (isShipyardNavalUnit) {
-    spawnPosition = getShipyardLaunchTile(factory, mapGrid)
+    spawnPosition = type === 'supplyShip' && options.supplySpot && !rallyPointTarget && !factory.rallyPoint
+      ? options.supplySpot
+      : getShipyardLaunchTile(factory, mapGrid)
   } else if (factory.type === 'vehicleFactory' || isPlaneFactory) {
     spawnPosition = { x: factory.x + 1, y: factory.y + 1 }
   } else {

@@ -58,12 +58,12 @@ function findSpot(yard, owner, grid, units, excluded, extraCenters, accept) {
   return null
 }
 
-export function planOrdinarySupplyDelivery({ yard, owner, grid, units, rallyPoint = null }) {
+export function planOrdinarySupplyDelivery({ yard, owner, grid, units, rallyPoint = null, accept = null }) {
   const own = normalizeServiceOwner(owner)
   if (!validYard(yard, own) || !Array.isArray(grid?.[0])) return { status: 'blocked' }
   // Explicit rally always remains with the existing ordinary delivery path.
   if (rallyPoint || yard.rallyPoint) return { status: 'preserve-rally' }
-  const spot = findSpot(yard, own, grid, units, null, [], null)
+  const spot = findSpot(yard, own, grid, units, null, [], accept)
   return spot ? { status: 'ready', spot } : { status: 'blocked' }
 }
 

@@ -1,3 +1,4 @@
+import { clearSupplyLaunch, reserveSupplySpot } from './game/ordinarySupplyParking.js'
 import { recordScopedProductionCompletion } from './game/scopedProductionLedger.js'
 import {
   createCivilianPurchaseKey,
@@ -587,6 +588,10 @@ export const productionQueue = {
     }
 
     this.updateMapProductionProgress(0)
+    if (item.type === 'supplyShip' && !item.rallyPoint && !this.productionProgressBuilding?.rallyPoint &&
+        (isHost() || !gameState.multiplayerSession?.isRemote)) {
+      clearSupplyLaunch(gameState, this.productionProgressBuilding, units)
+    }
 
     this.restoreSuspendedProduction(item, this.currentUnit, 'unitPaid')
 
@@ -881,6 +886,22 @@ export const productionQueue = {
 
   completeCurrentUnitProduction: function() {
     if (!this.currentUnit) return
+    // Reserve and consume synchronously, before advancing the yard or
+    // removing the paid item. A blocked retry retains unitPaid and the receipt.
+    let supplySpot
+    if (this.currentUnit.type === 'supplyShip' && !this.currentUnit.rallyPoint &&
+        (isHost() || !gameState.multiplayerSession?.isRemote)) {
+      const now = getSimulationTime(gameState)
+      if (now < this.currentUnit.nextSupplyCheck) return
+      const yard = this.resolveCurrentUnitSpawnBuilding()
+      if (!yard?.rallyPoint) {
+        supplySpot = reserveSupplySpot(gameState, yard, units)
+        if (!supplySpot) {
+          this.currentUnit.nextSupplyCheck = now + 500
+          return
+        }
+      }
+    }
     this.clearMapProductionProgress()
     const completionReceiptId = this.currentUnit.completionReceiptId
     let itemSpawned = false
@@ -984,7 +1005,7 @@ export const productionQueue = {
           gameState.mapGrid,
           rallyPointTarget,
           gameState.occupancyMap,
-          { buildDuration: this.currentUnit.duration }
+          { buildDuration: this.currentUnit.duration, ...(supplySpot && { supplySpot }) }
         )
         if (newUnit) {
           newUnit.productionCompletedAt = getSimulationTime(gameState)
