@@ -9,7 +9,7 @@ import { getCanvasViewportRecord } from './prepared/canvasViewportRegistry.js'
 import { installVisibilityMapRevisionWatchers } from './visibilityMapRevision.js'
 
 const MINIMAP_UNDISCOVERED_COLOR = '#111111'
-const MINIMAP_FOG_COLOR = 'rgba(30, 30, 30, 0.6)'
+const MINIMAP_FOG_COLOR = 'rgba(30, 30, 30, 0.5)'
 const TERRAIN_REVISION = Symbol('minimapTerrainRevision')
 const RESOURCE_REVISION = Symbol('minimapResourceRevision')
 const TILE_WATCHERS_INSTALLED = Symbol('minimapTileWatchersInstalled')

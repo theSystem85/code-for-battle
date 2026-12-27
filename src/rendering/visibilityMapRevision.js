@@ -14,7 +14,7 @@ export function installVisibilityMapRevisionWatchers(visibilityMap) {
   const existingState = visibilityMap[VISIBILITY_STATE]
   if (existingState) return existingState
 
-  const state = { hashA: 0, hashB: 0 }
+  const state = { hashA: 0, hashB: 0, dirtyTiles: [], dirtyMark: null }
   let cellIndex = 0
   for (let y = 0; y < visibilityMap.length; y++) {
     const row = visibilityMap[y]
@@ -22,6 +22,7 @@ export function installVisibilityMapRevisionWatchers(visibilityMap) {
     for (let x = 0; x < row.length; x++, cellIndex++) {
       const cell = row[x]
       if (!cell || cell[VISIBILITY_WATCHER_INSTALLED]) continue
+      const watchedIndex = cellIndex
 
       let discoveredValue = cell.discovered
       const discoveredTokenA = getCellToken(cellIndex, 0)
@@ -38,6 +39,7 @@ export function installVisibilityMapRevisionWatchers(visibilityMap) {
           if (Boolean(discoveredValue) !== Boolean(newValue)) {
             state.hashA = (state.hashA ^ discoveredTokenA) >>> 0
             state.hashB = (state.hashB ^ discoveredTokenB) >>> 0
+            markDirtyTile(state, watchedIndex)
           }
           discoveredValue = newValue
         },
@@ -60,6 +62,7 @@ export function installVisibilityMapRevisionWatchers(visibilityMap) {
           if (Boolean(visibleValue) !== Boolean(newValue)) {
             state.hashA = (state.hashA ^ visibleTokenA) >>> 0
             state.hashB = (state.hashB ^ visibleTokenB) >>> 0
+            markDirtyTile(state, watchedIndex)
           }
           visibleValue = newValue
         },
@@ -70,6 +73,26 @@ export function installVisibilityMapRevisionWatchers(visibilityMap) {
       cell[VISIBILITY_WATCHER_INSTALLED] = true
     }
   }
+  state.dirtyMark = new Uint8Array(cellIndex)
   visibilityMap[VISIBILITY_STATE] = state
   return state
+}
+
+function markDirtyTile(state, index) {
+  if (!state.dirtyMark || state.dirtyMark[index]) return
+  state.dirtyMark[index] = 1
+  state.dirtyTiles.push(index)
+}
+
+export function consumeVisibilityDirtyTiles(state, dest = null) {
+  if (!state?.dirtyTiles?.length) return null
+  const source = state.dirtyTiles
+  const tiles = dest || source.slice()
+  if (dest) {
+    dest.length = source.length
+    for (let i = 0; i < source.length; i++) dest[i] = source[i]
+  }
+  source.length = 0
+  state.dirtyMark.fill(0)
+  return tiles
 }
