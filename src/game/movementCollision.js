@@ -380,7 +380,7 @@ function ensureMinimumSeparation(unit, otherUnit, normalX, normalY, mapGrid, occ
   const otherCenterX = otherUnit.x + TILE_SIZE / 2
   const otherCenterY = otherUnit.y + TILE_SIZE / 2
   const distance = Math.hypot(unitCenterX - otherCenterX, unitCenterY - otherCenterY)
-  const desiredDistance = MOVEMENT_CONFIG.MIN_UNIT_DISTANCE * 0.98
+  const desiredDistance = MOVEMENT_CONFIG.MIN_UNIT_DISTANCE * (usesLiveGroundPair(unit, otherUnit) ? 1 : 0.98)
 
   if (distance >= desiredDistance) {
     return
@@ -401,7 +401,7 @@ function ensureMinimumSeparation(unit, otherUnit, normalX, normalY, mapGrid, occ
     wrecks,
     unit.id,
     collisionIndex,
-    isOrdinaryServiceUnit(unit) && isOrdinaryServiceUnit(otherUnit) && unit.owner === otherUnit.owner
+    usesLiveGroundPair(unit, otherUnit)
   )
 
   const otherAlong = otherResult.appliedX * normalX + otherResult.appliedY * normalY
@@ -434,7 +434,7 @@ function ensureMinimumSeparation(unit, otherUnit, normalX, normalY, mapGrid, occ
       wrecks,
       unit.id,
       collisionIndex,
-      isOrdinaryServiceUnit(unit) && isOrdinaryServiceUnit(otherUnit) && unit.owner === otherUnit.owner
+      usesLiveGroundPair(unit, otherUnit)
     )
   }
 }
@@ -505,14 +505,18 @@ function separatedByDeck(a, b, grid) {
   return grid?.[ground.tileY]?.[ground.tileX]?.bridge
 }
 
-// BUG-0bcfe18078a545ecb6dbbfc67882ca34
-// Same-owner ordinary service traffic only; special modes use legacy geometry.
-const ordinaryServiceTypes = new Set(['ambulance', 'fireEngine', 'harvester', 'tankerTruck'])
-function isOrdinaryServiceUnit(unit) {
-  return ordinaryServiceTypes.has(unit?.type) && Boolean(unit.owner) &&
-    !unit.isAirUnit && !unit.isNaval && !unit.flightState &&
+// Live positions for same-owner ordinary ground movement. Exclude bespoke
+// transport, facility and remote-control transitions that intentionally use
+// their own geometry.
+function isOrdinaryGroundMover(unit) {
+  return isGroundUnit(unit) && Boolean(unit.owner) &&
     !unit.pendingTransportId && !unit.embarkedOnId && !unit.factoryExit &&
-    !unit.remoteControlActive && !unit.kamikazeMode
+    !unit.transportOperation && !unit.transportTransfer && !unit.transportBoardingLocked &&
+    !unit.ordinaryWorkshopMotionLocked && !unit.remoteControlActive && !unit.kamikazeMode
+}
+
+function usesLiveGroundPair(first, second) {
+  return first.owner === second.owner && isOrdinaryGroundMover(first) && isOrdinaryGroundMover(second)
 }
 
 export function checkUnitCollision(unit, mapGrid, occupancyMap, units, wrecks = [], collisionIndex = null) {
@@ -578,24 +582,24 @@ export function checkUnitCollision(unit, mapGrid, occupancyMap, units, wrecks = 
   const collisionQueryRadius = unit.isNaval
     ? getNavalHullSegment(unit).boundingRadius + MAX_NAVAL_HULL_BOUNDING_RADIUS
     : Math.min(MOVEMENT_CONFIG.MIN_UNIT_DISTANCE, MOVEMENT_CONFIG.FORCE_FIELD_RADIUS)
-  const serviceMover = isOrdinaryServiceUnit(unit)
-  // Preserve the cached query for all other pairs. Service traffic uses the
-  // existing live movement index for earlier units' positions in this tick.
-  for (let pass = 0; pass <= Number(serviceMover); pass++) {
-    const liveServicePass = pass === 1
-    const centerX = liveServicePass ? unit.x + TILE_SIZE / 2 : unitCenterX
-    const centerY = liveServicePass ? unit.y + TILE_SIZE / 2 : unitCenterY
-    const nearbyUnits = liveServicePass && collisionIndex
-      ? collisionIndex.nearby(centerX, centerY, collisionQueryRadius)
+  const groundMover = isOrdinaryGroundMover(unit)
+  // The earlier vehicles in this tick may have already moved. Query their
+  // current coordinates instead of the frame-start quadtree snapshot.
+  for (let pass = 0; pass <= Number(groundMover); pass++) {
+    const liveGroundPass = pass === 1
+    const centerX = liveGroundPass ? unit.x + TILE_SIZE / 2 : unitCenterX
+    const centerY = liveGroundPass ? unit.y + TILE_SIZE / 2 : unitCenterY
+    const nearbyUnits = liveGroundPass
+      ? (collisionIndex ? collisionIndex.nearby(centerX, centerY, collisionQueryRadius) : units)
       : spatialTree
         ? spatialTree.queryNearbyForUnit(centerX, centerY, collisionQueryRadius, unitAirborne, unit.id)
         : []
 
     for (let i = 0, len = nearbyUnits.length; i < len; i++) {
       const otherUnit = nearbyUnits[i]
-      if (otherUnit.id === unit.id) continue
-      const servicePair = serviceMover && otherUnit.owner === unit.owner && isOrdinaryServiceUnit(otherUnit)
-      if (servicePair !== liveServicePass) continue
+      if (!otherUnit || otherUnit.id === unit.id) continue
+      const groundPair = usesLiveGroundPair(unit, otherUnit)
+      if (groundPair !== liveGroundPass) continue
       if ((otherUnit.quadcopterBattery === 0 || otherUnit.quadcopterLandingMs != null) || otherUnit.health <= 0 || separatedByDeck(unit, otherUnit, mapGrid)) continue
       if (isCarrierAircraftCollisionPair(unit, otherUnit)) continue
 
@@ -605,17 +609,16 @@ export function checkUnitCollision(unit, mapGrid, occupancyMap, units, wrecks = 
       // F22s should never collision-block or push any other unit (airborne or grounded).
       if (unit.type === 'f22Raptor' || otherUnit.type === 'f22Raptor') continue
 
-      const otherCenterX = liveServicePass ? otherUnit.x + TILE_SIZE / 2 : (otherUnit._cx ?? (otherUnit.x + TILE_SIZE / 2))
-      const otherCenterY = liveServicePass ? otherUnit.y + TILE_SIZE / 2 : (otherUnit._cy ?? (otherUnit.y + TILE_SIZE / 2))
+      const otherCenterX = liveGroundPass ? otherUnit.x + TILE_SIZE / 2 : (otherUnit._cx ?? (otherUnit.x + TILE_SIZE / 2))
+      const otherCenterY = liveGroundPass ? otherUnit.y + TILE_SIZE / 2 : (otherUnit._cy ?? (otherUnit.y + TILE_SIZE / 2))
       const dx = centerX - otherCenterX
       const dy = centerY - otherCenterY
       const distSq = dx * dx + dy * dy
 
-      // Coincident unit centres normally do not provide a usable separation
-      // normal. Naval hulls are the important exception: their oriented capsule
-      // geometry can still overlap substantially, and ignoring that overlap let
-      // ships remain stacked indefinitely.
-      if (distSq < 1 && !(unit.isNaval && otherUnit.isNaval)) continue
+      // Coincident ordinary ground centers use a deterministic pair normal.
+      // Naval hulls retain their oriented capsule contact rule; other special
+      // modes keep their existing coincidence handling.
+      if (distSq < 1 && !groundPair && !(unit.isNaval && otherUnit.isNaval)) continue
 
       const centerDistance = Math.sqrt(distSq)
       const bothNaval = unit.isNaval && otherUnit.isNaval
@@ -637,7 +640,7 @@ export function checkUnitCollision(unit, mapGrid, occupancyMap, units, wrecks = 
         }
 
         const contactDistance = contact?.distance || 0
-        const fallbackAngle = unit.direction || 0
+        const fallbackAngle = groundPair ? (String(unit.id) < String(otherUnit.id) ? -Math.PI / 2 : Math.PI / 2) : (unit.direction || 0)
         const separationDx = bothNaval && contactDistance > 0.001 ? contact.dx / contactDistance : (centerDistance > 0.001 ? dx / centerDistance : -Math.sin(fallbackAngle))
         const separationDy = bothNaval && contactDistance > 0.001 ? contact.dy / contactDistance : (centerDistance > 0.001 ? dy / centerDistance : Math.cos(fallbackAngle))
         const normalX = -separationDx
@@ -1062,7 +1065,7 @@ export function applyUnitCollisionResponse(unit, movement, collisionResult, unit
         wrecks,
         unit.id,
         collisionIndex,
-        isOrdinaryServiceUnit(unit) && isOrdinaryServiceUnit(otherUnit) && unit.owner === otherUnit.owner
+        usesLiveGroundPair(unit, otherUnit)
       )
 
       queueFriendlyYieldMoveIfIdle(otherUnit, unit, normalX, normalY, mapGrid, occupancyMap, units, wrecks, collisionIndex)

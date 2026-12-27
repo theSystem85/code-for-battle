@@ -1,0 +1,1 @@
+{"description":"Ground vehicle groups now reserve separate nearby parking tiles; ordinary friendly vehicle collisions use current positions instead of stale coordinates."}

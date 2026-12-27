@@ -476,6 +476,29 @@ describe('updateGame.js', () => {
       expect(mainUnits[0].guardPosition).toBeNull()
     })
 
+    it('[U99805] assigns unique host-authoritative parking tiles to the guest group and leaves other owners untouched', async() => {
+      const { processPendingRemoteCommands, isHost, COMMAND_TYPES } = await import('../../src/network/gameCommandSync.js')
+      const { units: mainUnits } = await import('../../src/main.js')
+      isHost.mockReturnValue(true)
+      mainUnits.length = 0
+      const group = Array.from({ length: 10 }, (_, index) => ({
+        id: `vehicle-${index}`, type: 'harvester', owner: 'player2', x: index * 32, y: 32, health: 100,
+        formationActive: true, formationOffset: { x: 0, y: 0 }, moveTarget: null
+      }))
+      const other = { id: 'other', type: 'harvester', owner: 'player1', x: 32, y: 64, health: 100, moveTarget: null }
+      mainUnits.push(...group, other)
+      const map = Array.from({ length: 24 }, () => Array.from({ length: 24 }, () => ({ type: 'land' })))
+      processPendingRemoteCommands.mockReturnValue([{
+        commandType: COMMAND_TYPES.UNIT_MOVE,
+        payload: { unitIds: [...group.map(unit => unit.id), other.id], targetX: 336, targetY: 336 },
+        sourcePartyId: 'player2'
+      }])
+      updateGameModule.updateGame(16, map, [], [], [], { gamePaused: true, occupancyMap: [], buildings: [] })
+      expect(group.every(unit => unit.moveTarget)).toBe(true)
+      expect(new Set(group.map(unit => JSON.stringify(unit.moveTarget))).size).toBe(group.length)
+      expect(other.moveTarget).toBeNull()
+    })
+
     it('[U04960] rejects remote movement orders while a vehicle is inside the garage', async() => {
       const { processPendingRemoteCommands, isHost, COMMAND_TYPES } = await import('../../src/network/gameCommandSync.js')
       const { units: mainUnits } = await import('../../src/main.js')

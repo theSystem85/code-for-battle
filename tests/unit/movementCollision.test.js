@@ -674,3 +674,44 @@ describe('ordinary friendly traffic local passing', () => {
     expect(forces([left, right], narrow)).toEqual([{ x: 0, y: 0 }, { x: 0, y: 0 }])
   })
 })
+
+describe('Ordinary friendly ground parking contacts', () => {
+  const ordinaryVehicle = (id, x, y) => ({
+    id, owner: 'player1', type: 'harvester', health: 100, x, y,
+    path: [], tileX: Math.floor((x + 16) / 32), tileY: Math.floor((y + 16) / 32),
+    movement: { velocity: { x: 0, y: 0 }, targetVelocity: { x: 0, y: 0 }, currentSpeed: 0 }
+  })
+
+  it('[U99803] detects and separates exactly coincident friendly parked vehicles', () => {
+    const map = createMapGrid(12, 12)
+    const occupancy = createOccupancyMap(12, 12)
+    const a = ordinaryVehicle('a', 128, 128)
+    const b = ordinaryVehicle('b', 128, 128)
+    const units = [a, b]
+    initSpatialQuadtree(384, 384)
+    rebuildSpatialQuadtree(units)
+    const index = new MovementCollisionIndex()
+    index.rebuild(units, 12)
+    const contact = checkUnitCollision(a, map, occupancy, units, [], index)
+    expect(contact).toMatchObject({ collided: true, type: 'unit', other: b })
+    expect(Number.isFinite(contact.data.normalX)).toBe(true)
+    applyUnitCollisionResponse(a, a.movement, contact, units, [], null, map, occupancy, [], index)
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(24 - 0.001)
+  })
+
+  it('[U99804] detects a friendly vehicle moved into the path after the frame-start snapshot', () => {
+    const map = createMapGrid(12, 12)
+    const a = ordinaryVehicle('a', 128, 128)
+    const b = { ...ordinaryVehicle('b', 224, 128), type: 'serviceCart' }
+    const units = [a, b]
+    initSpatialQuadtree(384, 384)
+    rebuildSpatialQuadtree(units)
+    const index = new MovementCollisionIndex()
+    index.rebuild(units, 12)
+    b.x = 133
+    index.update(b)
+    expect(checkUnitCollision(a, map, createOccupancyMap(12, 12), units, [], index)).toMatchObject({
+      collided: true, type: 'unit', other: b
+    })
+  })
+})

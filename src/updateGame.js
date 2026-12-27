@@ -1,3 +1,4 @@
+import { allocateGroundMoveTiles } from './game/groupParking.js'
 import { cancelRescueSupport, RESCUE_HELICOPTER, setRescueMove } from './game/rescueSupport.js'
 import { isCivilianOrbitalPayloadType } from './game/civilianOrbitalPayloads.js'
 import { canOrderQuadcopter } from './game/quadcopterBattery.js'
@@ -363,6 +364,8 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
           const tileY = Math.floor(targetY / TILE_SIZE)
           window.logger('[Host] Processing UNIT_MOVE from party:', partyId, 'unitIds:', unitIds, 'target pixels:', targetX, targetY, 'tiles:', tileX, tileY)
           const unitRefs = createReplayUnitReferences(unitIds)
+          const groupMembers = unitIds.map(id => mainUnits.find(u => u.id === id && u.owner === partyId)).filter(Boolean)
+          const groundSlots = allocateGroundMoveTiles(groupMembers, targetX, targetY, mapGrid, mainUnits)
           unitIds.forEach(unitId => {
             // Find unit by ID - owner check is implicit since client can only select their own units
             const unit = mainUnits.find(u => u.id === unitId)
@@ -374,7 +377,16 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
                 cancelQuadcopterRecovery(unit)
                 if (unit.recoveryTask?.mode === 'bridge') unit.recoveryTask = null
                 if (unit.type === RESCUE_HELICOPTER) setRescueMove(unit, { x: tileX, y: tileY })
-                else unit.moveTarget = { x: tileX, y: tileY }
+                else if (groundSlots.has(unit.id)) {
+                  const slot = groundSlots.get(unit.id)
+                  if (!slot) {
+                    unit.moveTarget = null
+                    unit.path = []
+                    return
+                  }
+                  unit.moveTarget = slot
+                  unit.path = []
+                } else unit.moveTarget = { x: tileX, y: tileY }
                 if (isQuadcopterType(unit.type)) {
                   unit.scoutSupplyOrder = unit.quadcopterStrikeOrder = unit.quadcopterRechargeOrder = null
                   unit.quadcopterWaitAttack = null

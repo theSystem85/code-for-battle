@@ -1,3 +1,5 @@
+import { TILE_SIZE } from '../config.js'
+import { allocateGroundMoveTiles } from '../game/groupParking.js'
 import { cancelRescueSupport, RESCUE_HELICOPTER, setRescueMove } from '../game/rescueSupport.js'
 import { canOrderQuadcopter } from '../game/quadcopterBattery.js'
 import { cancelQuadcopterRecovery } from '../game/quadcopterRecovery.js'
@@ -401,11 +403,18 @@ function applyMoveInput(input) {
   const { unitIds, targetX, targetY } = input.data
   if (!unitIds || !Array.isArray(unitIds)) return
 
+  const selected = unitIds.map(id => mainUnits.find(u => u.id === id)).filter(Boolean)
+  const groundSlots = allocateGroundMoveTiles(selected, (targetX + 0.5) * TILE_SIZE, (targetY + 0.5) * TILE_SIZE, gameState.mapGrid, mainUnits)
   for (const unitId of unitIds) {
     const unit = mainUnits.find(u => u.id === unitId)
     if (unit && !unit.factoryExit) {
       if (isQuadcopterType(unit.type) && !canOrderQuadcopter(unit)) continue
-      unit.moveTarget = { x: targetX, y: targetY }
+      if (groundSlots.has(unitId) && !groundSlots.get(unitId)) {
+        unit.moveTarget = null
+        unit.path = []
+        continue
+      }
+      unit.moveTarget = groundSlots.get(unitId) || { x: targetX, y: targetY }
       cancelQuadcopterRecovery(unit)
       if (unit.type === RESCUE_HELICOPTER) setRescueMove(unit, { x: targetX, y: targetY })
       if (isQuadcopterType(unit.type)) {

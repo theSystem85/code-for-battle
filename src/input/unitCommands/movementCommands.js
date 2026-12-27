@@ -1,3 +1,4 @@
+import { allocateGroundMoveTiles } from '../../game/groupParking.js'
 import { cancelOrdinaryWorkshopService } from '../../game/ordinaryWorkshopLift.js'
 import { RESCUE_HELICOPTER, setRescueMove } from '../../game/rescueSupport.js'
 import { canOrderQuadcopter } from '../../game/quadcopterBattery.js'
@@ -74,6 +75,7 @@ export function handleMovementCommand(handler, selectedUnits, targetX, targetY, 
   const mapHeight = mapGrid.length
   const mapWidth = mapGrid[0]?.length || 0
   let commandPathOptions
+  const groundSlots = allocateGroundMoveTiles(unitsToCommand, targetX, targetY, mapGrid, gameState.units)
   unitsToCommand.forEach((unit, index) => {
     if (cancelOrdinaryWorkshopService(unit, { x: Math.floor(targetX / TILE_SIZE), y: Math.floor(targetY / TILE_SIZE) })) { anyMoved = true; return }
     unit.guardTarget = null
@@ -112,7 +114,16 @@ export function handleMovementCommand(handler, selectedUnits, targetX, targetY, 
     )
 
     let destTile = originalDestTile
-    if (alreadyTargeted) {
+    if (groundSlots.has(unit.id)) {
+      destTile = groundSlots.get(unit.id)
+      if (!destTile) {
+        resetUnitVelocityForNewPath(unit)
+        unit.path = []
+        unit.moveTarget = null
+        if (unit.owner === gameState.humanPlayer) unreachableHumanCount++
+        return
+      }
+    } else if (alreadyTargeted) {
       const directions = [
         { dx: 0, dy: -1 }, { dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 },
         { dx: 1, dy: -1 }, { dx: 1, dy: 1 }, { dx: -1, dy: 1 }, { dx: -1, dy: -1 }
