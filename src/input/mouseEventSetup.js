@@ -4,6 +4,8 @@ import { getMapEditorState, handlePointerDown as handleMapEditPointerDown, handl
 import { setupMapPanning } from './mapPanning.js'
 import { setupOreTooltip } from './oreTooltip.js'
 import { hideLlmQueueTooltip } from '../ui/llmQueueTooltip.js'
+// FEAT-dacf90eb0ea04068ba06db44f771563c: display-only own-party JEV economy info panel.
+import { hideJevEconomyInfoPanel } from '../ui/jevEconomyInfoPanel.js'
 import { isLocalPartyAutomationLocked } from '../network/multiplayerStore.js'
 import { keybindingManager, KEYBINDING_CONTEXTS } from './keybindings.js'
 import { isReplayInteractionLocked } from '../replaySystem.js'
@@ -161,6 +163,13 @@ export function setupMouseEvents(handler, gameCanvas, units, factories, mapGrid,
     const enemyBuildingSelected = allBuildings.some(b => b && isEnemy(b.owner) && b.selected)
     if (!enemyBuildingSelected) {
       hideLlmQueueTooltip()
+    }
+    // Same overlay guard for the own-party JEV economy panel (FEAT-dacf90eb0ea04068ba06db44f771563c):
+    // keep it only while the player's own construction yard stays selected.
+    const ownYardSelected = allBuildings.some(b => b && b.type === 'constructionYard' && b.selected &&
+      (b.owner === humanPlayer || (humanPlayer === 'player1' && b.owner === 'player')))
+    if (!ownYardSelected) {
+      hideJevEconomyInfoPanel()
     }
   })
 

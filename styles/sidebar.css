@@ -466,6 +466,53 @@ body.mobile-landscape .money-bar-value {
   text-decoration-color: rgba(220, 60, 60, 0.5);
 }
 
+/* JEV ordinary economy info panel (FEAT-dacf90eb0ea04068ba06db44f771563c, #1391).
+   Display-only own-party companion to the construction-yard selection; reuses
+   the shared money-tooltip shell with an industrial green accent. */
+.jev-economy-tooltip .money-tooltip__panel {
+  border-color: rgba(143, 214, 138, 0.45);
+}
+
+.jev-economy-tooltip .money-tooltip__header {
+  color: #a9e39b;
+}
+
+.jev-economy-tooltip .money-tooltip__section-header {
+  color: #bfe9bf;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.jev-economy-tooltip__value {
+  font-size: 13px;
+  color: #f0f6ee;
+  line-height: 1.45;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  word-break: break-word;
+}
+
+.jev-economy-tooltip__value--empty {
+  color: #b9c4b4;
+  font-style: italic;
+}
+
+.jev-economy-tooltip__source {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #9fb89a;
+  letter-spacing: 0.3px;
+}
+
+.jev-economy-tooltip__footnote {
+  margin-top: 12px;
+  font-size: 11px;
+  color: #8fa58a;
+  line-height: 1.4;
+}
+
 .production-tooltip {
   width: min(560px, 94vw);
 }

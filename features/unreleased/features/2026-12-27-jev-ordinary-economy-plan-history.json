@@ -1,0 +1,4 @@
+{
+  "description": "Selecting your construction yard now shows a display-only JEV economy panel with your controller identity, ordinary construction queue and completion ledger, clearly labelled where no JEV plan data exists.",
+  "todoIds": ["FEAT-dacf90eb0ea04068ba06db44f771563c"]
+}

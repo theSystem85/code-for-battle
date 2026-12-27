@@ -9,6 +9,8 @@ import { gameState } from '../gameState.js'
 import { playSelectionSound } from '../audio/unitAcknowledgements.js'
 import { showNotification } from '../ui/notifications.js'
 import { hideLlmQueueTooltip, updateLlmQueueTooltipForSelection } from '../ui/llmQueueTooltip.js'
+// FEAT-dacf90eb0ea04068ba06db44f771563c: display-only own-party JEV economy plan/history info for the selected construction yard.
+import { hideJevEconomyInfoPanel, updateJevEconomyInfoForSelection } from '../ui/jevEconomyInfoPanel.js'
 import {
   getPlayableViewportHeight,
   getPlayableViewportWidth
@@ -106,6 +108,7 @@ export class SelectionManager {
       this.processedSelectionEvents.add(e)
     }
     hideLlmQueueTooltip()
+    hideJevEconomyInfoPanel()
     this.clearWreckSelection()
     const currentTime = performance.now()
     const clickPosition = this.getClickPosition(e)
@@ -211,6 +214,7 @@ export class SelectionManager {
   handleFactorySelection(selectedFactory, e, units, selectedUnits) {
     this.resetDoubleClickTracking()
     hideLlmQueueTooltip()
+    hideJevEconomyInfoPanel()
     this.clearWreckSelection()
     if (e.shiftKey) {
       // Shift+click on factory: Add/remove factory to/from current selection
@@ -247,11 +251,14 @@ export class SelectionManager {
 
     // Update LLM tooltip if enemy factory selected
     updateLlmQueueTooltipForSelection()
+    // FEAT-dacf90eb0ea04068ba06db44f771563c: refresh the display-only own JEV economy info for the selected construction yard.
+    updateJevEconomyInfoForSelection()
   }
 
   handleBuildingSelection(selectedBuilding, e, units, selectedUnits) {
     this.resetDoubleClickTracking()
     hideLlmQueueTooltip()
+    hideJevEconomyInfoPanel()
     this.clearWreckSelection()
     if (e.shiftKey) {
       // Shift+click on building: Add/remove building to/from current selection
@@ -293,6 +300,8 @@ export class SelectionManager {
 
     // Update LLM tooltip if enemy construction yard selected
     updateLlmQueueTooltipForSelection()
+    // FEAT-dacf90eb0ea04068ba06db44f771563c: refresh the display-only own JEV economy info for the selected construction yard.
+    updateJevEconomyInfoForSelection()
   }
 
   handleBoundingBoxSelection(units, factories, selectedUnits, selectionStart, selectionEnd, additive = false) {

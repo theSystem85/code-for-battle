@@ -20,6 +20,10 @@ import { gameState, STARTING_BUILDING_TYPES } from '../gameState.js'
 import { buildingData } from '../data/buildingData.js'
 import { updatePowerSupply } from '../buildings.js'
 import { productionQueue } from '../productionQueue.js'
+// FEAT-dacf90eb0ea04068ba06db44f771563c: inject the local production queue into the
+// display-only own-party JEV economy info panel (kept outside that module to avoid
+// a selectionManager → productionQueue → main → inputHandler import cycle).
+import { hideJevEconomyInfoPanel, setJevEconomyProductionSource } from '../ui/jevEconomyInfoPanel.js'
 import {
   TILE_SIZE,
   MAP_TILES_X,
@@ -835,6 +839,7 @@ class Game {
   }
 
   setupGameWorld() {
+    hideJevEconomyInfoPanel()
     gameState.scopedProductionLedger = createScopedProductionLedger(gameState.humanPlayer)
     // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
     // fresh civilian orbital owned-counts ledger for this match.
@@ -909,6 +914,7 @@ class Game {
     this.centerOnPlayerFactory()
 
     setupInputHandlers(units, factories, mapGrid)
+    setJevEconomyProductionSource(() => productionQueue)
 
     units.forEach(unit => {
       if (unit.type !== 'harvester') {
