@@ -278,3 +278,11 @@ export function initNotificationHistory() {
   updateBadge()
   installMcpNotificationProjection()
 }
+
+// Invoke only the existing current-owner focus link, never a new entity action.
+export function focusLatestOwnNotification(state) {
+  const entry = notificationLog.at(-1)
+  if (!sameScope(entry?.ownerEvent, state) || typeof entry.onActivate !== 'function') return false
+  entry.onActivate()
+  return true
+}

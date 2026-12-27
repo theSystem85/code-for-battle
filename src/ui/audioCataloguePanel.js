@@ -2,6 +2,7 @@
 // and the player asks for one entry. Playback is local to this panel and never touches gameRandom.
 
 import './audioCatalogue.css'
+import { mountVoiceInput } from './voiceInput.js'
 import { resolveCataloguePlaybackPath } from '../audio/licensedDevMedia.js'
 import { AUDIO_CATALOGUE, AUDIO_CATALOGUE_SECTIONS } from '../audio/audioCatalogue.js'
 import { SOUND_VERSION_PAIRS } from '../audio/soundVersionPairs.js'
@@ -563,6 +564,7 @@ function build(panel) {
   })
   wrap.querySelector('[data-mode="waveform"]').classList.add('audio-catalogue__mode--active')
   panel.append(wrap)
+  mountVoiceInput(panel)
   root = wrap
   const canvas = wrap.querySelector('.audio-catalogue__canvas')
   const fit = () => {
