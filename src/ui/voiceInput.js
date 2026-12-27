@@ -3,6 +3,7 @@ import { focusLatestOwnNotification } from './notificationHistory.js'
 import { commands, defaults, compileMappings } from '../voice/commandRegistry.js'
 import { language } from '../voice/englishCommands.js'
 import './voiceInput.css'
+import { selectVisibleOwnVoiceType } from '../inputHandler.js'
 import { isMultiplayerActive } from '../pwa/liveUpdate.js'
 import { isOrdinaryLocalGameScope } from '../game/scopedProductionLedger.js'
 import { runOrdinaryServiceAction } from '../voice/ordinaryServiceActions.js'
@@ -89,6 +90,11 @@ function execute(match) {
   if (id === 'map') {
     document.getElementById('mapSettingsBtn')?.click()
     return command.label
+  }
+  if (command.selectionType) {
+    if (gameState.localPlayerDefeated || gameState.isSpectator) return 'Selection unavailable'
+    const count = selectVisibleOwnVoiceType(command.selectionType, command.allVisible)
+    return count ? 'Selected ' + count + ' visible own unit' + (count === 1 ? '' : 's') : 'No visible matching own units'
   }
   if (id.startsWith('group-')) {
     if (gameState.gamePaused || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return 'Group selection unavailable'

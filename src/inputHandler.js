@@ -3,7 +3,7 @@ import { gameState } from './gameState.js'
 import { CursorManager } from './input/cursorManager.js'
 import { MouseHandler } from './input/mouseHandler.js'
 import { KeyboardHandler } from './input/keyboardHandler.js'
-import { SelectionManager } from './input/selectionManager.js'
+import { SelectionManager, getUnitSelectionCenter } from './input/selectionManager.js'
 import { UnitCommandsHandler } from './input/unitCommands.js'
 import { isForceAttackModifierActive, isGuardModifierActive } from './utils/inputUtils.js'
 import { GAME_DEFAULT_CURSOR, preloadCursorAssets } from './input/cursorStyles.js'
@@ -12,6 +12,9 @@ import { showNotification } from './ui/notifications.js'
 import { bindGamepadCommands } from './input/gamepad/gamepadCommandBridge.js'
 import { installProductionRadialMenu } from './ui/productionRadial/productionRadialController.js'
 import { installMapActionMenu } from './ui/mapActions/mapActionMenu.js'
+import { selectVisibleOwnType } from './voice/visibleSelection.js'
+import { hideLlmQueueTooltip } from './ui/llmQueueTooltip.js'
+import { hideJevEconomyInfoPanel } from './ui/jevEconomyInfoPanel.js'
 import { installUnitPolicyUi } from './ui/policies/index.js'
 
 export const selectedUnits = []
@@ -50,6 +53,10 @@ const selectionManager = new SelectionManager()
 const unitCommands = new UnitCommandsHandler()
 keyboardHandler.setUnitCommands(unitCommands)
 keyboardHandler.setSelectionManager?.(selectionManager)
+
+export function selectVisibleOwnVoiceType(type, all) {
+  return selectVisibleOwnType(type, all, gameState, gameState.units, selectedUnits, document.getElementById('gameCanvas'), selectionManager, getUnitSelectionCenter, () => { hideLlmQueueTooltip(); hideJevEconomyInfoPanel() })
+}
 
 export function setRenderScheduler(callback) {
   mouseHandler.setRenderScheduler(callback)

@@ -106,3 +106,61 @@ test('[E99100] local cheat console and save commands use normal UI via mocked sp
   await expect(page.locator('.voice-badge')).toContainText('Cheats unavailable outside local play')
   await page.locator('.voice-badge').click()
 })
+
+test('[E99110] mocked voice selection picks one/all own visible service units only', async({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('rts_tutorial_settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
+    localStorage.setItem('rts_tutorial_progress', JSON.stringify({ completed: true, stepIndex: 0 }))
+    window.SpeechRecognition = class {
+      constructor() { window.mockVoice = this }
+      start() { this.onstart?.() }
+      abort() { this.aborted = true }
+      say(text) { this.onresult?.({ resultIndex: 0, results: [{ 0: { transcript: text }, isFinal: true }] }) }
+    }
+  })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/?seed=31&size=64&players=1')
+  await waitForLoadingScreenHidden(page)
+  const skip = page.getByRole('button', { name: 'Skip tutorial', exact: true })
+  if (await skip.isVisible()) await skip.click()
+  await page.evaluate(() => {
+    const s = window.gameState
+    const units = window.gameInstance.units
+    s.gamePaused = true
+    s.shadowOfWarEnabled = false
+    s.scrollOffset.x = 0
+    s.scrollOffset.y = 0
+    const own = s.humanPlayer
+    const spawn = (owner, x, y) => {
+      const known = new Set(units)
+      s.cursorX = x
+      s.cursorY = y
+      window.cheatSystem.processCheatCode('harvester 1 ' + owner)
+      const unit = units.find(u => !known.has(u) && u.type === 'harvester')
+      if (!unit) throw Error('Could not prepare ordinary service fixture')
+      unit.x = x
+      unit.y = y
+      unit.owner = owner
+      return unit
+    }
+    const a = spawn(own, 300, 240), b = spawn(own, 400, 280), offscreen = spawn(own, 1800, 1700)
+    // An ordinary service fixture of another party, never a command target.
+    const foreign = spawn(own, 500, 300)
+    foreign.owner = 'player2'
+    for (const unit of units) if (unit.type === 'harvester' && ![a,b,offscreen,foreign].includes(unit)) unit.x = 1800
+    window.voiceSelectionFixtures = { a: a.id, b: b.id, offscreen: offscreen.id, foreign: foreign.id }
+  })
+  await page.keyboard.press('i')
+  await page.locator('#settingsAudioTab').click()
+  await page.locator('.voice-toggle').click()
+  await page.locator('#configModalCloseBtn').click()
+  const selected = () => page.evaluate(() => window.selectedUnitsRef.map(u => u.id))
+  const ids = await page.evaluate(() => window.voiceSelectionFixtures)
+  await page.evaluate(() => window.mockVoice.say('select one harvester'))
+  expect(await selected()).toEqual([ids.a])
+  await page.evaluate(() => window.mockVoice.say('select all harvesters'))
+  expect((await selected()).sort()).toEqual([ids.a, ids.b].sort())
+  await page.evaluate(() => window.mockVoice.say('select all ambulances'))
+  expect((await selected()).sort()).toEqual([ids.a, ids.b].sort())
+  await page.locator('.voice-badge').click()
+})

@@ -8,7 +8,44 @@ const ordinary = [
   ['unit', 'fireEngine', 'fire engines'], ['unit', 'tankerTruck', 'tanker trucks'],
   ['unit', 'rescueHelicopter', 'rescue helicopters'], ['unit', 'supplyShip', 'supply ships']
 ]
+const selectableTypes = [
+  ['tank', 'tank v1', 'tanks v1'],
+  ['lightTank', 'light tank', 'light tanks'],
+  ['tank-v2', 'tank v2', 'tanks v2'],
+  ['tank-v3', 'tank v3', 'tanks v3'],
+  ['rocketTank', 'rocket tank', 'rocket tanks'],
+  ['rescueHelicopter', 'rescue helicopter', 'rescue helicopters'],
+  ['scoutQuadcopter', 'recon quadcopter', 'recon quadcopters'],
+  ['supplyQuadcopter', 'supply quadcopter', 'supply quadcopters'],
+  ['strikeQuadcopter', 'strike quadcopter', 'strike quadcopters'],
+  ['apache', 'apache', 'apaches'],
+  ['f22Raptor', 'f22 raptor', 'f22 raptors'],
+  ['c5Galaxy', 'c 5 galaxy', 'c 5 galaxies'],
+  ['f35', 'f35', 'f35s'],
+  ['howitzer', 'howitzer', 'howitzers'],
+  ['recoveryTank', 'recovery tank', 'recovery tanks'],
+  ['harvester', 'harvester', 'harvesters'],
+  ['ambulance', 'ambulance', 'ambulances'],
+  ['fireEngine', 'fire engine', 'fire engines'],
+  ['flareTank', 'zippo flame tank', 'zippo flame tanks'],
+  ['tankerTruck', 'tanker truck', 'tanker trucks'],
+  ['ammunitionTruck', 'ammunition truck', 'ammunition trucks'],
+  ['mineLayer', 'mine layer', 'mine layers'],
+  ['destroyer', 'destroyer', 'destroyers'],
+  ['supplyShip', 'supply ship', 'supply ships'],
+  ['hovercraft', 'hovercraft', 'hovercraft'],
+  ['vehicleFerry', 'vehicle ferry', 'vehicle ferries'],
+  ['aircraftCarrier', 'aircraft carrier', 'aircraft carriers'],
+  ['navalMineLayer', 'naval mine layer', 'naval mine layers'],
+  ['battleship', 'battleship', 'battleships'],
+  ['submarine', 'submarine', 'submarines'],
+  ['mineSweeper', 'mine sweeper', 'mine sweepers']
+]
 export const commands = [
+  ...selectableTypes.flatMap(([type, singular, plural]) => [
+    { id: 'select-one-' + type, label: 'Select one visible ' + singular, patterns: 'select one ' + singular + '; select ' + singular, selectionType: type, allVisible: false },
+    { id: 'select-all-' + type, label: 'Select all visible ' + plural, patterns: 'select all ' + plural + (plural === singular ? '' : '; select ' + plural), selectionType: type, allVisible: true }
+  ]),
   { id: 'save', label: 'Save game', patterns: 'save game; save the game' },
   { id: 'open-cheats', label: 'Open cheat console (local play)', patterns: 'open cheat menu; open cheat console' },
   ...[1000, 5000, 10000].map(amount => ({ id: 'cheat-give-' + amount, label: 'Enter local game money cheat ' + amount, patterns: 'cheat give ' + amount + '; cheat give ' + (amount / 1000) + ' thousand', cheatCode: 'give ' + amount })),
