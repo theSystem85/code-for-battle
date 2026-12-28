@@ -1,3 +1,4 @@
+import { isOilLeakMaintenancePolicy } from '../../policies/policyConditions.js'
 import { getCatalog } from './catalog.js'
 import { completionWaitKind } from '../../policies/policyEffects.js'
 import { gameState } from '../../gameState.js'
@@ -70,5 +71,6 @@ export function validateCFBL(ast) {
       if (rule.kind !== 'after' && rule.delaySeconds != null) issue('delay', 'Only AFTER has a delay.', rule)
     }
   })
+  if (!isOilLeakMaintenancePolicy(states)) issue('oil_leak_maintenance', 'Oil leak checks are only available for maintenance automations.')
   return diagnostics
 }

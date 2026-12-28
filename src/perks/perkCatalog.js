@@ -10,7 +10,7 @@ export const START_PERK_BY_VARIANT = Object.freeze({ unit: 'cc.unit.start', defe
 const laneEnds = ['cc.unit.if.sensing', 'cc.unit.do.air', 'cc.def.if.world', 'cc.def.do.manual', 'cc.base.if.enemies', 'cc.base.do.defence', 'cc.prod.if.enemies', 'cc.prod.do.naval']
 const definitions = [
   ['cc.unit.start','Unit Command Link','unit','unit','start',0,5,[],[],[]],
-  ['cc.unit.if.own','Self Diagnostics','unit','unit','if',1,0,['cc.unit.start'],['hp','xp','rank','fuel','ammo','reload','crew','load','rotation','turretRotation','airborne','moving','attacking','serving','always'],[],[]],
+  ['cc.unit.if.own','Self Diagnostics','unit','unit','if',1,0,['cc.unit.start'],['hp','xp','rank','fuel','ammo','reload','crew','load','rotation','turretRotation','airborne','oilLeaking','moving','attacking','serving','always'],[],[]],
   ['cc.unit.if.world','Battlefield Awareness','unit','unit','if',2,2,['cc.unit.if.own'],['money','power','buildingCount','onFire','underService','underServiceByUnit','inServiceRange','protectedByUnit','inDefenseRange','canAttack','inVisibleRange','parkedAt','hitDirect','hitIndirect','underAttackBy','underFire'],[],[]],
   ['cc.unit.if.sensing','Threat Sensors','unit','unit','if',3,3,['cc.unit.if.world'],['distance','enemyVisible','enemyInFireRange','myUnitsInEnemyRange','enemyInRange','enemyDistance'],[],[]],
   ['cc.unit.do.service','Logistics Protocols','unit','unit','do',1,0,['cc.unit.start'],[],['requestRefill','goToWorkshop','goToHospital','goToAmmoFactory','serviceNearestFriendly'],[]],
@@ -85,7 +85,7 @@ const PERK_TEXTS = Object.freeze({
     'howTo': 'Buy it, then add a "control unit" automation in the Automations panel. Starter combo: if fuel < 20% → go to workshop / request refill.'
   },
   'cc.unit.if.own': {
-    'summary': 'Own-unit conditions: health, XP, rank, fuel, ammo, reload, crew, load, rotation, airborne, moving, attacking, serving.',
+    'summary': 'Own-unit conditions: health, XP, rank, fuel, ammo, reload, crew, load, rotation, airborne, oil leak status, moving, attacking, serving.',
     'howTo': 'Use them in IF/WHILE/AFTER, e.g. IF hp < 30%.'
   },
   'cc.unit.if.world': {

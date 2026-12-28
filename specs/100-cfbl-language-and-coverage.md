@@ -103,6 +103,7 @@ All listed calls use `()`, including parameterless checks. U-only unless categor
 | Terminal | Parameters and defaults | Meaning |
 | --- | --- | --- |
 | `ownUnitDestroyed` | `unitType=any` | P only: owned unit loss in one gated 1-second pass; preserve tank production/sensor alias |
+| `oilLeaking` | none | Is leaking oil (eligible ground vehicles); U, maintenance-only. Use an IF state transition and wait for NOT oilLeaking before rearming. |
 | `airborne` | none | Is airborne |
 | `moving` | none | Is moving |
 | `attacking` | `kind=unit` | Attacking a unit/building; U,D |

@@ -495,6 +495,9 @@ function myUnitsInEnemyRange(type) {
 function measureCheck(condition) {
   const { unit, context } = scope
   switch (condition.check) {
+    case 'oilLeaking':
+      return unit.health > 0 && !unit.isBuilding && !unit.isAirUnit && !unit.isNaval &&
+        !unit.embarkedOnId && !unit.c5Drop && Number.isFinite(unit.gas) && unit.maxGas > 0 && unit.oilLeakActive === true
     case 'onFire':
       return isUnitOnFire(context.mapGrid, unit)
     case 'airborne':

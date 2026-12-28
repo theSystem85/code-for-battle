@@ -141,6 +141,7 @@ const SERVICE_PARAM = { key: 'building', label: 'of a', options: SERVICE_BUILDIN
 /** Yes/no checks. `available` lists unit types that can show the condition; empty means all. */
 export const CHECKS = Object.freeze({
   ownUnitDestroyed: { group: 'external', buildGroup: 'base', variants: [VARIANT_UNIT_BUILD], label: 'My unit was destroyed', params: [{ key: 'unitType', label: 'of type', options: ENEMY_UNIT_TYPES, default: 'any' }] },
+  oilLeaking: { group: 'internal', label: 'Is leaking oil' },
   onFire: { variants: [VARIANT_UNIT, VARIANT_DEFENCE], group: 'external', label: 'Is on fire' },
   airborne: { group: 'internal', label: 'Is airborne' },
   moving: { group: 'internal', label: 'Is moving' },
@@ -409,4 +410,19 @@ export function conditionNeeds(condition, needs = { enemy: false }) {
       break
   }
   return needs
+}
+
+// Leak awareness is a maintenance-only condition. A document using it may
+// wait or request ordinary refueling/repair; it may not automate combat.
+export function isOilLeakMaintenancePolicy(states) {
+  function contains(node) {
+    if (!node || typeof node !== 'object') return false
+    return node.type === 'check' && node.check === 'oilLeaking' ||
+      (node.type === 'not' && contains(node.of)) ||
+      (Array.isArray(node.of) && node.of.some(contains))
+  }
+  if (!Array.isArray(states) || !states.some(state =>
+    Array.isArray(state?.transitions) && state.transitions.some(rule => contains(rule?.when) || contains(rule?.until)))) return true
+  return states.every(state => !state?.effect || state.effect.type === 'requestRefill' &&
+    ['fuel', 'health'].includes(state.effect.resource) || state.effect.type === 'goToWorkshop')
 }

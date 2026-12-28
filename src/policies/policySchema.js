@@ -15,6 +15,7 @@ import {
   fieldsForVariant,
   isAvailableIn,
   isCheck,
+  isOilLeakMaintenancePolicy,
   validateLeafParams
 } from './policyConditions.js'
 
@@ -264,6 +265,7 @@ export function validatePolicy(policy) {
     states.forEach((state, index) => validateState(state, index, stateIds, errors, transitionIds, variant))
   }
 
+  if (!isOilLeakMaintenancePolicy(states)) errors.push(error('oil_leak_maintenance', 'Oil leak checks are only available for maintenance automations.', 'states'))
   return { valid: errors.length === 0, errors }
 }
 

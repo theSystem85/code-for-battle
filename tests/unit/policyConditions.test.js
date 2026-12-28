@@ -107,7 +107,7 @@ describe('schema validation of the new conditions', () => {
     })
     Object.entries(CHECKS).forEach(([name, meta]) => {
       if (!(meta.variants || ['unit']).includes('unit')) return
-      expect(validatePolicy(policyWith(check(name))).errors, name).toEqual([])
+      expect(validatePolicy(policyWith(check(name), name === 'oilLeaking' ? { type: 'requestRefill', resource: 'fuel' } : undefined)).errors, name).toEqual([])
     })
   })
 

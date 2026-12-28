@@ -98,6 +98,7 @@ All listed calls use `()`, including parameterless checks. U-only unless categor
 | Terminal | Parameters and defaults | Meaning |
 | --- | --- | --- |
 | `ownUnitDestroyed` | `unitType=any` | P only: owned unit loss in one gated 1-second pass; preserve tank production/sensor alias |
+| `oilLeaking` | none | An eligible, owned ground vehicle currently has an oil leak. U; maintenance-only automation. |
 | `onFire` | none | The unit stands on a burning tile, or at least one tile of the defence footprint is burning. U,D |
 | `airborne` | none | Is airborne |
 | `moving` | none | Is moving |
@@ -323,3 +324,34 @@ control unit {
 ```
 
 The route is an ongoing order, so it has no finite `wait until done` objective.
+
+
+## Refuel a vehicle that develops an oil leak
+
+Create a unit-control automation and assign it to the eligible vehicle.
+In Buttons, choose **Is leaking oil** in Own unit; the guided
+CFBL editor also lists the `oilLeaking()` check. The condition tracks the
+existing leak status, without changing its probability or behavior. It is
+available with Self Diagnostics; fuel requests require Logistics Protocols.
+
+```cfbl
+control unit {
+  scope individual;
+  run continuous;
+  start 1;
+  state 1 {
+    do wait;
+    if (oilLeaking() and fuel().relative < 1) goto 2;
+  }
+  state 2 {
+    do requestRefill(resource=fuel);
+    if (not oilLeaking()) goto 1;
+  }
+}
+```
+
+The fuel check avoids requesting a refill while the tank is still full. State
+2 issues the existing request for this vehicle once on entry, then waits for
+the leak to clear before rearming. A friendly eligible tanker must be
+available; no new service routing is introduced. Oil-leak automations are
+limited to waiting, fuel/health requests and workshop maintenance.
