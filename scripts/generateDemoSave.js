@@ -1,13 +1,12 @@
+import { writeAsset } from './saveAsset.mjs'
 /**
  * Deterministic built-in "demo" save.
  *
- * Regenerates src/missions/mission_demo.js from the live map generator so the
+ * Regenerates src/missions/mission_demo.cfbz from the live map generator so the
  * scene uses organic coastlines, lakes, biomes, rocks, and cliffs.
  *
  *   node --import ./scripts/demoSaveRegister.js scripts/generateDemoSave.js
  */
-import fs from 'fs'
-import path from 'path'
 
 import { JSDOM } from 'jsdom'
 import { buildingData } from '../src/data/buildingData.js'
@@ -698,20 +697,6 @@ function placeBase(grid, occupied, buildings, toWorld, owner, sign) {
   return power
 }
 
-function writeIndex() {
-  const indexContents = `import { mission01 } from './mission_01.js'
-import { fullBaseTest } from './mission_full_base_test.js'
-import { demoSave } from './mission_demo.js'
-
-export const builtinMissions = [mission01, fullBaseTest, demoSave]
-
-export function getBuiltinMissionById(id) {
-  return builtinMissions.find(mission => mission.id === id) || null
-}
-`
-  fs.writeFileSync(path.join('src', 'missions', 'index.js'), indexContents)
-}
-
 const site = findBestSite()
 const { grid, toWorld, seed, orientation, cx, cy } = site
 sculptShowcase(grid, toWorld)
@@ -820,9 +805,7 @@ const mission = {
   state: JSON.stringify(state)
 }
 
-const fileContents = `/* eslint-disable quotes */\nexport const demoSave = ${JSON.stringify(mission, null, 2)}\n`
-fs.writeFileSync(path.join('src', 'missions', 'mission_demo.js'), fileContents)
-writeIndex()
+const bytes = writeAsset('src/missions/mission_demo.cfbz', mission)
 
 const biomeSet = new Set()
 let water = 0
@@ -832,7 +815,6 @@ mapTileState.forEach(row => row.forEach(tile => {
   if (tile.type === 'water') water++
   if (tile.type === 'rock') rock++
 }))
-const bytes = fs.statSync(path.join('src', 'missions', 'mission_demo.js')).size
 console.log(`Demo save written (${bytes} bytes)`)
 console.log(`Site ${seed} ${orientation} focus ${focus.x},${focus.y} search ${cx},${cy}`)
 console.log(`Units ${units.length}, buildings ${buildings.length}, water ${water}, rock ${rock}, biomes ${[...biomeSet].join(',')}`)

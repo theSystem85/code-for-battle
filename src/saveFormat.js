@@ -1,3 +1,5 @@
+import { checkDimension } from './saveValidation.js'
+
 export const COMPACT_SAVE_FORMAT = 'CFB2'
 export const COMPACT_SAVE_VERSION = 2
 export const SAVE_EXPORT_FORMAT_STORAGE_KEY = 'rts_save_export_format'
@@ -81,6 +83,7 @@ export function isCompactSave(value) {
 
 export function getCompactSaveMetadata(text) {
   if (!isCompactSave(text)) return null
+  if (isVersionOneCompactSave(text)) return { label: text.label, time: text.time }
   const meta = text.split('\n', 2)[1]?.split('|') || []
   return { label: uncell(meta[1]), time: uncell(meta[2]) }
 }
@@ -142,7 +145,8 @@ function appendMap(lines, rows) {
 function decodeCfb(text) {
   const lines = text.split('\n')
   const meta = lines[1]?.split('|') || []
-  const state = {}
+  if (meta[0] !== 'M' || meta.length !== 3) throw new Error('Invalid compact header')
+  const state = Object.create(null)
   const entityRows = new Map()
   let table = null
   let mapPalette = null
@@ -159,7 +163,8 @@ function decodeCfb(text) {
       continue
     }
     if (parts[0] === 'R' && table) {
-      const object = {}
+      if (parts.length !== table.columns.length + 1) throw new Error('Invalid row')
+      const object = Object.create(null)
       table.columns.forEach((column, columnIndex) => {
         const value = uncell(parts[columnIndex + 1])
         if (value !== undefined) object[column] = value
@@ -168,7 +173,8 @@ function decodeCfb(text) {
       storeDecodedRow(state, entityRows, table.name, object)
       continue
     }
-    if (parts[0] === 'G') restoreMap(state, mapPalette || [], parts)
+    if (parts[0] === 'G' && !state.mapTileState && parts.length === 4) restoreMap(state, mapPalette || [], parts)
+    else if (lines[index]) throw new Error('Invalid compact record')
   }
 
   for (const [name, rows] of entityRows) state[name] = rows.sort((a, b) => a.index - b.index).map(row => row.value)
@@ -193,12 +199,41 @@ function unwrapValue(object) {
 }
 
 function restoreMap(state, palette, parts) {
-  const width = Number(parts[1]) || 0
-  const height = Number(parts[2]) || 0
+  const runs = []
+  let start = 0
+  while (start <= parts[3].length) {
+    const comma = parts[3].indexOf(',', start)
+    const run = parts[3].slice(start, comma === -1 ? undefined : comma)
+    if (runs.length >= 1024 * 1024 || !/^\d+\*\d+$/.test(run)) throw new Error('Invalid map run')
+    runs.push(run.split('*').map(Number))
+    if (comma === -1) break
+    start = comma + 1
+  }
+  expandMap(state, palette, Number(parts[1]), Number(parts[2]), runs)
+}
+
+function expandMap(state, palette, width, height, runs) {
+  checkDimension(width)
+  checkDimension(height)
+  if (!Array.isArray(palette) || !Array.isArray(runs) || runs.length > width * height) throw new Error('Invalid map')
+  let remaining = width * height
+  let budget = 64 * 1024 * 1024
+  const sizes = new Map()
+  for (const run of runs) {
+    if (!Array.isArray(run) || run.length !== 2) throw new Error('Invalid map run')
+    const [index, count] = run
+    if (!Number.isInteger(index) || !palette[index] || !Number.isInteger(count) || count < 1 || count > remaining) {
+      throw new Error('Invalid map run')
+    }
+    remaining -= count
+    if (!sizes.has(index)) sizes.set(index, JSON.stringify(palette[index]).length)
+    budget -= sizes.get(index) * count
+    if (budget < 0) throw new RangeError('Excessive tile expansion')
+  }
+  if (remaining) throw new Error('Incomplete map')
   const flat = []
-  for (const run of (parts[3] || '').split(',')) {
-    const [paletteIndex, count] = run.split('*').map(Number)
-    for (let index = 0; index < count; index++) flat.push(cloneValue(palette[paletteIndex] || { type: 'land' }))
+  for (const [index, count] of runs) {
+    for (let i = 0; i < count; i++) flat.push(cloneValue(palette[index]))
   }
   state.mapTileState = Array.from({ length: height }, (_unused, y) => flat.slice(y * width, (y + 1) * width))
   state.mapGridTypes = state.mapTileState.map(row => row.map(tile => tile.type || 'land'))
@@ -247,14 +282,8 @@ function isVersionOneCompactSave(value) {
 function decodeVersionOne(saveObject) {
   const state = { ...(saveObject.state || {}) }
   if (state.map) {
-    const flat = []
-    for (const [paletteIndex, count] of state.map.runs || []) {
-      for (let index = 0; index < count; index++) flat.push(cloneValue(state.map.palette[paletteIndex]))
-    }
-    state.mapTileState = Array.from({ length: state.map.height }, (_unused, y) => flat.slice(y * state.map.width, (y + 1) * state.map.width))
-    state.mapGridTypes = state.mapTileState.map(row => row.map(tile => tile.type || 'land'))
-    state.orePositions = []
-    state.mapTileState.forEach((row, y) => row.forEach((tile, x) => { if (tile.ore) state.orePositions.push({ x, y }) }))
+    const { palette, width, height, runs } = state.map
+    expandMap(state, palette, width, height, runs)
     delete state.map
   }
   return { label: saveObject.label, time: saveObject.time, state: JSON.stringify(state) }
@@ -280,7 +309,15 @@ function frame(value) {
   return `${value.length}:${value}`
 }
 
-function unpack(source, offset = 0) {
+function unpack(source, depth = 0) {
+  if (depth > 128) throw new RangeError('Excessive nesting')
+  const result = unpackValue(source, depth)
+  if (result.offset !== source.length) throw new Error('Invalid packed length')
+  return result
+}
+
+function unpackValue(source, depth) {
+  let offset = 0
   const type = source[offset++]
   if (type === 'u') return { value: undefined, offset }
   if (type === 'n') return { value: null, offset }
@@ -295,22 +332,23 @@ function unpack(source, offset = 0) {
     const start = length.offset
     return { value: source.slice(start, start + length.value), offset: start + length.value }
   }
+  if (type !== 'a' && type !== 'o') throw new Error('Invalid packed value')
   const count = readLength(source, offset)
   offset = count.offset
   if (type === 'a') {
     const value = []
     for (let index = 0; index < count.value; index++) {
       const framed = readFrame(source, offset)
-      value.push(unpack(framed.value).value)
+      value.push(unpack(framed.value, depth + 1).value)
       offset = framed.offset
     }
     return { value, offset }
   }
-  const value = {}
+  const value = Object.create(null)
   for (let index = 0; index < count.value; index++) {
     const key = readFrame(source, offset)
     const item = readFrame(source, key.offset)
-    value[key.value] = unpack(item.value).value
+    value[key.value] = unpack(item.value, depth + 1).value
     offset = item.offset
   }
   return { value, offset }
@@ -318,7 +356,9 @@ function unpack(source, offset = 0) {
 
 function readLength(source, offset) {
   const end = source.indexOf(':', offset)
-  return { value: Number(source.slice(offset, end)), offset: end + 1 }
+  const value = Number(source.slice(offset, end))
+  if (end <= offset || !Number.isInteger(value) || value < 0 || value > source.length - end - 1) throw new Error('Invalid length')
+  return { value, offset: end + 1 }
 }
 
 function readFrame(source, offset) {

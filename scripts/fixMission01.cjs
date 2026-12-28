@@ -1,20 +1,9 @@
 #!/usr/bin/env node
 
-const fs = require('fs');
-const path = require('path');
-
-const missionFile = path.join(__dirname, '../src/missions/mission_01.js');
-const content = fs.readFileSync(missionFile, 'utf8');
-
-// Extract the state JSON string
-const stateMatch = content.match(/"state": "({.*})"/);
-if (!stateMatch) {
-  console.error('Could not find state in mission file');
-  process.exit(1);
-}
-
-const stateStr = stateMatch[1].replace(/\\n/g, '').replace(/\\"/g, '"');
-const parsed = JSON.parse(stateStr);
+const { readAsset, writeAsset } = require('./saveAsset.mjs');
+const missionFile = require('path').join(__dirname, '../src/missions/mission_01.cfbz');
+const mission = JSON.parse(readAsset(missionFile));
+const parsed = JSON.parse(mission.state);
 
 console.log('=== FIXING MISSION 01 ===\n');
 
@@ -119,14 +108,5 @@ if (!hasOverlaps) {
   console.log('  ✓ No overlaps detected!');
 }
 
-// Reconstruct the state string
-const newStateStr = JSON.stringify(parsed).replace(/"/g, '\\"');
-const newContent = content.replace(
-  /"state": "({.*})"/,
-  `"state": "${newStateStr}"`
-);
-
-// Write back to file
-fs.writeFileSync(missionFile, newContent, 'utf8');
-console.log('\n✓ Mission file updated successfully!');
-console.log('File:', missionFile);
+mission.state = JSON.stringify(parsed);
+writeAsset(missionFile, mission);

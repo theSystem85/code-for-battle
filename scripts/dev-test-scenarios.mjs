@@ -2,7 +2,7 @@ import process from 'node:process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createHash } from 'node:crypto'
-import { gunzipSync } from 'node:zlib'
+import { unpackBytes, decodeText } from '../src/saveEnvelope.js'
 
 const VIRTUAL = 'virtual:dev-test-scenarios'
 const RESOLVED = '\0cfb-dev-test-scenarios'
@@ -24,10 +24,10 @@ export function readScenarioManifest(root) {
   for (const entry of entries) {
     if (!ID.test(entry.id) || ids.has(entry.id) || typeof entry.title !== 'string' || !entry.title.trim() ||
         !Array.isArray(entry.todoIds) || !entry.todoIds.length || !entry.todoIds.every(id => TODO_ID.test(id)) ||
-        !/^E\d{5}\.json\.gz$/.test(entry.fixture)) throw new Error('Invalid development scenario entry')
+        !/^E\d{5}\.cfbz$/.test(entry.fixture)) throw new Error('Invalid development scenario entry')
     ids.add(entry.id)
   }
-  if (entries.some(entry => !entries.some(source => source.id + '.json.gz' === entry.fixture && source.fixture === entry.fixture))) {
+  if (entries.some(entry => !entries.some(source => source.id + '.cfbz' === entry.fixture && source.fixture === entry.fixture))) {
     throw new Error('Development scenario alias must reference a canonical fixture')
   }
   return entries
@@ -47,7 +47,7 @@ export function devTestScenariosPlugin({ root, enabled = false, includeServe = t
       byHash = new Map()
       for (const entry of entries) {
         const bytes = readFileSync(resolve(root, 'tests/fixtures/dev-scenarios', entry.fixture))
-        const data = JSON.parse(gunzipSync(bytes, { maxOutputLength: 32 * 1024 * 1024 }).toString('utf8'))
+        const data = JSON.parse(decodeText(unpackBytes(bytes)))
         if (typeof data.label !== 'string' || !Number.isFinite(data.time) || typeof data.state !== 'string') throw new Error('Invalid synthetic save')
         const hash = createHash('sha256').update(bytes).digest('hex')
         entry.hash = hash
@@ -56,11 +56,11 @@ export function devTestScenariosPlugin({ root, enabled = false, includeServe = t
     },
     configureServer(server) {
       server.middlewares.use(SERVE_PREFIX, (req, res, next) => {
-        const hash = String(req.url || '').split('?')[0].replace(/^\//, '').replace(/\.json\.gz$/, '')
+        const hash = String(req.url || '').split('?')[0].replace(/^\//, '').replace(/\.cfbz$/, '')
         const bytes = byHash.get(hash)
         if (!bytes) return next()
         res.statusCode = 200
-        res.setHeader('Content-Type', 'application/gzip')
+        res.setHeader('Content-Type', 'application/octet-stream')
         res.end(bytes)
       })
     },
@@ -69,8 +69,8 @@ export function devTestScenariosPlugin({ root, enabled = false, includeServe = t
       if (id !== RESOLVED) return null
       const references = new Map()
       for (const [hash, bytes] of byHash) {
-        const url = serve ? JSON.stringify(SERVE_PREFIX + hash + '.json.gz') :
-          'import.meta.ROLLUP_FILE_URL_' + this.emitFile({ type: 'asset', name: 'dev-scenario-' + hash + '.json.gz', source: bytes })
+        const url = serve ? JSON.stringify(SERVE_PREFIX + hash + '.cfbz') :
+          'import.meta.ROLLUP_FILE_URL_' + this.emitFile({ type: 'asset', name: 'dev-scenario-' + hash + '.cfbz', source: bytes })
         references.set(hash, url)
       }
       const manifest = entries.map(({ fixture: _fixture, ...entry }) => entry)

@@ -84,8 +84,10 @@
     "@capacitor/core": "8.7.2",
     "@capacitor/ios": "8.7.2",
     "@netlify/blobs": "^10.4.2",
+    "@noble/hashes": "1.8.0",
     "cors": "^2.8.5",
     "express": "^5.1.0",
+    "pako": "2.1.0",
     "serverless-http": "^4.0.0",
     "sharp": "^0.34.3"
   }

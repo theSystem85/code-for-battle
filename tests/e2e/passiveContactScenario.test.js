@@ -1,13 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { readFileSync } from 'node:fs'
-import { gunzipSync } from 'node:zlib'
+import { readAsset } from '../../scripts/saveAsset.mjs'
 import { loadSharedScenario } from './helpers/loadSharedScenario.js'
 import { waitForLoadingScreenHidden } from './helpers/loadingScreen.js'
 
 // FEAT-5e893f15b54d43b887931d1ac1d9e955
 test('[E09230] ordinary civilian contact and neutral debris health stay bounded through the shared save and replay starting state', async({ page }) => {
   await loadSharedScenario(page, 'E09230', 'contact-opposing-a')
-  const saved = JSON.parse(JSON.parse(gunzipSync(readFileSync(new URL('../fixtures/dev-scenarios/E09230.json.gz', import.meta.url))).toString()).state)
+  const saved = JSON.parse(JSON.parse(readAsset(new URL('../fixtures/dev-scenarios/E09230.cfbz', import.meta.url)).toString()).state)
   const original = [...saved.units, ...saved.unitWrecks].map(({ id, x, y, tileX, tileY }) => ({ id, x, y, tileX, tileY }))
   const result = await page.evaluate(async(original) => {
     const { updateUnitPosition, initializeUnitMovement } = await import('/src/game/unifiedMovement.js')

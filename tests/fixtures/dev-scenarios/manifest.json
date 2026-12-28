@@ -6,7 +6,7 @@
       "FEAT-a01662e901494939b64e1253646f4d20",
       "FEAT-d822be2e2a5d416fbb84a10dfc8a9aaa"
     ],
-    "fixture": "E08952.json.gz"
+    "fixture": "E08952.cfbz"
   },
   {
     "id": "E08953",
@@ -15,7 +15,7 @@
       "BUG-1541cb0fc75d4c9e972d7038e38d58bb",
       "FEAT-d822be2e2a5d416fbb84a10dfc8a9aaa"
     ],
-    "fixture": "E08953.json.gz"
+    "fixture": "E08953.cfbz"
   },
   {
     "id": "E08954",
@@ -24,7 +24,7 @@
       "BUG-1541cb0fc75d4c9e972d7038e38d58bb",
       "FEAT-d822be2e2a5d416fbb84a10dfc8a9aaa"
     ],
-    "fixture": "E08954.json.gz"
+    "fixture": "E08954.cfbz"
   },
   {
     "id": "E09225",
@@ -33,7 +33,7 @@
       "FEAT-a01662e901494939b64e1253646f4d20",
       "FEAT-d822be2e2a5d416fbb84a10dfc8a9aaa"
     ],
-    "fixture": "E08952.json.gz"
+    "fixture": "E08952.cfbz"
   },
   {
     "id": "E09227",
@@ -41,7 +41,7 @@
     "todoIds": [
       "IMP-2811b3ab24b940bbadbb394a85d000c4"
     ],
-    "fixture": "E09227.json.gz"
+    "fixture": "E09227.cfbz"
   },
   {
     "id": "E09226",
@@ -49,7 +49,7 @@
     "todoIds": [
       "BUG-1e3cb14ffc744804ae0d27478c462790"
     ],
-    "fixture": "E09226.json.gz"
+    "fixture": "E09226.cfbz"
   },
   {
     "id": "E09236",
@@ -57,7 +57,7 @@
     "todoIds": [
       "BUG-154e30e0172e4450832eb831e827e59c"
     ],
-    "fixture": "E09236.json.gz"
+    "fixture": "E09236.cfbz"
   },
   {
     "id": "E09276",
@@ -65,7 +65,7 @@
     "todoIds": [
       "IMP-ab7df47fa02b4fc39c3aed71722df959"
     ],
-    "fixture": "E09276.json.gz"
+    "fixture": "E09276.cfbz"
   },
   {
     "id": "E09230",
@@ -73,7 +73,7 @@
     "todoIds": [
       "FEAT-5e893f15b54d43b887931d1ac1d9e955"
     ],
-    "fixture": "E09230.json.gz"
+    "fixture": "E09230.cfbz"
   },
   {
     "id": "E09277",
@@ -81,7 +81,7 @@
     "todoIds": [
       "BUG-fea29827e31241999a6d339654461ff9"
     ],
-    "fixture": "E09277.json.gz"
+    "fixture": "E09277.cfbz"
   },
   {
     "id": "E09587",
@@ -89,7 +89,7 @@
     "todoIds": [
       "PERF-105b7c67971d49099952532f4b7e75f1"
     ],
-    "fixture": "E09587.json.gz"
+    "fixture": "E09587.cfbz"
   },
   {
     "id": "E09588",
@@ -97,7 +97,7 @@
     "todoIds": [
       "FEAT-ab812e8e21be481eb8d04867a3f084db"
     ],
-    "fixture": "E09588.json.gz"
+    "fixture": "E09588.cfbz"
   },
   {
     "id": "E09590",
@@ -105,7 +105,7 @@
     "todoIds": [
       "FEAT-ab812e8e21be481eb8d04867a3f084db"
     ],
-    "fixture": "E09590.json.gz"
+    "fixture": "E09590.cfbz"
   },
   {
     "id": "E09591",
@@ -113,7 +113,7 @@
     "todoIds": [
       "FEAT-ab812e8e21be481eb8d04867a3f084db"
     ],
-    "fixture": "E09591.json.gz"
+    "fixture": "E09591.cfbz"
   },
   {
     "id": "E09592",
@@ -121,7 +121,7 @@
     "todoIds": [
       "FEAT-ab812e8e21be481eb8d04867a3f084db"
     ],
-    "fixture": "E09591.json.gz"
+    "fixture": "E09591.cfbz"
   },
   {
     "id": "E09594",
@@ -129,7 +129,7 @@
     "todoIds": [
       "FEAT-ab812e8e21be481eb8d04867a3f084db"
     ],
-    "fixture": "E09591.json.gz"
+    "fixture": "E09591.cfbz"
   },
   {
     "id": "E09820",
@@ -137,7 +137,7 @@
     "todoIds": [
       "IMP-68b867fc5169434cb0c3c4eb42967307"
     ],
-    "fixture": "E09591.json.gz"
+    "fixture": "E09591.cfbz"
   },
   {
     "id": "E09925",
@@ -145,6 +145,6 @@
     "todoIds": [
       "IMP-64c22f17a8dc47d9b06e74eb64cee375"
     ],
-    "fixture": "E08952.json.gz"
+    "fixture": "E08952.cfbz"
   }
 ]

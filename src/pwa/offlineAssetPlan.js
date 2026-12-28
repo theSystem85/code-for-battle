@@ -19,7 +19,7 @@ export const OFFLINE_SPRITE_MINIMUM_TIER = 'coarse'
 export const OFFLINE_SPRITE_STORAGE_QUOTA_BYTES = 128 * 1024 * 1024
 
 const BOOT_EXTENSIONS = new Set(['js', 'css', 'html', 'svg', 'ico', 'webmanifest', 'xml', 'woff', 'woff2'])
-const BULK_EXTENSIONS = new Set(['png', 'webp', 'gif', 'json', 'mp3', 'ogg', 'wav'])
+const BULK_EXTENSIONS = new Set(['png', 'webp', 'gif', 'json', 'cfbz', 'mp3', 'ogg', 'wav'])
 const EXCLUDED_EXTENSIONS = new Set(['mp4', 'webm', 'mov', 'm4v', 'map'])
 const BOOT_IMAGE_PREFIXES = ['images/sidebar/']
 

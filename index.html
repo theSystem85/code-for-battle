@@ -926,7 +926,7 @@
             <button id="importSaveBtn" class="action-button icon-button" title="Import save game or replay">
               <img src="/icons/import.svg" alt="Import" class="button-icon white-icon">
             </button>
-            <input id="importSaveInput" type="file" accept="application/json,.json,.cfb" multiple style="display:none;" aria-label="Import save game or replay">
+            <input id="importSaveInput" type="file" accept="application/json,.json,.cfb,.cfbz" multiple style="display:none;" aria-label="Import save game or replay">
           </div>
         </div>
         <div class="save-replay-tabs">
@@ -1032,10 +1032,11 @@
           <div class="sidebar-field">
             <label for="saveFileFormatSelect" class="sidebar-field-label">Save file export format</label>
             <select id="saveFileFormatSelect" class="sidebar-input">
-              <option value="compact" selected>Compact CFB (recommended)</option>
+              <option value="compressed" selected>Compressed CFBZ (recommended)</option>
+              <option value="compact">Legacy compact CFB</option>
               <option value="json">Legacy JSON (debugging)</option>
             </select>
-            <small class="sidebar-hint">Import accepts both formats. Exporting a loaded save converts it to the selected format.</small>
+            <small class="sidebar-hint">Import accepts all three formats. If compression is unavailable, downloads use the original CFB or JSON format.</small>
           </div>
           <div class="map-edit-controls">
             <button id="mapEditModeBtn" class="action-button" type="button">Edit Mode</button>

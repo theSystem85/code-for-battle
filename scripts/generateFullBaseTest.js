@@ -1,5 +1,4 @@
-import fs from 'fs'
-import path from 'path'
+import { writeAsset } from './saveAsset.mjs'
 
 import { buildingData } from '../src/data/buildingData.js'
 import { TILE_SIZE, UNIT_GAS_PROPERTIES, UNIT_PROPERTIES } from '../src/config.js'
@@ -490,21 +489,7 @@ const mission = {
   state: JSON.stringify(saveData)
 }
 
-const outputDir = path.join('src', 'missions')
-const fileContents = `/* eslint-disable quotes */\nexport const fullBaseTest = ${JSON.stringify(mission, null, 2)}\n`
-fs.writeFileSync(path.join(outputDir, 'mission_full_base_test.js'), fileContents)
-
-const indexContents = `import { mission01 } from './mission_01.js'
-import { fullBaseTest } from './mission_full_base_test.js'
-import { demoSave } from './mission_demo.js'
-
-export const builtinMissions = [mission01, fullBaseTest, demoSave]
-
-export function getBuiltinMissionById(id) {
-  return builtinMissions.find(mission => mission.id === id) || null
-}
-`
-fs.writeFileSync(path.join(outputDir, 'index.js'), indexContents)
+writeAsset('src/missions/mission_full_base_test.cfbz', mission)
 
 const playerBuildings = buildings.filter(building => building.owner === PLAYER)
 console.log('Full base test save generated')

@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { prepareRegressionScenario } from './helpers/regressionScenario.js'
 import { loadSharedScenario } from './helpers/loadSharedScenario.js'
-import { gzipSync } from 'node:zlib'
-import { writeFileSync } from 'node:fs'
+import { writeAsset } from '../../scripts/saveAsset.mjs'
 
 const scenarioId = 'E09590'
 const engineId = 'oil-cleanup-fire-engine'
@@ -26,7 +25,7 @@ test('[E09590] existing fire-engine click service cleans both ordinary and lit o
       saveGame('Oil cleanup service scenario')
       return decodeSaveObject(getStoredItem('rts_save_Oil cleanup service scenario'))
     }, { engineId })
-    writeFileSync('tests/fixtures/dev-scenarios/' + scenarioId + '.json.gz', gzipSync(JSON.stringify(save)))
+    writeAsset('tests/fixtures/dev-scenarios/' + scenarioId + '.cfbz', save)
     expect(JSON.parse(save.state).oilTrails).toHaveLength(2)
     return
   }

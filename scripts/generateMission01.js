@@ -1,3 +1,4 @@
+import { writeAsset } from './saveAsset.mjs'
 import fs from 'fs'
 import path from 'path'
 
@@ -420,21 +421,7 @@ const mission = {
   state: JSON.stringify(saveData)
 }
 
-const outputDir = path.join('src', 'missions')
-const fileContents = `/* eslint-disable quotes */\nexport const mission01 = ${JSON.stringify(mission, null, 2)}\n`
-fs.writeFileSync(path.join(outputDir, 'mission_01.js'), fileContents)
-
-const indexContents = `import { mission01 } from './mission_01.js'
-import { fullBaseTest } from './mission_full_base_test.js'
-import { demoSave } from './mission_demo.js'
-
-export const builtinMissions = [mission01, fullBaseTest, demoSave]
-
-export function getBuiltinMissionById(id) {
-  return builtinMissions.find(mission => mission.id === id) || null
-}
-`
-fs.writeFileSync(path.join(outputDir, 'index.js'), indexContents)
+writeAsset('src/missions/mission_01.cfbz', mission)
 
 console.log('Mission 01 generated')
 console.log(`Player ore ${playerOre.length}, enemy ore ${enemyOre.length}`)

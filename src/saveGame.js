@@ -1,3 +1,5 @@
+import { maxRaw, packFile, readSaveText } from './saveEnvelope.js'
+import { validateSaveState } from './saveValidation.js'
 import { hasWallPedestal, structureVariantMaxHealth } from './game/wallStructureVariant.js'
 import { flattening, reconcileRelief, landLevelBound } from './game/landRelief.js'
 import { prepareRelief } from './rendering/landRelief.js'
@@ -1287,27 +1289,46 @@ function canWriteToIndexedDbStorage() {
 export function exportCurrentGameToFile(label = 'Unnamed') {
   ensurePlayerBuildHistoryLoaded()
   const saveObj = buildSaveObject(label)
-  downloadSaveObject(saveObj)
+  return downloadSaveObject(saveObj)
 }
 
 function getSelectedExportFormat() {
   const select = document.getElementById('saveFileFormatSelect')
-  return select?.value || getStoredItem(SAVE_EXPORT_FORMAT_STORAGE_KEY) || 'compact'
+  return select?.value || getStoredItem(SAVE_EXPORT_FORMAT_STORAGE_KEY) || 'compressed'
 }
 
-function downloadSaveObject(saveObj) {
+function reportDownloadError(error) {
+  window.logger.warn('Save download failed:', error)
+  showNotification('Could not download save. Try legacy JSON.')
+}
+
+async function downloadSaveObject(saveObj, original) {
   const normalizedSave = decodeSaveObject(saveObj)
-  const compact = getSelectedExportFormat() !== 'json'
-  const payload = compact ? encodeCompactSave(normalizedSave) : JSON.stringify(normalizedSave, null, 2)
-  const blob = new Blob([payload], { type: compact ? 'application/x-code-for-battle-save' : 'application/json' })
+  const format = getSelectedExportFormat()
+  // Keep the entire snapshot, including any fields the legacy table writer
+  // cannot represent. Named saves can be wrapped without re-serialization.
+  const payload = format === 'compact' ? encodeCompactSave(normalizedSave)
+    : format === 'json' ? JSON.stringify(normalizedSave, null, 2)
+      : original ?? JSON.stringify(saveObj)
+  const compact = payload.startsWith('CFB2\n')
+  let extension = compact ? 'cfb' : 'json'
+  let blob = new Blob([payload], { type: compact ? 'application/x-code-for-battle-save' : 'application/json' })
+  if (format === 'compressed' && blob.size <= maxRaw && typeof globalThis.CompressionStream === 'function' && blob.stream) {
+    try {
+      blob = await packFile(blob)
+      extension = 'cfbz'
+    } catch {
+      showNotification('Compression unavailable. Downloading the original save.')
+    }
+  }
   const objectUrl = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = objectUrl
-  anchor.download = buildExportFilename(normalizedSave.label, normalizedSave.time, compact ? 'cfb' : 'json')
+  anchor.download = buildExportFilename(normalizedSave.label, normalizedSave.time, extension)
   document.body.appendChild(anchor)
   anchor.click()
   anchor.remove()
-  URL.revokeObjectURL(objectUrl)
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 30000)
 }
 
 function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
@@ -2610,7 +2631,7 @@ export function exportSaveGame(key) {
     return
   }
 
-  downloadSaveObject(saveObj)
+  return downloadSaveObject(saveObj, rawSave)
 }
 
 export async function importSaveGameFromFile(file) {
@@ -2625,21 +2646,46 @@ function isImportedReplayPayload(importedObj) {
     && Array.isArray(importedObj.commands)
 }
 
+function validateImport(input) {
+  const state = validateSaveState(input)
+  // Run historical migrations before any named save or resume binding changes.
+  // Persist the original version so loading still owns the actual migration.
+  migrateLiveState(state, state.schemaVersion ?? 1, GAME_STATE_SCHEMA_VERSION)
+}
+
 async function importSaveDataFromFile(file, options = {}) {
   const {
     persistToIndexedDb = true,
     includeReplayPayload = true
   } = options
-  if (!file || !isGameStorageAvailable()) return null
+  if (!file || (persistToIndexedDb && !isGameStorageAvailable())) return null
 
-  const fileText = await file.text()
-  let importedObj = null
-
+  let importedObj
+  let normalizedSave
+  let serialized
   try {
-    importedObj = isCompactSave(fileText) ? fileText : JSON.parse(fileText)
+    const text = await readSaveText(file)
+    const compactText = isCompactSave(text)
+    importedObj = compactText ? text : JSON.parse(text)
+    if (!compactText && typeof importedObj === 'string') throw new Error('Invalid save root')
+    if (isImportedReplayPayload(importedObj)) {
+      validateImport(importedObj.baselineState)
+    } else {
+      if (!isCompactSave(importedObj) && !importedObj?.state) throw new Error('Missing save state')
+      normalizedSave = decodeSaveObject(importedObj)
+      validateImport(normalizedSave.state)
+      const { label, time } = normalizedSave
+      if (typeof label !== 'string' || !label.trim() || !Number.isFinite(time)) {
+        normalizedSave.label = typeof label === 'string' && label.trim() ? label : `Imported Save ${new Date().toLocaleString()}`
+        normalizedSave.time = Number.isFinite(time) ? time : Date.now()
+        serialized = JSON.stringify(normalizedSave)
+      } else {
+        serialized = text
+      }
+    }
   } catch (err) {
-    window.logger.warn('Failed to parse imported save file:', err)
-    showNotification('Import failed: invalid JSON file')
+    window.logger.warn('Failed to parse imported file:', err)
+    showNotification('Import failed: invalid or unsupported save or replay')
     return null
   }
 
@@ -2655,27 +2701,11 @@ async function importSaveDataFromFile(file, options = {}) {
       : null
   }
 
-  if (!isCompactSave(importedObj) && (!importedObj || typeof importedObj !== 'object' || typeof importedObj.state === 'undefined')) {
-    showNotification('Import failed: unsupported save file format')
-    return null
-  }
-
-  const compactMetadata = isCompactSave(importedObj) ? getCompactSaveMetadata(importedObj) : null
-  const importedLabel = typeof (compactMetadata?.label || importedObj.label) === 'string' && (compactMetadata?.label || importedObj.label).trim()
-    ? (compactMetadata?.label || importedObj.label).trim()
-    : `Imported Save ${new Date().toLocaleString()}`
-  let normalizedSave = {
-    label: importedLabel,
-    time: Number.isFinite(compactMetadata?.time ?? importedObj.time) ? (compactMetadata?.time ?? importedObj.time) : Date.now(),
-    state: typeof importedObj.state === 'string' ? importedObj.state : JSON.stringify(importedObj.state)
-  }
-  if (isCompactSave(importedObj)) normalizedSave = decodeSaveObject(importedObj)
-
   const saveKey = `${SAVE_STORAGE_KEY_PREFIX}${normalizedSave.label}`
   if (persistToIndexedDb) {
     clearSavedMultiplayerRoster(saveKey)
     await invalidateResumableSaveBinding(saveKey)
-    setStoredItem(saveKey, encodeCompactSave(normalizedSave))
+    setStoredItem(saveKey, serialized)
     saveQuotaExceeded = false
   }
 
@@ -2864,12 +2894,13 @@ export function updateSaveGamesList() {
 
       const exportBtn = document.createElement('button')
       const exportFormat = getSelectedExportFormat()
-      exportBtn.title = exportFormat === 'json' ? 'Export save game as legacy JSON' : `Export save game as ${COMPACT_SAVE_FORMAT}`
+      const name = exportFormat === 'json' ? 'legacy JSON' : exportFormat === 'compact' ? COMPACT_SAVE_FORMAT : 'CFBZ'
+      exportBtn.title = `Export save game as ${name}`
       exportBtn.setAttribute('aria-label', 'Export save game')
       exportBtn.classList.add('action-button', 'icon-button')
       exportBtn.style.marginLeft = '6px'
       exportBtn.innerHTML = '<img src="/icons/export.svg" alt="Export" class="button-icon white-icon">'
-      exportBtn.onclick = () => { exportSaveGame(save.key) }
+      exportBtn.onclick = () => exportSaveGame(save.key)?.catch(reportDownloadError)
       li.appendChild(exportBtn)
 
       const delBtn = document.createElement('button')
@@ -2896,7 +2927,7 @@ export function initSaveGameSystem() {
   const saveFileFormatSelect = document.getElementById('saveFileFormatSelect')
 
   if (saveFileFormatSelect) {
-    saveFileFormatSelect.value = getStoredItem(SAVE_EXPORT_FORMAT_STORAGE_KEY) || 'compact'
+    saveFileFormatSelect.value = getStoredItem(SAVE_EXPORT_FORMAT_STORAGE_KEY) || 'compressed'
     saveFileFormatSelect.addEventListener('change', () => {
       setStoredItem(SAVE_EXPORT_FORMAT_STORAGE_KEY, saveFileFormatSelect.value)
       updateSaveGamesList()
@@ -2923,7 +2954,7 @@ export function initSaveGameSystem() {
         saveQuotaExceeded = true
         await refreshStorageEstimateCache()
         updateSaveGamesList()
-        showNotification('Save failed: browser storage is full. Use Download Save, or export/delete saves then drag JSON files onto the map to load.', 7000)
+        showNotification('Save failed: browser storage is full. Use Download Save, or export/delete saves then drag save files onto the map to load.', 7000)
         return
       }
       throw err
@@ -2937,10 +2968,14 @@ export function initSaveGameSystem() {
   }
 
   if (downloadSaveBtn) {
-    downloadSaveBtn.addEventListener('click', () => {
+    downloadSaveBtn.addEventListener('click', async() => {
       const label = document.getElementById('saveLabelInput').value.trim()
-      exportCurrentGameToFile(label || 'Unnamed')
-      showNotification('Save file downloaded (bypassing browser storage).')
+      try {
+        await exportCurrentGameToFile(label || 'Unnamed')
+        showNotification('Save download requested. If blocked, choose legacy JSON and retry.')
+      } catch (error) {
+        reportDownloadError(error)
+      }
     })
   }
 

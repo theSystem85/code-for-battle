@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 vi.mock('virtual:dev-test-scenarios', () => ({
   scenarios: [{ id: 'E08952', title: 'Rescue fixture', todoIds: ['FEAT-rescue'], hash: 'fixture-hash' }],
-  scenarioUrls: { E08952: '/__cfb_dev_scenarios/fixture.json.gz' }
+  scenarioUrls: { E08952: '/__cfb_dev_scenarios/fixture.cfbz' }
 }))
 import { createReleaseDigest } from '../../src/ui/releaseDigest.js'
 import { createReleaseArchive, createReleaseIndex } from '../../src/ui/releaseNotes.js'

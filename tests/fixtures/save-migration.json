@@ -1,0 +1,277 @@
+{
+  "base": "4473e2d6",
+  "receipts": [
+    {
+      "source": "src/missions/mission_01.js",
+      "original": {
+        "size": 118352,
+        "sha256": "a29b14c4dc34ed297aad127e562ad6c2c2a9442de0db5c3c1d9364406c0caa43"
+      },
+      "file": "src/missions/mission_01.cfbz",
+      "stored": {
+        "size": 2877,
+        "sha256": "53dc049ead11e382de6798e65c2353d9cbdad6644c97f4765f038a1e60d4747f"
+      },
+      "decoded": {
+        "size": 118239,
+        "sha256": "c13eb57f9bad7623dd4c99c0b5a7a4258e47e4398cbffa60f9bf145aad700657"
+      },
+      "schema": 1
+    },
+    {
+      "source": "src/missions/mission_full_base_test.js",
+      "original": {
+        "size": 119247,
+        "sha256": "18e275132957080ccb4355deb291bde2d9b9da5ea9ce8b0f460b28cc05a300c9"
+      },
+      "file": "src/missions/mission_full_base_test.cfbz",
+      "stored": {
+        "size": 4569,
+        "sha256": "0896df0af0fa8511aebd221968c2c10a5ba592bd3414e9644220c07c2d678497"
+      },
+      "decoded": {
+        "size": 119169,
+        "sha256": "0c04dbdbccb115b618f45f58a7e73775ca6e7a39e37836b14bcd934a35a7f982"
+      },
+      "schema": 1
+    },
+    {
+      "source": "src/missions/mission_demo.js",
+      "original": {
+        "size": 785654,
+        "sha256": "518c1a534d6defa2d247a4e4ca34ee70889c773421ebf66d2213b97ee7c7fa82"
+      },
+      "file": "src/missions/mission_demo.cfbz",
+      "stored": {
+        "size": 11197,
+        "sha256": "d49d74863e8b1fa17fb1761d701f5e7567b022af4dbeb7372efd6c29885e4dd8"
+      },
+      "decoded": {
+        "size": 785545,
+        "sha256": "4241fc3cee7d7bbf8904821972b2099d53f0dba2c2134ca730d519b7e1a08f64"
+      },
+      "schema": 1
+    },
+    {
+      "source": "tests/fixtures/dev-scenarios/E08952.json.gz",
+      "original": {
+        "size": 182428,
+        "sha256": "0b34d86ac686dbd1981b421ff1b0bc4d69bad844fe10bfb160b2d2c28eeee1b2"
+      },
+      "file": "tests/fixtures/dev-scenarios/E08952.cfbz",
+      "stored": {
+        "size": 182469,
+        "sha256": "cf3d58ec50e173c8ca05d841ef0ffc240b2dd6ee815894c8d06983f069b031de"
+      },
+      "decoded": {
+        "size": 4688364,
+        "sha256": "60a07d6570acace153f8537fac15449f698a2e3f206b081f6a01594d72e1164b"
+      },
+      "schema": 19
+    },
+    {
+      "source": "tests/fixtures/dev-scenarios/E08953.json.gz",
+      "original": {
+        "size": 182545,
+        "sha256": "00755a8bb012b120236d4766bd18f685040a21b0e15b3e885e0181c058fe969b"
+      },
+      "file": "tests/fixtures/dev-scenarios/E08953.cfbz",
+      "stored": {
+        "size": 182586,
+        "sha256": "ca0859e2d7da221f0096f1c42be9b45eee19298acd7550bfd304656c52199b3b"
+      },
+      "decoded": {
+        "size": 4694644,
+        "sha256": "ce27e0777bc56fd801020d188f12150c6da5718348cd9ff50b4780704c25f09c"
+      },
+      "schema": 19
+    },
+    {
+      "source": "tests/fixtures/dev-scenarios/E08954.json.gz",
+      "original": {
+        "size": 182565,
+        "sha256": "c6b101ec2a94e64593e5640335c0433c7fb9f4bcc163f712f50fa2efb43b1386"
+      },
+      "file": "tests/fixtures/dev-scenarios/E08954.cfbz",
+      "stored": {
+        "size": 182606,
+        "sha256": "8c6f0020b378ca1b83088d2d64bca4eb3621a9d5b6a5307a5170578d5994eea8"
+      },
+      "decoded": {
+        "size": 4695663,
+        "sha256": "2a2cf4dba28c55e83abae6f72e5ba408289ee012a7c2e3755611919782e3f9b4"
+      },
+      "schema": 19
+    },
+    {
+      "source": "tests/fixtures/dev-scenarios/E09226.json.gz",
+      "original": {
+        "size": 182011,
+        "sha256": "116155b28844920a67ddd7ba4a4753eb1a8f8616297a68eb15f689ed5a4b5d3b"
+      },
+      "file": "tests/fixtures/dev-scenarios/E09226.cfbz",
+      "stored": {
+        "size": 182052,
+        "sha256": "647226fa6a9f78ce9c22b41fe4df946d0a7903d0c850263ea44b50403ad4f333"
+      },
+      "decoded": {
+        "size": 4686774,
+        "sha256": "6a688e04f04fd76602163a7ef6eb5f5d67aefd23e7a0083e1d4ea53dbd1d90eb"
+      },
+      "schema": 19
+    },
+    {
+      "source": "tests/fixtures/dev-scenarios/E09227.json.gz",
+      "original": {
+        "size": 182260,
+        "sha256": "ce337eeeb29b88af6cc46e6295b6aa04aa1efba3ec01b51d06fe3c8ce61236fb"
+      },
+      "file": "tests/fixtures/dev-scenarios/E09227.cfbz",
+      "stored": {
+        "size": 182301,
+        "sha256": "a191a4bb24e78f9387272919290c640f5edb0791db3b076c541784d4c2240231"
+      },
+      "decoded": {
+        "size": 4689221,
+        "sha256": "42ab6a83132349a11b6418843af87e5399bafe21a0f391f948d8d9632de02ae3"
+      },
+      "schema": 19
+    },
+    {
+      "source": "tests/fixtures/dev-scenarios/E09230.json.gz",
+      "original": {
+        "size": 183349,
+        "sha256": "92407cb769de07af150701a7d6c1f3cecd1ecef325306d3a503679ddb1bb0620"
+      },
+      "file": "tests/fixtures/dev-scenarios/E09230.cfbz",
+      "stored": {
+        "size": 183390,
+        "sha256": "da5f6fe78863165e05cce7c82be49e94905772a54446be07c8414490e896d471"
+      },
+      "decoded": {
+        "size": 4728438,
+        "sha256": "05d8079d1f6d95ff62f39d21a2baf728b2f5d766dec0c0be91f9e9390c29ae34"
+      },
+      "schema": 19
+    },
+    {
+      "source": "tests/fixtures/dev-scenarios/E09236.json.gz",
+      "original": {
+        "size": 229098,
+        "sha256": "4bc3b979359de3d2e1d53a38b3b053e98e2d9752387f6107adbd5e163afd60eb"
+      },
+      "file": "tests/fixtures/dev-scenarios/E09236.cfbz",
+      "stored": {
+        "size": 229139,
+        "sha256": "77e2f45469555e21df953ef96cbd7998ac7f2e1e190dac8ce9cf61125478118a"
+      },
+      "decoded": {
+        "size": 6669762,
+        "sha256": "e841749ac77052164fcceb06b9d612a0e2e2d5e3b8f49922b99d6ff08e3987f3"
+      },
+      "schema": 19
+    },
+    {
+      "source": "tests/fixtures/dev-scenarios/E09276.json.gz",
+      "original": {
+        "size": 213533,
+        "sha256": "916eac0997d9cef0d25c9ff7dbf2556b829f7fd1b999cee6e3c5d4e34f653d69"
+      },
+      "file": "tests/fixtures/dev-scenarios/E09276.cfbz",
+      "stored": {
+        "size": 213574,
+        "sha256": "733d417ced7cefbfa10b7ce5df9810e83a9b04d2438f8224dee45b0ec5707bf2"
+      },
+      "decoded": {
+        "size": 5884560,
+        "sha256": "8476176a19f8fc578fbadf9aabac779006058dc85773406dd645ed42929b63ba"
+      },
+      "schema": 19
+    },
+    {
+      "source": "tests/fixtures/dev-scenarios/E09277.json.gz",
+      "original": {
+        "size": 204199,
+        "sha256": "b782e93748b23527fcc97bdccf76002f98f0cfd4b713d397514778f448a9d3ed"
+      },
+      "file": "tests/fixtures/dev-scenarios/E09277.cfbz",
+      "stored": {
+        "size": 204240,
+        "sha256": "d0739473cf5b1ad9a08a2b05ad36f4e96b38bae02c486ae36d249528240a1646"
+      },
+      "decoded": {
+        "size": 5731027,
+        "sha256": "51225b67d81e10ff9d8a88db49d342cf47330c04f30faedc6afeea54a4d91819"
+      },
+      "schema": 19
+    },
+    {
+      "source": "tests/fixtures/dev-scenarios/E09587.json.gz",
+      "original": {
+        "size": 182865,
+        "sha256": "498f1a7f7ca49535566b0b2ea35a7f9494f7968d8a2f5d38c2fb0cde297895b6"
+      },
+      "file": "tests/fixtures/dev-scenarios/E09587.cfbz",
+      "stored": {
+        "size": 182906,
+        "sha256": "afdc31f2d01e6935ae3cd4d015d21e1a94145514f57ba4290e33179704fb0a2b"
+      },
+      "decoded": {
+        "size": 4713638,
+        "sha256": "4d5f293933e0e050099d83c7d7cc97196264a019254e3b55bd9abf5c0a588758"
+      },
+      "schema": 19
+    },
+    {
+      "source": "tests/fixtures/dev-scenarios/E09588.json.gz",
+      "original": {
+        "size": 195527,
+        "sha256": "907182a78b170476448e2b85ca943595de7f581d7ab70a5930a5accfd3ae1957"
+      },
+      "file": "tests/fixtures/dev-scenarios/E09588.cfbz",
+      "stored": {
+        "size": 195568,
+        "sha256": "fe390129136eccd52e41c0b6ae1ec6dcb4057f31f82223e0f0c403dc028f0eee"
+      },
+      "decoded": {
+        "size": 4700815,
+        "sha256": "f3c54335e4365ac33a8b9645904f8efb310d8904a563db02a1f6f678b9a624d1"
+      },
+      "schema": 19
+    },
+    {
+      "source": "tests/fixtures/dev-scenarios/E09590.json.gz",
+      "original": {
+        "size": 195500,
+        "sha256": "6648110756afe561c909371b9b276bb46fad192aa3582b266c02d4b8b798d052"
+      },
+      "file": "tests/fixtures/dev-scenarios/E09590.cfbz",
+      "stored": {
+        "size": 195541,
+        "sha256": "2fbb2166cd885cee5d72e0fad97fd3fcac0445ba5d25ae38cb55020778659c0e"
+      },
+      "decoded": {
+        "size": 4700721,
+        "sha256": "bda13d2bd77f8b9567444d6b8bfef3cd30c1730ca41d8814e1918e5295105a60"
+      },
+      "schema": 19
+    },
+    {
+      "source": "tests/fixtures/dev-scenarios/E09591.json.gz",
+      "original": {
+        "size": 195810,
+        "sha256": "6b30c8ef9bc70b4d64dbc2f204964393ea089b1c1cf19c74372d18bcfedfcc63"
+      },
+      "file": "tests/fixtures/dev-scenarios/E09591.cfbz",
+      "stored": {
+        "size": 195851,
+        "sha256": "c7ce384231d2bb8322715907c8057ef3992ef31ff390de597aded924da1a1bf0"
+      },
+      "decoded": {
+        "size": 4703741,
+        "sha256": "074cc5659e76c4837d967ec766b2de5a73387cfb4c45a48b74d637eda75eb7a8"
+      },
+      "schema": 19
+    }
+  ]
+}

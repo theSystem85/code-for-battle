@@ -1,3 +1,5 @@
+import { sha256 } from '@noble/hashes/sha2'
+import { decodeText, unpackBytes } from '../saveEnvelope.js'
 // TODO: FEAT-d822be2e2a5d416fbb84a10dfc8a9aaa
 import { scenarios, scenarioUrls } from 'virtual:dev-test-scenarios'
 
@@ -21,11 +23,10 @@ export async function fetchScenarioSave(id) {
     bytes = await response.arrayBuffer()
   } finally { clearTimeout(timeout) }
   if (bytes.byteLength > 4 * 1024 * 1024) throw new Error('Scenario exceeds size limit')
-  const digest = await crypto.subtle.digest('SHA-256', bytes)
-  const hash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('')
+  const data = new Uint8Array(bytes)
+  const hash = [...sha256(data)].map(byte => byte.toString(16).padStart(2, '0')).join('')
   if (hash !== scenario.hash) throw new Error('Scenario checksum mismatch')
-  const stream = new Blob([bytes]).stream().pipeThrough(new globalThis.DecompressionStream('gzip'))
-  const save = await new Response(stream).json()
+  const save = JSON.parse(decodeText(unpackBytes(data)))
   if (!save || typeof save.label !== 'string' || typeof save.state !== 'string') throw new Error('Invalid scenario save')
   return save
 }

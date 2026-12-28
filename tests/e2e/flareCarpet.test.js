@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { prepareRegressionScenario } from './helpers/regressionScenario.js'
 import { loadSharedScenario } from './helpers/loadSharedScenario.js'
-import { gzipSync } from 'node:zlib'
-import { writeFileSync } from 'node:fs'
+import { writeAsset } from '../../scripts/saveAsset.mjs'
 
 const scenarioId = 'E09591'
 const markerId = 'flare-scenario-marker'
@@ -39,7 +38,7 @@ test('[E09591] normal game build card, Flame Carpet drawing and direct game enti
       saveGame('Zippo Flame Carpet scenario')
       return decodeSaveObject(getStoredItem('rts_save_Zippo Flame Carpet scenario'))
     }, { markerId, visitorId, witnessId })
-    writeFileSync('tests/fixtures/dev-scenarios/' + scenarioId + '.json.gz', gzipSync(JSON.stringify(save)))
+    writeAsset('tests/fixtures/dev-scenarios/' + scenarioId + '.cfbz', save)
     expect(JSON.parse(save.state).units.some(unit => unit.id === markerId)).toBe(true)
     return
   }

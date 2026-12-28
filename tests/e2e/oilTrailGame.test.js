@@ -2,8 +2,7 @@ import { Buffer } from 'node:buffer'
 import { expect, test } from '@playwright/test'
 import { prepareRegressionScenario } from './helpers/regressionScenario.js'
 import { loadSharedScenario } from './helpers/loadSharedScenario.js'
-import { gzipSync } from 'node:zlib'
-import { writeFileSync } from 'node:fs'
+import { writeAsset } from '../../scripts/saveAsset.mjs'
 
 const scenarioId = 'E09588'
 const unitId = 'oil-scenario-leaking-vehicle'
@@ -35,7 +34,7 @@ test('[E09588] oil trail normal save and virtual status survive game restore', a
       saveGame('Oil trail status scenario')
       return decodeSaveObject(getStoredItem('rts_save_Oil trail status scenario'))
     }, { unitId })
-    writeFileSync('tests/fixtures/dev-scenarios/' + scenarioId + '.json.gz', gzipSync(JSON.stringify(save)))
+    writeAsset('tests/fixtures/dev-scenarios/' + scenarioId + '.cfbz', save)
     expect(JSON.parse(save.state).oilTrails).toHaveLength(3)
     return
   }
