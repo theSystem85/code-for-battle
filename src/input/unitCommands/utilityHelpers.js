@@ -1,4 +1,4 @@
-import { TILE_SIZE } from '../../config.js'
+import { TILE_SIZE, SERVICE_SERVING_RANGE } from '../../config.js'
 import { findPathForOwner } from '../../units.js'
 import { gameState } from '../../gameState.js'
 
@@ -67,7 +67,34 @@ export function computeUtilityApproachPath(serviceUnit, target, mode, mapGrid, s
     cost: path.length
   })
 
-  if (mode === UTILITY_QUEUE_MODES.HEAL || mode === UTILITY_QUEUE_MODES.REFUEL || mode === UTILITY_QUEUE_MODES.AMMO) {
+  const ordinaryService = mode === UTILITY_QUEUE_MODES.HEAL || mode === UTILITY_QUEUE_MODES.REFUEL ||
+    (mode === UTILITY_QUEUE_MODES.REPAIR && !target.isWreckTarget)
+  if (ordinaryService) {
+    const targetX = target.x ?? targetTileX * TILE_SIZE
+    const targetY = target.y ?? targetTileY * TILE_SIZE
+    const offsets = mode === UTILITY_QUEUE_MODES.REPAIR ? RECOVERY_APPROACH_OFFSETS : AMBULANCE_APPROACH_OFFSETS
+    let bestPlan = null
+    for (const offset of offsets) {
+      const destX = targetTileX + offset.x
+      const destY = targetTileY + offset.y
+      if (destX < 0 || destY < 0 || destY >= mapGrid.length || destX >= mapGrid[0].length) continue
+      // An adjusted or partial path is not a successful service approach.
+      // Measure the actual target origin, including sub-tile stopping offsets.
+      if (Math.hypot(destX * TILE_SIZE - targetX, destY * TILE_SIZE - targetY) >= SERVICE_SERVING_RANGE * TILE_SIZE) continue
+      const destination = { x: destX, y: destY }
+      const path = findPathForOwner(startTile, destination, mapGrid, gameState.occupancyMap, serviceUnit.owner, {
+        strictDestination: true,
+        includeMovableOccupancy: true
+      })
+      const endpoint = path?.at(-1)
+      if (!endpoint || endpoint.x !== destX || endpoint.y !== destY) continue
+      const plan = buildResult(path, destination, { ...destination })
+      if (!bestPlan || plan.cost < bestPlan.cost) bestPlan = plan
+    }
+    return bestPlan
+  }
+
+  if (mode === UTILITY_QUEUE_MODES.AMMO) {
     const offsets = AMBULANCE_APPROACH_OFFSETS
     let bestPlan = null
     offsets.forEach(offset => {
@@ -111,22 +138,7 @@ export function computeUtilityApproachPath(serviceUnit, target, mode, mapGrid, s
       return bestPlan
     }
 
-    let bestPlan = null
-    RECOVERY_APPROACH_OFFSETS.forEach(offset => {
-      const destX = targetTileX + offset.x
-      const destY = targetTileY + offset.y
-      if (destX < 0 || destY < 0 || destY >= mapGrid.length || destX >= mapGrid[0].length) {
-        return
-      }
-      const path = findPathForOwner(startTile, { x: destX, y: destY }, mapGrid, gameState.occupancyMap, serviceUnit.owner)
-      if (path && path.length > 0) {
-        const plan = buildResult(path, { x: destX, y: destY }, { x: destX * TILE_SIZE, y: destY * TILE_SIZE })
-        if (!bestPlan || plan.cost < bestPlan.cost) {
-          bestPlan = plan
-        }
-      }
-    })
-    return bestPlan
+
   }
 
   return null

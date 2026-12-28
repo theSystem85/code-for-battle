@@ -535,7 +535,13 @@ export function updateUnitPosition(unit, mapGrid, occupancyMap, now, units = [],
       waypointReachDistance = Math.max(baseReachDistance, friendlyAllowance)
     }
 
-    if (reachDistance < waypointReachDistance) {
+    // Ordinary service paths must not consume their final waypoint while the
+    // service system still sees an out-of-range stationary recipient.
+    const stillApproachingOrdinaryService = isFinalWaypoint && approachingServiceTarget &&
+      (unit.type === 'ambulance' || unit.type === 'tankerTruck' || unit.type === 'recoveryTank') &&
+      serviceDistance > serviceRange * TILE_SIZE && distance > 0.001 &&
+      serviceUnitDistanceTiles({ x: targetX, y: targetY }, serviceTarget) <= serviceRange
+    if (reachDistance < waypointReachDistance && !stillApproachingOrdinaryService) {
       unit.path.shift()
       if (unit.isDodging && unit.localAvoidanceRemainingSteps > 0) {
         unit.localAvoidanceRemainingSteps = Math.max(0, unit.localAvoidanceRemainingSteps - 1)

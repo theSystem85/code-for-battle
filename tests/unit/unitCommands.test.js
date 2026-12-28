@@ -1097,7 +1097,7 @@ describe('UnitCommandsHandler attack group and movement', () => {
     const target1 = { id: 't1', type: 'tank', owner: 'player', tileX: 1, tileY: 0, x: 32, y: 0, health: 50, maxHealth: 100, crew: { driver: false } }
     const target2 = { id: 't2', type: 'tank', owner: 'player', tileX: 4, tileY: 5, x: 128, y: 160, health: 50, maxHealth: 100, crew: { gunner: false } }
 
-    findPathForOwner.mockReturnValue([{ x: 0, y: 0 }, { x: 1, y: 0 }])
+    findPathForOwner.mockImplementation((start, destination) => [start, destination])
 
     const result = handler.planUtilityAssignments(
       [ambulance1, ambulance2],
@@ -1184,15 +1184,44 @@ describe('Exported utility functions', () => {
       const serviceUnit = { tileX: 0, tileY: 0, owner: 'player' }
       const target = { tileX: 2, tileY: 2 }
 
-      findPathForOwner.mockReturnValue([{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 2 }])
+      findPathForOwner.mockImplementation((start, destination) => [start, { x: 1, y: 1 }, destination])
 
       const result = computeUtilityApproachPath(serviceUnit, target, 'heal', mapGrid)
 
       expect(result).toBeTruthy()
-      expect(result.path).toEqual([{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 2 }])
+      expect(result.path).toEqual([{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 3, y: 2 }])
       expect(result.destinationTile).toEqual({ x: 3, y: 2 })
       expect(findPathForOwner.mock.calls.every(([, destination]) => destination.x !== 2 || destination.y !== 2)).toBe(true)
       expect(findPathForOwner).toHaveBeenCalled()
+    })
+
+    it('[U99851] rejects adjusted or partial ordinary service routes', () => {
+      const provider = { tileX: 0, tileY: 0, owner: 'player' }
+      const target = { tileX: 3, tileY: 3 }
+      findPathForOwner.mockReturnValue([{ x: 0, y: 0 }, { x: 1, y: 1 }])
+      for (const mode of ['heal', 'refuel', 'repair']) {
+        expect(computeUtilityApproachPath(provider, target, mode, mapGrid)).toBeNull()
+      }
+      expect(findPathForOwner.mock.calls.every((args) => args[5]?.strictDestination && args[5]?.includeMovableOccupancy)).toBe(true)
+    })
+
+    it('[U99852] stores ordinary repair destination in the same tile coordinates as its final waypoint', () => {
+      const provider = { tileX: 0, tileY: 0, owner: 'player' }
+      const target = { tileX: 3, tileY: 3, x: 96, y: 96 }
+      findPathForOwner.mockImplementation((start, destination) => [start, destination])
+      const plan = computeUtilityApproachPath(provider, target, 'repair', mapGrid)
+      expect(plan.moveTarget).toEqual(plan.destinationTile)
+      expect(plan.path.at(-1)).toEqual(plan.moveTarget)
+    })
+
+    it('[U99853] excludes a nominally adjacent tile outside the actual requested service radius', () => {
+      const provider = { tileX: 0, tileY: 0, owner: 'player' }
+      // A stale tile reference can be offset more than half a tile while
+      // movement resolves its destination.
+      const target = { tileX: 3, tileY: 3, x: 116, y: 116 }
+      findPathForOwner.mockImplementation((start, destination) => [start, destination])
+      computeUtilityApproachPath(provider, target, 'heal', mapGrid)
+      expect(findPathForOwner.mock.calls.some(([, end]) => end.x === 2 && end.y === 2)).toBe(false)
     })
 
     it('[U04736] computes repair approach path for wreck targets', () => {
