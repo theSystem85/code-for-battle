@@ -24,6 +24,11 @@ import { isPowerDisconnectEligible } from '../game/buildingPowerDisconnect.js'
 const AMMO_TURRET_TYPES = new Set(['turretGunV1', 'turretGunV2', 'turretGunV3', 'rocketTurret', 'artilleryTurret'])
 const VETERAN_TURRET_TYPES = new Set(DEFENCE_VETERANCY_TYPES)
 
+function hasRepairOrder(building) {
+  return Boolean(gameState.buildingsUnderRepair?.some(repair => repair.building === building) ||
+    gameState.buildingsAwaitingRepair?.some(repair => repair.building === building))
+}
+
 if (typeof window !== 'undefined') {
   registerCivilianLaunchPlayback(gameState)
   if (new URLSearchParams(window.location?.search).has('civilianLaunchTest')) installCivilianLaunchTest(gameState)
@@ -254,9 +259,9 @@ export class BuildingRenderer {
     if (building.type !== 'concreteWall') {
       this.renderOwnerIndicator(ctx, building, screenX, screenY)
     }
-    const isUnderRepair = gameState.buildingsUnderRepair?.some(repair => repair.building === building) || false
-    this.renderRepairAnimation(ctx, building, screenX, screenY, width, height, isUnderRepair)
-    this.renderPowerDisconnectedBadge(ctx, building, screenX, screenY, width, height, isUnderRepair)
+    const repairOrdered = hasRepairOrder(building)
+    this.renderRepairAnimation(ctx, building, screenX, screenY, width, height, repairOrdered)
+    this.renderPowerDisconnectedBadge(ctx, building, screenX, screenY, width, height, repairOrdered)
   }
 
   renderPowerDisconnectedBadge(ctx, building, screenX, screenY, width, height, isUnderRepair = false) {
@@ -1055,8 +1060,8 @@ export class BuildingRenderer {
     }
   }
 
-  renderRepairAnimation(ctx, building, screenX, screenY, width, height, isUnderRepair = gameState.buildingsUnderRepair?.some(repair => repair.building === building)) {
-    if (!isUnderRepair) return
+  renderRepairAnimation(ctx, building, screenX, screenY, width, height, repairOrdered = hasRepairOrder(building)) {
+    if (!repairOrdered) return
     const hasOfflineBadge = Boolean(building.powerDisconnected && isPowerDisconnectEligible(building) && !building.isBeingSold)
     const now = getSimulationTime(gameState)
     // Keep the existing simulation-timed repair pulse, but maintain contrast

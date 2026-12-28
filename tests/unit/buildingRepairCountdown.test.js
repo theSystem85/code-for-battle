@@ -161,3 +161,20 @@ it('[U13148] renders both approved Tactical Plate badges at map scale without ov
   expect(calls[0]).toMatchObject({ x: 42, y: 52, w: 32, h: 32 })
   expect(calls[0].image).toBe(renderer.powerBadgeImage)
 })
+
+
+it('[U99891] shows the repair badge during an awaiting order and keeps paired icons separate', async() => {
+  globalThis.Image = class Image { complete = true; naturalWidth = 64 }
+  const { gameState } = await import('../../src/gameState.js')
+  const { BuildingRenderer } = await import('../../src/rendering/buildingRenderer.js')
+  const renderer = new BuildingRenderer()
+  const building = { type: 'hospital', powerDisconnected: true }
+  const ctx = { globalAlpha: 1, save: vi.fn(), restore: vi.fn(), drawImage: vi.fn() }
+  gameState.buildingsUnderRepair = []
+  gameState.buildingsAwaitingRepair = [{ building, remainingCooldown: 7 }]
+  renderer.renderRepairAnimation(ctx, building, 10, 20, 96, 96)
+  expect(ctx.drawImage).toHaveBeenCalledWith(renderer.repairBadgeImage, 24, 52, 32, 32)
+  gameState.buildingsAwaitingRepair = []
+  renderer.renderRepairAnimation(ctx, building, 10, 20, 96, 96)
+  expect(ctx.drawImage).toHaveBeenCalledTimes(1)
+})
