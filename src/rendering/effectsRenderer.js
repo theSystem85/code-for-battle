@@ -20,6 +20,25 @@ function isCircleOutsideViewport(x, y, radius, width, height) {
   return x + radius < 0 || y + radius < 0 || x - radius > width || y - radius > height
 }
 
+// Preserve the visual heading of an animated sprite along its rendered trail.
+// This consumes screen artwork coordinates only; it does not change simulation state.
+function resolveTrailSpriteAngle(sprite) {
+  const points = sprite.trail || []
+  for (let i = points.length - 1; i >= 0; i--) {
+    const dx = sprite.x - points[i].x
+    const dy = sprite.y - points[i].y
+    if (Number.isFinite(dx) && Number.isFinite(dy) && (dx !== 0 || dy !== 0)) {
+      return Math.atan2(dy, dx)
+    }
+  }
+  for (const [dx, dy] of [[sprite.vx, sprite.vy], [sprite.dx, sprite.dy]]) {
+    if (Number.isFinite(dx) && Number.isFinite(dy) && (dx !== 0 || dy !== 0)) {
+      return Math.atan2(dy, dx)
+    }
+  }
+  return 0
+}
+
 export class EffectsRenderer {
   constructor() {
     this.impactVfx = new ImpactVfx()
@@ -111,9 +130,11 @@ export class EffectsRenderer {
 
           ctx.restore()
         } else {
-          // Regular rockets - small body with flame
+          // Small body with flame. Arc artwork follows the direction of the visible trail.
           let angle = 0
-          if (bullet.vx !== undefined && bullet.vy !== undefined) {
+          if (bullet.ballistic && !bullet.homing) {
+            angle = resolveTrailSpriteAngle(bullet)
+          } else if (bullet.vx !== undefined && bullet.vy !== undefined) {
             angle = Math.atan2(bullet.vy, bullet.vx)
           } else if (bullet.dx !== undefined && bullet.dy !== undefined) {
             angle = Math.atan2(bullet.dy, bullet.dx)

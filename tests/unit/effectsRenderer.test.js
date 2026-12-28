@@ -37,6 +37,32 @@ describe('EffectsRenderer', () => {
     expect(ctx.restore).toHaveBeenCalled()
   })
 
+  it('[U99931] aligns arc-effect artwork with the preceding rendered point', () => {
+    const renderer = new EffectsRenderer()
+    const ctx = {
+      save: vi.fn(), restore: vi.fn(), translate: vi.fn(), rotate: vi.fn(),
+      stroke: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), closePath: vi.fn(),
+      beginPath: vi.fn(), fill: vi.fn(), fillRect: vi.fn()
+    }
+    const sprite = Object.freeze({ id: 1, ballistic: true, x: 70, y: 80, vx: 0, vy: 0,
+      trail: Object.freeze([{ x: 70, y: 60 }, { x: 70, y: 80 }]) })
+    renderer.renderBullets(ctx, [sprite], { x: 10, y: 20 })
+    expect(ctx.rotate).toHaveBeenCalledWith(Math.PI / 2)
+    expect(ctx.translate).toHaveBeenCalledWith(60, 60)
+  })
+
+  it('[U99932] uses a nonzero supplied artwork heading before a trail is available', () => {
+    const renderer = new EffectsRenderer()
+    const ctx = {
+      save: vi.fn(), restore: vi.fn(), translate: vi.fn(), rotate: vi.fn(),
+      moveTo: vi.fn(), lineTo: vi.fn(), closePath: vi.fn(), beginPath: vi.fn(),
+      fill: vi.fn(), fillRect: vi.fn()
+    }
+    renderer.renderBullets(ctx, [{ id: 1, ballistic: true, x: 70, y: 80,
+      vx: 0, vy: 0, dx: -1, dy: 0 }], { x: 0, y: 0 })
+    expect(ctx.rotate).toHaveBeenCalledWith(Math.PI)
+  })
+
   describe('renderTeslaLightning', () => {
     it('[U01290] keeps Tesla lightning visible using simulation time', () => {
       const renderer = new EffectsRenderer()
