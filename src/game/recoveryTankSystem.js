@@ -7,7 +7,8 @@ import { playVisiblePositionalSound } from '../audio/worldSound.js'
 import { playSound } from '../sound.js'
 import { getUnitCost } from '../utils.js'
 import { logPerformance } from '../performanceUtils.js'
-import { findPath } from '../units.js'
+import { findPath, updateUnitOccupancy } from '../units.js'
+import { getOrdinaryWreckTowPose, isOrdinaryAttachedServiceUnit, ROAD_TOW_TILES, rememberLivingTowCarrierPose, getLivingTowRollback, clearOrdinaryWreckTowPose, isLivingTowStepBounded, stopOrdinaryTowCarrier } from './ordinaryRecoveryTow.js'
 import { getUnitCommandsHandler } from '../inputHandler.js'
 import { getSimulationTime } from './time.js'
 import {
@@ -316,13 +317,50 @@ export const updateRecoveryTankLogic = logPerformance(function(units, gameState,
     // Update towed unit position or wreck if applicable
     if (tank.towedUnit) {
       const t = tank.towedUnit
-      t.x = tank.x
-      t.y = tank.y - TILE_SIZE / 2
-      t.tileX = Math.floor((t.x + TILE_SIZE / 2) / TILE_SIZE)
-      t.tileY = Math.floor((t.y + TILE_SIZE / 2) / TILE_SIZE)
+      if (isOrdinaryAttachedServiceUnit(tank, t)) {
+        const pose = getOrdinaryWreckTowPose(tank, t, gameState.occupancyMap, TILE_SIZE)
+        // Unlike a wreck, do not compact a living vehicle into the carrier.
+        // Stop and restore at most one coherent carrier step if the tow cannot
+        // follow; safely release the coupling when that pose is unavailable.
+        const nextX = tank.x - Math.cos(pose.angle) * pose.distance
+        const nextY = tank.y - Math.sin(pose.angle) * pose.distance
+        if (pose.distance >= ROAD_TOW_TILES * TILE_SIZE && isLivingTowStepBounded(tank, t, nextX, nextY, TILE_SIZE)) {
+          const oldTileX = t.tileX, oldTileY = t.tileY
+          t.x = nextX
+          t.y = nextY
+          t.direction = pose.angle
+          t.tileX = Math.floor((t.x + TILE_SIZE / 2) / TILE_SIZE)
+          t.tileY = Math.floor((t.y + TILE_SIZE / 2) / TILE_SIZE)
+          if (t.tileX !== oldTileX || t.tileY !== oldTileY) updateUnitOccupancy(t, oldTileX, oldTileY, gameState.occupancyMap)
+          rememberLivingTowCarrierPose(tank, t)
+        } else {
+          stopOrdinaryTowCarrier(tank)
+          const rollback = getLivingTowRollback(tank, t, gameState.occupancyMap, TILE_SIZE)
+          if (rollback) {
+            const oldTileX = tank.tileX, oldTileY = tank.tileY
+            tank.x = rollback.x
+            tank.y = rollback.y
+            tank.direction = tank.rotation = rollback.heading
+            if (tank.movement) tank.movement.rotation = tank.movement.targetRotation = rollback.heading
+            tank.tileX = Math.floor((tank.x + TILE_SIZE / 2) / TILE_SIZE)
+            tank.tileY = Math.floor((tank.y + TILE_SIZE / 2) / TILE_SIZE)
+            if (tank.tileX !== oldTileX || tank.tileY !== oldTileY) updateUnitOccupancy(tank, oldTileX, oldTileY, gameState.occupancyMap)
+          } else {
+            // No verified coherent position: stop and detach without relocating cargo.
+            clearOrdinaryWreckTowPose(t)
+            t.towedBy = null
+            tank.towedUnit = null
+          }
+        }
+      } else {
+        t.x = tank.x
+        t.y = tank.y - TILE_SIZE / 2
+        t.tileX = Math.floor((t.x + TILE_SIZE / 2) / TILE_SIZE)
+        t.tileY = Math.floor((t.y + TILE_SIZE / 2) / TILE_SIZE)
+      }
 
       // Update speed when towing
-      const unitProps = tank.loadedSpeed || 0.33
+      const unitProps = tank.towedUnit ? (tank.loadedSpeed || 0.33) : (tank.currentSpeed || 0.525)
       tank.speed = unitProps
     } else if (tank.towedWreck) {
       updateWreckPositionFromTank(tank.towedWreck, tank, gameState.occupancyMap)

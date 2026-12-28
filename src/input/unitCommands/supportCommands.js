@@ -18,6 +18,7 @@ import {
   canRecoveryTankRepair
 } from './utilityQueue.js'
 import { canRecoveryTankTowTarget } from '../../game/jetFuel.js'
+import { clearOrdinaryWreckTowPose } from '../../game/ordinaryRecoveryTow.js'
 
 function isHarvestableOreTile(tile) {
   return Boolean(tile?.ore && !tile.seedCrystal)
@@ -590,6 +591,7 @@ export function handleRecoveryTowCommand(handler, selectedUnits, targetUnit) {
 
   tanks.forEach(tank => {
     if (tank.towedUnit && tank.towedUnit.id === targetUnit.id) {
+      clearOrdinaryWreckTowPose(tank.towedUnit)
       tank.towedUnit.towedBy = null
       tank.towedUnit = null
       return
@@ -597,6 +599,7 @@ export function handleRecoveryTowCommand(handler, selectedUnits, targetUnit) {
     if (!canRecoveryTankTowTarget(tank, targetUnit)) {
       return
     }
+    clearOrdinaryWreckTowPose(targetUnit)
     tank.towedUnit = targetUnit
     targetUnit.towedBy = tank
   })

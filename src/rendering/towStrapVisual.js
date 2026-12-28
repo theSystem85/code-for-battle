@@ -17,7 +17,7 @@ export function getOrdinaryTowAnchorFractions(wreckType) {
   return Object.hasOwn(SERVICE_ANCHORS, wreckType) ? SERVICE_ANCHORS[wreckType] : null
 }
 
-export function getTowStrapGeometry(startX, startY, endX, endY, tileSize, anchorFractions = null) {
+export function getTowStrapGeometry(startX, startY, endX, endY, tileSize, anchorFractions = null, headings = null) {
   if (![startX, startY, endX, endY, tileSize].every(Number.isFinite) || tileSize <= 0) return null
   const dx = endX - startX
   const dy = endY - startY
@@ -35,10 +35,11 @@ export function getTowStrapGeometry(startX, startY, endX, endY, tileSize, anchor
   const gap = distance - startInset - endInset
   const ux = dx / distance
   const uy = dy / distance
-  const ax = startX + ux * startInset
-  const ay = startY + uy * startInset
-  const bx = endX - ux * endInset
-  const by = endY - uy * endInset
+  const useHeadings = calibrated && Number.isFinite(headings?.start) && Number.isFinite(headings?.end)
+  const ax = startX + (useHeadings ? -Math.cos(headings.start) : ux) * startInset
+  const ay = startY + (useHeadings ? -Math.sin(headings.start) : uy) * startInset
+  const bx = endX + (useHeadings ? Math.cos(headings.end) : -ux) * endInset
+  const by = endY + (useHeadings ? Math.sin(headings.end) : -uy) * endInset
   const sag = Math.min(gap * 0.325, tileSize * 0.2) * (dx < 0 || (dx === 0 && dy < 0) ? -1 : 1)
   // Deterministic screen-down bow (left for vertical runs), independent of endpoint order.
   return {
@@ -48,8 +49,8 @@ export function getTowStrapGeometry(startX, startY, endX, endY, tileSize, anchor
   }
 }
 
-export function drawTowStrap(ctx, startX, startY, endX, endY, tileSize, anchorFractions = null) {
-  const shape = getTowStrapGeometry(startX, startY, endX, endY, tileSize, anchorFractions)
+export function drawTowStrap(ctx, startX, startY, endX, endY, tileSize, anchorFractions = null, headings = null) {
+  const shape = getTowStrapGeometry(startX, startY, endX, endY, tileSize, anchorFractions, headings)
   if (!shape) return false
   const { ax, ay, bx, by, cx, cy } = shape
   const scale = tileSize / 32 * Math.min(1, Math.max(0.65, Math.hypot(bx - ax, by - ay) / 12))
