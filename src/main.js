@@ -1,6 +1,7 @@
 // main.js
 // Entry point orchestrating high-level wiring after code-splitting
 
+import { startNativeShell } from './nativeShell.js'
 import './utils/debugLogger.js'
 import { buildingData } from './buildings.js'
 import { registerMapEditorRendering } from './mapEditor.js'
@@ -73,7 +74,8 @@ function requestRenderAfterResize() {
 }
 
 if (!isGraphicsTunerFrame()) {
-  startOfflineMode()
+  if (import.meta.env.CFB_BUNDLED) startNativeShell(window)
+  else startOfflineMode()
   initializeMacPwaFullscreen()
   initializeMobileViewportLock()
   registerMapEditorRendering(getTextureManager, notifyTileMutation)

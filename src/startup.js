@@ -33,12 +33,17 @@ async function start() {
     return
   }
   installSessionErrorReport()
-  showLoadingScreen({ phase: 'update-check', detail: 'Checking for updates', progress: null })
-  await Promise.all([waitForLoadingPaint(), rememberInstalledVersion().catch(() => {})])
-  const reloading = await checkStartupUpdate({
-    onStatus: detail => updateLoadingScreen({ detail })
-  })
-  if (reloading) return
+  if (import.meta.env.CFB_BUNDLED) {
+    showLoadingScreen({ phase: 'startup', detail: 'Loading game', progress: null })
+    await waitForLoadingPaint()
+  } else {
+    showLoadingScreen({ phase: 'update-check', detail: 'Checking for updates', progress: null })
+    await Promise.all([waitForLoadingPaint(), rememberInstalledVersion().catch(() => {})])
+    const reloading = await checkStartupUpdate({
+      onStatus: detail => updateLoadingScreen({ detail })
+    })
+    if (reloading) return
+  }
   const { startGame } = await import('./startupGameEntry.js')
   await startGame()
   // Dev branch deploy and `npm run dev` only (see src/pwa/liveUpdate.js);

@@ -59,9 +59,17 @@
     "lighthouse:ci": "lighthouse https://localhost:4173 --chrome-flags='--headless --no-sandbox' --output=json --output-path=./tests/lighthouse/ci.json",
     "make:terrain": "node scripts/build-terrain.mjs",
     "make:map-sprite-sheets": "node scripts/build-map-sprite-sheets.mjs",
-    "test:e2e:speed-audit": "node scripts/e2e-speed-audit.mjs"
+    "test:e2e:speed-audit": "node scripts/e2e-speed-audit.mjs",
+    "native:web": "npm run check:map-sprite-tiers && vite build --config vite.native.config.js",
+    "native:sync": "npm run native:web && node scripts/native-sync.mjs",
+    "native:android": "npm run native:sync && cd android && ./gradlew assembleDebug",
+    "native:ios": "npm run native:sync && xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination \"generic/platform=iOS Simulator\" -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build",
+    "native:run:android": "npm run native:sync && cap run android --no-sync",
+    "native:run:ios": "npm run native:sync && cap run ios --no-sync",
+    "test:e2e:native": "npm run native:web && CFB_NATIVE_PREVIEW=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4183 PLAYWRIGHT_WEB_SERVER_COMMAND=\"vite preview --config vite.native.config.js --host 127.0.0.1 --port 4183 --strictPort\" playwright test tests/e2e/nativeShell.test.js --reporter=line"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.7.2",
     "@playwright/test": "^1.58.1",
     "@vitest/coverage-v8": "^4.0.18",
     "eslint": "^9.32.0",
@@ -72,6 +80,9 @@
     "vitest": "^4.0.18"
   },
   "dependencies": {
+    "@capacitor/android": "8.7.2",
+    "@capacitor/core": "8.7.2",
+    "@capacitor/ios": "8.7.2",
     "@netlify/blobs": "^10.4.2",
     "cors": "^2.8.5",
     "express": "^5.1.0",

@@ -2,6 +2,8 @@
 
 Code for Battle is a 2D, tile-based RTS game built with vanilla JavaScript and Canvas with WebGL (WebGPU also coming soon!).
 
+For local iOS and Android builds, see the [Capacitor setup and device checklist](specs/capacitor.md).
+
 ## 🎯 Purpose
 
 This project started in December 2024 as an experiment and benchmark: can frontier LLMs 0-shot a complex RTS game from prompt-driven development.

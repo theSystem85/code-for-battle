@@ -1,0 +1,13 @@
+{
+  "appId": "app.codeforbattle.game",
+  "appName": "Code for Battle",
+  "webDir": "build/native",
+  "server": {
+    "hostname": "localhost",
+    "androidScheme": "https",
+    "iosScheme": "capacitor",
+    "cleartext": false
+  },
+  "android": { "allowMixedContent": false },
+  "cordova": { "accessOrigins": [] }
+}

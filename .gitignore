@@ -48,3 +48,8 @@ tmp/
 
 # Generated Lighthouse reports (regenerate with npm run lighthouse)
 tests/lighthouse/
+
+# Restored from the locked Capacitor CLI templates by native:sync
+/android/gradle/wrapper/gradle-wrapper.jar
+/android/app/src/main/res/**/*.png
+/ios/App/App/Assets.xcassets/**/*.png

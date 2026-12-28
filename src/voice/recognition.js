@@ -1,6 +1,8 @@
 import { language } from './englishCommands.js'
 
-export const recognitionType = () => window.SpeechRecognition || window.webkitSpeechRecognition
+export const recognitionType = () => import.meta.env.CFB_BUNDLED
+  ? undefined
+  : window.SpeechRecognition || window.webkitSpeechRecognition
 
 // A dictation must never also reach the live command listener.
 let releaseCurrent
