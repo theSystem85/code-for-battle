@@ -1,3 +1,4 @@
+import { hasWallPedestal } from '../game/wallStructureVariant.js'
 import { flattening, landLevelBound } from '../game/landRelief.js'
 import { applyOwnerRepairSnapshot } from '../game/buildingRepairStatus.js'
 import { recordOwnTerminalNotification } from '../ui/notificationHistory.js'
@@ -667,6 +668,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
       height: building.height,
       health: building.health,
       maxHealth: building.maxHealth,
+      wallPedestal: hasWallPedestal(building) || undefined,
       constructionProgress: building.constructionProgress,
       constructionStartTime: building.constructionStartTime,
       constructionElapsed,

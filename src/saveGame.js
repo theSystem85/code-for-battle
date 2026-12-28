@@ -1,3 +1,4 @@
+import { hasWallPedestal, structureVariantMaxHealth } from './game/wallStructureVariant.js'
 import { flattening, reconcileRelief, landLevelBound } from './game/landRelief.js'
 import { prepareRelief } from './rendering/landRelief.js'
 import { restoreOrdinaryWorkshopServices } from './game/ordinaryWorkshopLift.js'
@@ -934,6 +935,7 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
     height: b.height,
     health: b.health,
     maxHealth: b.maxHealth,
+    wallPedestal: hasWallPedestal(b) || undefined,
     id: b.id,
     constructionFinished: b.constructionFinished !== false,
     simulationConstructionStartedAt: b.constructionFinished === false ? b.simulationConstructionStartedAt : undefined,
@@ -1972,7 +1974,7 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
       const data = buildingData[building.type]
       if (data) {
         // Always restore maxHealth from building data to ensure consistency
-        building.maxHealth = data.health
+        building.maxHealth = structureVariantMaxHealth(building, data.health)
 
         if (typeof data.maxFuel === 'number') {
           if (typeof building.maxFuel !== 'number' || building.maxFuel <= 0) {

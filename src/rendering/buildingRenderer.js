@@ -1,4 +1,5 @@
-import { buildingPerspective, buildingHudArtBounds } from './buildingPerspective.js'
+import { hasWallPedestal, isWallStructure } from '../game/wallStructureVariant.js'
+import { buildingPerspective, buildingHudArtBounds, WALL_PEDESTAL_ART_LIFT } from './buildingPerspective.js'
 import { isCrewlessCenterOperational, RETROFIT_DURATION_MS } from '../game/crewlessRetrofits.js'
 import { diplomacyOwner, diplomacyPartyIds, diplomacyScore } from '../game/diplomacy.js'
 // rendering/buildingRenderer.js
@@ -78,10 +79,10 @@ export class BuildingRenderer {
     const x = building.x
     const y = building.y
 
-    const left = x > 0 && mapGrid[y][x - 1].building && mapGrid[y][x - 1].building.type === 'concreteWall'
-    const right = x < mapGrid[0].length - 1 && mapGrid[y][x + 1].building && mapGrid[y][x + 1].building.type === 'concreteWall'
-    const up = y > 0 && mapGrid[y - 1][x].building && mapGrid[y - 1][x].building.type === 'concreteWall'
-    const down = y < mapGrid.length - 1 && mapGrid[y + 1][x].building && mapGrid[y + 1][x].building.type === 'concreteWall'
+    const left = x > 0 && isWallStructure(mapGrid[y][x - 1].building)
+    const right = x < mapGrid[0].length - 1 && isWallStructure(mapGrid[y][x + 1].building)
+    const up = y > 0 && isWallStructure(mapGrid[y - 1][x].building)
+    const down = y < mapGrid.length - 1 && isWallStructure(mapGrid[y + 1][x].building)
 
     const horizontal = left || right
     const vertical = up || down
@@ -116,11 +117,35 @@ export class BuildingRenderer {
     ctx.restore()
   }
 
+  renderWallPedestalLayer(ctx, key, x, y, width, height) {
+    const spriteId = `building:${key}:base`
+    const sprite = this.getPreparedSprite(spriteId) || getPreparedBuildingLayer(key) ||
+      getPublishedPreparedSprite(spriteId) || (key !== 'wallPedestal' ? getBuildingImage(key) : null)
+    const descriptor = this.getSpriteDescriptor(sprite)
+    if (!descriptor) return
+    const { image, sourceRect } = descriptor
+    ctx.drawImage(image, sourceRect.x, sourceRect.y, sourceRect.width, sourceRect.height,
+      x, y, width, height)
+  }
+
+  renderWallPedestal(ctx, building, mapGrid, x, y, width, height) {
+    // The existing connected wall art remains registered at its normal tile
+    // baseline. The wider, prepared pedestal preserves the same front height.
+    const wallKey = this.getConcreteWallImageKey(building, mapGrid)
+    this.renderWallPedestalLayer(ctx, wallKey, x, y, width, height)
+    this.renderWallPedestalLayer(ctx, 'wallPedestal', x, y - 8, width, height + 8)
+  }
+
   renderBuildingBase(ctx, building, mapGrid, scrollOffset) {
     const screenX = building.x * TILE_SIZE - scrollOffset.x
-    const screenY = building.y * TILE_SIZE - scrollOffset.y
+    const baseY = building.y * TILE_SIZE - scrollOffset.y
     const width = building.width * TILE_SIZE
     const height = building.height * TILE_SIZE
+    // Only the artwork registration changes. No simulation position, tile,
+    // direction, targeting, collision or other building behavior changes.
+    const mounted = hasWallPedestal(building)
+    if (mounted) this.renderWallPedestal(ctx, building, mapGrid, screenX, baseY, width, height)
+    const screenY = baseY - (mounted ? WALL_PEDESTAL_ART_LIFT : 0)
 
     let imageKey = building.type
     if (building.type === 'concreteWall') {

@@ -1274,6 +1274,67 @@ describe('Building System', () => {
     })
   })
 
+  describe('wall pedestal placement', () => {
+    it('[U99832] matches the placement overlay and accepts an owned completed wall but not a foreign, unfinished, or occupied composite', () => {
+      gameState.humanPlayer = 'player1'
+      const wall = { ...createBuilding('concreteWall', 20, 20), owner: 'player1', constructionFinished: true }
+      gameState.buildings.push(wall)
+      placeBuilding(wall, mapGrid, gameState.occupancyMap, { recordTransition: false })
+      const valid = () => validateBuildingPlacement('turretGunV1', 20, 20, mapGrid, [], gameState.buildings, [], 'player1')
+      const overlay = () => buildingsModule.isTileValid(20, 20, mapGrid, [], gameState.buildings, [], 'turretGunV1')
+      expect(valid()).toBe(true)
+      expect(overlay()).toBe(true)
+      wall.constructionFinished = false
+      expect(valid()).toBe(false)
+      expect(overlay()).toBe(false)
+      wall.constructionFinished = true
+      wall.owner = 'player2'
+      expect(valid()).toBe(false)
+      expect(overlay()).toBe(false)
+      wall.owner = 'player1'
+      const composite = { ...createBuilding('turretGunV1', 20, 20), owner: 'player1' }
+      gameState.buildings.push(composite)
+      placeBuilding(composite, mapGrid, gameState.occupancyMap, { recordTransition: false })
+      expect(valid()).toBe(false)
+      expect(overlay()).toBe(false)
+    })
+
+    it('[U99833] replaces one wall with one composite and keeps the fixed occupancy count and structure health on all three base types', () => {
+      for (const [index, type] of ['turretGunV1', 'turretGunV2', 'turretGunV3'].entries()) {
+        const x = 20 + index
+        const wall = { ...createBuilding('concreteWall', x, 20), owner: 'player1', constructionFinished: true }
+        gameState.buildings.push(wall)
+        placeBuilding(wall, mapGrid, gameState.occupancyMap, { recordTransition: false })
+        expect(gameState.occupancyMap[20][x]).toBe(1)
+        const building = { ...createBuilding(type, x, 20), owner: 'player1' }
+        gameState.buildings.push(building)
+        placeBuilding(building, mapGrid, gameState.occupancyMap, { recordTransition: false })
+        expect(gameState.buildings).not.toContain(wall)
+        expect(mapGrid[20][x].building).toBe(building)
+        expect(gameState.occupancyMap[20][x]).toBe(1)
+        expect(building).toMatchObject({ type, wallPedestal: true, health: 360, maxHealth: 360 })
+        clearBuildingFromMapGrid(building, mapGrid, gameState.occupancyMap)
+        expect(mapGrid[20][x].building).toBeUndefined()
+        expect(gameState.occupancyMap[20][x]).toBe(0)
+      }
+    })
+  })
+
+  it('[U99834] reconciles a host composite replacing the locally predicted footprint without duplicate occupancy or HP', () => {
+    const wall = { ...createBuilding('concreteWall', 20, 20), owner: 'player1', constructionFinished: true }
+    gameState.buildings.push(wall)
+    placeBuilding(wall, mapGrid, gameState.occupancyMap, { recordTransition: false })
+    const predicted = { ...createBuilding('turretGunV1', 20, 20), owner: 'player1' }
+    gameState.buildings.push(predicted)
+    placeBuilding(predicted, mapGrid, gameState.occupancyMap, { recordTransition: false })
+    const authoritative = { ...predicted, id: 'host-id', health: 287 }
+    gameState.buildings = [authoritative]
+    placeBuilding(authoritative, mapGrid, gameState.occupancyMap, { recordTransition: false })
+    expect(mapGrid[20][20].building).toBe(authoritative)
+    expect(authoritative).toMatchObject({ wallPedestal: true, health: 287, maxHealth: 360 })
+    expect(gameState.occupancyMap[20][20]).toBe(1)
+  })
+
   describe('canPlaceBuilding', () => {
     it('[U00671] should be a function', () => {
       expect(typeof buildingsModule.canPlaceBuilding).toBe('function')

@@ -1,3 +1,4 @@
+import { acceptsWallPedestal, eligibleWallPedestal } from '../game/wallStructureVariant.js'
 import { level, slopeMask } from '../game/landRelief.js'
 import { isGroundAircraftDelivery } from '../production/aircraftProduction.js'
 import { getAdvancedBuildingRequirement } from '../production/advancedBuildingAccess.js'
@@ -189,6 +190,7 @@ export function isNearExistingBuilding(tileX, tileY, buildings, factories, maxDi
 export function isBuildingFootprintInBuildRange(type, tileX, tileY, buildings, factories, owner = 'player', options = {}) {
   if (options.mapEditMode) return true
   if (!buildingData[type]) return false
+  if (acceptsWallPedestal(type) && (buildings || []).some(building => building.x === tileX && building.y === tileY && eligibleWallPedestal(type, building, owner))) return true
   const width = buildingData[type].width
   const height = buildingData[type].height
   const buildRange = type === 'shipyard' ? SHIPYARD_BUILD_RANGE_TILES : MAX_BUILDING_GAP_TILES
@@ -262,7 +264,7 @@ export function canPlaceBuilding(type, tileX, tileY, mapGrid, units, buildings, 
       if ((!isShipyard && mapGrid[y][x].type === 'water') ||
           mapGrid[y][x].type === 'rock' || mapGrid[y][x].bridge || mapGrid[y][x].bridgeGap || mapGrid[y][x].cliffLevel || mapGrid[y][x].cliffApproach ||
           mapGrid[y][x].seedCrystal ||
-          mapGrid[y][x].building ||
+          (mapGrid[y][x].building && !eligibleWallPedestal(type, mapGrid[y][x].building, owner)) ||
           mapGrid[y][x].buildOnlyOccupied ||
           (isStreet ? blocksPaving(units, mapGrid, x, y) : hasMovablePlacementBlocker(mapGrid, x, y)) ||
           (!options.recordedClassicAiPlacement && !isFactoryOrRefinery && mapGrid[y][x].noBuild) ||
@@ -352,7 +354,7 @@ export function isTileValid(tileX, tileY, mapGrid, _units, _buildings, _factorie
       (mapGrid[tileY][tileX].landLevel && (buildingType === 'street' || buildingType === 'airstrip')) ||
       mapGrid[tileY][tileX].type === 'rock' || mapGrid[tileY][tileX].bridge || mapGrid[tileY][tileX].cliffLevel || mapGrid[tileY][tileX].cliffApproach ||
       mapGrid[tileY][tileX].seedCrystal ||
-      mapGrid[tileY][tileX].building ||
+      (mapGrid[tileY][tileX].building && !eligibleWallPedestal(buildingType, mapGrid[tileY][tileX].building, gameState.humanPlayer)) ||
       mapGrid[tileY][tileX].buildOnlyOccupied ||
       (hasMovablePlacementBlocker(mapGrid, tileX, tileY) &&
         (buildingType !== 'street' || blocksPaving(_units, mapGrid, tileX, tileY))) ||

@@ -1,3 +1,4 @@
+import { acceptsWallPedestal, isWallStructure } from './game/wallStructureVariant.js'
 import { allocateGroundMoveTiles } from './game/groupParking.js'
 import { cancelRescueSupport, RESCUE_HELICOPTER, setRescueMove } from './game/rescueSupport.js'
 import { isCivilianOrbitalPayloadType } from './game/civilianOrbitalPayloads.js'
@@ -279,7 +280,8 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
             if (automationCompletion) broadcastGameCommand(COMMAND_TYPES.AUTOMATION_COMPLETION_ACK, { ...automationCompletion, ownerId: owner, status: 'failed', reason: 'civilian orbital payloads are not placed on the map' })
             return
           }
-          if ((buildingType === 'technologyResearchCenter' || buildingType === 'planeFactory' || buildingData[buildingType]?.researchPerk) && !canPlaceBuilding(buildingType, x, y, mapGrid, mainUnits, gameState.buildings, factories, owner)) {
+          if ((buildingType === 'technologyResearchCenter' || buildingType === 'planeFactory' || buildingData[buildingType]?.researchPerk ||
+            (acceptsWallPedestal(buildingType) && isWallStructure(mapGrid?.[y]?.[x]?.building))) && !canPlaceBuilding(buildingType, x, y, mapGrid, mainUnits, gameState.buildings, factories, owner)) {
             if (automationCompletion) broadcastGameCommand(COMMAND_TYPES.AUTOMATION_COMPLETION_ACK, { ...automationCompletion, ownerId: owner, status: 'failed', reason: 'the authoritative placement was rejected' })
             return
           }

@@ -52,6 +52,7 @@ vi.mock('../../src/buildings.js', () => ({
   },
   cacheBuildingSmokeScales: vi.fn(),
   createBuilding: vi.fn(),
+  canPlaceBuilding: vi.fn(),
   placeBuilding: vi.fn(),
   updatePowerSupply: vi.fn()
 }))
@@ -443,6 +444,24 @@ describe('updateGame.js', () => {
       expect(updateDangerZoneMaps).toHaveBeenCalledWith(gameState)
       expect(placeBuilding).toHaveBeenCalledWith(newBuilding, [])
       expect(updatePowerSupply).toHaveBeenCalledWith(gameState.buildings, gameState)
+    })
+
+    it('[U99835] validates an incoming wall-composite placement against the authoritative owner before creation', async() => {
+      const { processPendingRemoteCommands, isHost, COMMAND_TYPES } = await import('../../src/network/gameCommandSync.js')
+      const { canPlaceBuilding, createBuilding, placeBuilding } = await import('../../src/buildings.js')
+      isHost.mockReturnValue(true)
+      canPlaceBuilding.mockReturnValue(false)
+      const target = { type: 'concreteWall', owner: 'player1', x: 0, y: 0, width: 1, height: 1, health: 100 }
+      const grid = [[{ type: 'land', building: target }]]
+      const gs = { gamePaused: true, occupancyMap: [[1]], buildings: [target], multiplayerSession: null }
+      processPendingRemoteCommands.mockReturnValue([{
+        commandType: COMMAND_TYPES.BUILDING_PLACE, payload: { buildingType: 'turretGunV1', x: 0, y: 0 }, sourcePartyId: 'player2'
+      }])
+      updateGameModule.updateGame(16, grid, [], [], [], gs)
+      expect(canPlaceBuilding).toHaveBeenCalledWith('turretGunV1', 0, 0, grid, expect.any(Array), gs.buildings, [], 'player2')
+      expect(createBuilding).not.toHaveBeenCalled()
+      expect(placeBuilding).not.toHaveBeenCalled()
+      expect(grid[0][0].building).toBe(target)
     })
 
     it('[U04959] should apply UNIT_MOVE commands with tile targets', async() => {

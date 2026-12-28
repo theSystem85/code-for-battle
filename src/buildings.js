@@ -1,3 +1,4 @@
+import { eligibleWallPedestal, hasWallPedestal, markWallPedestal } from './game/wallStructureVariant.js'
 import { relayOwnerNotification } from './network/ownerNotifications.js'
 import { buildingData } from './data/buildingData.js'
 import { getSimulationTime } from './game/time.js'
@@ -279,6 +280,24 @@ export function placeBuilding(building, mapGrid, occupancyMap = gameState.occupa
   const limit = buildingData[building.type]?.limit
   const owner = building.owner === 'player' ? 'player1' : building.owner
   if (Number.isFinite(limit) && (gameState.buildings || []).filter(item => item !== building && item.type === building.type && (item.owner === 'player' ? 'player1' : item.owner) === owner && item.health > 0).length >= limit) return false
+  // Consume the old 1×1 wall as a single composite structure. The canonical
+  // placement path also runs when a remote snapshot replaces the old wall.
+  const priorBuilding = mapGrid?.[building.y]?.[building.x]?.building
+  if (priorBuilding && priorBuilding !== building && eligibleWallPedestal(building.type, priorBuilding, building.owner)) {
+    markWallPedestal(building)
+    // Only the old object is removed; the shared fixed occupancy count is
+    // decremented here and incremented normally for the composite below.
+    const index = gameState.buildings?.indexOf(priorBuilding) ?? -1
+    if (index >= 0) gameState.buildings.splice(index, 1)
+    priorBuilding.selected = false
+    clearBuildingFromMapGrid(priorBuilding, mapGrid, occupancyMap)
+  } else if (hasWallPedestal(building) && priorBuilding && priorBuilding !== building &&
+    options.recordTransition === false && (priorBuilding.type === 'concreteWall' || hasWallPedestal(priorBuilding))) {
+    // The host's snapshot is authoritative even when the guest has an old
+    // wall or a locally predicted composite with a different object identity.
+    // Replace that local fixed footprint once rather than accumulating counts.
+    clearBuildingFromMapGrid(priorBuilding, mapGrid, occupancyMap)
+  }
   // Create an array to store original tile types
   building.originalTiles = []
   const transaction = beginMapMutationTransaction(mapGrid)

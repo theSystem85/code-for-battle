@@ -283,6 +283,13 @@ const definitions = [
       }
     ]
   }),
+  {
+    id: 'building:wallPedestal:base',
+    source: buildingSource('wall_pedestal.webp'),
+    target: { width: TILE_SIZE, height: TILE_SIZE * 1.25 },
+    anchors: { topLeft: [0, 0], center: [0.5, 0.5] },
+    states: ['base']
+  },
   ...['turretGunV1', 'turretGunV2', 'turretGunV3'].map((type, index) => ({
     id: `building:${type}:barrel`,
     source: buildingSource(`turret0${index + 1}_barrel.webp`),

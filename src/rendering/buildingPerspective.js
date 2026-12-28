@@ -1,9 +1,14 @@
+import { hasWallPedestal } from '../game/wallStructureVariant.js'
+
 // Reviewed source-pixel ground landmarks, shared by intact and damaged art.
 // Rear is the projected back corner (often inferred behind a roof). Keep
 // the midpoint of the ground, not the midpoint of the bitmap, on the tile.
 // Crop only fully transparent margins shared by both states. Keep a one
 // pixel gutter for the offline filter. Source fallbacks use the full box.
 export const BUILDING_SIDE_MARGIN = 6
+// The mounted artwork is registered above the original tile; the front
+// pedestal face and connected wall remain at their unshifted baseline.
+export const WALL_PEDESTAL_ART_LIFT = 18
 
 function ground(size, left, right, rear, front, bounds = [0, 0, size, size], anchor = null, marginWidth = 96) {
   const originalSpan = right - left
@@ -80,11 +85,13 @@ export function projectBuildingSourcePoint(type, width, height, sourceX, sourceY
 // local bounds once per ordinary building/size, not per frame or backing DPR.
 const hudBoundsCache = new WeakMap()
 export function buildingHudArtBounds(building, width, height, fallback = false) {
+  const mounted = hasWallPedestal(building)
   const cached = hudBoundsCache.get(building)
-  if (cached?.type === building.type && cached.width === width && cached.height === height && cached.fallback === fallback) return cached.result
+  if (cached?.type === building.type && cached.width === width && cached.height === height && cached.fallback === fallback && cached.mounted === mounted) return cached.result
   const art = fallback ? null : buildingPerspective[building.type]?.prepared
-  const result = art ? { x: width * art.x, y: height / 2 + width * art.y, width: width * art.width, height: width * art.height }
-    : { x: 0, y: 0, width, height }
-  hudBoundsCache.set(building, { type: building.type, width, height, fallback, result })
+  const result = mounted ? { x: 0, y: -WALL_PEDESTAL_ART_LIFT, width, height: height + WALL_PEDESTAL_ART_LIFT }
+    : art ? { x: width * art.x, y: height / 2 + width * art.y, width: width * art.width, height: width * art.height }
+      : { x: 0, y: 0, width, height }
+  hudBoundsCache.set(building, { type: building.type, width, height, fallback, mounted, result })
   return result
 }
