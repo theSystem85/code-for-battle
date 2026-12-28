@@ -1,5 +1,5 @@
 import { isSeamlessUpdateEnabled } from './seamlessUpdateSettings.js'
-import { downloadOfflineAssets, readCachedAsset } from './offlineAssetDownload.js'
+import { downloadOfflineAssets, readCachedAsset, storeOfflineAsset } from './offlineAssetDownload.js'
 import { OFFLINE_ASSETS_CACHE, OFFLINE_ASSET_FILL_HEADER } from './offlineAssetPlan.js'
 
 export const UPDATE_CACHE_PREFIX = 'cfb-update-'
@@ -27,9 +27,60 @@ async function indexBootCache(storage, names, origin) {
   }
 }
 
+// Validate bytes even for reused entries. Revision labels alone cannot detect
+// a host returning HTML for a missing chunk or an interrupted earlier deploy.
+export async function verifyUpdateRuntime(cache, assets, fetchImpl, cryptoApi = globalThis.crypto) {
+  const runtime = assets.filter(asset => /\.(html|js|css)$/.test(asset.url))
+  if (!runtime.some(asset => asset.url === '/index.html') || !runtime.some(asset => asset.url.endsWith('.js'))) {
+    throw new Error('Update shell or scripts missing')
+  }
+  for (const asset of runtime) {
+    if (!asset.sha256 || !cryptoApi?.subtle) throw new Error('Cannot verify the staged runtime')
+    const valid = async response => {
+      if (response?.status !== 200) return false
+      const digest = await cryptoApi.subtle.digest('SHA-256', await response.arrayBuffer())
+      return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('') === asset.sha256
+    }
+    if (await valid(await cache.match(asset.url))) continue
+    // Repair a stale revision label only with verified bytes.
+    const fresh = await fetchImpl(asset.url, { cache: 'no-store', headers: { [OFFLINE_ASSET_FILL_HEADER]: '1' } })
+    if (!await valid(fresh.clone())) throw new Error('Update file did not match the build: ' + asset.url)
+    await storeOfflineAsset(cache, asset, fresh)
+  }
+}
+
 // A separate cache prevents staging from replacing imagery used by the live game.
 export async function stageGameUpdate(info, { win = window, fetchImpl = (...args) => win.fetch(...args), onProgress } = {}) {
   if (!win.navigator?.serviceWorker?.controller || !win.caches) throw new Error('Updates require an active service worker. Reload the page once and try again.')
+  const controller = new AbortController()
+  let timer
+  const stop = () => controller.abort()
+  const reset = () => {
+    clearTimeout(timer)
+    timer = setTimeout(stop, 45000)
+  }
+  reset()
+  win.addEventListener?.('pagehide', stop)
+  win.addEventListener?.('offline', stop)
+  try {
+    return await downloadSnapshot(info, {
+      win,
+      fetchImpl: (url, options) => fetchImpl(url, { ...options, signal: controller.signal }),
+      shouldContinue: () => !controller.signal.aborted,
+      onProgress: progress => {
+        if (controller.signal.aborted) return
+        reset()
+        onProgress?.(progress)
+      }
+    })
+  } finally {
+    clearTimeout(timer)
+    win.removeEventListener?.('pagehide', stop)
+    win.removeEventListener?.('offline', stop)
+  }
+}
+
+async function downloadSnapshot(info, { win, fetchImpl, shouldContinue, onProgress }) {
   const response = await fetchImpl('/game-update-manifest.json', { cache: 'no-store' })
   if (!response.ok) throw new Error('Could not download the update manifest')
   const manifest = await response.json()
@@ -45,6 +96,7 @@ export async function stageGameUpdate(info, { win = window, fetchImpl = (...args
     assets: manifest.assets,
     cache,
     concurrency: 4,
+    shouldContinue,
     fetchImpl: async(url, asset) => {
       const boot = await matchBoot?.(asset)
       if (boot?.status === 200) return boot
@@ -57,6 +109,7 @@ export async function stageGameUpdate(info, { win = window, fetchImpl = (...args
     onProgress
   })
   if (!result.complete) throw new Error('Update download incomplete. Your game is still running; try again.')
+  if (info.manifestVersion) await verifyUpdateRuntime(cache, manifest.assets, fetchImpl)
   const current = await fetchImpl('/build-info.json', { cache: 'no-store' })
   if (!current.ok || (await current.json()).commit !== info.commit) throw new Error('The deploy changed during download. Try again.')
   return cacheName

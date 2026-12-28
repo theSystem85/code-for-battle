@@ -719,7 +719,7 @@ class Game {
     // Expose gameState to window for E2E testing
     window.gameState = gameState
 
-    this.initializeGame()
+    this.startupReady = this.initializeGame()
   }
 
   async initializeGame() {
@@ -790,8 +790,8 @@ class Game {
         finishLiveUpdateRecovery()
         window.__cfbUpdateHandoff = false
         document.getElementById('gameUpdateFrame')?.remove()
-        gameState.gamePaused = false
-        this.gameLoop?.resumeFromPause()
+        gameState.gamePaused = Boolean(this.keepPausedAfterUpdate)
+        if (!gameState.gamePaused) this.gameLoop?.resumeFromPause()
       }
       scheduleIdleTask('startup:offline-assets', () => window.dispatchEvent(new CustomEvent('game-playable')))
       preloadRemainingPreparedSprites([...gameState.availableUnitTypes, 'harvester', 'lightTank', 'tankV1'])
@@ -1029,7 +1029,16 @@ class Game {
     initLastGameRecovery()
     const resumed = maybeResumeLastPausedGame()
     if (window.__cfbUpdateHandoff && !resumed) throw new Error('The update could not restore the saved game')
-    if (resumed) await waitForSavedGamePreparation()
+    if (resumed) {
+      await waitForSavedGamePreparation()
+      // Only a completed checkpoint restore can confirm a live update.
+      this.restoredCheckpoint = true
+      try {
+        const handoff = JSON.parse(window.sessionStorage.getItem('cfb-live-update-applied') || 'null')
+        this.keepPausedAfterUpdate = handoff?.commit === versionInfo.commit && handoff.wasPaused
+        if (this.keepPausedAfterUpdate) gameState.gamePaused = true
+      } catch { /* Session metadata is optional. */ }
+    }
   }
 
   setupSpeedControl() {

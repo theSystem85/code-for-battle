@@ -73,7 +73,10 @@ export function collectLiveModules(bundle, root = '') {
     const normalizedId = resolve(root, moduleId).replace(/\\/g, '/')
     const chunk = Object.values(bundle).find(output => output.type === 'chunk'
       && output.facadeModuleId?.replace(/\\/g, '/') === normalizedId)
-    const source = chunk?.modules?.[normalizedId]?.code
+    // A strict public facade preserves named exports but Rollup may move
+    // the implementation into a separate shared chunk.
+    const owner = Object.values(bundle).find(output => output.modules?.[normalizedId])
+    const source = owner?.modules[normalizedId].code
     if (!chunk || source === undefined) continue
     modules[key] = {
       url: `/${chunk.fileName}`,
@@ -101,6 +104,13 @@ export function collectStylesheets(bundle, root = '') {
       const key = `chunk:${owner}:${index}`
       if (!css[key]) css[key] = `/${fileName}`
     })
+  }
+  // Vite can emit a standalone dynamic CSS import with no owner chunk.
+  const mapped = new Set(Object.values(css))
+  for (const output of Object.values(bundle)) {
+    if (output.type !== 'asset' || !output.fileName?.endsWith('.css')) continue
+    const path = '/' + output.fileName
+    if (!mapped.has(path)) css['asset:' + output.fileName.replace(/-[\w-]{8}\.css$/, '.css')] = path
   }
   return css
 }
@@ -148,7 +158,7 @@ export function liveUpdateBuildInfoPlugin({ root, version, enabled, stateSchemaV
     buildStart() {
       if (!enabled) return
       for (const [key, moduleId] of Object.entries(LIVE_MODULES)) {
-        this.emitFile({ type: 'chunk', id: resolve(root, moduleId), name: `live-${key}` })
+        this.emitFile({ type: 'chunk', preserveSignature: 'strict', id: resolve(root, moduleId), name: `live-${key}` })
       }
     },
     generateBundle(_options, bundle) {
@@ -178,7 +188,10 @@ export function liveUpdateBuildInfoPlugin({ root, version, enabled, stateSchemaV
         jsSignature: computeJsSignature(bundle, { version, root }),
         coreJsSignature: computeJsSignature(bundle, { version, root, excludeModules: Object.values(LIVE_MODULES) }),
         modules: collectLiveModules(bundle, root),
-        css: collectStylesheets(bundle, root)
+        css: collectStylesheets(bundle, root),
+        styleIntegrity: Object.fromEntries(Object.values(bundle)
+          .filter(file => file.type === 'asset' && file.fileName?.endsWith('.css'))
+          .map(file => ['/' + file.fileName, 'sha256-' + createHash('sha256').update(file.source).digest('base64')]))
       }
       this.emitFile({ type: 'asset', fileName: BUILD_INFO_FILE, source: `${JSON.stringify(info, null, 2)}\n` })
     }

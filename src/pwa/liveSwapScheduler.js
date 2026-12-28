@@ -17,7 +17,7 @@ export function createLiveSwapScheduler({
   let application = Promise.resolve(NO_LIVE_SWAP)
   let fallback = onFailure
 
-  async function stage(previous, next, { canApply = () => true, commitStyles = () => 0, discardStyles = () => {} } = {}) {
+  async function stage(previous, next, { canApply = () => true, verifyBuild, commitStyles = () => 0, discardStyles = () => {} } = {}) {
     if (pending) throw new Error('A live update is already pending')
     if (!Number.isSafeInteger(previous?.stateSchemaVersion) || previous.stateSchemaVersion !== next?.stateSchemaVersion) {
       throw new Error('Live swaps require an identical state schema')
@@ -30,10 +30,18 @@ export function createLiveSwapScheduler({
     const loaded = await Promise.all(changed.map(async key => {
       validateLiveModule(key, getLiveModule(key))
       if (!/^\/assets\/[\w.-]+-[\w-]{8,}\.js$/.test(after[key].url || '')) throw new Error('Live module must use an immutable local asset URL')
-      const candidate = await importModule(after[key].url)
+      let timer
+      const candidate = await Promise.race([
+        importModule(after[key].url),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Timed out downloading the live module')), 15000)
+        })
+      ]).finally(() => clearTimeout(timer))
       validateLiveModule(key, candidate)
       return { key, candidate }
     }))
+    // Verify after the last import, before publishing any pending work.
+    if (verifyBuild) await verifyBuild()
     let settle
     application = new Promise(resolve => { settle = resolve })
     const swap = { loaded, canApply, commitStyles, discardStyles, settle, info: next }

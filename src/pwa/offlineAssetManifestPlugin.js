@@ -51,7 +51,11 @@ export function buildOfflineAssetManifest(distDir) {
     if (file.rel === 'game-update-manifest.json') continue
     const role = classifyOfflinePath(file.rel)
     if (role === 'boot' || role === 'bulk' || /^(?:images\/prepared(?:-map-sprites)?\/|images\/map\/units\/)/.test(file.rel)) {
-      updateAssets.push({ url: toPublicAssetUrl(file.rel), revision: revisionOf(file.fullPath), size: file.size })
+      const entry = { url: toPublicAssetUrl(file.rel), revision: revisionOf(file.fullPath), size: file.size }
+      if (/\.(html|js|css)$/.test(file.rel)) {
+        entry.sha256 = createHash('sha256').update(readFileSync(file.fullPath)).digest('hex')
+      }
+      updateAssets.push(entry)
     }
     if (role !== 'boot' && role !== 'bulk') continue
     const entry = {
