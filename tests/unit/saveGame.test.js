@@ -8,6 +8,14 @@ import { Blob as NodeBlob } from 'node:buffer'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import '../setup.js'
 import { decodeSaveObject } from '../../src/saveFormat.js'
+import { decodeStoredRecord, recordPayloadSize } from '../../src/storage/saveRecordCodec.js'
+
+// Inspect the actual durable fallback record without assuming that its
+// on-disk representation is plain JSON or compact CFB text.
+function readPersistedSave(key) {
+  const raw = localStorage.getItem(key)
+  return raw === null ? null : decodeStoredRecord(key, raw)
+}
 
 // Mock dependencies before importing
 vi.mock('../../src/gameState.js', () => ({
@@ -338,7 +346,7 @@ describe('saveGame.js', () => {
       gameState.orbitalPurchaseRuntime = runtime
       gameState.money = 49000
       saveGameModule.saveGame('OrbitalRuntimeRoundTrip')
-      const saved = JSON.parse(decodeSaveObject(localStorage.getItem('rts_save_OrbitalRuntimeRoundTrip')).state)
+      const saved = JSON.parse(decodeSaveObject(readPersistedSave('rts_save_OrbitalRuntimeRoundTrip')).state)
       expect(saved.gameState.orbitalPurchaseRuntime).toEqual(runtime)
       expect(saved.gameState.money).toBe(49000)
       expect(saved.gameState.civilianOrbitalHoldings).toBeNull()
@@ -385,7 +393,7 @@ describe('saveGame.js', () => {
       gameState.multiplayerSession = { localRole: 'host', isRemote: true, status: 'connected' }
       productionQueue.getSerializableState.mockReturnValueOnce({ currentBuilding: { type: 'civilianSolarArray' } })
       saveGameModule.saveGame('NpcOnlyDeferredPromotionRoundTrip')
-      const deferred = JSON.parse(decodeSaveObject(localStorage.getItem('rts_save_NpcOnlyDeferredPromotionRoundTrip')).state)
+      const deferred = JSON.parse(decodeSaveObject(readPersistedSave('rts_save_NpcOnlyDeferredPromotionRoundTrip')).state)
       expect(deferred.gameState.civilianOrbitalHoldings.solar).toBe(2)
       expect(deferred.gameState.orbitalPurchaseRuntime).toEqual(runtime)
     } finally { gameState.orbitalPurchaseRuntime = previous.runtime; gameState.multiplayerSession = previous.session; gameState.money = previous.money; gameState.civilianOrbitalHoldings = previous.holdings; gameState.partyStates = previous.partyStates; gameState.humanPlayer = previous.humanPlayer; gameState.replayMode = previous.replayMode; gameState.replay = previous.replay; gameState.mapEditMode = previous.mapEditMode }
@@ -581,7 +589,7 @@ describe('saveGame.js', () => {
       gameState.multiplayerSession = { localRole: 'host', isRemote: true, inviteToken: 'private-test-token' }
       gameState.partyStates = [{ partyId: 'player2', aiActive: false, lastConnectedAt: 123, owner: 'Guest A', shortCode: 'private-short-code' }]
       saveGameModule.saveGame('PrivateRoster')
-      const save = localStorage.getItem(key)
+      const save = readPersistedSave(key)
       expect(save).not.toContain('private-test-token')
       expect(save).not.toContain('private-short-code')
       expect(save).not.toContain('Guest A')
@@ -609,7 +617,7 @@ describe('saveGame.js', () => {
     try {
       Object.assign(gameState, { humanPlayer: 'player1', multiplayerSession: { localRole: 'host', isRemote: true }, partyStates: [{ partyId: 'player2', aiActive: false, lastConnectedAt: 123, owner: 'Guest' }] })
       saveGameModule.saveGame('LegacyOrdinarySave')
-      const save = decodeSaveObject(localStorage.getItem('rts_save_LegacyOrdinarySave'))
+      const save = decodeSaveObject(readPersistedSave('rts_save_LegacyOrdinarySave'))
       expect(readSavedMultiplayerRoster('rts_save_LegacyOrdinarySave', save.time)).toBeNull()
     } finally { Object.assign(gameState, old); vi.unstubAllEnvs() }
   })
@@ -627,7 +635,7 @@ describe('saveGame.js', () => {
       Object.assign(gameState, { humanPlayer: 'player1', playerCount: 2, simulationTime: 12345, gameTime: 12.345, mapTilesX: mapGrid[0].length, mapTilesY: mapGrid.length, gamePaused: false })
       mapGrid[1][1].type = 'water'
       saveGameModule.saveGame('AuthorizedRestore')
-      const serialized = localStorage.getItem('rts_save_AuthorizedRestore')
+      const serialized = readPersistedSave('rts_save_AuthorizedRestore')
       const transfer = await buildResumeWorldTransfer(serialized, webcrypto)
       mapGrid[1][1].type = 'land'
       gameState.simulationTime = 56789
@@ -653,7 +661,7 @@ describe('saveGame.js', () => {
       Object.assign(gameState, { gamePaused: true, mapTilesX: 10, mapTilesY: 10, simulationTime: 12345, gameTime: 12.345 })
       mapGrid[2][2].type = 'water'
       saveGameModule.saveGame('GuestExactMap')
-      const transfer = await buildResumeWorldTransfer(localStorage.getItem('rts_save_GuestExactMap'), webcrypto)
+      const transfer = await buildResumeWorldTransfer(readPersistedSave('rts_save_GuestExactMap'), webcrypto)
       const receiver = await createResumeWorldReceiver(transfer.world, transfer.manifest, webcrypto)
       for (let i = 0; i < transfer.manifest.chunks; i++) receiver.accept(transfer.getChunk(i))
       const verified = await receiver.finish()
@@ -693,8 +701,15 @@ describe('saveGame.js', () => {
       saveGameModule.saveGame('My Save')
 
       // Verify the save is stored in localStorage
-      const savedData = localStorage.getItem('rts_save_My Save')
+      const key = 'rts_save_My Save'
+      const rawRecord = localStorage.getItem(key)
+      expect(rawRecord).toMatch(/^CFBZ1:/)
+      const savedData = readPersistedSave(key)
       expect(savedData).not.toBeNull()
+      const { getStoredItem, getStoredItemSize } = await import('../../src/storage/indexedDbStorage.js')
+      expect(getStoredItem(key)).toBe(savedData)
+      expect(getStoredItemSize(key)).toBe(recordPayloadSize(rawRecord))
+      expect(recordPayloadSize(rawRecord)).toBeLessThan(recordPayloadSize(savedData))
 
       const parsed = decodeSaveObject(savedData)
       expect(parsed.label).toBe('My Save')
@@ -744,7 +759,7 @@ describe('saveGame.js', () => {
       gameState.unitWrecks = [debris]
       expect(applyWreckContactPenalty(civilian, debris, 500, true)).toBe(true)
       saveGameModule.saveGame('PassiveContactRoundTrip')
-      const state = JSON.parse(decodeSaveObject(localStorage.getItem('rts_save_PassiveContactRoundTrip')).state)
+      const state = JSON.parse(decodeSaveObject(readPersistedSave('rts_save_PassiveContactRoundTrip')).state)
       expect(state.units[0]).toMatchObject({ contactPenaltyUntil: 2500, health: 99 })
       expect(state.unitWrecks[0]).toMatchObject({ contactPenaltyUntil: 2500, health: 78, owner: 'player1' })
       expect(saveGameModule.loadGame('rts_save_PassiveContactRoundTrip')).toBe(true)
@@ -763,7 +778,7 @@ describe('saveGame.js', () => {
 
       saveGameModule.saveGame('TestSave')
 
-      const saved = localStorage.getItem('rts_save_TestSave')
+      const saved = readPersistedSave('rts_save_TestSave')
       expect(saved).toBeDefined()
 
       const parsed = decodeSaveObject(saved)
@@ -778,7 +793,7 @@ describe('saveGame.js', () => {
 
       saveGameModule.saveGame('')
 
-      const saved = localStorage.getItem('rts_save_Unnamed')
+      const saved = readPersistedSave('rts_save_Unnamed')
       expect(saved).toBeDefined()
 
       const parsed = decodeSaveObject(saved)
@@ -793,7 +808,7 @@ describe('saveGame.js', () => {
 
       saveGameModule.saveGame('StateTest')
 
-      const saved = localStorage.getItem('rts_save_StateTest')
+      const saved = readPersistedSave('rts_save_StateTest')
       const parsed = decodeSaveObject(saved)
       const state = JSON.parse(decodeSaveObject(parsed).state)
 
@@ -828,7 +843,7 @@ describe('saveGame.js', () => {
       const layersKey = biomeLayersSignature(layers)
       saveGameModule.saveGame('MapStateTest')
 
-      const saved = localStorage.getItem('rts_save_MapStateTest')
+      const saved = readPersistedSave('rts_save_MapStateTest')
       const parsed = decodeSaveObject(saved)
       const state = JSON.parse(decodeSaveObject(parsed).state)
 
@@ -865,7 +880,7 @@ describe('saveGame.js', () => {
 
       saveGameModule.saveGame('UnitsTest')
 
-      const saved = localStorage.getItem('rts_save_UnitsTest')
+      const saved = readPersistedSave('rts_save_UnitsTest')
       const parsed = decodeSaveObject(saved)
       const state = JSON.parse(decodeSaveObject(parsed).state)
 
@@ -918,7 +933,7 @@ describe('saveGame.js', () => {
       target.target = follower
       units.push(follower, target)
       saveGameModule.saveGame('FollowRoundTrip')
-      const saved = JSON.parse(decodeSaveObject(localStorage.getItem('rts_save_FollowRoundTrip')).state)
+      const saved = JSON.parse(decodeSaveObject(readPersistedSave('rts_save_FollowRoundTrip')).state)
       expect(saved.units.find(unit => unit.id === 'follower').guardTargetIds).toEqual(['target'])
       expect(saved.units.find(unit => unit.id === 'follower').guardTarget).toBeUndefined()
       saveGameModule.loadGame('rts_save_FollowRoundTrip')
@@ -949,7 +964,7 @@ describe('saveGame.js', () => {
 
       saveGameModule.saveGame('CrewStateSaveTest')
 
-      const saved = localStorage.getItem('rts_save_CrewStateSaveTest')
+      const saved = readPersistedSave('rts_save_CrewStateSaveTest')
       const parsed = decodeSaveObject(saved)
       const state = JSON.parse(decodeSaveObject(parsed).state)
 
@@ -990,7 +1005,7 @@ describe('saveGame.js', () => {
 
       saveGameModule.saveGame('ApacheFlightStateTest')
 
-      const saved = decodeSaveObject(localStorage.getItem('rts_save_ApacheFlightStateTest'))
+      const saved = decodeSaveObject(readPersistedSave('rts_save_ApacheFlightStateTest'))
       const state = JSON.parse(decodeSaveObject(saved).state)
       const apache = state.units.find(unit => unit.id === 'apache-save-1')
       expect(apache).toMatchObject({
@@ -1039,7 +1054,7 @@ describe('saveGame.js', () => {
 
       saveGameModule.saveGame('BattleshipTurretStateTest')
 
-      const saved = localStorage.getItem('rts_save_BattleshipTurretStateTest')
+      const saved = readPersistedSave('rts_save_BattleshipTurretStateTest')
       const parsed = decodeSaveObject(saved)
       const state = JSON.parse(decodeSaveObject(parsed).state)
       const savedUnit = state.units.find(unit => unit.id === 'battle-save-1')
@@ -1080,7 +1095,7 @@ describe('saveGame.js', () => {
 
       saveGameModule.saveGame('BuildingsTest')
 
-      const saved = localStorage.getItem('rts_save_BuildingsTest')
+      const saved = readPersistedSave('rts_save_BuildingsTest')
       const parsed = decodeSaveObject(saved)
       const state = JSON.parse(decodeSaveObject(parsed).state)
 
@@ -1108,7 +1123,7 @@ describe('saveGame.js', () => {
 
       saveGameModule.saveGame('OreTest')
 
-      const saved = localStorage.getItem('rts_save_OreTest')
+      const saved = readPersistedSave('rts_save_OreTest')
       const parsed = decodeSaveObject(saved)
       const state = JSON.parse(decodeSaveObject(parsed).state)
 
@@ -1119,7 +1134,7 @@ describe('saveGame.js', () => {
     it('[U03857] should save milestone progress', () => {
       saveGameModule.saveGame('MilestoneTest')
 
-      const saved = localStorage.getItem('rts_save_MilestoneTest')
+      const saved = readPersistedSave('rts_save_MilestoneTest')
       const parsed = decodeSaveObject(saved)
       const state = JSON.parse(decodeSaveObject(parsed).state)
 
@@ -1673,7 +1688,7 @@ describe('saveGame.js', () => {
       await vi.advanceTimersByTimeAsync(60_100)
 
       // Verify save was created in localStorage (can't spy on internal saveGame calls)
-      const savedData = localStorage.getItem('rts_save_lastGame')
+      const savedData = readPersistedSave('rts_save_lastGame')
       expect(savedData).not.toBeNull()
       expect(decodeSaveObject(savedData).label).toBe('lastGame')
 
@@ -1684,7 +1699,7 @@ describe('saveGame.js', () => {
       vi.advanceTimersByTime(1_000)
 
       // Verify save was created again and resume flag was set
-      const pauseSavedData = localStorage.getItem('rts_save_lastGame')
+      const pauseSavedData = readPersistedSave('rts_save_lastGame')
       expect(pauseSavedData).not.toBeNull()
       expect(localStorage.getItem('rts_lastGame_resume_pending')).toBe('true')
 
