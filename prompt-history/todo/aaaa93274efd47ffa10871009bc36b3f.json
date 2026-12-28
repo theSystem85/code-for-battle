@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "aaaa93274efd47ffa10871009bc36b3f",
+  "at": "2026-12-28T23:38:56.796Z",
+  "text": "Diagnose and fix Reload now timing out preparing the update worker. Preserve the running game, verify the new build and allow safe retries.",
+  "harness": "Codex",
+  "todoIds": [
+    "BUG-0c26c93fb43b454989cdd6c2eaee0a17"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

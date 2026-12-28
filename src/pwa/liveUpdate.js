@@ -1,3 +1,4 @@
+import { activateWaitingServiceWorker } from './updateWorker.js'
 import { isSeamlessUpdateEnabled } from './seamlessUpdateSettings.js'
 import { showLoadingScreen, hideLoadingScreen, waitForLoadingPaint } from '../ui/loadingScreen.js'
 // Live updates for the dev branch deploy (and `npm run dev`).
@@ -14,7 +15,7 @@ import { stageGameUpdate, clearUpdateFrame, prepareRunningGameUpdate, UPDATE_QUE
 import { APP_VERSION } from '../version.js'
 import versionInfo from '../version.json' with { type: 'json' }
 import { GAME_STATE_SCHEMA_VERSION } from '../gameStateSchema.js'
-import { compareUpdateBuilds, readWorkerBuild, RUNNING_BUILD, UPDATE_RELOAD_GUARD } from './startupUpdate.js'
+import { compareUpdateBuilds, RUNNING_BUILD, UPDATE_RELOAD_GUARD } from './startupUpdate.js'
 import { createLiveSwapScheduler, setActiveLiveSwapScheduler } from './liveSwapScheduler.js'
 import { getLiveModule } from './liveModuleRegistry.js'
 import { createReleaseDigest, getReleaseDelta, releaseEntries, RELEASE_CATEGORIES } from '../ui/releaseDigest.js'
@@ -149,48 +150,6 @@ export function updateVersionLabels(doc, info) {
   }
   const loading = doc.getElementById('loadingScreenVersion')
   if (loading) loading.textContent = `v${info.version}`
-}
-
-async function activateWaitingServiceWorker(win, expected, timeoutMs = 8000) {
-  const serviceWorker = win.navigator?.serviceWorker
-  if (!serviceWorker?.getRegistration) throw new Error('Service worker unavailable')
-  const registration = await serviceWorker.getRegistration()
-  if (!registration) throw new Error('Service worker unavailable')
-  const bounded = promise => new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Timed out preparing the update worker')), timeoutMs)
-    Promise.resolve(promise).then(resolve, reject).finally(() => clearTimeout(timer))
-  })
-  await bounded(registration.update())
-  const installing = registration.installing
-  if (installing) {
-    await bounded(new Promise((resolve, reject) => {
-      const changed = () => {
-        if (installing.state === 'installed' || installing.state === 'redundant') {
-          installing.removeEventListener('statechange', changed)
-          if (installing.state === 'installed') resolve()
-          else reject(new Error('Update worker installation failed'))
-        }
-      }
-      installing.addEventListener('statechange', changed)
-      changed()
-    }))
-  }
-  const waiting = registration.waiting
-  if (!waiting || !serviceWorker.controller) return
-  const workerBuild = await readWorkerBuild(win, waiting, timeoutMs)
-  if (workerBuild?.commit !== expected.commit || registration.waiting !== waiting) {
-    throw new Error('The update worker does not match the requested build. Try again.')
-  }
-  let changed
-  try {
-    await bounded(new Promise(resolve => {
-      changed = resolve
-      serviceWorker.addEventListener('controllerchange', changed, { once: true })
-      waiting.postMessage({ type: 'SKIP_WAITING' })
-    }))
-  } finally {
-    serviceWorker.removeEventListener('controllerchange', changed)
-  }
 }
 
 function makeButton(doc, label, onClick, className) {
@@ -357,11 +316,14 @@ export function createLiveUpdater({
   reload = info => {
     const target = new URL(win.location.href)
     if (seamlessEnabled()) target.searchParams.set(UPDATE_QUERY, info.commit)
-    else target.searchParams.delete(UPDATE_QUERY)
+    else {
+      target.searchParams.delete(UPDATE_QUERY)
+      target.searchParams.set('cfb-shell', info.commit)
+    }
     win.location.assign(target.href)
   },
   stageUpdate = info => stageGameUpdate(info, { win, fetchImpl, onProgress: progress => ui.showDownloading?.(info, progress) }),
-  activateServiceWorker = info => activateWaitingServiceWorker(win, info),
+  activateServiceWorker = info => activateWaitingServiceWorker(win, info, undefined, () => !isMultiplayerActive(getGameState())),
   running = { ...RUNNING_BUILD, releases: releaseEntries },
   runningSchema = GAME_STATE_SCHEMA_VERSION,
   swapScheduler = createLiveSwapScheduler()
@@ -425,6 +387,7 @@ export function createLiveUpdater({
       }
       if (state?.gameStarted && !state.gameOver) state.gamePaused = true
       await prepareReload(info)
+      if (isMultiplayerActive(getGameState())) throw new Error('A network match started. Try again after the match.')
 
       try {
         win.sessionStorage?.setItem(LIVE_UPDATE_ATTEMPT_KEY, info.commit)
@@ -440,6 +403,9 @@ export function createLiveUpdater({
       reload(info)
       return 'reload'
     } catch (error) {
+      try {
+        for (const key of [LIVE_UPDATE_APPLIED_KEY, LIVE_UPDATE_ATTEMPT_KEY, UPDATE_RELOAD_GUARD]) win.sessionStorage?.removeItem(key)
+      } catch { /* Storage is optional. */ }
       if (state) state.gamePaused = wasPaused
       if (loadingSession != null) ui.hideReloading?.(loadingSession)
       clearUpdateFrame({ win, doc })
@@ -581,7 +547,7 @@ export function announceAppliedUpdate({ win = window, ui = null, running = { ver
   try {
     applied = JSON.parse(win.sessionStorage?.getItem(LIVE_UPDATE_APPLIED_KEY) || 'null')
     win.sessionStorage?.removeItem(LIVE_UPDATE_APPLIED_KEY)
-    if (applied?.commit === running.commit) win.sessionStorage?.removeItem(LIVE_UPDATE_ATTEMPT_KEY)
+    if (applied?.commit) win.sessionStorage?.removeItem(LIVE_UPDATE_ATTEMPT_KEY)
   } catch { /* optional */ }
   if (applied?.commit && applied.commit === running.commit) {
     const digest = getReleaseDelta(applied.previousReleases, running.releases, {
@@ -608,6 +574,11 @@ export async function startLiveUpdate({ intervalMs = LIVE_UPDATE_INTERVAL_MS } =
     return null
   }
 
+  const url = new URL(window.location.href)
+  if (url.searchParams.has('cfb-shell')) {
+    url.searchParams.delete('cfb-shell')
+    window.history.replaceState(window.history.state, '', url.href)
+  }
   const ui = createUpdateNoticeUi(document)
   setTimeout(() => announceAppliedUpdate({ ui }), 1500)
   const updater = createLiveUpdater({

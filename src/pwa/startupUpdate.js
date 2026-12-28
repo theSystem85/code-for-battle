@@ -11,14 +11,14 @@ export function compareUpdateBuilds(candidate, running) {
   return difference || (Date.parse(candidate.builtAt) - Date.parse(running.builtAt)) || 0
 }
 
-export async function readWorkerBuild(win, worker, timeoutMs) {
+export async function readWorkerBuild(win, worker, timeoutMs, replyLimit = 500) {
   const channel = new win.MessageChannel()
   try {
     const response = new Promise(resolve => {
       channel.port1.onmessage = event => resolve(event.data)
     })
     worker.postMessage({ type: 'GET_APP_VERSION' }, [channel.port2])
-    return await bounded(response, Math.min(500, timeoutMs))
+    return await bounded(response, Math.min(replyLimit, timeoutMs))
   } finally {
     channel.port1.close()
   }

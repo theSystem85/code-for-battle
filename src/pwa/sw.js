@@ -35,6 +35,10 @@ const registerRoute = (match, handler) => router.registerRoute(new Route(match, 
 self.addEventListener('fetch', event => {
   event.respondWith((async() => {
     const request = event.request
+    // Use this worker's own revision even if another deploy lands during the save.
+    if (request.mode === 'navigate' && new URL(request.url).searchParams.get('cfb-shell') === versionInfo.commit) {
+      return boot.matchPrecache('/index.html')
+    }
     const staged = await matchStagedUpdate(request, {
       clientId: event.clientId, clients: self.clients, cacheStorage: caches, origin: self.location.origin
     })
@@ -135,7 +139,7 @@ self.addEventListener('message', (event) => {
     event.ports?.[0]?.postMessage({ version: APP_VERSION, commit: versionInfo.commit, builtAt: versionInfo.builtAt })
   }
   if (event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting()
+    event.waitUntil(self.skipWaiting())
   }
 })
 
