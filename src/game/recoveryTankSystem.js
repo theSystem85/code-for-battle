@@ -17,7 +17,8 @@ import {
   updateWreckPositionFromTank,
   releaseWreckAssignment
 } from './unitWreckManager.js'
-import { normalizeServiceOwner } from './serviceUnitIndex.js'
+import { lookupServiceUnit, normalizeServiceOwner } from './serviceUnitIndex.js'
+import { maintainRequestedServiceApproach, UTILITY_QUEUE_MODES } from '../input/unitCommands/utilityHelpers.js'
 
 function isAirborneServiceTarget(unit) {
   if (!unit) return false
@@ -472,6 +473,16 @@ export const updateRecoveryTankLogic = logPerformance(function(units, gameState,
           tank.nextUtilityScanTime = now + 2000
         }
       }
+    }
+
+    const requestedTarget = tank.repairTargetUnit && lookupServiceUnit(serviceIndex, units, tank.repairTargetUnit.id)
+    if (requestedTarget?.health > 0 && requestedTarget.health < requestedTarget.maxHealth &&
+        !requestedTarget.restorationProtectedFromRecovery && isEligibleFriendlyGroundServiceTarget(tank, requestedTarget) &&
+        maintainRequestedServiceApproach(tank, requestedTarget, UTILITY_QUEUE_MODES.REPAIR, gameState)) {
+      tank.repairTarget = null
+      tank.repairData = null
+      tank.repairStarted = false
+      return
     }
 
     // Auto-repair logic - find nearby damaged units

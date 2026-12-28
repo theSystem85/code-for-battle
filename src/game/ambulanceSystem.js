@@ -5,7 +5,7 @@ import { SERVICE_DISCOVERY_RANGE, SERVICE_SERVING_RANGE, TILE_SIZE } from '../co
 import { logPerformance } from '../performanceUtils.js'
 import { getUnitCommandsHandler } from '../inputHandler.js'
 import { getServiceRadiusPixels } from '../utils/serviceRadius.js'
-import { computeUtilityApproachPath, UTILITY_QUEUE_MODES } from '../input/unitCommands/utilityHelpers.js'
+import { computeUtilityApproachPath, maintainRequestedServiceApproach, UTILITY_QUEUE_MODES } from '../input/unitCommands/utilityHelpers.js'
 import { playSound } from '../sound.js'
 import { isReturningForSupplies, lookupServiceUnit, normalizeServiceOwner } from './serviceUnitIndex.js'
 
@@ -157,6 +157,13 @@ export const updateAmbulanceLogic = logPerformance(function(units, gameState, de
       const targetExists = lookupServiceUnit(serviceIndex, units, target.id)
       if (!targetExists) {
         ambulance.healingTarget = null
+        ambulance.healingTimer = 0
+        return
+      }
+
+      if (target.health > 0 && isEligibleFriendlyGroundServiceTarget(ambulance, target) &&
+          Object.values(target.crew || {}).some(alive => !alive) && ambulance.medics > 0 &&
+          maintainRequestedServiceApproach(ambulance, target, UTILITY_QUEUE_MODES.HEAL, gameState)) {
         ambulance.healingTimer = 0
         return
       }

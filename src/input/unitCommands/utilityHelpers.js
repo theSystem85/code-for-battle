@@ -1,6 +1,7 @@
 import { TILE_SIZE, SERVICE_SERVING_RANGE } from '../../config.js'
 import { findPathForOwner } from '../../units.js'
 import { gameState } from '../../gameState.js'
+import { serviceUnitDistanceTiles } from '../../utils/serviceUnitDistance.js'
 
 export const UTILITY_QUEUE_MODES = {
   HEAL: 'heal',
@@ -142,4 +143,39 @@ export function computeUtilityApproachPath(serviceUnit, target, mode, mapGrid, s
   }
 
   return null
+}
+
+// Explicit ordinary service requests wait for a moving recipient to finish
+// its movement, then find a fresh real approach if the old destination no
+// longer reaches it. No change to serving range or automatic service scans.
+const retryByProvider = new WeakMap()
+
+export function maintainRequestedServiceApproach(provider, recipient, mode, state) {
+  const queue = provider.utilityQueue
+  if (queue?.source !== 'user' || !queue.lockedByUser || queue.mode !== mode ||
+      queue.currentTargetId !== recipient?.id || queue.currentTargetType !== 'unit') return false
+
+  if (recipient.movement?.isMoving || recipient.path?.length) return true
+  if (serviceUnitDistanceTiles(provider, recipient) <= SERVICE_SERVING_RANGE) {
+    retryByProvider.delete(provider)
+    return false
+  }
+  // Let an existing movement approach finish rather than churn paths while
+  // the recipient or another vehicle is still clearing the way.
+  if (provider.path?.length || provider.movement?.isMoving) return true
+
+  const now = state.simulationTime ?? 0
+  const retry = retryByProvider.get(provider)
+  if (retry?.targetId === recipient.id && now >= retry.at && now - retry.at < 1000) return true
+
+  const plan = computeUtilityApproachPath(provider, recipient, mode, state.mapGrid)
+  if (plan?.path.length) {
+    provider.path = plan.path.length > 1 ? plan.path.slice(1) : plan.path.slice()
+    provider.moveTarget = { ...plan.moveTarget }
+    provider.movePatienceResetRequested = true
+    retryByProvider.delete(provider)
+  } else {
+    retryByProvider.set(provider, { targetId: recipient.id, at: now })
+  }
+  return true
 }

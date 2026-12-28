@@ -1,5 +1,6 @@
 import { isCrewlessOffline, isCrewlessUpgrading } from './crewlessRetrofits.js'
 import { serviceUnitDistanceTiles } from '../utils/serviceUnitDistance.js'
+import { maintainRequestedServiceApproach, UTILITY_QUEUE_MODES } from '../input/unitCommands/utilityHelpers.js'
 import { GAS_REFILL_TIME, TANKER_SUPPLY_CAPACITY, SERVICE_DISCOVERY_RANGE, SERVICE_SERVING_RANGE, TILE_SIZE } from '../config.js'
 import { logPerformance } from '../performanceUtils.js'
 import { findPath } from '../units.js'
@@ -196,6 +197,12 @@ export const updateTankerTruckLogic = logPerformance(function(units, gameState, 
       const target = lookupServiceUnit(serviceIndex, units, tanker.refuelTarget.id)
 
       const distanceToTarget = target ? serviceUnitDistanceTiles(tanker, target) : Infinity
+      if (target?.health > 0 && isEligibleFriendlyGroundServiceTarget(tanker, target) &&
+          target.gas < target.maxGas && tanker.supplyGas > 0 &&
+          maintainRequestedServiceApproach(tanker, target, UTILITY_QUEUE_MODES.REFUEL, gameState)) {
+        tanker.refuelTimer = 0
+        return
+      }
       // A manually queued resource recipient remains assigned during the
       // existing movement approach; being out of service range is not completion.
       if (queueActive && target?.health > 0 && isEligibleFriendlyGroundServiceTarget(tanker, target) &&

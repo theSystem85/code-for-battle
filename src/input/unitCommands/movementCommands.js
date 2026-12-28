@@ -16,7 +16,7 @@ import { clearTankerKamikazeState } from '../../game/tankerTruckUtils.js'
 import { broadcastUnitMove, dispatchC5Command } from '../../network/gameCommandSync.js'
 import { COMMAND_TYPES } from '../../network/commandTypes.js'
 import { resetUnitVelocityForNewPath } from '../../game/unifiedMovement.js'
-import { clearAttackGroupState, cancelRecoveryTask } from './utilityQueue.js'
+import { clearAttackGroupState, cancelRecoveryTask, cancelCurrentUtilityTask, clearUtilityQueueState } from './utilityQueue.js'
 import { hasBlockingBuilding } from '../../utils/buildingPassability.js'
 import { getBuildingIdentifier } from '../../utils.js'
 import { interruptHarvesterAutomation } from '../../game/harvesterLogic.js'
@@ -305,6 +305,13 @@ export function handleMovementCommand(handler, selectedUnits, targetX, targetY, 
         )
 
     if (path && path.length > 0) {
+      // A new explicit movement order supersedes a pending ordinary service
+      // request, including its deferred re-approach after recipient movement.
+      if (!skipQueueClear && ['ambulance', 'tankerTruck', 'recoveryTank'].includes(unit.type) &&
+          unit.utilityQueue?.source === 'user') {
+        cancelCurrentUtilityTask(unit)
+        clearUtilityQueueState(unit)
+      }
       const isHarvester = unit.type === 'harvester'
       const isOreTarget = Boolean(
         isHarvester &&

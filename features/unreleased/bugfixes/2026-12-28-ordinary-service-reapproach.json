@@ -1,0 +1,1 @@
+{"description":"Queued medical, refueling and repair requests now survive a recipient moving to a new location and resume when it stops, instead of leaving the service vehicle parked at the old destination."}

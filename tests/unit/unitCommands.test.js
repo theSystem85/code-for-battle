@@ -857,6 +857,22 @@ describe('UnitCommandsHandler attack group and movement', () => {
     expect(tanker.emergencyMode).toBe(false)
   })
 
+  it('[U99864] a new ordinary movement command cancels an explicit deferred service request', () => {
+    const recipient = { id: 'recipient' }
+    const provider = {
+      id: 'ambulance', type: 'ambulance', owner: 'player', health: 100,
+      x: 32, y: 32, tileX: 1, tileY: 1, path: [], healingTarget: recipient,
+      utilityQueue: { mode: 'heal', currentTargetType: 'unit', currentTargetId: recipient.id,
+        source: 'user', lockedByUser: true, targets: [{ id: 'next', type: 'unit' }] }
+    }
+    findPathForOwner.mockImplementation((start, end) => [start, end])
+    handler.handleMovementCommand([provider], 96, 96, mapGrid)
+    expect(provider.path.length).toBeGreaterThan(0)
+    expect(provider.utilityQueue.mode).toBeNull()
+    expect(provider.utilityQueue.targets).toEqual([])
+    expect(provider.healingTarget).toBeNull()
+  })
+
   it('[U04718] handleMovementCommand filters out units without commanders', () => {
     const commandableUnit = { id: 'u1', type: 'tank', owner: 'player', tileX: 0, tileY: 0 }
     const noCommanderUnit = {
