@@ -1,3 +1,4 @@
+import { attachSaveOverview, hideSaveOverview } from './ui/saveOverviewPopover.js'
 import { maxRaw, packFile, readSaveText } from './saveEnvelope.js'
 import { validateSaveState } from './saveValidation.js'
 import { hasWallPedestal, structureVariantMaxHealth } from './game/wallStructureVariant.js'
@@ -103,6 +104,7 @@ import {
   verifyStoredItemPersisted,
   getStoredEntries,
   getStoredItem,
+  getStoredItemSize,
   hasStoredItem,
   isGameStorageAvailable,
   removeStoredItem,
@@ -572,14 +574,15 @@ export function getSaveGames() {
       label: text.label,
       time: mission.time,
       builtin: true,
-      description: text.description
+      description: text.description,
+      sizeBytes: mission.fileSizeBytes ?? computeStoredStringSize(JSON.stringify(mission))
     }
   })
 
   for (const [key, rawSave] of getStoredEntries(SAVE_STORAGE_KEY_PREFIX)) {
     try {
       const save = isCompactSave(rawSave) ? getCompactSaveMetadata(rawSave) : JSON.parse(rawSave)
-      const storedSizeBytes = computeStoredStringSize(rawSave)
+      const storedSizeBytes = getStoredItemSize(key)
       saves.push({
         key,
         label: save?.label || '(no label)',
@@ -620,11 +623,6 @@ function serializeUnitCommand(command) {
     delete serialized.targets
   }
   return serialized
-}
-
-function formatMegabytes(bytes) {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0.00 MB'
-  return `${(bytes / BYTE_TO_MB).toFixed(2)} MB`
 }
 
 async function getStorageEstimate() {
@@ -2805,6 +2803,7 @@ export function updateSaveGamesList() {
   const list = document.getElementById('saveGamesList')
   if (!list) return // Early return if element doesn't exist
 
+  hideSaveOverview()
   list.innerHTML = ''
   const saves = getSaveGames()
   const quota = storageEstimateCache || { usage: 0, quota: FALLBACK_STORAGE_QUOTA_BYTES }
@@ -2837,10 +2836,18 @@ export function updateSaveGamesList() {
     const subtitleText = save.builtin
       ? ''
       : new Date(save.time).toLocaleString()
-    const missionBadge = save.builtin
-      ? '<span style="margin-left:6px;padding:2px 6px;border-radius:4px;background:#1f6f43;color:#fff;font-size:0.65rem;font-weight:600;letter-spacing:0.05em;">MISSION</span>'
-      : ''
-    label.innerHTML = `${save.label}${missionBadge}${subtitleText ? `<br><small>${subtitleText}</small>` : ''}`
+    label.textContent = save.label
+    if (save.builtin) {
+      const badge = document.createElement('span')
+      badge.className = 'save-mission-badge'
+      badge.textContent = 'MISSION'
+      label.appendChild(badge)
+    }
+    if (subtitleText) {
+      const subtitle = document.createElement('small')
+      subtitle.textContent = subtitleText
+      label.appendChild(subtitle)
+    }
     label.style.flex = '1'
     label.title = `Load ${save.label}`
     label.onclick = () => {
@@ -2849,24 +2856,27 @@ export function updateSaveGamesList() {
         label: save.label
       })
     }
-    // Add tooltip for mission description on hover/tap
-    if (save.builtin && save.description) {
-      label.title = save.description
-      label.style.cursor = 'help'
-      // For touch devices, show description on click
-      label.addEventListener('click', (_e) => {
-        if (window.matchMedia('(pointer: coarse)').matches) {
-          // Touch device - show alert with description
-          alert(`${save.label}\n\n${save.description}`)
-        }
-      })
-    }
     li.appendChild(label)
+    const detailsButton = document.createElement('button')
+    detailsButton.type = 'button'
+    detailsButton.className = 'save-overview-button'
+    detailsButton.textContent = 'ⓘ'
+    detailsButton.setAttribute('aria-label', `Save details: ${save.label}`)
+    detailsButton.setAttribute('aria-expanded', 'false')
+    li.appendChild(detailsButton)
+    attachSaveOverview({
+      row: li, label, button: detailsButton, save,
+      readSnapshot: () => save.builtin
+        ? getBuiltinMissionById(save.key.slice(BUILTIN_SAVE_PREFIX.length))
+        : getStoredItem(save.key),
+      readStoredSize: save.builtin ? null : async() => {
+        await flushGameStorageWrites()
+        return getStoredItemSize(save.key)
+      },
+      compressed: getSelectedExportFormat() === 'compressed',
+      freeBytes
+    })
     if (!save.builtin) {
-      const sizeText = formatMegabytes(save.sizeBytes)
-      const remainingText = formatMegabytes(freeBytes)
-      label.title = `${label.title}\nSize: ${sizeText} | Browser storage left: ${remainingText}`
-
       if (resumableFeatureEnabled()) {
         const resumeButton = document.createElement('button')
         resumeButton.type = 'button'

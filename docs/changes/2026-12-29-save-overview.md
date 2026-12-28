@@ -1,0 +1,1 @@
+- [x] **Save overview:** Inspect saved game size, player count, your building count, balance and elapsed game time with hover, keyboard focus or the touch-friendly information button. Spec: [Save overview](../../specs/save-overview.md).

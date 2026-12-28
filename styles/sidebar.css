@@ -2512,3 +2512,87 @@ body.mobile-portrait #actions #zenModeBtn.active .button-icon {
     min-height: 28px;
   }
 }
+
+.save-mission-badge {
+  margin-left: 6px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #1f6f43;
+  color: #fff;
+  font-size: .65rem;
+  font-weight: 600;
+  letter-spacing: .05em;
+}
+
+.save-overview-button {
+  flex: 0 0 26px;
+  align-self: stretch;
+  min-height: 28px;
+  margin-left: 3px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: #a7bfd4;
+  cursor: pointer;
+  font-size: 15px;
+}
+
+.save-overview-button:hover,
+.save-overview-button:focus-visible,
+.save-overview-button[aria-expanded="true"] {
+  border-color: #467590;
+  color: #d3efff;
+  background: #263d4c;
+}
+
+.save-overview-popover {
+  box-sizing: border-box;
+  position: fixed;
+  z-index: var(--z-hud-popover, 2400);
+  width: min(280px, calc(100vw - 16px));
+  padding: 10px 12px;
+  color: #eef4fa;
+  background: #1b242b;
+  border: 1px solid #536a7b;
+  border-radius: 5px;
+  box-shadow: 0 5px 16px #000a;
+  pointer-events: none;
+  font: 12px/1.35 var(--game-font-family, sans-serif);
+}
+
+.save-overview-popover__title {
+  display: block;
+  margin-bottom: 6px;
+  color: #a5dbfc;
+  overflow-wrap: anywhere;
+}
+
+.save-overview-popover p {
+  margin: 0 0 6px;
+}
+
+.save-overview-popover dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 10px;
+}
+
+.save-overview-popover dt {
+  color: #aec0ce;
+}
+
+.save-overview-popover dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+body.mobile-sidebar-modal-open .save-overview-popover {
+  z-index: var(--z-modal-popover, 5400);
+}
+
+body.is-touch .save-overview-button {
+  flex-basis: 40px;
+  min-height: 40px;
+}

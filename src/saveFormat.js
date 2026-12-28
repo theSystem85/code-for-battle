@@ -88,6 +88,39 @@ export function getCompactSaveMetadata(text) {
   return { label: uncell(meta[1]), time: uncell(meta[2]) }
 }
 
+// Read only the scalar fields needed by save-list previews. Neither the map,
+// unrelated entity tables nor packed values are decoded/expanded here.
+export function readCompactSaveOverview(text) {
+  const overview = { gameState: {}, owners: [], hasBuildings: false }
+  let table = ''
+  let columns = []
+  let offset = text.indexOf('\n', text.indexOf('\n') + 1) + 1
+  while (offset > 0 && offset < text.length) {
+    const newline = text.indexOf('\n', offset)
+    const end = newline < 0 ? text.length : newline
+    if (text.startsWith('S|', offset)) {
+      const header = text.slice(offset, end).split('|')
+      table = unescapeText(header[1])
+      columns = table === 'gameState' || table.startsWith('buildings:') ? header.slice(2).map(unescapeText) : []
+      if (table.startsWith('buildings:')) overview.hasBuildings = true
+    } else if (text.startsWith('R|', offset) && columns.length) {
+      const row = text.slice(offset, end).split('|')
+      if (row.length !== columns.length + 1) throw new Error('Invalid save overview row')
+      if (table === 'gameState') {
+        for (const key of ['humanPlayer', 'playerCount', 'money', 'gameTime', 'simulationTime']) {
+          const index = columns.indexOf(key)
+          if (index >= 0) overview.gameState[key] = uncell(row[index + 1])
+        }
+      } else {
+        const ownerIndex = columns.indexOf('owner')
+        if (ownerIndex >= 0) overview.owners.push(uncell(row[ownerIndex + 1]))
+      }
+    }
+    offset = newline < 0 ? 0 : newline + 1
+  }
+  return overview
+}
+
 export function describeCompactSave(text) {
   return { bytes: new Blob([text]).size, characters: text.length, lines: text.split('\n').length }
 }
