@@ -1326,15 +1326,20 @@
             <span>Save game</span>
             <select id="saveEditorSaveSelect"><option value="">Select a save game</option></select>
           </label>
+          <div class="save-game-editor-modal__field">
+            <button id="saveEditorImport" type="button" class="config-modal__button">Import file</button>
+            <input id="saveEditorFile" type="file" accept=".cfbz,.cfb,.json,application/json,application/octet-stream" hidden aria-label="Import save into editor">
+          </div>
           <label class="config-modal__field save-game-editor-modal__field">
             <span>Save label</span>
             <input id="saveEditorLabel" maxlength="32" placeholder="Edited Save">
           </label>
           <div class="save-game-editor-modal__metrics" aria-live="polite">
-            <span class="save-game-editor-modal__metrics-label">CFB2 file</span>
-            <span id="saveEditorMetrics">Select a save to inspect</span>
+            <span class="save-game-editor-modal__metrics-label">Source snapshot</span>
+            <span id="saveEditorMetrics">Select or import a save to inspect</span>
           </div>
         </section>
+        <p id="saveEditorStatus" class="save-game-editor-modal__status" role="status" aria-live="polite"></p>
         <div class="save-game-editor-modal__notice" role="note">
           <span aria-hidden="true">◆</span>
           <span>Map tiles are protected in this editor. Use Map Edit Mode to change terrain or resources.</span>
@@ -1353,6 +1358,8 @@
       <footer class="save-game-editor-modal__footer">
         <span class="save-game-editor-modal__footer-hint">Changes affect dynamic state only.</span>
         <div class="config-modal__actions">
+          <button id="saveEditorExportJson" class="config-modal__button" type="button">Export JSON</button>
+          <button id="saveEditorExportCompressed" class="config-modal__button" type="button">Export CFBZ</button>
           <button id="saveEditorSaveNew" class="config-modal__button" type="button">Save as new</button>
           <button id="saveEditorOverwrite" class="config-modal__button config-modal__button--primary" type="button">Override opened save</button>
         </div>

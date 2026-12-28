@@ -1,10 +1,10 @@
 import { invalidateResumableSaveBinding, resumableFeatureEnabled } from '../network/resumableGameRuntime.js'
 import { clearSavedMultiplayerRoster } from '../network/savedMultiplayerRoster.js'
-import { decodeSaveObject, describeCompactSave, encodeCompactSave, isCompactSave } from '../saveFormat.js'
-import { getStoredEntries, getStoredItem, setStoredItem } from '../storage/indexedDbStorage.js'
+import { buildEditedSave, editableSaveState, exportSaveEditorBlob, parseSaveEditorSource, readSaveEditorFile } from './saveEditorFormat.js'
+import { formatSaveBytes } from './saveOverview.js'
+import { getStoredEntries, getStoredItem, getStoredItemSize, setStoredItem, verifyStoredItemPersisted } from '../storage/indexedDbStorage.js'
 
 const SAVE_PREFIX = 'rts_save_'
-const MAP_KEYS = ['mapTileState', 'mapGridTypes', 'orePositions']
 
 export function initSaveGameEditor({ onSaved } = {}) {
   const modal = document.getElementById('saveGameEditorModal')
@@ -18,13 +18,34 @@ export function initSaveGameEditor({ onSaved } = {}) {
   const metrics = modal.querySelector('#saveEditorMetrics')
   const saveNewButton = modal.querySelector('#saveEditorSaveNew')
   const overwriteButton = modal.querySelector('#saveEditorOverwrite')
+  const importButton = modal.querySelector('#saveEditorImport')
+  const fileInput = modal.querySelector('#saveEditorFile')
+  const exportJson = modal.querySelector('#saveEditorExportJson')
+  const exportCompressed = modal.querySelector('#saveEditorExportCompressed')
+  const status = modal.querySelector('#saveEditorStatus')
   let sourceKey = null
-  let sourceState = null
+  let source = null
   let editableState = null
+  let busy = false
+
+  const setStatus = (message = '', error = false) => {
+    status.textContent = message
+    status.classList.toggle('save-game-editor-modal__status--error', error)
+  }
+
+  const syncButtons = () => {
+    select.disabled = busy
+    importButton.disabled = busy
+    saveNewButton.disabled = busy || !source
+    overwriteButton.disabled = busy || !sourceKey
+    exportJson.disabled = busy || !source
+    exportCompressed.disabled = busy || !source
+  }
 
   const populate = () => {
     select.innerHTML = '<option value="">Select a save game</option>'
     for (const [key] of getStoredEntries(SAVE_PREFIX)) {
+      if (key === 'rts_save_export_format') continue
       const option = document.createElement('option')
       option.value = key
       option.textContent = key.slice(SAVE_PREFIX.length)
@@ -32,23 +53,54 @@ export function initSaveGameEditor({ onSaved } = {}) {
     }
   }
 
-  const loadSelected = () => {
-    const raw = getStoredItem(select.value)
-    if (!raw) return
-    const decoded = decodeSaveObject(isCompactSave(raw) ? raw : JSON.parse(raw))
-    sourceKey = select.value
-    sourceState = JSON.parse(decoded.state)
-    editableState = Object.fromEntries(Object.entries(sourceState).filter(([key]) => !MAP_KEYS.includes(key)))
-    labelInput.value = decoded.label
-    jsonEditor.value = JSON.stringify(editableState, null, 2)
-    renderTables(tableEditor, editableState)
-    preview.textContent = buildStrategicPreview(editableState)
-    const compact = isCompactSave(raw) ? raw : encodeCompactSave(decoded)
-    const description = describeCompactSave(compact)
-    metrics.textContent = `${description.bytes} bytes · ${description.characters} chars · ${description.lines} lines`
-    saveNewButton.disabled = false
-    overwriteButton.disabled = false
+  const openSource = (parsed, key, size, sourceName) => {
+    // All validation is complete before replacing the current draft.
+    const nextEditable = editableSaveState(parsed.state)
+    const nextJson = JSON.stringify(nextEditable, null, 2)
+    source = parsed
+    sourceKey = key
+    editableState = nextEditable
+    labelInput.value = parsed.document.label || 'Edited Save'
+    jsonEditor.value = nextJson
+    jsonEditor.setCustomValidity('')
+    modal.querySelector('[data-save-editor-tab="json"]')?.click()
+    metrics.textContent = `${sourceName} · ${formatSaveBytes(size)}`
+    setStatus('')
+    syncButtons()
   }
+
+  const loadSelected = () => {
+    const key = select.value
+    if (!key) return
+    try {
+      const raw = getStoredItem(key)
+      if (!raw) throw new Error('Save not available')
+      openSource(parseSaveEditorSource(raw), key, getStoredItemSize(key), 'Browser storage')
+    } catch (error) {
+      select.value = sourceKey || ''
+      setStatus(`Could not open save: ${error.message}`, true)
+    }
+  }
+
+  importButton.addEventListener('click', () => fileInput.click())
+  fileInput.addEventListener('change', async() => {
+    const file = fileInput.files?.[0]
+    fileInput.value = ''
+    if (!file || busy) return
+    busy = true
+    syncButtons()
+    setStatus('Reading save file…')
+    try {
+      openSource(await readSaveEditorFile(file), null, file.size, file.name)
+      select.value = ''
+      setStatus('File opened as an editable draft. The original and current game are unchanged.')
+    } catch (error) {
+      setStatus(`Could not import save: ${error.message}`, true)
+    } finally {
+      busy = false
+      syncButtons()
+    }
+  })
 
   const closeEditor = () => {
     modal.classList.remove('config-modal--open')
@@ -58,6 +110,8 @@ export function initSaveGameEditor({ onSaved } = {}) {
 
   openButton.addEventListener('click', () => {
     populate()
+    select.value = sourceKey || ''
+    syncButtons()
     modal.classList.add('config-modal--open')
     modal.setAttribute('aria-hidden', 'false')
     document.body.classList.add('save-game-editor-open')
@@ -68,7 +122,7 @@ export function initSaveGameEditor({ onSaved } = {}) {
   modal.addEventListener('click', event => { if (event.target === modal) closeEditor() })
   modal.addEventListener('keydown', event => { if (event.key === 'Escape') closeEditor() })
   modal.querySelectorAll('[data-save-editor-tab]').forEach(button => button.addEventListener('click', () => {
-    if (button.dataset.saveEditorTab !== 'json') syncJson()
+    if (button.dataset.saveEditorTab !== 'json' && (!source || !syncJson())) return
     modal.querySelectorAll('[data-save-editor-tab]').forEach(tab => {
       const active = tab === button
       tab.classList.toggle('config-modal__tab--active', active)
@@ -83,36 +137,88 @@ export function initSaveGameEditor({ onSaved } = {}) {
 
   const syncJson = () => {
     try {
-      editableState = JSON.parse(jsonEditor.value)
+      const parsed = JSON.parse(jsonEditor.value)
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('JSON must be an object')
+      editableState = parsed
       jsonEditor.setCustomValidity('')
       return true
     } catch {
       jsonEditor.setCustomValidity('Invalid JSON')
       jsonEditor.reportValidity()
+      setStatus('Invalid JSON. Correct it before saving or exporting.', true)
       return false
     }
   }
 
-  const save = async overwrite => {
-    if (!sourceState || !syncJson()) return
+  const makeDocument = () => {
+    if (!source || !syncJson()) return null
     const label = labelInput.value.trim() || 'Edited Save'
-    const targetKey = overwrite ? sourceKey : `${SAVE_PREFIX}${label}`
-    if (overwrite && !window.confirm(`Override ${sourceKey.slice(SAVE_PREFIX.length)}? This cannot be undone.`)) return
-    if (!overwrite && getStoredItem(targetKey) && !window.confirm(`A save named ${label} exists. Override it?`)) return
-    const state = { ...editableState }
-    MAP_KEYS.forEach(key => { state[key] = sourceState[key] })
-    clearSavedMultiplayerRoster(targetKey)
-    if (resumableFeatureEnabled()) await invalidateResumableSaveBinding(targetKey)
-    setStoredItem(targetKey, encodeCompactSave({ label, time: Date.now(), state }))
-    onSaved?.()
-    populate()
-    select.value = targetKey
-    loadSelected()
+    try {
+      return buildEditedSave(source, editableState, label)
+    } catch (error) {
+      setStatus(`Invalid save state: ${error.message}`, true)
+      return null
+    }
   }
-  saveNewButton.disabled = true
-  overwriteButton.disabled = true
+
+  const save = async overwrite => {
+    if (busy || (overwrite && !sourceKey)) return
+    const saveDocument = makeDocument()
+    if (!saveDocument) return
+    const targetKey = overwrite ? sourceKey : `${SAVE_PREFIX}${saveDocument.label}`
+    if (overwrite && !window.confirm(`Override ${sourceKey.slice(SAVE_PREFIX.length)}? This cannot be undone.`)) return
+    if (!overwrite && getStoredItem(targetKey) && !window.confirm(`A save named ${saveDocument.label} exists. Override it?`)) return
+    busy = true
+    syncButtons()
+    try {
+      clearSavedMultiplayerRoster(targetKey)
+      if (resumableFeatureEnabled()) await invalidateResumableSaveBinding(targetKey)
+      // The storage adapter compresses the complete JSON without discarding
+      // any legacy map fields or opaque data.
+      setStoredItem(targetKey, JSON.stringify(saveDocument))
+      if (!await verifyStoredItemPersisted(targetKey)) throw new Error('Storage write not confirmed')
+      onSaved?.()
+      populate()
+      select.value = targetKey
+      loadSelected()
+      setStatus('Edited save stored successfully.')
+    } catch (error) {
+      setStatus(`Could not store save: ${error.message}`, true)
+    } finally {
+      busy = false
+      syncButtons()
+    }
+  }
+
+  const download = async format => {
+    if (busy) return
+    const saveDocument = makeDocument()
+    if (!saveDocument) return
+    busy = true
+    syncButtons()
+    try {
+      const blob = await exportSaveEditorBlob(saveDocument, format)
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${saveDocument.label.replace(/[^a-zA-Z0-9_-]+/g, '_') || 'edited-save'}.${format}`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 30000)
+      setStatus(`Exported ${format.toUpperCase()} · ${formatSaveBytes(blob.size)}`)
+    } catch (error) {
+      setStatus(`Could not export save: ${error.message}`, true)
+    } finally {
+      busy = false
+      syncButtons()
+    }
+  }
+  syncButtons()
   saveNewButton.addEventListener('click', () => save(false))
   overwriteButton.addEventListener('click', () => save(true))
+  exportJson.addEventListener('click', () => download('json'))
+  exportCompressed.addEventListener('click', () => download('cfbz'))
 }
 
 function renderTables(container, state) {

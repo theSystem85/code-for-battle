@@ -1,0 +1,1 @@
+- [x] **Save Game Editor CFBZ:** Import compressed or legacy save files into an editable JSON draft and export the edited state as JSON or CFBZ directly, preserving protected map data and rejecting corrupt files. Spec: [Save Game Editor CFBZ](../../specs/save-editor-cfbz.md).

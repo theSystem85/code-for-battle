@@ -2061,7 +2061,7 @@ body.mobile-landscape #mobileBuildMenuContainer .tab-content.active .production-
 
 .save-game-editor-modal__toolbar {
   display: grid;
-  grid-template-columns: minmax(210px, 1fr) minmax(190px, 0.8fr) minmax(250px, auto);
+  grid-template-columns: minmax(160px, 1fr) max-content minmax(150px, 0.8fr) minmax(200px, 1fr);
   gap: 14px;
   align-items: end;
   padding: 14px;
@@ -2070,7 +2070,11 @@ body.mobile-landscape #mobileBuildMenuContainer .tab-content.active .production-
   background: #141920;
 }
 
-.save-game-editor-modal__field { margin: 0; }
+.save-game-editor-modal__field { margin: 0; min-width: 0; }
+
+.save-game-editor-modal__status { margin: 0; color: #a8c9df; font-size: 12px; overflow-wrap: anywhere; }
+.save-game-editor-modal__status:empty { display: none; }
+.save-game-editor-modal__status--error { color: #ff9a8f; }
 
 .save-game-editor-modal__metrics {
   display: flex;
@@ -2165,14 +2169,15 @@ body.mobile-landscape #mobileBuildMenuContainer .tab-content.active .production-
   background: #171c22;
 }
 
-.save-game-editor-modal__footer .config-modal__actions { margin: 0; }
+.save-game-editor-modal__footer .config-modal__actions { margin: 0; flex-wrap: wrap; }
 .save-game-editor-modal__footer-hint { color: #75889c; font-size: 11px; }
 body.save-game-editor-open { overflow: hidden; }
 
 @media (max-width: 760px) {
   .save-game-editor-modal { padding: 8px; }
   .save-game-editor-modal__dialog.config-modal__dialog { width: calc(100vw - 16px); height: calc(100vh - 16px); max-height: calc(100vh - 16px); }
-  .save-game-editor-modal__toolbar { grid-template-columns: 1fr; }
+  .save-game-editor-modal__toolbar { grid-template-columns: minmax(0, 1fr) max-content; gap: 8px; padding: 8px; }
+  .save-game-editor-modal__metrics { grid-column: 1 / -1; }
   .save-game-editor-modal__metrics { min-height: auto; }
   .save-game-editor-modal__footer { align-items: stretch; flex-direction: column; }
   .save-game-editor-modal__footer .config-modal__actions { justify-content: flex-end; }
