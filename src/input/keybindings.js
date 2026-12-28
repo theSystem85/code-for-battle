@@ -23,6 +23,7 @@ const DEFAULT_BINDINGS = {
     { id: 'toggle-help', label: 'Open Settings (Keybindings Tab)', input: 'i', context: KEYBINDING_CONTEXTS.DEFAULT },
     { id: 'open-cheats', label: 'Open Cheat Console', input: 'c', context: KEYBINDING_CONTEXTS.DEFAULT },
     { id: 'open-runtime-config', label: 'Open Runtime Config', input: 'Shift+K', context: KEYBINDING_CONTEXTS.DEFAULT },
+    { id: 'toggle-zen-mode', label: 'Toggle Zen Mode', input: 'Shift+Z', context: KEYBINDING_CONTEXTS.DEFAULT },
     { id: 'toggle-grid', label: 'Toggle Grid', input: 'g', context: KEYBINDING_CONTEXTS.DEFAULT },
     { id: 'toggle-occupancy', label: 'Toggle Occupancy Map', input: 'o', context: KEYBINDING_CONTEXTS.DEFAULT },
     { id: 'toggle-dzm', label: 'Cycle Danger Zone Map', input: 'z', context: KEYBINDING_CONTEXTS.DEFAULT },

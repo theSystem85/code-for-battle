@@ -1,3 +1,4 @@
+import { isZenModeEnabled } from '../ui/zenMode.js'
 import { drawRelief } from './landRelief.js'
 import { renderBridges } from './bridgeRenderer.js'
 // rendering/mapRenderer.js
@@ -3317,8 +3318,10 @@ export class MapRenderer {
     this.trackMarksRenderer.render(ctx, scrollOffset, gameState)
     ctx.restore()
     this.applyVisibilityOverlay(ctx, mapGrid, startTileX, startTileY, endTileX, endTileY, scrollOffset, gameState)
-    this.renderGrid(ctx, startTileX, startTileY, endTileX, endTileY, scrollOffset, gameState)
-    this.renderOccupancyMap(ctx, occupancyMap, startTileX, startTileY, endTileX, endTileY, scrollOffset, gameState, options.units)
+    if (!isZenModeEnabled()) {
+      this.renderGrid(ctx, startTileX, startTileY, endTileX, endTileY, scrollOffset, gameState)
+      this.renderOccupancyMap(ctx, occupancyMap, startTileX, startTileY, endTileX, endTileY, scrollOffset, gameState, options.units)
+    }
     this.frameChunkStats.chunkCacheSize = this.chunkCache.size
     this.frameChunkStats.chunkWarmQueueSize = this.chunkWarmQueue.size
     this.frameChunkStats.warmBacklog = this.chunkWarmQueue.size

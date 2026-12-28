@@ -2478,3 +2478,37 @@ body.mobile-portrait.sidebar-condensed #landTools:not([hidden]) {
   border: 1px solid #6c6d62;
   border-radius: 6px;
 }
+
+/* Map-only presentation preference; sidebar controls stay reachable. */
+body.zen-mode .notification,
+body.zen-mode #fpsDisplay,
+body.zen-mode .ore-tooltip,
+body.zen-mode #debug-unit-command-overlay {
+  display: none !important;
+}
+
+/* Six desktop controls fit the 230px inner sidebar without clipping. */
+body:not(.mobile-landscape):not(.mobile-portrait) #actions .action-button.icon-button {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+/* Mobile's transparent action strip must still show the toggle state. */
+body.mobile-landscape #actions #zenModeBtn.active .button-icon,
+body.mobile-portrait #actions #zenModeBtn.active .button-icon {
+  color: #4f9cff;
+  filter: none;
+}
+
+/* Fit the additional control on shorter landscape phones without hiding
+   the existing actions at the bottom of the strip. */
+@media (max-height: 480px) {
+  body.mobile-landscape #actions {
+    gap: 2px;
+  }
+
+  body.mobile-landscape #actions .action-button.icon-button {
+    height: min(var(--mobile-action-size), calc((100dvh - var(--safe-area-top) - var(--safe-area-bottom) - 60px) / 10));
+    min-height: 28px;
+  }
+}

@@ -21,6 +21,7 @@ import { openSettingsModal } from '../ui/settingsModal.js'
 import { GAME_DEFAULT_CURSOR } from './cursorStyles.js'
 import { setRemoteControlAction, getRemoteControlActionState } from './remoteControlState.js'
 import { broadcastUnitStop } from '../network/gameCommandSync.js'
+import { toggleZenMode } from '../ui/zenMode.js'
 import { keybindingManager, KEYBINDING_CONTEXTS } from './keybindings.js'
 import {
   getPlayableViewportHeight,
@@ -120,6 +121,13 @@ export class KeyboardHandler {
       }
 
       const kbContext = this.getKeybindingContext()
+
+      // View-only and available while paused. Do not repeatedly toggle while held.
+      if (keybindingManager.matchesKeyboardAction(e, 'toggle-zen-mode', kbContext)) {
+        e.preventDefault()
+        if (!e.repeat) toggleZenMode()
+        return
+      }
 
       // Some keys should work even when paused
       if (keybindingManager.matchesKeyboardAction(e, 'toggle-help', kbContext)) {

@@ -1,3 +1,4 @@
+import { isZenModeEnabled } from '../ui/zenMode.js'
 import { BATTLESHIP_TURRET_RENDER_SCALE, BATTLESHIP_BARREL_LATERAL_OFFSET, BATTLESHIP_BARREL_ROOT_Y, getNavalHullRotation } from '../utils/navalSpriteGeometry.js'
 export { BATTLESHIP_TURRET_RENDER_SCALE } from '../utils/navalSpriteGeometry.js'
 import { TILE_SIZE, NAVAL_SHADOWS_ENABLED, NAVAL_SHADOW_OFFSET_X, NAVAL_SHADOW_OFFSET_Y, NAVAL_SHADOW_OPACITY } from '../config.js'
@@ -148,7 +149,7 @@ function renderBattleshipLayers(ctx, unit, centerX, centerY, opacity) {
     ctx.restore()
   }
 
-  const selectedTurret = unit.selected && BATTLESHIP_TURRET_NAMES.includes(unit.selectedTurret)
+  const selectedTurret = !isZenModeEnabled() && unit.selected && BATTLESHIP_TURRET_NAMES.includes(unit.selectedTurret)
     ? unit.selectedTurret
     : null
   if (!selectedTurret || unit.batteries?.[selectedTurret]?.enabled === false) return

@@ -1,3 +1,4 @@
+import { isZenModeEnabled } from '../ui/zenMode.js'
 import { hasWallPedestal, isWallStructure } from '../game/wallStructureVariant.js'
 import { buildingPerspective, buildingHudArtBounds, WALL_PEDESTAL_ART_LIFT } from './buildingPerspective.js'
 import { isCrewlessCenterOperational, RETROFIT_DURATION_MS } from '../game/crewlessRetrofits.js'
@@ -255,6 +256,7 @@ export class BuildingRenderer {
     }
 
     this.renderTurret(ctx, building, screenX, screenY, width, height)
+    if (isZenModeEnabled()) return
     this.renderServiceRadius(ctx, building, screenX, screenY, width, height, mapGrid, scrollOffset)
     if (building.type !== 'concreteWall') {
       this.renderOwnerIndicator(ctx, building, screenX, screenY)
@@ -270,6 +272,7 @@ export class BuildingRenderer {
   }
 
   renderBuildingOverlays(ctx, building, scrollOffset, entityIndex = null) {
+    if (isZenModeEnabled()) return
     if (building.isBeingSold) {
       return
     }

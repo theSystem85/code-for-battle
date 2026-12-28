@@ -1,3 +1,4 @@
+import { isZenModeEnabled } from '../ui/zenMode.js'
 import { prepareFireSprites } from './fireSprites.js'
 import { renderFires } from './fireRenderer.js'
 import { renderNavalFireArtwork } from './navalFireArtwork.js'
@@ -690,7 +691,8 @@ export class Renderer {
         streetAtlas: gpuRendered && !gpuWaterOnly && hasGpuStreetAtlas
       }
     }
-    if (gameState.dzmOverlayIndex !== -1) {
+    const showMapHud = !isZenModeEnabled()
+    if (showMapHud && gameState.dzmOverlayIndex !== -1) {
       const ids = Object.keys(gameState.dangerZoneMaps || {})
       const pid = ids[gameState.dzmOverlayIndex]
       if (gameState.dzmOverlayLayer === 'dynamic') {
@@ -788,7 +790,7 @@ export class Renderer {
     }
     this.buildingRenderer.beginOverhangs()
     this.buildingRenderer.renderBases(gameCtx, visibleBuildings, mapGrid, scrollOffset, true)
-    if (entityImageAlpha > 0) {
+    if (showMapHud && entityImageAlpha > 0) {
       renderCulledOrdinaryServiceCircles(gameCtx, buildings, visibleBuildings, scrollOffset,
         gameState.humanPlayer, logicalCanvasWidth, logicalCanvasHeight)
     }
@@ -796,8 +798,10 @@ export class Renderer {
     this.buildingRenderer.renderBases(gameCtx, visibleFactories, mapGrid, scrollOffset, true)
     // BUG-afc6d88f387a4cc2b68d289e38006fd8: airfield markers belong above buildings but below unit artwork.
     // Carrier markers remain in the HUD pass above the deck, below its aircraft.
-    this.movementTargetRenderer.refreshLandingSpots(units)
-    this.movementTargetRenderer.renderLandingSpots(gameCtx, scrollOffset, false, landingMarkerAlpha)
+    if (showMapHud) {
+      this.movementTargetRenderer.refreshLandingSpots(units)
+      this.movementTargetRenderer.renderLandingSpots(gameCtx, scrollOffset, false, landingMarkerAlpha)
+    }
     // Redraw exiting units over the factory's dirt apron, still hidden behind its walls.
     for (const unit of visibleExitingUnits) {
       gameCtx.save()
@@ -829,45 +833,49 @@ export class Renderer {
     renderNavalFireArtwork(gameCtx, gameState, visibleGroundedUnits, scrollOffset, frameEntityIndex)
 
     // Render mine indicators (skull overlays)
-    renderMineIndicators(gameCtx, scrollOffset)
+    if (showMapHud) renderMineIndicators(gameCtx, scrollOffset)
 
     // Render mine deployment and sweep previews
-    if (gameState.mineDeploymentPreview) {
+    if (showMapHud && gameState.mineDeploymentPreview) {
       renderMineDeploymentPreview(gameCtx, gameState.mineDeploymentPreview, scrollOffset)
     }
-    if (gameState.sweepAreaPreview) {
+    if (showMapHud && gameState.sweepAreaPreview) {
       renderSweepAreaPreview(gameCtx, gameState.sweepAreaPreview, scrollOffset)
     }
-    if (gameState.mineFreeformPaint) {
+    if (showMapHud && gameState.mineFreeformPaint) {
       renderFreeformSweepPreview(gameCtx, gameState.mineFreeformPaint, scrollOffset)
     }
     effectsMs = framePhases.end(FRAME_PHASE.effects)
 
     framePhases.begin(FRAME_PHASE.ui)
     const hudSpan = renderProfiler.startSpan(PROFILER_SPAN_IDS.HUD)
-    // Render movement target indicators (green triangles)
-    this.movementTargetRenderer.render(gameCtx, units, scrollOffset)
-    this.pathPlanningRenderer.render(gameCtx, units, scrollOffset, frameEntityIndex, logicalCanvasWidth, logicalCanvasHeight)
+    if (showMapHud) {
+      // Render movement target indicators (green triangles)
+      this.movementTargetRenderer.render(gameCtx, units, scrollOffset)
+      this.pathPlanningRenderer.render(gameCtx, units, scrollOffset, frameEntityIndex, logicalCanvasWidth, logicalCanvasHeight)
 
-    // Render retreat target indicators (orange circles)
-    this.retreatTargetRenderer.renderRetreatTargets(gameCtx, units, scrollOffset)
+      // Render retreat target indicators (orange circles)
+      this.retreatTargetRenderer.renderRetreatTargets(gameCtx, units, scrollOffset)
 
-    // Render guard mode indicators
-    this.guardRenderer.render(gameCtx, units, scrollOffset)
-    this.coverRenderer.render(gameCtx, units, scrollOffset)
+      // Render guard mode indicators
+      this.guardRenderer.render(gameCtx, units, scrollOffset)
+      this.coverRenderer.render(gameCtx, units, scrollOffset)
 
-    // Render queued attack chains (AGF ordering)
-    this.renderQueuedAttackLines(gameCtx, scrollOffset)
+      // Render queued attack chains (AGF ordering)
+      this.renderQueuedAttackLines(gameCtx, scrollOffset)
 
-    // Render harvester HUD overlay (if enabled)
-    this.harvesterHUD.render(gameCtx, units, gameState, scrollOffset, frameEntityIndex)
+      // Render harvester HUD overlay (if enabled)
+      this.harvesterHUD.render(gameCtx, units, gameState, scrollOffset, frameEntityIndex)
+    }
 
     uiMs += framePhases.end(FRAME_PHASE.ui)
     framePhases.begin(FRAME_PHASE.entities)
     const entityOverlaysSpan = renderProfiler.startSpan(PROFILER_SPAN_IDS.ENTITY_OVERLAYS)
-    renderCityHealthBars(gameCtx, mapGrid, scrollOffset)
-    this.buildingRenderer.renderOverlays(gameCtx, visibleBuildings, scrollOffset, true, frameEntityIndex)
-    this.buildingRenderer.renderOverlays(gameCtx, visibleFactories, scrollOffset, true, frameEntityIndex)
+    if (showMapHud) {
+      renderCityHealthBars(gameCtx, mapGrid, scrollOffset)
+      this.buildingRenderer.renderOverlays(gameCtx, visibleBuildings, scrollOffset, true, frameEntityIndex)
+      this.buildingRenderer.renderOverlays(gameCtx, visibleFactories, scrollOffset, true, frameEntityIndex)
+    }
     // A cleared index means there are no targets. Pass it to avoid scanning the selection for each unit.
     this.unitRenderer.renderOverlays(gameCtx, visibleGroundedUnits, scrollOffset, this.frameEntityIndex, units, true)
     gameCtx.save()
@@ -895,7 +903,7 @@ export class Renderer {
     renderProfiler.endSpan(entityOverlaysSpan)
     entitiesMs += framePhases.end(FRAME_PHASE.entities)
     framePhases.begin(FRAME_PHASE.ui)
-    this.buildingRenderer.renderHudHoverTooltip(gameCtx, buildings, scrollOffset, factories)
+    if (showMapHud) this.buildingRenderer.renderHudHoverTooltip(gameCtx, buildings, scrollOffset, factories)
 
     this.uiRenderer.render(gameCtx, gameCanvas, gameState, selectionActive, selectionStart, selectionEnd, scrollOffset, factories, buildings, mapGrid, units)
     renderProfiler.endSpan(hudSpan)

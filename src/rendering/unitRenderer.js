@@ -1,3 +1,4 @@
+import { isZenModeEnabled } from '../ui/zenMode.js'
 import { drawTowStrap, getOrdinaryTowAnchorFractions } from './towStrapVisual.js'
 import { isOrdinaryAttachedServiceWreck, isOrdinaryAttachedServiceUnit } from '../game/ordinaryRecoveryTow.js'
 import { getRescueHelicopterVisual, RESCUE_HELICOPTER_MAP_RENDER_SCALE } from './rescueHelicopterVisual.js'
@@ -143,7 +144,7 @@ export class UnitRenderer {
     ctx.restore()
     this.renderSelection(ctx, unit, centerX, liftedY)
     this.renderAlertMode(ctx, unit, centerX, liftedY)
-    if (unit.selected) {
+    if (unit.selected && !isZenModeEnabled()) {
       ctx.fillStyle = unit.rescueSupport?.allotment ? '#63DCA0' : '#E5B15C'
       // Keep the allotment chip at its previous offset relative to the enlarged body.
       ctx.fillRect(centerX - 8, liftedY + 18 * RESCUE_HELICOPTER_MAP_RENDER_SCALE, 16, 3)
@@ -335,6 +336,7 @@ export class UnitRenderer {
   }
 
   renderHarvesterMiningBar(ctx, unit, centerX, centerY) {
+    if (isZenModeEnabled()) return
     // Only show mining bar when harvesting
     if (!unit.selected || !unit.harvesting) return
 
@@ -362,6 +364,7 @@ export class UnitRenderer {
   }
 
   renderSelection(ctx, unit, centerX, centerY) {
+    if (isZenModeEnabled()) return
     // Cargo under a parachute or walking into the Galaxy is not a selectable unit.
     if (unit.c5Drop || unit.c5Boarding) return
     // Draw selection corner indicators if unit is selected (like buildings)
@@ -1056,6 +1059,7 @@ export class UnitRenderer {
   }
 
   renderUtilityServiceRange(ctx, unit, centerX, centerY) {
+    if (isZenModeEnabled()) return
     if (!unit?.selected) return
 
     let rangeInTiles
@@ -1081,6 +1085,7 @@ export class UnitRenderer {
   // FEAT-625588329f874b449e6f4cd0bd7c24c4
   // Preview against level ground until a target supplies its actual elevation.
   renderElevationBonus(ctx, unit, centerX, centerY) {
+    if (isZenModeEnabled()) return
     if (!unit.selected || unit.c5Drop || unit.c5Boarding) return
     const base = getEffectiveFireRange(unit)
     const outer = getEffectiveFireRange(unit, unit.target, gameState.mapGrid)
@@ -1096,6 +1101,7 @@ export class UnitRenderer {
   }
 
   renderNavalWeaponRange(ctx, unit, centerX, centerY) {
+    if (isZenModeEnabled()) return
     if (!unit?.selected || !unit.isNaval) return
     const range = unit.type === 'battleship'
       ? BATTLESHIP_FIRE_RANGE
@@ -1128,6 +1134,7 @@ export class UnitRenderer {
   }
 
   renderAlertMode(ctx, unit, centerX, centerY) {
+    if (isZenModeEnabled()) return
     if (!unit.alertMode || (unit.type !== 'tank-v2' && !unit.isUtilityUnit)) {
       return
     }
@@ -2253,6 +2260,7 @@ export class UnitRenderer {
   }
 
   renderUnitOverlay(ctx, unit, scrollOffset, viewportWidth, viewportHeight, alreadyVisible = false, entityIndex = null) {
+    if (isZenModeEnabled()) return
     if (!alreadyVisible && !this.shouldRenderUnit(unit, scrollOffset, viewportWidth, viewportHeight)) return
 
     if (isQuadcopterType(unit.type)) {
@@ -2334,6 +2342,7 @@ export class UnitRenderer {
       this.renderAmmoHose(ctx, unit, entityIndex, scrollOffset)
     }
 
+    if (isZenModeEnabled()) return
     const { width: viewportWidth, height: viewportHeight } = getCanvasLogicalSize(ctx.canvas)
     units.forEach(unit => {
       this.renderUnitOverlay(ctx, unit, scrollOffset, viewportWidth, viewportHeight, alreadyVisible, entityIndex)

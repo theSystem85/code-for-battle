@@ -1,3 +1,4 @@
+import { isZenModeEnabled } from '../ui/zenMode.js'
 import { getScopedProductionStatistics } from '../game/scopedProductionLedger.js'
 import { getHangarStreetPreview } from '../planning/hangarStreetPreview.js'
 // rendering/uiRenderer.js
@@ -827,6 +828,7 @@ export class UIRenderer {
       return // Stop rendering if game is over
     }
 
+    if (isZenModeEnabled()) return
     this.renderSelectionRectangle(ctx, selectionActive, selectionStart, selectionEnd, scrollOffset)
     this.renderRallyPoints(ctx, factories, scrollOffset)
     this.renderBlueprints(ctx, gameState.blueprints || [], scrollOffset)

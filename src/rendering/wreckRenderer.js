@@ -1,3 +1,4 @@
+import { isZenModeEnabled } from '../ui/zenMode.js'
 import { TILE_SIZE, UTILITY_SERVICE_INDICATOR_SIZE, UTILITY_SERVICE_INDICATOR_BOUNCE_SPEED } from '../config.js'
 import { gameState } from '../gameState.js'
 import { getTankVariantForType, renderTankWithImages } from './tankImageRenderer.js'
@@ -196,8 +197,10 @@ export class WreckRenderer {
     if (!isBeingRestored) {
       this.renderNoiseOverlay(ctx, wreck, centerX, centerY)
     }
-    this.renderUtilityQueueIndicator(ctx, wreck, centerX, centerY, entityIndex)
-    this.renderHealthBar(ctx, wreck, scrollOffset)
+    if (!isZenModeEnabled()) {
+      this.renderUtilityQueueIndicator(ctx, wreck, centerX, centerY, entityIndex)
+      this.renderHealthBar(ctx, wreck, scrollOffset)
+    }
   }
 
   renderSinkingShipWreck(ctx, wreck, centerX, centerY) {
