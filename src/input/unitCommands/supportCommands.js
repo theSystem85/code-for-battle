@@ -1,5 +1,5 @@
 import { orderRescueFacility, RESCUE_HELICOPTER } from '../../game/rescueSupport.js'
-import { requestOrdinaryWorkshopService } from '../../game/ordinaryWorkshopLift.js'
+import { cancelOrdinaryWorkshopService, requestOrdinaryWorkshopService } from '../../game/ordinaryWorkshopLift.js'
 import { needsAmmo as targetNeedsAmmo } from '../../utils/ammunition.js'
 import { TILE_SIZE } from '../../config.js'
 import { playMoveOrderSound } from '../../audio/unitAcknowledgements.js'
@@ -115,6 +115,7 @@ export function handleRefineryUnloadCommand(handler, selectedUnits, refinery) {
       unit.assignedRefinery = refinery
 
       if (unit.oreCarried > 0) {
+        cancelOrdinaryWorkshopService(unit)
         forceHarvesterUnloadPriority(unit, refinery, handler.units || [])
         unit.path = []
         unit.moveTarget = null
@@ -168,6 +169,18 @@ export function handleHarvesterCommand(handler, selectedUnits, oreTarget, mapGri
         const candidateTargets = getCandidateOrderForHarvester(unit, eligibleTargets, assignedTargets)
 
         for (const candidateTarget of candidateTargets) {
+          // A harvester on the lift cannot path out of the building footprint.
+          // Cancel the booked service and defer the player's ore order until
+          // the lift has safely released it.
+          if (unit.ordinaryWorkshopService) {
+            unit.manualHoldPosition = null
+            unit.manualOreTarget = { x: candidateTarget.x, y: candidateTarget.y }
+            unit.lastPlayerCommandTime = now
+            cancelOrdinaryWorkshopService(unit, unit.manualOreTarget)
+            assignedTargets.add(`${candidateTarget.x},${candidateTarget.y}`)
+            anyAssigned = true
+            break
+          }
           const path = findPathForOwner(
             { x: unit.tileX, y: unit.tileY },
             candidateTarget,

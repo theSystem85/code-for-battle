@@ -9,7 +9,7 @@ import { getWreckById, removeWreckById } from './unitWreckManager.js'
 import { getBaseStructures, isWithinBaseRange } from '../utils/baseUtils.js'
 import { getServiceRadiusPixels } from '../utils/serviceRadius.js'
 import { addMovableOccupancy } from './occupancyTags.js'
-import { advanceOrdinaryWorkshopServices, requestOrdinaryWorkshopService } from './ordinaryWorkshopLift.js'
+import { advanceOrdinaryWorkshopServices, isOrdinaryWorkshopEligible, requestOrdinaryWorkshopService } from './ordinaryWorkshopLift.js'
 import { isOrdinaryCivilianBuildingOperational } from './buildingPowerDisconnect.js'
 
 function initWorkshop(workshop) {
@@ -453,6 +453,12 @@ export const updateWorkshopLogic = logPerformance(function updateWorkshopLogic(u
         if (unit.owner !== workshop.owner) return
         if (typeof unit.maxHealth !== 'number' || unit.health >= unit.maxHealth) return
         if (unit.ordinaryWorkshopService || unit.repairingAtWorkshop || (unit.type === 'rescueHelicopter' && isLocalRescueFacilityScope(gameState))) return
+        // An opportunistic workshop order must not interrupt an active ore
+        // trip or a newer explicit player destination. The player can still
+        // send a working harvester to the workshop explicitly.
+        if (unit.type === 'harvester' && (unit.harvesting || unit.unloadingAtRefinery || unit.oreCarried > 0 || unit.oreField || unit.manualOreTarget ||
+            unit.manualHoldPosition || unit.forcedUnload || unit.pendingHarvesterAction || unit.findOreAfterUnload || unit.path?.length || unit.moveTarget) &&
+            isOrdinaryWorkshopEligible(unit, workshop, gameState)) return
         if (unit.returningToWorkshop) return
         if (unit.targetWorkshop && unit.targetWorkshop !== workshop) return
         if (workshop.repairQueue.includes(unit)) return

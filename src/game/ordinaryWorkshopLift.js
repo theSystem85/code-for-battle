@@ -127,6 +127,38 @@ function stepToward(from, goal, amount) {
   return d <= amount ? goal : { x: from.x + (goal.x - from.x) * amount / d, y: from.y + (goal.y - from.y) * amount / d }
 }
 
+// A saved repair can resume with updated terrain/occupancy (or a new obstacle
+// at the painted ramp). A blocked straight exit must not permanently reserve
+// the lift. Try nearby free outside poses and check the whole straight corridor
+// at sub-tile intervals, using the same collision rules as the actual motion.
+function findAlternativeWorkshopExit(unit, workshop, state, entry) {
+  if (!workshop) return null
+  const from = center(unit)
+  const candidates = []
+  const minX = workshop.x - 1, maxX = workshop.x + workshop.width
+  const minY = workshop.y - 1, maxY = workshop.y + workshop.height
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      if (x !== minX && x !== maxX && y !== minY && y !== maxY) continue
+      candidates.push({ x: (x + 0.5) * TILE_SIZE, y: (y + 0.5) * TILE_SIZE })
+    }
+  }
+  candidates.sort((a, b) => distance(a, entry) - distance(b, entry))
+  for (const candidate of candidates) {
+    const length = distance(from, candidate)
+    const steps = Math.max(1, Math.ceil(length / 2))
+    let safe = true
+    for (let i = 1; i <= steps; i++) {
+      if (!canPose(unit, stepToward(from, candidate, length * i / steps), workshop, state)) {
+        safe = false
+        break
+      }
+    }
+    if (safe) return candidate
+  }
+  return null
+}
+
 function release(unit, state, hooks) {
   const service = unit.ordinaryWorkshopService
   const wreck = state.unitWrecks?.find(w => w.id === service.wreckId)
@@ -143,7 +175,20 @@ function release(unit, state, hooks) {
   delete unit.ordinaryWorkshopMotionLocked
   delete unit.targetWorkshop
   stop(unit)
-  if (unit.health > 0 && service.returnTile) route(unit, service.returnTile, state)
+  if (unit.health > 0 && service.returnTile) {
+    // A movement cancellation may itself have been saved while on the ramp.
+    // Reconstruct the player's harvester order from the deferred destination
+    // rather than allowing economy automation to replace it on the next tick.
+    if (service.cancelled && unit.type === 'harvester') {
+      const tile = state.mapGrid?.[service.returnTile.y]?.[service.returnTile.x]
+      if (tile) {
+        const ore = tile.ore && !tile.seedCrystal
+        unit.manualHoldPosition = ore ? null : { ...service.returnTile }
+        unit.manualOreTarget = ore ? { ...service.returnTile } : null
+      }
+    }
+    route(unit, service.returnTile, state)
+  }
 }
 
 /** Single painted lift. Only ordinary own local service; no general pathfinding change. */
@@ -216,8 +261,20 @@ export function advanceOrdinaryWorkshopServices(units, buildings, state, delta, 
       s.phase = s.cancelled ? 'exiting' : 'entering'
     }
     if (s.phase === 'entering' || s.phase === 'exiting') {
-      const goal = s.phase === 'exiting' ? (wreck ? along(s.entry, s.outward, towGap) : s.entry) : wreck ? along(geom.lift, geom.outward, towGap) : geom.lift
-      const pos = stepToward(center(unit), goal, amount)
+      let goal = s.phase === 'exiting' ? (wreck ? along(s.entry, s.outward, towGap) : s.exitGoal || s.entry) : wreck ? along(geom.lift, geom.outward, towGap) : geom.lift
+      let pos = stepToward(center(unit), goal, amount)
+      if (s.kind === 'repair' && s.phase === 'exiting' && !canPose(unit, pos, ws, state)) {
+        s.exitRetryMs = Math.max(0, (s.exitRetryMs || 0) - delta)
+        if (s.exitRetryMs > 0) continue
+        const alternative = findAlternativeWorkshopExit(unit, ws, state, s.entry)
+        if (!alternative) {
+          s.exitRetryMs = 500
+          continue
+        }
+        delete s.exitRetryMs
+        s.exitGoal = goal = alternative
+        pos = stepToward(center(unit), goal, amount)
+      }
       const wp = wreck && geom ? along(pos, geom.outward, -towGap) : null
       if (!canPose(unit, pos, ws, state, wreck) || (wp && !canPose(wreck, wp, ws, state, unit))) continue
       putUnit(unit, pos, state)
@@ -247,6 +304,7 @@ export function restoreOrdinaryWorkshopServices(units, buildings, state) {
       !['waiting', 'approach', 'align', 'entering', 'repairing', 'exiting'].includes(s.phase) || !['repair', 'tow'].includes(s.kind)) {
       delete unit.ordinaryWorkshopService; delete unit.ordinaryWorkshopMotionLocked; unit.repairingAtWorkshop = false; continue
     }
+    if (s.exitGoal && ![s.exitGoal.x, s.exitGoal.y].every(Number.isFinite)) delete s.exitGoal
     unit.targetWorkshop = ws || null
     unit.ordinaryWorkshopMotionLocked = !['waiting', 'approach'].includes(s.phase)
     if (!ws || !isOrdinaryWorkshopEligible(unit, ws, state)) s.cancelled = true

@@ -77,6 +77,19 @@ export function handleMovementCommand(handler, selectedUnits, targetX, targetY, 
   let commandPathOptions
   const groundSlots = allocateGroundMoveTiles(unitsToCommand, targetX, targetY, mapGrid, gameState.units)
   unitsToCommand.forEach((unit, index) => {
+    if (unit.type === 'harvester' && unit.ordinaryWorkshopService) {
+      const destination = groundSlots.get(unit.id) || { x: Math.floor(targetX / TILE_SIZE), y: Math.floor(targetY / TILE_SIZE) }
+      if (mapGrid?.[destination.y]?.[destination.x]) {
+        interruptHarvesterAutomation(unit, gameState)
+        unit.lastPlayerCommandTime = now
+        const ore = mapGrid[destination.y][destination.x].ore && !mapGrid[destination.y][destination.x].seedCrystal
+        unit.manualHoldPosition = ore ? null : destination
+        unit.manualOreTarget = ore ? destination : null
+        cancelOrdinaryWorkshopService(unit, destination)
+        anyMoved = true
+      }
+      return
+    }
     if (cancelOrdinaryWorkshopService(unit, { x: Math.floor(targetX / TILE_SIZE), y: Math.floor(targetY / TILE_SIZE) })) { anyMoved = true; return }
     unit.guardTarget = null
     unit.guardTargets = null

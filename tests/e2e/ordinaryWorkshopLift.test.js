@@ -185,11 +185,79 @@ test('[E15203] ordinary workshop lift restores active repair after save and safe
     cancelOrdinaryWorkshopService(loaded)
     frames = 0
     while (loaded.ordinaryWorkshopService && frames++ < 400) updateWorkshopLogic(gs.units, gs.buildings, gs.mapGrid, 50)
-    return { before, after, cancelled: !loaded.ordinaryWorkshopService && !loaded.repairingAtWorkshop, exitDistance: Math.hypot(loaded.x + 16 - g.entry.x, loaded.y + 16 - g.entry.y), health: loaded.health }
+    const { fixedOccupancyCount } = await import('/src/game/occupancyTags.js')
+    const entryBlocked = fixedOccupancyCount(gs.occupancyMap[g.entryTile.y][g.entryTile.x]) > 0
+    const safeExit = !gs.mapGrid[loaded.tileY][loaded.tileX].building && !fixedOccupancyCount(gs.occupancyMap[loaded.tileY][loaded.tileX])
+    return { before, after, entryBlocked, safeExit, cancelled: !loaded.ordinaryWorkshopService && !loaded.repairingAtWorkshop, exitDistance: Math.hypot(loaded.x + 16 - g.entry.x, loaded.y + 16 - g.entry.y), health: loaded.health }
   })
   expect(result.before.phase, JSON.stringify(result)).toBe('repairing')
   expect(result.after).toEqual(result.before)
   expect(result.cancelled).toBe(true)
-  expect(result.exitDistance).toBeLessThan(0.1)
+  expect(result.safeExit).toBe(true)
+  if (!result.entryBlocked) expect(result.exitDistance).toBeLessThan(0.1)
   expect(result.health).toBe(result.before.health)
+})
+
+test('[E99911] booked harvesters obey new ground and ore orders after an obstructed workshop exit', async({ page }) => {
+  await prepareRegressionScenario(page, 821, 64, 90000)
+  const result = await page.evaluate(async() => {
+    const { createUnit, updateUnitOccupancy } = await import('/src/units.js')
+    const { createBuilding, placeBuilding } = await import('/src/buildings.js')
+    const { getOrdinaryWorkshopGeometry, requestOrdinaryWorkshopService } = await import('/src/game/ordinaryWorkshopLift.js')
+    const { addFixedOccupancy } = await import('/src/game/occupancyTags.js')
+    const { handleMovementCommand } = await import('/src/input/unitCommands/movementCommands.js')
+    const { handleHarvesterCommand } = await import('/src/input/unitCommands/supportCommands.js')
+    const { updateWorkshopLogic } = await import('/src/game/workshopLogic.js')
+    const { updateUnitMovement } = await import('/src/game/unitMovement.js')
+    const { updateHarvesterLogic } = await import('/src/game/harvesterLogic.js')
+    const gs = window.gameState, human = window.__regression.human
+    gs.money = 10000
+    const ws = Object.assign(createBuilding('vehicleWorkshop', 30, 30), { owner: human, constructionFinished: true })
+    gs.buildings.push(ws)
+    placeBuilding(ws, gs.mapGrid, gs.occupancyMap, { recordTransition: false })
+    const g = getOrdinaryWorkshopGeometry(ws)
+    const a = createUnit({ owner: human, id: human }, 'harvester', g.entryTile.x, g.entryTile.y)
+    const b = createUnit({ owner: human, id: human }, 'harvester', 24, 35)
+    for (const unit of [a, b]) {
+      unit.health = unit.maxHealth * 0.75
+      gs.units.push(unit)
+      updateUnitOccupancy(unit, -1, -1, gs.occupancyMap)
+      requestOrdinaryWorkshopService(unit, ws, gs)
+    }
+    let frames = 0
+    while (a.ordinaryWorkshopService?.phase !== 'repairing' && frames++ < 250) updateWorkshopLogic(gs.units, gs.buildings, gs.mapGrid, 50)
+    const booked = [a.ordinaryWorkshopService?.phase, b.ordinaryWorkshopService?.phase]
+    const destination = { x: 23, y: 25 }, ore = { x: 23, y: 35 }
+    gs.mapGrid[ore.y][ore.x].ore = true
+    gs.mapGrid[ore.y][ore.x].oreDensity = 1
+    gs.occupancyMap[g.entryTile.y][g.entryTile.x] = addFixedOccupancy(gs.occupancyMap[g.entryTile.y][g.entryTile.x])
+    handleMovementCommand(window.unitCommandsHandler, [a], (destination.x + 0.5) * 32, (destination.y + 0.5) * 32, gs.mapGrid)
+    handleHarvesterCommand(window.unitCommandsHandler, [b], ore, gs.mapGrid)
+    const cancelled = [a.ordinaryWorkshopService?.cancelled, b.ordinaryWorkshopService?.cancelled]
+    const c = createUnit({ owner: human, id: human }, 'harvester', 34, 34)
+    c.health = c.maxHealth * 0.75
+    gs.units.push(c)
+    updateUnitOccupancy(c, -1, -1, gs.occupancyMap)
+    gs.mapGrid[34][34].ore = true
+    gs.mapGrid[34][34].oreDensity = 1
+    handleHarvesterCommand(window.unitCommandsHandler, [c], { x: 34, y: 34 }, gs.mapGrid)
+    let harvested = false, nearbyHarvested = false, requeued = false
+    const start = performance.now()
+    for (let i = 0; i < 1000; i++) {
+      const now = start + i * 50
+      updateUnitMovement(gs.units, gs.mapGrid, gs.occupancyMap, gs, now, gs.factories, [], 50)
+      updateWorkshopLogic(gs.units, gs.buildings, gs.mapGrid, 50)
+      updateHarvesterLogic(gs.units, gs.mapGrid, gs.occupancyMap, gs, gs.factories, now)
+      harvested ||= b.oreCarried > 0
+      nearbyHarvested ||= c.oreCarried > 0
+      requeued ||= Boolean(c.ordinaryWorkshopService)
+      if (harvested && nearbyHarvested && !a.ordinaryWorkshopService && a.tileX === destination.x && a.tileY === destination.y) break
+    }
+    return { booked, cancelled, harvested, nearbyHarvested, requeued, aAtDestination: a.tileX === destination.x && a.tileY === destination.y,
+      noLock: !a.ordinaryWorkshopMotionLocked && !a.ordinaryWorkshopService && !b.ordinaryWorkshopMotionLocked && !b.ordinaryWorkshopService,
+      aTile: [a.tileX, a.tileY], bTile: [b.tileX, b.tileY], bHarvesting: b.harvesting, bCargo: b.oreCarried }
+  })
+  expect(result.booked).toEqual(['repairing', 'waiting'])
+  expect(result.cancelled).toEqual([true, true])
+  expect(result, JSON.stringify(result)).toMatchObject({ harvested: true, nearbyHarvested: true, requeued: false, aAtDestination: true, noLock: true })
 })

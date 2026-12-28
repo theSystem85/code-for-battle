@@ -57,4 +57,23 @@ describe('ordinary painted service lift', () => {
     cancelOrdinaryWorkshopService(u); advance(f,h,100)
     expect(u.ordinaryWorkshopService).toBeUndefined(); expect(u.x + T / 2).toBeCloseTo(f.g.entry.x)
   })
+  it('[U99911] releases a cancelled harvester safely to a free neighboring tile when the painted ramp becomes blocked', () => {
+    const f = fixture(), h = hooks(), u = f.unit('u')
+    u.type = 'harvester'
+    requestOrdinaryWorkshopService(u, f.workshop, f.state)
+    advance(f, h, 100)
+    expect(u.ordinaryWorkshopService.phase).toBe('repairing')
+    const entry = f.g.entryTile
+    f.state.occupancyMap[entry.y][entry.x] = addFixedOccupancy(f.state.occupancyMap[entry.y][entry.x])
+    const target = { x: 4, y: 8 }
+    cancelOrdinaryWorkshopService(u, target)
+    advance(f, h, 250)
+    expect(u.ordinaryWorkshopService).toBeUndefined()
+    expect(u.ordinaryWorkshopMotionLocked).toBeUndefined()
+    expect(f.state.mapGrid[u.tileY][u.tileX].building).toBeUndefined()
+    expect(u.manualHoldPosition).toEqual(target)
+    expect(u.moveTarget).toEqual(target)
+    expect(u.health).toBe(50)
+  })
+
 })

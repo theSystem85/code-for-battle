@@ -491,6 +491,9 @@ export const updateHarvesterLogic = logPerformance(function updateHarvesterLogic
   units.forEach(unit => {
     if (unit.factoryExit) return
     if (unit.type !== 'harvester') return
+    // A booked lift owns the vehicle's motion until it has safely exited.
+    // In particular, delayed ore searches must not replace its ramp route.
+    if (unit.ordinaryWorkshopService) return
     if (isCrewlessOffline(unit) || isCrewlessUpgrading(unit)) return
     if (!Number.isFinite(unit.level)) {
       unit.level = 0

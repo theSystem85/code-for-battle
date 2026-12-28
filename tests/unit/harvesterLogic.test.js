@@ -171,6 +171,20 @@ describe('Harvester Logic', () => {
     resetHarvesterRuntimeState(gameState)
   })
 
+  it('[U99912] does not overwrite the booked workshop route with an expired ore search', () => {
+    const harvester = createTestHarvester('booked-lift', 5, 5)
+    mapGrid[5][6].ore = true
+    harvester.ordinaryWorkshopService = { phase: 'approach' }
+    harvester.path = [{ x: 5, y: 6 }]
+    harvester.moveTarget = { x: 5, y: 6 }
+    harvester.findOreAfterUnload = now - 1
+    units.push(harvester)
+    updateHarvesterLogic(units, mapGrid, gameState.occupancyMap, gameState, factories, now)
+    expect(harvester.path).toEqual([{ x: 5, y: 6 }])
+    expect(harvester.moveTarget).toEqual({ x: 5, y: 6 })
+    expect(harvester.harvesting).toBe(false)
+  })
+
   it('[U13163] holds ore cargo and revenue when an active refinery goes offline, then resumes loading time after reconnection', () => {
     const refinery = createTestRefinery(8, 8)
     const harvester = createTestHarvester('power-refinery', 9, 11)
