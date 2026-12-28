@@ -257,6 +257,15 @@ function processWorkshopRestoration(workshop, units, mapGrid, delta) {
       )
       restored.isRestoredFromWreck = true
 
+      // Restoration repairs the hull only. Existing refillable inventory slots
+      // start empty, with their configured capacity and normal restock routes intact.
+      for (const stock of [
+        'ammunition', 'rocketAmmo', 'ammoCargo', 'medics', 'supplyGas', 'water',
+        'supplyCrew', 'supplyFuel', 'supplyAmmo', 'supplyRepairTools', 'carrierFuel', 'carrierAmmo'
+      ]) {
+        if (typeof restored[stock] === 'number') restored[stock] = 0
+      }
+
       // Remove crew and fuel for freshly restored units
       if (restored.crew) {
         Object.keys(restored.crew).forEach(role => {

@@ -467,6 +467,43 @@ describe('workshopLogic.js', () => {
       expect(removeWreckById).toHaveBeenCalledWith(expect.anything(), 'wreck1')
     })
 
+    it('[U99871] empties restored refillable inventory without changing capacities or adding absent stocks', () => {
+      vi.mocked(getWreckById).mockReturnValue({ id: 'stock-wreck', x: 100, y: 100, tileX: 3, tileY: 3 })
+      const stock = {
+        ammunition: 17, maxAmmunition: 17, rocketAmmo: 4, maxRocketAmmo: 4,
+        ammoCargo: 60, maxAmmoCargo: 60, medics: 10, maxMedics: 10,
+        supplyGas: 100, maxSupplyGas: 100, water: 200, maxWater: 200,
+        supplyCrew: 4, maxSupplyCrew: 4, supplyFuel: 90, maxSupplyFuel: 90,
+        supplyAmmo: 30, maxSupplyAmmo: 30, supplyRepairTools: 80, maxSupplyRepairTools: 80,
+        carrierFuel: 500, maxCarrierFuel: 500, carrierAmmo: 20, maxCarrierAmmo: 20
+      }
+      const fresh = { id: 'stock-restored', type: 'ambulance', owner: workshop.owner, health: 1, maxHealth: 100,
+        crew: { driver: true }, gas: 50, maxGas: 50, path: [], ...stock }
+      vi.mocked(createUnit).mockReturnValueOnce(fresh)
+      workshop.repairSlots = []
+      workshop.repairQueue = []
+      workshop.currentRestoration = { wreckId: 'stock-wreck', unitType: 'ambulance', buildDuration: 1000, elapsed: 999 }
+      updateWorkshopLogic(mockUnits, mockBuildings, mockMapGrid, 50)
+      expect(mockUnits).toContain(fresh)
+      for (const [key, value] of Object.entries(stock)) {
+        expect(fresh[key], key).toBe(key.startsWith('max') ? value : 0)
+      }
+      expect(fresh).toMatchObject({ gas: 0, maxGas: 50, health: 100, crew: { driver: false } })
+      expect(fresh).not.toHaveProperty('remainingMines')
+    })
+
+    it('[U99872] does not introduce unused inventory fields for a restored vehicle', () => {
+      vi.mocked(getWreckById).mockReturnValue({ id: 'empty-wreck', x: 100, y: 100, tileX: 3, tileY: 3 })
+      workshop.repairSlots = []
+      workshop.repairQueue = []
+      workshop.currentRestoration = { wreckId: 'empty-wreck', unitType: 'harvester', buildDuration: 1000, elapsed: 999 }
+      updateWorkshopLogic(mockUnits, mockBuildings, mockMapGrid, 50)
+      expect(mockUnits[0]).toMatchObject({ gas: 0, isRestoredFromWreck: true })
+      expect(mockUnits[0]).not.toHaveProperty('ammunition')
+      expect(mockUnits[0]).not.toHaveProperty('medics')
+      expect(mockUnits[0]).not.toHaveProperty('water')
+    })
+
     it('[U05163] restores units at fallback spawn origin when no tiles are passable', () => {
       const mockWreck = {
         id: 'wreck2',
