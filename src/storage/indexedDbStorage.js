@@ -1,5 +1,6 @@
 import { withTimeout } from '../utils/assetLoading.js'
 import { isGraphicsTunerFrame } from '../benchmark/graphicsTunerFrame.js'
+import { decodeStoredRecord, encodeIndexedDbRecord, encodeLegacyRecord, recordPayloadSize } from './saveRecordCodec.js'
 const DB_NAME = 'code-for-battle-storage'
 const DB_VERSION = 1
 const STORE_NAME = 'keyValue'
@@ -7,6 +8,10 @@ const LEGACY_MIGRATION_FLAG_KEY = 'rts_indexeddb_migrated_from_local_storage'
 
 const cache = new Map()
 const pendingWrites = new Set()
+const keyWrites = new Map()
+const persistedSizes = new Map()
+const unreadableKeys = new Set()
+const initializationMutations = new Set()
 const temporaryStorage = isGraphicsTunerFrame()
 
 let databasePromise = null
@@ -27,7 +32,7 @@ function getLegacyStorage() {
   }
 }
 
-function getLegacyStorageValue(key) {
+function getLegacyStorageRawValue(key) {
   const legacyStorage = getLegacyStorage()
   if (!legacyStorage) return null
 
@@ -43,19 +48,28 @@ function mirrorFallbackWriteToLegacyStorage(key, value) {
   const legacyStorage = getLegacyStorage()
   if (!legacyStorage) return
 
-  legacyStorage.setItem(key, String(value))
+  const encoded = encodeLegacyRecord(key, String(value))
+  legacyStorage.setItem(key, encoded)
+  persistedSizes.set(key, recordPayloadSize(encoded))
 }
 
 function mirrorFallbackRemoveFromLegacyStorage(key) {
-  if (supportsIndexedDb()) return
   const legacyStorage = getLegacyStorage()
   if (!legacyStorage) return
 
-  legacyStorage.removeItem(key)
+  // Explicit deletion must remove any migrated legacy copy as well, or a
+  // later read would resurrect it after the IndexedDB delete.
+  try {
+    legacyStorage.removeItem(key)
+  } catch (error) {
+    // When IndexedDB exists the authoritative deletion can still proceed
+    // even if an old fallback store is no longer accessible.
+    if (!supportsIndexedDb()) throw error
+  }
 }
 
 function supportsIndexedDb() {
-  return !temporaryStorage && typeof globalThis.indexedDB !== 'undefined'
+  return !temporaryStorage && typeof globalThis.indexedDB?.open === 'function'
 }
 
 function openDatabase() {
@@ -105,45 +119,71 @@ function runStoreOperation(mode, operation) {
   })
 }
 
+function rememberRecord(key, value) {
+  try {
+    const decoded = decodeStoredRecord(key, value)
+    cache.set(key, decoded)
+    persistedSizes.set(key, recordPayloadSize(value))
+    unreadableKeys.delete(key)
+    return decoded
+  } catch (error) {
+    // Preserve the damaged durable entry. Do not silently restore a stale
+    // legacy copy under the same name or treat bad bytes as valid text.
+    unreadableKeys.add(key)
+    getLogger().warn?.('Failed to decode browser storage record:', key, error)
+    return null
+  }
+}
+
 async function loadIndexedDbCache() {
   await runStoreOperation('readonly', store => {
     const request = store.getAll()
     request.onsuccess = () => {
       if (hydrationAbandoned) return
-      cache.clear()
       ;(request.result || []).forEach(entry => {
-        if (entry?.key) {
-          cache.set(entry.key, String(entry.value ?? ''))
-        }
+        if (entry?.key && !initializationMutations.has(entry.key)) rememberRecord(entry.key, entry.value)
       })
     }
   })
 }
 
-function queueWrite(writePromise) {
-  pendingWrites.add(writePromise)
-  writePromise.finally(() => pendingWrites.delete(writePromise))
-  return writePromise
+function queueKeyWrite(key, operation) {
+  const previous = keyWrites.get(key) || Promise.resolve()
+  const write = previous.then(operation).catch(error => {
+    getLogger().warn?.('Failed to update IndexedDB storage record:', key, error)
+  })
+  keyWrites.set(key, write)
+  pendingWrites.add(write)
+  void write.finally(() => {
+    pendingWrites.delete(write)
+    if (keyWrites.get(key) === write) keyWrites.delete(key)
+  })
+  return write
 }
 
 function persistValue(key, value) {
-  return queueWrite(
-    runStoreOperation('readwrite', store => {
-      store.put({ key, value: String(value) })
-    }).catch(error => {
-      getLogger().warn?.('Failed to write IndexedDB storage value:', key, error)
+  if (!supportsIndexedDb()) return Promise.resolve()
+  return queueKeyWrite(key, async() => {
+    const encoded = await encodeIndexedDbRecord(key, value)
+    // A single readwrite transaction atomically replaces the whole record.
+    // If compression or the transaction fails, no partial record is written.
+    const committed = await runStoreOperation('readwrite', store => {
+      store.put({ key, value: encoded })
+      return true
     })
-  )
+    if (committed) persistedSizes.set(key, recordPayloadSize(encoded))
+  })
 }
 
 function deleteValue(key) {
-  return queueWrite(
-    runStoreOperation('readwrite', store => {
+  if (!supportsIndexedDb()) return Promise.resolve()
+  return queueKeyWrite(key, async() => {
+    const committed = await runStoreOperation('readwrite', store => {
       store.delete(key)
-    }).catch(error => {
-      getLogger().warn?.('Failed to remove IndexedDB storage value:', key, error)
+      return true
     })
-  )
+    if (committed) persistedSizes.delete(key)
+  })
 }
 
 async function migrateLegacyStorage() {
@@ -156,11 +196,10 @@ async function migrateLegacyStorage() {
   try {
     for (let index = 0; index < legacyStorage.length; index += 1) {
       const key = legacyStorage.key(index)
-      if (!key || cache.has(key)) continue
+      if (!key || cache.has(key) || unreadableKeys.has(key) || initializationMutations.has(key)) continue
       const value = legacyStorage.getItem(key)
       if (value === null) continue
-      cache.set(key, value)
-      migratedEntries.push([key, value])
+      if (rememberRecord(key, value) !== null) migratedEntries.push([key, value])
     }
   } catch (error) {
     getLogger().warn?.('Failed to read legacy browser storage for IndexedDB migration:', error)
@@ -176,7 +215,7 @@ async function migrateLegacyStorage() {
   try {
     await runStoreOperation('readwrite', store => {
       migratedEntries.forEach(([key, value]) => {
-        store.put({ key, value })
+        if (!initializationMutations.has(key)) store.put({ key, value })
       })
     })
   } catch (error) {
@@ -199,6 +238,7 @@ export function initializeGameStorage() {
         getLogger().warn?.('Using default settings because storage is unavailable', error)
       }
       initialized = true
+      initializationMutations.clear()
     })()
   }
 
@@ -218,11 +258,13 @@ export function getStoredItem(key) {
     return cache.get(key)
   }
 
-  const legacyValue = getLegacyStorageValue(key)
+  if (unreadableKeys.has(key)) return null
+
+  const legacyValue = getLegacyStorageRawValue(key)
   if (legacyValue !== null) {
-    cache.set(key, legacyValue)
-    void persistValue(key, legacyValue)
-    return legacyValue
+    const decoded = rememberRecord(key, legacyValue)
+    if (decoded !== null) void persistValue(key, decoded)
+    return decoded
   }
 
   return null
@@ -234,14 +276,21 @@ export function hasStoredItem(key) {
 
 export function setStoredItem(key, value) {
   const stringValue = String(value)
+  // localStorage writes remain synchronous and may throw on quota failure,
+  // so do not update the in-memory cache until that write succeeded.
   mirrorFallbackWriteToLegacyStorage(key, stringValue)
+  if (!initialized) initializationMutations.add(key)
+  unreadableKeys.delete(key)
   cache.set(key, stringValue)
   void persistValue(key, stringValue)
 }
 
 export function removeStoredItem(key) {
   mirrorFallbackRemoveFromLegacyStorage(key)
+  if (!initialized) initializationMutations.add(key)
   cache.delete(key)
+  if (!supportsIndexedDb()) persistedSizes.delete(key)
+  unreadableKeys.delete(key)
   void deleteValue(key)
 }
 
@@ -261,6 +310,15 @@ export function getStoredKeys(prefix = '') {
   return Array.from(keys).filter(key => key.startsWith(prefix))
 }
 
+// Latest committed serialized payload bytes, excluding IndexedDB implementation overhead.
+// If a new key has no committed record yet, report its current raw cache size.
+export function getStoredItemSize(key) {
+  if (persistedSizes.has(key)) return persistedSizes.get(key)
+  // A new synchronous cache value remains immediately visible while its
+  // asynchronous durable compression/write is pending.
+  return recordPayloadSize(getStoredItem(key))
+}
+
 export function getStoredEntries(prefix = '') {
   return getStoredKeys(prefix).map(key => [key, getStoredItem(key)])
 }
@@ -270,9 +328,16 @@ export async function verifyStoredItemPersisted(key) {
   await flushGameStorageWrites()
   const expected = cache.get(key)
   if (expected == null) return false
-  if (!supportsIndexedDb()) return getLegacyStorageValue(key) === expected
-  const request = await runStoreOperation('readonly', store => store.get(key))
-  return request?.result?.value === expected
+  try {
+    if (!supportsIndexedDb()) {
+      const raw = getLegacyStorageRawValue(key)
+      return raw !== null && decodeStoredRecord(key, raw) === expected
+    }
+    const request = await runStoreOperation('readonly', store => store.get(key))
+    return Boolean(request?.result && decodeStoredRecord(key, request.result.value) === expected)
+  } catch {
+    return false
+  }
 }
 
 export async function flushGameStorageWrites() {
@@ -282,6 +347,9 @@ export async function flushGameStorageWrites() {
 export function resetGameStorageForTests(entries = {}) {
   hydrationAbandoned = false
   cache.clear()
+  persistedSizes.clear()
+  unreadableKeys.clear()
+  initializationMutations.clear()
   Object.entries(entries).forEach(([key, value]) => {
     cache.set(key, String(value))
   })
