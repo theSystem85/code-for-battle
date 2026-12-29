@@ -141,6 +141,20 @@ export async function discoverLocalModels(endpoint, signal) {
   return [...new Set(records.map(entry => native ? entry?.name ?? entry?.model : entry?.id).filter(isLocalModelId))].sort().slice(0, 1000)
 }
 
+/** Read-only availability check. Never triggers inference or loads a model. */
+export async function checkLocalModelReachability(endpoint, model, signal, capability = 'economy') {
+  const validated = normalizeLocalEndpoint(endpoint?.provider, endpoint?.baseUrl)
+  if (!validated || !isLocalModelId(model)) throw new Error('Invalid local endpoint or model.')
+  if (validated.provider === 'cfb-gateway') {
+    const models = await discoverGatewayModels(validated, signal)
+    const selected = models.find(entry => entry.key === model && entry.capabilities.includes(capability))
+    return selected?.available ? 'available' : selected ? 'offline' : 'unlisted'
+  }
+  const models = await discoverLocalModels(validated, signal)
+  if (models.includes(model)) return 'available'
+  return validated.provider === 'jev-decision' && models.length === 0 ? 'identity-unverified' : 'unlisted'
+}
+
 export async function requestLocalText(endpoint, { model, system, messages, maxTokens = 96, temperature = 0, signal, onUsage } = {}) {
   const validated = normalizeLocalEndpoint(endpoint?.provider, endpoint?.baseUrl)
   if (!validated || ['jev-decision', 'cfb-gateway'].includes(validated.provider) || !isLocalModelId(model)) throw new Error('Invalid local endpoint or model.')

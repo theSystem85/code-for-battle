@@ -220,3 +220,47 @@ test('[E99944] fixed loopback gateway check reports browser permission without b
     target: 'http://127.0.0.1:8027/health', addressSpace: 'loopback'
   }))
 })
+
+test('[E99998] reports local model reachability automatically after valid edits and ignores stale results', async({ page }) => {
+  await page.addInitScript(() => {
+    const original = window.fetch
+    window.autoModelCalls = []
+    window.delayNextModelCheck = false
+    window.releaseModelCheck = null
+    window.fetch = async(url, options) => {
+      if (!String(url).startsWith('http://127.0.0.1:8027/')) return original(url, options)
+      window.autoModelCalls.push({ path: new URL(url).pathname, hasBody: Boolean(options.body) })
+      if (options.headers.Authorization !== 'Bearer ' + 'c'.repeat(64)) return new Response('', { status: 401 })
+      if (window.delayNextModelCheck) {
+        window.delayNextModelCheck = false
+        await new Promise(resolve => { window.releaseModelCheck = resolve })
+      }
+      return Response.json({ status: 'ok', models: { qwen: { id: 'Qwen fixture', available: true }, jev: { id: 'JEV fixture', available: false } } })
+    }
+  })
+  await page.addInitScript(() => localStorage.setItem('cfb-story-intro-v1', 'seen'))
+  await page.goto('/?seed=521&size=64&players=1&tutorial=0')
+  await expect(page.locator('#loadingScreen')).toHaveClass(/loading-screen--hidden/, { timeout: 90000 })
+  await expect.poll(() => page.evaluate(() => Boolean(window.gameState?.gameStarted))).toBe(true)
+  await page.locator('#helpBtn').click()
+  await page.locator('[data-config-tab="runtime"]').click()
+  await page.locator('[data-llm-settings-section="local-economy"] > summary').click()
+  await expect.poll(() => page.evaluate(() => window.autoModelCalls.length)).toBe(0)
+  await page.locator('#jevEndpointProvider').selectOption('cfb-gateway')
+  await page.locator('#jevEndpointModel').fill('qwen')
+  await page.locator('#jevEndpointKey').fill('c'.repeat(63))
+  await expect(page.locator('#jevEndpointStatus')).toContainText('64-character')
+  expect(await page.evaluate(() => window.autoModelCalls.length)).toBe(0)
+  await page.locator('#jevEndpointKey').fill('c'.repeat(64))
+  await expect(page.locator('#jevEndpointStatus')).toContainText('Model reachable')
+  await page.evaluate(() => { window.delayNextModelCheck = true })
+  await page.locator('#jevEndpointModel').fill('unknown')
+  await expect.poll(() => page.evaluate(() => typeof window.releaseModelCheck)).toBe('function')
+  await page.locator('#jevEndpointModel').fill('jev')
+  await expect(page.locator('#jevEndpointStatus')).toContainText('Model offline')
+  await page.evaluate(async() => { window.releaseModelCheck(); await new Promise(resolve => setTimeout(resolve, 50)) })
+  await expect(page.locator('#jevEndpointStatus')).toContainText('Model offline')
+  await page.locator('#jevEndpointForgetKey').click()
+  await expect(page.locator('#jevEndpointStatus')).toContainText('Session key forgotten')
+  expect(await page.evaluate(() => window.autoModelCalls.every(call => call.path === '/health' && !call.hasBody))).toBe(true)
+})

@@ -1,6 +1,6 @@
-import { getGatewayNetworkPermission, discoverGatewayModels, hasGatewaySessionKey, setGatewaySessionKey, discoverLocalModels, isLocalModelId, normalizeLocalEndpoint, testLocalModel } from '../ai/localModelEndpoint.js'
+import { checkLocalModelReachability, getGatewayNetworkPermission, getGatewaySessionRevision, discoverGatewayModels, hasGatewaySessionKey, setGatewaySessionKey, discoverLocalModels, isLocalModelId, normalizeLocalEndpoint, testLocalModel } from '../ai/localModelEndpoint.js'
 
-/** Explicit connection checks; never poll or discover on page load. */
+/** One debounced metadata check after a user edit; no polling or page-load requests. */
 export function bindLocalModelFields(prefix, initial, onSave) {
   const id = suffix => document.getElementById(prefix + suffix)
   const protocol = id('Provider')
@@ -24,32 +24,71 @@ export function bindLocalModelFields(prefix, initial, onSave) {
     }
     if (key) key.placeholder = hasGatewaySessionKey() ? 'Session key held in memory' : 'Enter session key'
   }
-  key?.addEventListener('change', () => {
-    clearPending()
-    const saved = setGatewaySessionKey(key.value.trim())
-    key.value = ''
-    syncKeyVisibility()
-    status.textContent = saved ? 'Session key loaded in memory. Not saved to disk.' : 'Invalid key; enter the 64-character owner-supplied gateway key.'
-  })
-  forgetKey?.addEventListener('click', () => {
-    clearPending()
-    setGatewaySessionKey('')
-    if (key) key.value = ''
-    syncKeyVisibility()
-    status.textContent = 'Session key forgotten.'
-  })
   syncKeyVisibility()
   let revision = 0
   let pending = null
+  let autoTimer = null
   const getEndpoint = () => normalizeLocalEndpoint(protocol.value, baseUrl.value)
   function clearPending() {
     revision++
+    clearTimeout(autoTimer)
+    autoTimer = null
     pending?.abort()
     pending = null
     discover.disabled = false
     test.disabled = false
   }
   function show(message) { status.textContent = message }
+  function scheduleReachability() {
+    clearPending()
+    const endpoint = getEndpoint()
+    const modelId = model.value.trim()
+    if (!endpoint || !isLocalModelId(modelId)) {
+      show('Enter a valid private endpoint and exact model ID to check reachability.')
+      return
+    }
+    if (endpoint.provider === 'cfb-gateway' && !hasGatewaySessionKey()) {
+      show('Enter the owner-supplied gateway session key first.')
+      return
+    }
+    show('Checking model reachability…')
+    autoTimer = setTimeout(() => void check('reachability'), 500)
+  }
+  function updateKey() {
+    const previousKeyRevision = getGatewaySessionRevision()
+    const saved = setGatewaySessionKey(key.value.trim())
+    syncKeyVisibility()
+    if (previousKeyRevision !== getGatewaySessionRevision()) {
+      document.dispatchEvent(new CustomEvent('cfbGatewayKeyChanged', { detail: prefix }))
+    }
+    if (saved && previousKeyRevision !== getGatewaySessionRevision()) scheduleReachability()
+    else if (saved) return
+    else {
+      clearPending()
+      show('Enter the 64-character owner-supplied gateway session key.')
+    }
+  }
+  key?.addEventListener('input', updateKey)
+  key?.addEventListener('change', () => {
+    if (key.value) updateKey()
+    key.value = ''
+    syncKeyVisibility()
+  })
+  forgetKey?.addEventListener('click', () => {
+    clearPending()
+    setGatewaySessionKey('')
+    if (key) key.value = ''
+    syncKeyVisibility()
+    document.dispatchEvent(new CustomEvent('cfbGatewayKeyChanged', { detail: prefix }))
+    show('Session key forgotten.')
+  })
+  document.addEventListener('cfbGatewayKeyChanged', event => {
+    if (event.detail === prefix || protocol.value !== 'cfb-gateway') return
+    syncKeyVisibility()
+    clearPending()
+    if (hasGatewaySessionKey() && status.closest('details')?.open) scheduleReachability()
+    else show(hasGatewaySessionKey() ? 'Session key updated. Connection not checked.' : 'Session key forgotten.')
+  })
   function save() {
     clearPending()
     list.replaceChildren()
@@ -70,11 +109,16 @@ export function bindLocalModelFields(prefix, initial, onSave) {
     if (protocol.value === 'cfb-gateway') baseUrl.value = 'http://127.0.0.1:8027'
     syncKeyVisibility()
     save()
+    scheduleReachability()
   })
-  baseUrl.addEventListener('change', save)
-  model.addEventListener('change', save)
+  for (const field of [baseUrl, model]) {
+    field.addEventListener('input', scheduleReachability)
+    field.addEventListener('change', () => { save(); scheduleReachability() })
+  }
+  model.addEventListener('localModelPoolSelection', scheduleReachability)
   async function check(kind) {
-    save()
+    if (kind === 'reachability') clearPending()
+    else save()
     const endpoint = getEndpoint()
     if (!endpoint) return
     const modelId = model.value.trim()
@@ -84,9 +128,9 @@ export function bindLocalModelFields(prefix, initial, onSave) {
     }
     const current = revision
     pending = new AbortController()
-    discover.disabled = true
-    test.disabled = true
-    show(kind === 'discover' ? 'Discovering models…' : 'Testing selected model with a harmless request…')
+    discover.disabled = kind !== 'reachability'
+    test.disabled = kind !== 'reachability'
+    show(kind === 'discover' ? 'Discovering models…' : kind === 'reachability' ? 'Checking model reachability…' : 'Testing selected model with a harmless request…')
     try {
       if (kind === 'discover') {
         const gatewayModels = endpoint.provider === 'cfb-gateway' ? await discoverGatewayModels(endpoint, pending.signal) : null
@@ -100,6 +144,10 @@ export function bindLocalModelFields(prefix, initial, onSave) {
         }))
         show(gatewayModels ? gatewayModels.map(entry => `${entry.key}: ${entry.id} · ${entry.available ? 'available' : 'offline'} · ${entry.capabilities.join('/')}`).join('; ') + '. Select the short model key.'
           : endpoint.provider === 'jev-decision' ? (models.length ? `Guarded decision service reachable: ${models[0]}. Select the reported identity or test a fixed choice.` : 'Decision service reachable; this protocol does not enumerate model IDs. Use an owner-known identity, or test a fixed choice.') : models.length ? `Discovered ${models.length} model(s). Choose an ID or type it manually.` : 'Endpoint reachable; no models listed.')
+      } else if (kind === 'reachability') {
+        const result = await checkLocalModelReachability(endpoint, modelId, pending.signal, prefix === 'localCommentary' ? 'commentary' : 'economy')
+        if (revision !== current) return
+        show(({ available: 'Model reachable: advertised as available. Inference not tested.', offline: 'Model offline: endpoint reachable, but selected model is not available.', unlisted: 'Endpoint reachable, but selected model is unavailable or not listed for this capability.', 'identity-unverified': 'Decision endpoint reachable; model identity cannot be verified without a test.' })[result])
       } else {
         const passed = await testLocalModel(endpoint, modelId, pending.signal, prefix === 'localCommentary' ? 'commentary' : 'economy')
         if (revision !== current) return

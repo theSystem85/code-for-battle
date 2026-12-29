@@ -23,7 +23,11 @@ expandable, keyboard-operable, and collapsed each time settings opens.
   `/api/tags` and `/api/chat`, an OpenAI-compatible private chat API
   (`/v1/models`, `/v1/chat/completions`), JEV typed
   `/v1/decide/info` and `/v1/decide`, or the dedicated private CFB gateway.
-  Discover or test only by clicking those controls. For typed JEV the info
+  After a user completes or edits the endpoint, model, and required gateway
+  session key, the UI debounces one read-only availability check. It distinguishes
+  advertised availability, offline models, missing identities, and transport
+  errors; it neither runs inference nor starts a service. Explicit Discover and
+  Test remain separate controls, and no new check starts on page load. For typed JEV the info
   response is not a model list. Only on an explicit HTTP 404, the installed guarded JEV wrapper can report its exact identity through origin-level /health; auth or browser denial never triggers fallback. Structured own state is serialized to text for the wrapper; no images are sent. Manual model identity does not control which
   server model is loaded. A fixed synthetic choice checks the typed API.
 - Independent local commentary selects its own private text endpoint/model or
