@@ -470,6 +470,10 @@ body.mobile-landscape .money-bar-value {
    Display-only own-party companion to the construction-yard selection; reuses
    the shared money-tooltip shell with an industrial green accent. */
 .jev-economy-tooltip .money-tooltip__panel {
+  box-sizing: border-box;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
   border-color: rgba(143, 214, 138, 0.45);
 }
 

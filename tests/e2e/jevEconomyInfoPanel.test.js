@@ -72,7 +72,7 @@ async function selectJevForOwnParty(page) {
 }
 
 async function clickOwnConstructionYard(page) {
-  const point = await page.evaluate(() => {
+  const point = await page.evaluate(async() => {
     const gs = window.gameState
     const yard = (gs.factories || []).find(f =>
       f.type === 'constructionYard' && f.owner === (gs.humanPlayer || 'player1') && f.health > 0)
@@ -81,6 +81,8 @@ async function clickOwnConstructionYard(page) {
     const rect = canvas.getBoundingClientRect()
     gs.scrollOffset.x = Math.max(0, (yard.x + yard.width / 2) * 32 - rect.width / 2)
     gs.scrollOffset.y = Math.max(0, (yard.y + yard.height / 2) * 32 - rect.height / 2)
+    // Let the camera clamp to map edges before resolving screen coordinates.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     return {
       x: rect.left + (yard.x + yard.width / 2) * 32 - gs.scrollOffset.x,
       y: rect.top + (yard.y + yard.height / 2) * 32 - gs.scrollOffset.y
@@ -96,7 +98,7 @@ async function expectOwnEconomyPanel(page) {
   await expect(panel.locator('[data-testid="jev-economy-controller-identity"]'))
     .toContainText('Llama 3.2 Ordinary')
   await expect(panel).toContainText('Display-only pilot')
-  // JEV plan/history stay explicitly unavailable: no planner feed exists.
+  // A picker selection alone never produces a pilot receipt.
   await expect(panel.locator('[data-testid="jev-economy-jev-plan"]'))
     .toContainText('Unavailable')
   await expect(panel.locator('[data-testid="jev-economy-jev-history"]'))
@@ -182,4 +184,60 @@ test('[E99554] shows the own JEV economy plan/history panel on phone width', asy
   expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
 
   await context.close()
+})
+
+test('[E99790] own yard shows the actual pilot request and queue completion from Runtime settings', async({ page }) => {
+  test.setTimeout(120000)
+  await page.addInitScript(() => localStorage.setItem('cfb-story-intro-v1', 'seen'))
+  await page.addInitScript(() => {
+    const original = window.fetch
+    window.pilotChoices = []
+    window.fetch = async(url, init) => {
+      if (String(url) !== 'http://127.0.0.1:8021/v1/decide') return original(url, init)
+      const { options } = JSON.parse(init.body)
+      const choice = 'review power supply'
+      const index = options.indexOf(choice)
+      window.pilotChoices.push(choice)
+      return Response.json({ options, choice, choice_index: index, probabilities: options.map((_, i) => Number(i === index)) })
+    }
+  })
+  await page.goto('/?seed=23&size=64&players=2&tutorial=0')
+  await waitForLoadingScreenHidden(page)
+  await page.waitForFunction(() => window.gameState?.gameStarted)
+  await page.locator('#helpBtn').click()
+  await page.locator('[data-config-tab="runtime"]').click()
+  await page.locator('[data-llm-settings-section="local-economy"] > summary').click()
+  await page.locator('#jevEndpointProvider').selectOption('jev-decision')
+  await page.locator('#jevEndpointBaseUrl').fill('http://127.0.0.1:8021')
+  await page.locator('#jevEndpointModel').fill('JEV-test-identity')
+  await page.locator('#jevOwnEconomyPilot').check()
+  await page.locator('#configModalCloseBtn').click()
+  await clickOwnConstructionYard(page)
+  const panel = page.getByTestId('jev-economy-info-panel')
+  await expect(panel).toHaveClass(/money-tooltip--visible/)
+  await expect(panel.getByTestId('jev-economy-jev-history')).toContainText('Unavailable')
+  await expect(panel.getByTestId('jev-planned-units')).toContainText('Unavailable')
+  await expect(panel.getByTestId('jev-map-activity')).toContainText('Unavailable')
+  await expect(panel.getByTestId('jev-direct-control')).toContainText('Unavailable')
+  await page.evaluate(() => {
+    // Only the starting power balance is synthetic. The live pilot and
+    // production controller must submit and finish the order themselves.
+    Object.assign(window.gameState, { playerPowerConsumption: 150, playerTotalPowerProduction: 100, playerPowerSupply: -50, gamePaused: false })
+  })
+  await expect.poll(() => page.evaluate(() => window.pilotChoices), { timeout: 15000 }).toEqual(['review power supply'])
+  const receipt = panel.getByTestId('jev-pilot-receipt').first()
+  await expect(receipt).toContainText(/\d+\.\d+s · Power Plant · Accepted/)
+  await expect(panel.getByTestId('jev-economy-controller')).toContainText('Ordinary pilot setting: jev-decision · JEV-test-identity')
+  await expect(receipt).toContainText('JEV-test-identity')
+  await expect(panel.getByTestId('jev-economy-jev-plan')).toContainText('Proposed Power Plant')
+  await expect(receipt).toContainText(/Completed \d+\.\d+s/, { timeout: 60000 })
+  await expect(page.locator('.production-button[data-building-type="powerPlant"]')).toHaveClass(/ready-for-placement/)
+  await expect(panel.getByTestId('jev-pilot-receipt')).toHaveCount(1)
+  await page.reload()
+  await waitForLoadingScreenHidden(page)
+  await page.waitForFunction(() => window.gameState?.gameStarted && window.gameState.simulationTime > 500)
+  await clickOwnConstructionYard(page)
+  await expect(panel).toHaveClass(/money-tooltip--visible/)
+  await expect(panel.getByTestId('jev-economy-jev-history')).toContainText('Unavailable')
+  await expect(panel.getByTestId('jev-pilot-receipt')).toHaveCount(0)
 })

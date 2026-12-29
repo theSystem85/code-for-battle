@@ -1,3 +1,4 @@
+import { observePilotCompletion } from './game/ownEconomyHistory.js'
 import { clearSupplyLaunch, reserveSupplySpot } from './game/ordinarySupplyParking.js'
 import { recordScopedProductionCompletion } from './game/scopedProductionLedger.js'
 import {
@@ -1209,7 +1210,7 @@ export const productionQueue = {
     clearChainBuildState()
 
     // Remove item from queue immediately when completed
-    this.buildingItems.shift()
+    const finishedItem = this.buildingItems.shift()
 
     // Update batch counter (subtract 1 for the completed building)
     this.updateBatchCounter(this.currentBuilding.button, this.buildingItems.filter(item => item.button === this.currentBuilding.button).length)
@@ -1257,6 +1258,7 @@ export const productionQueue = {
     playSound('constructionComplete', 1.0, 0, true)
 
     this.currentBuilding = null
+    observePilotCompletion(gameState, finishedItem)
     this.pausedBuilding = false  // Clear pause state when building completes
 
     // Start next building production if available

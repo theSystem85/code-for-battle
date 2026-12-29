@@ -1,3 +1,4 @@
+import { observePilotQueueResult } from '../game/ownEconomyHistory.js'
 import { AIRCRAFT_TYPES, aircraftProductionRequirement, findAircraftProducer } from '../production/aircraftProduction.js'
 import { advancedBuildingTypes, hasBuildingBlueprint } from '../production/advancedBuildingAccess.js'
 import { subscribePerks } from '../perks/perkState.js'
@@ -599,6 +600,7 @@ export function setupBuildingButtons(controller) {
       }
 
       productionQueue.addItem(buildingType, button, true)
+      observePilotQueueResult(gameState, event, buildingType, button, productionQueue.buildingItems)
       lastClickTime = currentTime
     }
     button.addEventListener('click', handleActivation)

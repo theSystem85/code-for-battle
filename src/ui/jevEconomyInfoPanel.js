@@ -5,49 +5,20 @@ import { buildingData } from '../data/buildingData.js'
 import { restoreScopedProductionLedger } from '../game/scopedProductionLedger.js'
 import { formatJevEconomicModelIdentity } from './jevPartyControllerPicker.js'
 
-/**
- * Display-only JEV ordinary economy plan/history info for the player's OWN
- * selected construction yard.
- *
- * Canonical TODO: FEAT-dacf90eb0ea04068ba06db44f771563c (#1391)
- *
- * Audit findings this module is built on:
- *
- * - The JEV ordinary-economy pilot is display-only
- *   (`specs/jev-economic-party-controller-picker.md`): the party controller
- *   picker only stores `jevEconomicModelKey` / `jevEconomicPilotDisplayOnly`
- *   per party. No economic planner is activated, no endpoint is called, and
- *   no JEV-generated plan or history feed exists anywhere in the codebase.
- * - The already-available benign own data is surfaced with explicit source
- *   labels and empty states instead:
- *   - the player's own construction queue (`productionQueue` building lane),
- *   - the own ordinary economy/service completion ledger
- *     (`gameState.scopedProductionLedger`, see src/game/scopedProductionLedger.js),
- *   - the party's existing JEV controller identity from the picker.
- *
- * Hard constraints honoured here:
- * - Own party only. Other parties' yards never render this panel, regardless
- *   of `showEnemyResources`; no other-party economy state is exposed.
- * - No JEV endpoint calls, no inference, no external network access.
- * - No invented plan/history data: the JEV plan/history rows are explicitly
- *   labelled unavailable because no feed exists.
- * - No opponent scouting, weakness or tactical analysis, military planning,
- *   target selection or weapon/autonomous attack logic.
- * - Event-driven only (selection changes, resize, model-pool edits); no
- *   per-frame work and no new persisted game state (save/load, replay and
- *   multiplayer synchronisation are untouched).
- */
+import { ownEconomyHistory, selectedOwnPilot } from '../game/ownEconomyHistory.js'
 
+// FEAT-dacf90eb0ea04068ba06db44f771563c — party picker and actual pilot
+// endpoint are independent. Never infer attribution from queue counts.
 export const JEV_ECONOMY_FEED_STATE_UNAVAILABLE = 'unavailable'
 
-const JEV_PLAN_NOTE = 'Unavailable — the JEV pilot is display-only: no JEV economy planner is active, so no JEV plan data exists. Nothing shown here is model-generated.'
-const JEV_HISTORY_NOTE = 'Unavailable — no JEV economy history feed exists for this display-only pilot.'
+const JEV_PLAN_NOTE = 'Unavailable — no ordinary pilot request recorded.'
+const JEV_HISTORY_NOTE = 'Unavailable — no pilot receipts in this session.'
 const CONTROLLER_EMPTY_NOTE = 'No JEV economy controller is selected for your party. Pick a JEV model in the party controller picker in the multiplayer sidebar.'
-const OWN_QUEUE_SOURCE = 'Source: your ordinary construction queue (local game data, not JEV-generated)'
+const OWN_QUEUE_SOURCE = 'Source: your ordinary construction queue (local game data, all sources)'
 const OWN_HISTORY_SOURCE = 'Source: own ordinary economy/service completion ledger'
 const OWN_QUEUE_EMPTY = 'Your ordinary construction queue is empty.'
 const OWN_HISTORY_EMPTY = 'No completion ledger is active for this match.'
-const FOOTNOTE = 'Display-only panel. Own data only — no other-party information, no JEV endpoint calls, no external network access.'
+const FOOTNOTE = 'Own data only. Last 20 pilot requests since start or load. Queue completion means production finished, before placement.'
 
 const JEV_PANEL_ID = 'jevEconomyInfoPanel'
 const ORDINARY_BUILDINGS = new Set(['powerPlant', 'oreRefinery', 'gasStation', 'hospital', 'vehicleWorkshop', 'fireDepartment'])
@@ -111,13 +82,10 @@ function readOwnLedger(state, ownPartyId) {
   return { building: ledger.building, unit: ledger.unit }
 }
 
-/**
- * Build the display view model for the player's own party.
- *
- * The JEV plan/history rows are always reported as unavailable because no
- * feed exists and none may be invented. The own rows carry only data that is
- * already present in local game state, each with an explicit source label.
- */
+function simTime(ms) {
+  return (ms / 1000).toFixed(2) + 's'
+}
+
 export function buildOwnJevEconomyView(state, options = {}) {
   const settings = options.settings || getJevSettings()
   const production = options.production || null
@@ -125,6 +93,8 @@ export function buildOwnJevEconomyView(state, options = {}) {
   const partyState = (state?.partyStates || [])
     .find(candidate => ownPartyId && normalizeJevPartyOwner(candidate.partyId) === ownPartyId)
 
+  const rows = ownEconomyHistory(state)
+  const latest = rows[0]
   const rawModelKey = partyState?.jevEconomicModelKey
   const modelKey = typeof rawModelKey === 'string' && rawModelKey.trim() ? rawModelKey.trim() : null
 
@@ -139,14 +109,15 @@ export function buildOwnJevEconomyView(state, options = {}) {
     partyId: ownPartyId,
     ownerLabel: resolveJevEconomyOwnerLabel(state, ownPartyId),
     controller: {
+      pilot: selectedOwnPilot(state, settings),
       selected: Boolean(modelKey),
       modelKey,
       identity: modelKey ? formatJevEconomicModelIdentity(modelKey, settings) : null,
       displayOnly: partyState?.jevEconomicPilotDisplayOnly === true
     },
     plan: {
-      jevState: JEV_ECONOMY_FEED_STATE_UNAVAILABLE,
-      jevNote: JEV_PLAN_NOTE,
+      jevState: latest ? 'recorded' : JEV_ECONOMY_FEED_STATE_UNAVAILABLE,
+      jevNote: latest ? `Proposed ${buildingLabel(latest.type)} at ${simTime(latest.at)} (simulation) · ${latest.model}` : JEV_PLAN_NOTE,
       own: {
         source: OWN_QUEUE_SOURCE,
         currentBuildingLabel: currentBuildingType ? buildingLabel(currentBuildingType) : null,
@@ -156,8 +127,12 @@ export function buildOwnJevEconomyView(state, options = {}) {
       }
     },
     history: {
-      jevState: JEV_ECONOMY_FEED_STATE_UNAVAILABLE,
-      jevNote: JEV_HISTORY_NOTE,
+      jevState: latest ? 'recorded' : JEV_ECONOMY_FEED_STATE_UNAVAILABLE,
+      jevNote: latest ? 'Pilot queue · simulation time' : JEV_HISTORY_NOTE,
+      ...(latest && { jevEntries: rows.map(row =>
+        `${simTime(row.at)} · ${buildingLabel(row.type)} · ${row.accepted ? 'Accepted' : 'Rejected (not queued)'}` +
+        (row.completedAt === null ? '' : ` · Completed ${simTime(row.completedAt)}`) + ` · ${row.model}`
+      ) }),
       own: readOwnLedger(state, ownPartyId)
     },
     notes: {
@@ -278,6 +253,7 @@ function renderJevEconomyPanel(view) {
 
   // Controller identity (existing picker state).
   const controllerSection = createSection('JEV controller (your party)', 'jev-economy-controller')
+  if (view.controller.pilot) controllerSection.appendChild(createValueRow('Ordinary pilot setting: ' + view.controller.pilot))
   if (view.controller.selected) {
     const identityRow = createValueRow(view.controller.identity || view.controller.modelKey, {
       testid: 'jev-economy-controller-identity'
@@ -289,7 +265,7 @@ function renderJevEconomyPanel(view) {
       identityRow.appendChild(chip)
     }
     controllerSection.appendChild(identityRow)
-  } else {
+  } else if (!view.controller.pilot) {
     controllerSection.appendChild(createValueRow(view.notes.controllerEmpty, {
       testid: 'jev-economy-controller-identity',
       empty: true
@@ -297,8 +273,8 @@ function renderJevEconomyPanel(view) {
   }
   content.appendChild(controllerSection)
 
-  // Economy plan: explicit JEV-unavailable row + own construction queue.
-  const planSection = createSection('Economy plan', 'jev-economy-plan')
+  // Economy plan: pilot receipts + own construction queue.
+  const planSection = createSection('Planned buildings · ordinary pilot', 'jev-economy-plan')
   planSection.appendChild(createValueRow(view.plan.jevNote, {
     testid: 'jev-economy-jev-plan',
     empty: view.plan.jevState === JEV_ECONOMY_FEED_STATE_UNAVAILABLE
@@ -328,12 +304,25 @@ function renderJevEconomyPanel(view) {
   }
   content.appendChild(planSection)
 
-  // Purchase history: explicit JEV-unavailable row + own ledger counts.
+  // Explicit read-only sections match the existing strategic backlog's visual
+  // pattern. The ordinary pilot currently provides building receipts only.
+  for (const [title, testid, message] of [
+    ['Planned units', 'jev-planned-units', 'Unavailable — no model-attributed unit plan is exposed.'],
+    ['Map activity', 'jev-map-activity', 'Unavailable — no model-attributed map activity feed is exposed.'],
+    ['JEV Direct Control', 'jev-direct-control', 'Unavailable — no verified direct-control display status is exposed.']
+  ]) {
+    const section = createSection(title, testid)
+    section.appendChild(createValueRow(message, { empty: true }))
+    content.appendChild(section)
+  }
+
+  // Purchase history: pilot receipts + own ledger counts.
   const historySection = createSection('Purchase history', 'jev-economy-history')
   historySection.appendChild(createValueRow(view.history.jevNote, {
     testid: 'jev-economy-jev-history',
     empty: view.history.jevState === JEV_ECONOMY_FEED_STATE_UNAVAILABLE
   }))
+  for (const entry of view.history.jevEntries || []) historySection.appendChild(createValueRow(entry, { testid: 'jev-pilot-receipt' }))
   if (view.history.own) {
     historySection.appendChild(createSourceLabel(OWN_HISTORY_SOURCE, 'jev-economy-own-history-source'))
     historySection.appendChild(createValueRow(
@@ -408,17 +397,12 @@ function attachJevEconomyListeners() {
     hideJevEconomyInfoPanel()
   })
 
-  document.addEventListener('jevModelPoolChanged', () => {
-    if (!panelOpen) return
-    // Keep the identity row fresh after the settings pool changes; still own-only.
-    const yard = findSelectedOwnConstructionYard(gameState)
-    if (!yard) {
-      hideJevEconomyInfoPanel()
-      return
-    }
-    renderJevEconomyPanel(buildOwnJevEconomyView(gameState, { production: resolveProductionSource() }))
-    positionJevEconomyPanel(yard)
-  })
+  document.addEventListener('partyOwnershipChanged', hideJevEconomyInfoPanel)
+  const refresh = () => {
+    if (panelOpen) updateJevEconomyInfoForSelection()
+  }
+  document.addEventListener('ownEconomyHistoryChanged', refresh)
+  document.addEventListener('jevModelPoolChanged', refresh)
 }
 
 /**
@@ -446,6 +430,7 @@ export function updateJevEconomyInfoForSelection() {
 export function hideJevEconomyInfoPanel() {
   const panel = document.getElementById(JEV_PANEL_ID)
   if (panel) {
+    panel.querySelector('.money-tooltip__content')?.replaceChildren()
     panel.setAttribute('aria-hidden', 'true')
     panel.classList.remove('money-tooltip--visible')
   }

@@ -18,6 +18,7 @@ import { TILE_SIZE, PARTY_COLORS } from '../config.js'
 import { buildingData } from '../data/buildingData.js'
 import { pruneTransitionsUpTo } from '../ai-api/transitionCollector.js'
 import { getJevSettings } from './jevSettings.js'
+import { markPilotActivation } from '../game/ownEconomyHistory.js'
 import { tickOwnEconomyPilot } from './localOwnEconomyPilot.js'
 import { productionQueue } from '../productionQueue.js'
 import { buildOwnEconomySummary, configuredLocalCommentary, requestOwnEconomyCommentary } from './localEconomyModel.js'
@@ -1437,7 +1438,9 @@ export function updateLlmStrategicAI(units, factories, _bullets, _mapGrid, state
     void tickOwnEconomyPilot({ state, units, now, canQueue, queue: type => {
       if (!canQueue(type)) return
       const button = buttonFor(type)
-      button.dispatchEvent(new CustomEvent('production-button-activate', { detail: { clientY: button.getBoundingClientRect().top + 1 } }))
+      const event = new CustomEvent('production-button-activate', { detail: { clientY: button.getBoundingClientRect().top + 1 } })
+      markPilotActivation(event, type, getJevSettings().endpoint)
+      button.dispatchEvent(event)
     } })
   }
   if (!settings.commentary.enabled && getAiPlayers(state).length === 0) return
