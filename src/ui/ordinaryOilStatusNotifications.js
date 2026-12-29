@@ -11,6 +11,7 @@ import { speakOrdinaryStatusNotice } from '../audio/ordinaryStatusVoice.js'
 // set in src/rendering/oilTrailRenderer.js.
 const LABELS = Object.freeze({ harvester: 'Harvester', tankerTruck: 'Tanker Truck', ambulance: 'Ambulance', fireEngine: 'Fire Engine' })
 const MESSAGE = 'I’m leaking oil!'
+const FIRE_MESSAGE = 'I’m on fire!'
 const SAMPLE_INTERVAL_MS = 750
 const entityTokens = new WeakMap()
 
@@ -40,15 +41,18 @@ export function createOrdinaryOilStatusTracker() {
     for (const unit of state.units || []) {
       if (!eligible(unit, scope.owner)) continue
       const leaking = unit.oilLeakActive === true
+      const burning = Number.isFinite(unit.oilBurningUntil) && unit.oilBurningUntil > (state.simulationTime || 0)
       const previous = prior.get(unit.id)
       // A new/loaded/replaced unit is a baseline, not a notification. Only an
       // observed transition on the same live owned entity triggers a notice.
-      if (leaking && previous?.entity === unit && previous.leaking === false) {
+      if (previous?.entity === unit && ((leaking && previous.leaking === false) || (burning && previous.burning === false))) {
         let token = entityTokens.get(unit)
         if (!token) { token = Object.freeze({}); entityTokens.set(unit, token) }
-        alerts.push({ ...scope, id: unit.id, type: unit.type, label: LABELS[unit.type], token })
+        const notice = { ...scope, id: unit.id, type: unit.type, label: LABELS[unit.type], token }
+        if (leaking && previous.leaking === false) alerts.push(notice)
+        if (burning && previous.burning === false) alerts.push({ ...notice, kind: 'fire' })
       }
-      next.set(unit.id, { entity: unit, leaking })
+      next.set(unit.id, { entity: unit, leaking, burning })
     }
     prior = next
     return alerts
@@ -70,8 +74,9 @@ export function startOrdinaryOilStatusNotifications() {
   const interval = setInterval(() => {
     if (document.hidden) return
     for (const notice of tracker.sample(window.gameState)) {
-      showNotification(MESSAGE, 3000, {
-        historyMessage: `${notice.label}: ${MESSAGE}`,
+      const message = notice.kind === 'fire' ? FIRE_MESSAGE : MESSAGE
+      showNotification(message, 3000, {
+        historyMessage: `${notice.label}: ${message}`,
         onActivate: () => {
           const unit = resolveOrdinaryOilNoticeUnit(window.gameState, notice)
           if (unit) focusCameraOnUnit(unit)
@@ -81,7 +86,7 @@ export function startOrdinaryOilStatusNotifications() {
       // of this exact text notice — same transition, same dedup, never a
       // second notification. It follows the player's existing voice toggle
       // and volume settings and stays silent in headless automation.
-      speakOrdinaryStatusNotice(MESSAGE)
+      speakOrdinaryStatusNotice(message)
     }
   }, SAMPLE_INTERVAL_MS)
   stopObserver = () => {

@@ -123,3 +123,45 @@ it('[U11277] the notice covers the whole ordinary service fleet including the ta
   expect(alerts[0].label).toBe('Tanker Truck')
   expect(resolveOrdinaryOilNoticeUnit(state, alerts[0])).toBe(fleet[1])
 })
+
+it('[U99975] independently observes own service fire status, then rearms after it clears', () => {
+  const { unit, state, tracker } = fixture()
+  state.simulationTime = 100
+  expect(tracker.sample(state)).toEqual([])
+  unit.oilBurningUntil = 5000
+  unit.oilLeakActive = true
+  const notices = tracker.sample(state)
+  expect(notices).toHaveLength(2)
+  expect(notices[1].kind).toBe('fire')
+  expect(resolveOrdinaryOilNoticeUnit(state, notices[1])).toBe(unit)
+  unit.oilBurningUntil = 8000
+  expect(tracker.sample(state)).toEqual([])
+  state.simulationTime = 8000
+  expect(tracker.sample(state)).toEqual([])
+  unit.oilBurningUntil = 9000
+  expect(tracker.sample(state)).toEqual([expect.objectContaining({ kind: 'fire' })])
+})
+
+it('[U99976] reads the ordinary fire notice once and does not change the game status', () => {
+  vi.useFakeTimers()
+  showNotification.mockClear()
+  speakOrdinaryStatusNotice.mockClear()
+  const { unit, state } = fixture()
+  state.simulationTime = 500
+  window.gameState = state
+  const stop = startOrdinaryOilStatusNotifications()
+  try {
+    vi.advanceTimersByTime(750)
+    unit.oilBurningUntil = 1000
+    vi.advanceTimersByTime(750)
+    expect(showNotification).toHaveBeenCalledWith('I’m on fire!', 3000, expect.objectContaining({ historyMessage: 'Harvester: I’m on fire!', onActivate: expect.any(Function) }))
+    expect(speakOrdinaryStatusNotice).toHaveBeenCalledWith('I’m on fire!')
+    vi.advanceTimersByTime(1500)
+    expect(speakOrdinaryStatusNotice).toHaveBeenCalledTimes(1)
+    expect(unit.oilBurningUntil).toBe(1000)
+  } finally {
+    stop()
+    vi.useRealTimers()
+    delete window.gameState
+  }
+})

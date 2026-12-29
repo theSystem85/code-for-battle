@@ -74,3 +74,41 @@ test('[E11270] ordinary oil notice stays one text row per transition and silent 
   await expect(row).toHaveCount(2)
   expect(await page.evaluate(() => window.__ordinaryStatusSpoken)).toEqual([])
 })
+
+test('[E99975] existing ordinary service fire status creates its own clickable notification', async({ page }) => {
+  await page.route(/\.(?:mp3|ogg|wav)(?:\?|$)/i, route => route.abort())
+  await page.route('**/api/presence', route => route.fulfill({ json: { playing: 0, onlineMultiplayer: 0 } }))
+  await loadSharedScenario(page, 'E08952', 'rescue-fixture')
+  await page.evaluate(() => {
+    const state = window.gameState
+    state.gamePaused = true
+    const unit = state.units.find(u => u.id === 'first-fixture')
+    if (unit.type !== 'ambulance' || unit.owner !== state.humanPlayer) throw new Error('Expected own fixture ambulance')
+    unit.oilBurningUntil = 0
+    unit.oilLeakActive = false
+  })
+  await page.waitForTimeout(1000)
+  await page.locator('#notificationHistoryBadge').click()
+  const row = page.locator('#notificationHistoryPanel').getByRole('button', { name: /Ambulance: I’m on fire!/ })
+  await expect(row).toHaveCount(0)
+  await page.evaluate(() => {
+    const state = window.gameState
+    state.units.find(u => u.id === 'first-fixture').oilBurningUntil = state.simulationTime + 4500
+  })
+  await expect(row).toHaveCount(1)
+  await page.waitForTimeout(1650)
+  await expect(row).toHaveCount(1)
+  await page.evaluate(() => {
+    window.gameState.smoothScroll.targetX = -999
+    window.gameState.smoothScroll.targetY = -999
+  })
+  await row.click()
+  await expect.poll(() => page.evaluate(() => window.gameState.smoothScroll.targetX >= 0 && window.gameState.smoothScroll.targetY >= 0)).toBe(true)
+  await page.evaluate(() => { window.gameState.units.find(u => u.id === 'first-fixture').oilBurningUntil = 0 })
+  await page.waitForTimeout(1000)
+  await page.evaluate(() => {
+    const state = window.gameState
+    state.units.find(u => u.id === 'first-fixture').oilBurningUntil = state.simulationTime + 4500
+  })
+  await expect(row).toHaveCount(2)
+})
