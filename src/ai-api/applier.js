@@ -1,3 +1,4 @@
+import { ownerProductionRate, syncFactoryProduction } from '../production/timing.js'
 import { AIRCRAFT_TYPES, findAircraftProducer, getAircraftProductionSpeed, isAircraftProducer } from '../production/aircraftProduction.js'
 import { TILE_SIZE } from '../config.js'
 import { gameState } from '../gameState.js'
@@ -524,10 +525,8 @@ export function processLlmBuildQueue(state, owner, aiFactory, factories, mapGrid
       aiFactory.currentlyBuilding = item.buildingType
       aiFactory.buildStartTime = now
       aiFactory.buildDuration = 750 * (cost / 500)
-      // Slow down if enemy power is negative
-      if (state.enemyPowerSupply < 0) {
-        aiFactory.buildDuration = aiFactory.buildDuration / Math.max(state.enemyBuildSpeedModifier || 1, 0.01)
-      }
+      aiFactory.buildPowerRate = 1
+      syncFactoryProduction(aiFactory, 'build', now, ownerProductionRate(state, aiFactory.owner || aiFactory.id))
       aiFactory.buildingPosition = position
       return
     }
@@ -596,10 +595,8 @@ export function processLlmUnitQueue(state, owner, aiFactory, factories, units, b
     aiFactory.currentlyProducingUnit = item.unitType
     aiFactory.unitBuildStartTime = now
     aiFactory.unitBuildDuration = 10000 / getAircraftProductionSpeed(spawnFactory)
-    // Slow production if enemy power is negative
-    if (state.enemyPowerSupply < 0) {
-      aiFactory.unitBuildDuration = aiFactory.unitBuildDuration / Math.max(state.enemyBuildSpeedModifier || 1, 0.01)
-    }
+    aiFactory.unitBuildPowerRate = 1
+    syncFactoryProduction(aiFactory, 'unitBuild', now, ownerProductionRate(state, aiFactory.owner || aiFactory.id))
     aiFactory.unitSpawnBuilding = spawnFactory
     return
   }

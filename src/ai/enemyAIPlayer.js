@@ -1,3 +1,4 @@
+import { ownerProductionRate, syncFactoryProduction } from '../production/timing.js'
 import { assignAIQuadcopterOrders, nextQuadcopterForAI } from './quadcopterStrategy.js'
 import { getAdvancedBuildingRequirement } from '../production/advancedBuildingAccess.js'
 import { nextOrdinaryResearchInfrastructure } from '../production/ordinaryResearchInfrastructure.js'
@@ -813,10 +814,8 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
         aiFactory.buildStartTime = now
         // Build duration aligned with player: base 750ms * (cost/500)
         aiFactory.buildDuration = 750 * (cost / 500)
-        // Slow down construction if enemy power is negative
-        if (gameState.enemyPowerSupply < 0) {
-          aiFactory.buildDuration = aiFactory.buildDuration / Math.max(gameState.enemyBuildSpeedModifier, 0.01)
-        }
+        aiFactory.buildPowerRate = 1
+        syncFactoryProduction(aiFactory, 'build', now, ownerProductionRate(gameState, aiPlayerId))
         aiFactory.buildingPosition = position // Store position for completion
       } else {
         window.logger(`AI ${aiPlayerId} failed to find any position for ${buildingType}`)
@@ -824,6 +823,7 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
     }
   }
 
+  if (aiFactory?.currentlyBuilding) syncFactoryProduction(aiFactory, 'build', now, ownerProductionRate(gameState, aiPlayerId))
   // Complete building construction when timer finishes
   if (aiFactory && aiFactory.currentlyBuilding && now - aiFactory.buildStartTime > aiFactory.buildDuration) {
     const buildingType = aiFactory.currentlyBuilding
@@ -930,6 +930,7 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
   }
 
   // Complete unit production when timer finishes
+  if (aiFactory?.currentlyProducingUnit) syncFactoryProduction(aiFactory, 'unitBuild', now, ownerProductionRate(gameState, aiPlayerId))
   if (aiFactory && aiFactory.currentlyProducingUnit && now - aiFactory.unitBuildStartTime > aiFactory.unitBuildDuration) {
     const unitType = aiFactory.currentlyProducingUnit
     const aircraft = AIRCRAFT_TYPES.includes(unitType)
@@ -1174,10 +1175,8 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
         aiFactory.unitBuildStartTime = now
         // Base unit production time
         aiFactory.unitBuildDuration = 10000 / getAircraftProductionSpeed(spawnFactory)
-        // Slow production if enemy power is negative
-        if (gameState.enemyPowerSupply < 0) {
-          aiFactory.unitBuildDuration = aiFactory.unitBuildDuration / Math.max(gameState.enemyBuildSpeedModifier, 0.01)
-        }
+        aiFactory.unitBuildPowerRate = 1
+        syncFactoryProduction(aiFactory, 'unitBuild', now, ownerProductionRate(gameState, aiPlayerId))
         aiFactory.unitSpawnBuilding = spawnFactory
         gameState[lastProductionKey] = now
         if (forceHarvesterHunter) {

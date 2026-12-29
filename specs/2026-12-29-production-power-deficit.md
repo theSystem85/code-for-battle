@@ -1,0 +1,10 @@
+# Owner-specific production rate under power deficit
+IMP-962fdc103f924c51adb498d7642f006a
+
+Ordinary construction and production use the individual owner's available generation divided by consumption, clamped to 10–100%. The floor allows the economy to recover even when grid generation is zero. A completed 100 MW fictional receiver feed is included once for its owning grid, including admission-time ordinary orbital quotes; other owners are unaffected. Surplus and zero demand retain normal speed, including existing construction and assembly modifiers. Explicitly disconnected producers still pause independently; this is not a workaround for facility controls.
+
+In-progress ordinary queue duration is rebased when the grid rate changes without losing progress or charging completed progress again. The active/suspended production snapshot carries the old applied rate and duration so restoring a saved queue can preserve earned progress and then use the current grid rate. On load the owner grid is recomputed before the queue is restored. Older snapshots that do not carry the applied rate keep their stored duration at the restored current grid rate (historic prior power changes cannot be inferred), avoiding a repeated slowdown. The hover estimate uses the same rate as the ordinary production clock. The generic AI construction/production clocks use the corresponding owner's rate, not summed opponent power. No unit-specific movement, targeting, or research behavior is changed.
+
+Separate fictional civilian orbital admission uses the rate when an order is admitted; its durable admission quote/duration remains fixed. Dynamic rebasing of that separate ledger is outside this increment. Existing orbital admission authority and research requirements are unchanged.
+
+Verification: ordinary power plant and harvester production through the real production-card click path, deficit and recovery with a deterministic simulation clock, and serialized queue restore; isolated local unit checks of the generic formula, floor and progress preservation.

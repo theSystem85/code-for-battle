@@ -2330,6 +2330,8 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
       gameInstance.productionController.syncTechTreeWithBuildings()
     }
 
+    // Rebuild derived grid rates from the loaded world before restoring its queue clock.
+    updatePowerSupply(gameState.buildings, gameState)
     productionQueue.restoreFromSerializableState(loaded.productionQueueState || null)
 
     prepareLoadedSaveGraphics(gameInstance?.gameLoop, mapRenderer, textureManager, loaded.gameState.mapTopologySheets, Boolean(resumeContext))

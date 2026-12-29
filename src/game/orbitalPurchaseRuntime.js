@@ -1,3 +1,5 @@
+import { gridProductionRate } from '../production/timing.js'
+import { getCivilianReceiverGridFeed } from './civilianReceiver.js'
 // Candidate host adapter for a symmetric, dedicated abstract orbital order
 // lane. All four entries remain nominal game purchases. No runtime entry
 // points are wired to this adapter yet; current multiplayer gate stays intact.
@@ -174,7 +176,7 @@ export function orbitalOwnerPowerModifier(state, factories, owner) {
     if (power > 0) production += power
     else if (power < 0) consumption -= power
   }
-  return consumption > production ? production / consumption : 1
+  return gridProductionRate(production + getCivilianReceiverGridFeed(state, owner, state.buildings), consumption)
 }
 
 function context(state, runtime, factories, owner, needsDuration = false) {

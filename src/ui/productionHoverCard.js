@@ -6,7 +6,7 @@ import { describeCivilianReceiverCapacity } from '../game/civilianReceiver.js'
 import { readDedicatedOrbitalView } from '../game/orbitalOrderView.js'
 import { getBuildingRequirements } from '../production/buildingRequirements.js'
 import { productionUnlockRules } from '../production/techTree.js'
-import { getProductionDuration, vehicleFactorySpeedUnitTypes } from '../production/timing.js'
+import { getProductionDuration, ownerProductionRate, vehicleFactorySpeedUnitTypes } from '../production/timing.js'
 import {
   describeCivilianOrbitalHoldings,
   isCivilianOrbitalPayloadType,
@@ -95,7 +95,7 @@ export function getCardBuildTime(kind, type, state, queue) {
   // A missing producer shows the baseline estimate, rather than infinity.
   const assemblySpeed = isBuilding ? 1 : getAssemblySpeedMultiplier(type, state.buildings, state.humanPlayer)
   const duration = getProductionDuration(cost || 0, isBuilding, (multiplier || 1) * assemblySpeed,
-    state.playerPowerSupply < 0 ? state.playerBuildSpeedModifier : 1)
+    ownerProductionRate(state, state.humanPlayer))
   return `Build time: ${Number((duration / 1000).toFixed(1))}s`
 }
 

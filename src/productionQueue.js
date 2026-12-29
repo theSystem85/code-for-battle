@@ -15,7 +15,7 @@ import { getAdvancedBuildingRequirement } from './production/advancedBuildingAcc
 import { bindStackedPlacementCancellation } from './ui/productionPlacementBridge.js'
 import { getProductionPlacementSettings } from './ui/productionPlacementSettings.js'
 import { hasResearchCenterPrerequisites } from './production/researchCenterRequirements.js'
-import { getProductionDuration, vehicleFactorySpeedUnitTypes } from './production/timing.js'
+import { getProductionDuration, ownerProductionRate, syncProductionClock, vehicleFactorySpeedUnitTypes } from './production/timing.js'
 import { areOwnedFacilitiesDisconnected, isOrdinaryCivilianBuildingOperational } from './game/buildingPowerDisconnect.js'
 import { completeProductionItem, failCompletionReceipt, noteProductionBlocked } from './policies/completionReceipts.js'
 import { spawnUnit, findPath } from './units.js'
@@ -190,7 +190,7 @@ export const productionQueue = {
     // stack takes priority over the stack that ran during its pause.
     if (current && (current.button === button || !paused)) {
       items[0].suspendedProduction = {
-        progress: current.progress, duration: current.duration, paid: this[paidKey]
+        progress: current.progress, duration: current.duration, powerRate: current.powerRate, paid: this[paidKey]
       }
       current.button.classList.remove('active')
       this[currentKey] = null
@@ -229,6 +229,7 @@ export const productionQueue = {
     if (!saved) return
     current.progress = saved.progress
     current.duration = saved.duration
+    current.powerRate = Number.isFinite(saved.powerRate) ? Math.max(0.1, Math.min(1, saved.powerRate)) : ownerProductionRate(gameState, gameState.humanPlayer)
     current.startTime = getSimulationTime(gameState) - saved.progress * saved.duration
     this[paidKey] = saved.paid
     const bar = item.button.querySelector('.production-progress')
@@ -653,8 +654,9 @@ export const productionQueue = {
     }
 
     const assemblySpeed = getAssemblySpeedMultiplier(item.type, gameState.buildings, gameState.humanPlayer)
+    const powerRate = ownerProductionRate(gameState, gameState.humanPlayer)
     const duration = getProductionDuration(cost, false, vehicleMultiplier * assemblySpeed * getAircraftProductionSpeed(producer),
-      gameState.playerPowerSupply < 0 ? gameState.playerBuildSpeedModifier : 1)
+      powerRate)
 
 
     this.currentUnit = {
@@ -663,6 +665,7 @@ export const productionQueue = {
       progress: 0,
       startTime: getSimulationTime(gameState),
       duration: duration,
+      powerRate,
       isBuilding: item.isBuilding, // Should always be false here
       rallyPoint: item.rallyPoint || null,
       factoryId: producer?.id || item.factoryId || null,
@@ -799,8 +802,9 @@ export const productionQueue = {
     this.buildingPaid = 0
 
     const constructionMultiplier = yardMultiplier
+    const powerRate = ownerProductionRate(gameState, gameState.humanPlayer)
     const duration = getProductionDuration(cost, true, constructionMultiplier,
-      gameState.playerPowerSupply < 0 ? gameState.playerBuildSpeedModifier : 1)
+      powerRate)
 
 
     this.currentBuilding = {
@@ -809,6 +813,7 @@ export const productionQueue = {
       progress: 0,
       startTime: getSimulationTime(gameState),
       duration: duration,
+      powerRate,
       isBuilding: item.isBuilding,
       completionReceiptId: item.completionReceiptId || null,
       completionItemId: item.completionItemId || null,
@@ -856,6 +861,7 @@ export const productionQueue = {
       !productionPowerPaused(this.currentUnit, vehicleProductionPowerBlocked(this.currentUnit.type), timestamp)) {
       const item = this.unitItems[0]
       const cost = unitCosts[item.type] || 0
+      syncProductionClock(this.currentUnit, timestamp, ownerProductionRate(gameState, gameState.humanPlayer))
       const elapsed = timestamp - this.currentUnit.startTime
       const progress = Math.min(elapsed / this.currentUnit.duration, 1)
 
@@ -936,6 +942,7 @@ export const productionQueue = {
       const cost = Number.isFinite(this.currentBuilding.civilianPrice)
         ? this.currentBuilding.civilianPrice
         : (buildingCosts[item.type] || 0)
+      syncProductionClock(this.currentBuilding, timestamp, ownerProductionRate(gameState, gameState.humanPlayer))
       const elapsed = timestamp - this.currentBuilding.startTime
       const progress = Math.min(elapsed / this.currentBuilding.duration, 1)
 
@@ -1763,6 +1770,7 @@ export const productionQueue = {
           type: this.currentUnit.type,
           progress: clampProgress(this.currentUnit),
           duration: Number.isFinite(this.currentUnit.duration) ? this.currentUnit.duration : 0,
+          powerRate: this.currentUnit.powerRate ?? 1,
           rallyPoint: serializeRallyPoint(this.currentUnit.rallyPoint),
           factoryId: this.currentUnit.factoryId || null,
           completionReceiptId: this.currentUnit.completionReceiptId || null,
@@ -1775,6 +1783,7 @@ export const productionQueue = {
           type: this.currentBuilding.type,
           progress: clampProgress(this.currentBuilding),
           duration: Number.isFinite(this.currentBuilding.duration) ? this.currentBuilding.duration : 0,
+          powerRate: this.currentBuilding.powerRate ?? 1,
           completionReceiptId: this.currentBuilding.completionReceiptId || null,
           blueprint: serializeBlueprint(this.currentBuilding.blueprint),
           civilianPrice: Number.isFinite(this.currentBuilding.civilianPrice) ? this.currentBuilding.civilianPrice : null,
@@ -1985,6 +1994,7 @@ export const productionQueue = {
             ? now - (progress * duration)
             : now,
           duration,
+          powerRate: Number.isFinite(state.currentUnit.powerRate) ? Math.max(0.1, Math.min(1, state.currentUnit.powerRate)) : ownerProductionRate(gameState, gameState.humanPlayer),
           isBuilding: false,
           rallyPoint,
           factoryId: state.currentUnit.factoryId || match.factoryId || null,
@@ -2023,6 +2033,7 @@ export const productionQueue = {
             ? now - (progress * duration)
             : now,
           duration,
+          powerRate: Number.isFinite(state.currentBuilding.powerRate) ? Math.max(0.1, Math.min(1, state.currentBuilding.powerRate)) : ownerProductionRate(gameState, gameState.humanPlayer),
           isBuilding: true,
           completionReceiptId: state.currentBuilding.completionReceiptId || match.completionReceiptId || null,
           blueprint,

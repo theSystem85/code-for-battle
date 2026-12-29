@@ -1,0 +1,1 @@
+{"description":"Production and construction now use each owner's grid supply/demand rate, preserving progress when power recovers and keeping a 10% recovery floor.","todoIds":["IMP-962fdc103f924c51adb498d7642f006a"]}

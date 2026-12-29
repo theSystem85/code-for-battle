@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { createCivilianOrbitalHoldings } from '../../src/game/civilianOrbitalPayloads.js'
 import { applyOwnerReceiverDisplaySnapshot, describeCivilianReceiverCapacity, getCivilianReceiverCapacity, getCivilianReceiverGridFeed, makeOwnerReceiverDisplaySnapshot, readOwnerReceiverDisplaySnapshot } from '../../src/game/civilianReceiver.js'
 import { createOrbitalPurchaseAccount } from '../../src/game/orbitalPurchaseAuthority.js'
+import { ownerProductionRate } from '../../src/production/timing.js'
+import { orbitalOwnerPowerModifier } from '../../src/game/orbitalPurchaseRuntime.js'
 import { updatePowerSupply } from '../../src/buildings.js'
 import { buildingData } from '../../src/data/buildingData.js'
 
@@ -155,6 +157,25 @@ describe('fictional civilian receiver', () => {
     station.powerDisconnected = false
     updatePowerSupply(state.buildings, state)
     expect(state.playerPowerSupply).toBe(150)
+  })
+
+  it('[U09996] a completed 100 MW receiver feed improves only its owner’s ordinary and admission throughput', () => {
+    const station = receiver({ powerDisconnected: true })
+    const state = fixture({ buildings: [station, { owner, type: 'powerPlant', health: 100, power: 200 },
+      { owner, type: 'hospital', health: 100, power: -250 },
+      { owner: 'player2', type: 'powerPlant', health: 100, power: 100 },
+      { owner: 'player2', type: 'hospital', health: 100, power: -200 }], factories: [] })
+    state.civilianOrbitalHoldings.solar = 1
+    updatePowerSupply(state.buildings, state)
+    expect(ownerProductionRate(state, owner)).toBe(0.8)
+    expect(orbitalOwnerPowerModifier(state, [], owner)).toBe(0.8)
+    expect(ownerProductionRate(state, 'player2')).toBe(0.5)
+    station.powerDisconnected = false
+    updatePowerSupply(state.buildings, state)
+    expect(ownerProductionRate(state, owner)).toBe(1)
+    expect(orbitalOwnerPowerModifier(state, [], owner)).toBe(1)
+    expect(ownerProductionRate(state, 'player2')).toBe(0.5)
+    expect(orbitalOwnerPowerModifier(state, [], 'player2')).toBe(0.5)
   })
 
   it('[U16582] separates the dedicated host and NPC ledgers and rejects a different match or foreign account', () => {

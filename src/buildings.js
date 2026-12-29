@@ -1,4 +1,5 @@
 import { getCivilianReceiverGridFeed } from './game/civilianReceiver.js'
+import { gridProductionRate } from './production/timing.js'
 import { eligibleWallPedestal, hasWallPedestal, markWallPedestal } from './game/wallStructureVariant.js'
 import { relayOwnerNotification } from './network/ownerNotifications.js'
 import { buildingData } from './data/buildingData.js'
@@ -536,6 +537,13 @@ export function updatePowerSupply(buildings, gameState) {
   for (const owner in powerSupplyByOwner) powerSupplyByOwner[owner] = 0
 
   // Player power calculation
+  const ownerPower = Object.create(null)
+  const addOwnerPower = (owner, power) => {
+    if (!owner || !Number.isFinite(power)) return
+    const entry = ownerPower[owner === 'player' ? 'player1' : owner] ||= [0, 0]
+    if (power >= 0) entry[0] += power
+    else entry[1] -= power
+  }
   let playerTotalPower = 0
   let playerTotalProduction = 0
   let playerTotalConsumption = 0
@@ -553,6 +561,7 @@ export function updatePowerSupply(buildings, gameState) {
     gameState.factories.forEach(factory => {
       if (factory.health > 0 && !factory.powerDisconnected) {
         const factoryPower = buildingData.constructionYard.power // Use the building data value (+50)
+        addOwnerPower(factory.owner, factoryPower)
         if (factory.owner) {
           powerSupplyByOwner[factory.owner] = (powerSupplyByOwner[factory.owner] || 0) + factoryPower
         }
@@ -572,6 +581,7 @@ export function updatePowerSupply(buildings, gameState) {
     if (!building.owner) return
 
     const buildingPower = effectiveBuildingGridPower(building)
+    addOwnerPower(building.owner, buildingPower)
     powerSupplyByOwner[building.owner] = (powerSupplyByOwner[building.owner] || 0) + buildingPower
 
     if (building.owner === gameState.humanPlayer) {
@@ -612,6 +622,7 @@ export function updatePowerSupply(buildings, gameState) {
     if (!orbitalPower) continue
     const ownerKey = Object.hasOwn(powerSupplyByOwner, canonicalOwner) ? canonicalOwner : owner
     powerSupplyByOwner[ownerKey] += orbitalPower
+    addOwnerPower(ownerKey, orbitalPower)
     if (canonicalOwner === (gameState.humanPlayer === 'player' ? 'player1' : gameState.humanPlayer)) {
       playerTotalPower += orbitalPower
       playerTotalProduction += orbitalPower
@@ -684,6 +695,8 @@ export function updatePowerSupply(buildings, gameState) {
   } else {
     gameState.enemyBuildSpeedModifier = 1.0
   }
+
+  gameState.productionRateByOwner = Object.fromEntries(Object.entries(ownerPower).map(([owner, [supply, demand]]) => [owner, gridProductionRate(supply, demand)]))
 
   // For backward compatibility
   gameState.powerSupply = playerTotalPower
