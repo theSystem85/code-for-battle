@@ -2,7 +2,7 @@ import { captureModelUsage } from './modelUsageStatistics.js'
 // FEAT-6490a6ebaa257f0faedd9e57853f52d1 / FEAT-513cea415cf245ca8a967b10455817b6 — own-only ordinary pilot.
 import { buildOwnEconomySummary, selectOrdinaryEconomyDecision } from './localEconomyModel.js'
 import { getGatewaySessionRevision, hasGatewaySessionKey, isLocalModelId, normalizeLocalEndpoint } from './localModelEndpoint.js'
-import { getJevSettings, getJevSettingsRevision } from './jevSettings.js'
+import { getJevSettings, getJevSettingsRevision, resolveLocalPoolModel } from './jevSettings.js'
 import { isEffectivelyOffline } from '../pwa/offlineState.js'
 
 const tickets = new WeakMap()
@@ -25,8 +25,12 @@ export function ownEconomyPilotScope(state) {
 }
 
 function configuredPilot(settings) {
-  const endpoint = normalizeLocalEndpoint(settings?.endpoint?.provider, settings?.endpoint?.baseUrl)
-  const model = settings?.endpoint?.model || ''
+  // A selected pool entry owns its endpoint. A removed/incompatible entry
+  // disables the pilot instead of silently falling through to a different model.
+  const source = settings?.pilotModelKey == null ? settings?.endpoint :
+    resolveLocalPoolModel(settings.pilotModelKey, 'economy', settings)
+  const endpoint = normalizeLocalEndpoint(source?.provider, source?.baseUrl)
+  const model = source?.model || ''
   if (settings?.ownEconomyPilotEnabled !== true || !endpoint ||
       (endpoint.provider === 'cfb-gateway' && (!hasGatewaySessionKey() || !['qwen', 'jev'].includes(model))) ||
       (endpoint.provider !== 'jev-decision' && !isLocalModelId(model))) return null

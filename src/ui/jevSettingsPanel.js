@@ -1,64 +1,22 @@
-import { getJevSettings, updateJevSettings, buildJevModelEntryKey, normalizeJevModelPool, JEV_SUPPORTED_MODES } from '../ai/jevSettings.js'
-import { showNotification } from './notifications.js'
+import { getJevSettings, updateJevSettings, resolveLocalPoolModel, JEV_SUPPORTED_MODES } from '../ai/jevSettings.js'
+import { addConfiguredLocalModel, applyLocalModelForm, renderLocalModelPool, renderLocalPoolOptions } from './localModelPool.js'
 import { bindLocalModelFields } from './localModelSettingsFields.js'
 import { gameState } from '../gameState.js'
 import { buildOwnEconomySummary, previewOrdinaryEconomyDecision } from '../ai/localEconomyModel.js'
 import { normalizeLocalEndpoint, isLocalModelId } from '../ai/localModelEndpoint.js'
 
-function emitJevModelPoolChanged() {
-  if (typeof document === 'undefined') return
-  document.dispatchEvent(new CustomEvent('jevModelPoolChanged'))
-}
-
 function renderJevModelPool(settings) {
-  const list = document.getElementById('jevPoolList')
-  if (!list) return
-
-  const pool = normalizeJevModelPool(settings.economicModelPool)
-  const mapping = document.getElementById('jevDraftModel')
-  if (mapping) {
-    mapping.replaceChildren(new window.Option('Off · choose an economy model', ''),
-      ...pool.filter(entry => entry.provider === settings.endpoint?.provider && !['jev-decision', 'cfb-gateway'].includes(entry.provider)).map(entry => new window.Option(entry.displayName, entry.key)))
-    mapping.value = settings.draftModelKey || ''
-    if (mapping.selectedIndex < 0) mapping.value = ''
-    mapping.onchange = () => updateJevSettings({ draftModelKey: mapping.value })
-  }
-  if (pool.length === 0) {
-    list.textContent = 'No JEV ordinary economy models configured yet.'
-    return
-  }
-
-  list.innerHTML = ''
-  pool.forEach(entry => {
-    const row = document.createElement('div')
-    row.className = 'config-modal__field config-modal__field--row'
-
-    const modelLabel = document.createElement('span')
-    modelLabel.textContent = `${entry.displayName} · ${entry.provider}`
-
-    const modesLabel = document.createElement('span')
-    modesLabel.textContent = entry.supportedModes.join(', ')
-    modesLabel.style.opacity = '0.8'
-
-    const removeButton = document.createElement('button')
-    removeButton.type = 'button'
-    removeButton.className = 'config-modal__button'
-    removeButton.textContent = 'Remove'
-    removeButton.addEventListener('click', () => {
-      const current = getJevSettings()
-      const nextPool = normalizeJevModelPool(current.economicModelPool).filter(item => item.key !== entry.key)
-      updateJevSettings({ economicModelPool: nextPool, draftModelKey: current.draftModelKey === entry.key ? '' : current.draftModelKey })
-      renderJevModelPool(getJevSettings())
-      emitJevModelPoolChanged()
-    })
-
-    row.append(modelLabel, modesLabel, removeButton)
-    list.appendChild(row)
-  })
+  renderLocalModelPool(document.getElementById('jevPoolList'))
+  renderLocalModelPool(document.getElementById('gameLocalModelPoolList'))
+  renderLocalPoolOptions(document.getElementById('jevDraftModel'), 'draft', settings.draftModelKey, 'Off · choose an economy model')
+  renderLocalPoolOptions(document.getElementById('jevOwnPilotModel'), 'economy', settings.pilotModelKey,
+    settings.pilotModelKey === null && settings.ownEconomyPilotEnabled ? 'Choose pool model (currently using direct configuration)' : 'Off · select a pool model')
+  const pilot = document.getElementById('jevOwnEconomyPilot')
+  if (pilot) pilot.checked = settings.ownEconomyPilotEnabled === true
 }
 
 function bindJevEndpoint(settings) {
-  bindLocalModelFields('jevEndpoint', settings.endpoint || {}, endpoint => {
+  bindLocalModelFields('jevEndpoint', resolveLocalPoolModel(settings.pilotModelKey, 'economy', settings) || settings.endpoint || {}, endpoint => {
     updateJevSettings({ endpoint })
     renderJevModelPool(getJevSettings())
   })
@@ -89,43 +47,22 @@ function bindJevEndpoint(settings) {
 }
 
 function bindJevModelPool(settings) {
-  const modelSelect = document.getElementById('jevEndpointModel')
   const displayNameInput = document.getElementById('jevPoolDisplayName')
-  const addButton = document.getElementById('jevPoolAddButton')
-  if (!modelSelect || !displayNameInput || !addButton) return
-
-  addButton.addEventListener('click', () => {
-    const provider = document.getElementById('jevEndpointProvider')?.value
-    const endpoint = normalizeLocalEndpoint(provider, document.getElementById('jevEndpointBaseUrl')?.value)
-    const model = modelSelect.value.trim()
-    if (!endpoint || !isLocalModelId(model)) {
-      showNotification('Enter a valid private endpoint and exact model ID before adding.')
-      return
-    }
-    const displayName = displayNameInput.value.trim() || model
-    const key = buildJevModelEntryKey(provider, model)
-    const current = getJevSettings()
-    const pool = [...normalizeJevModelPool(current.economicModelPool)]
-    const nextEntry = {
-      key,
-      provider,
-      model,
-      displayName,
-      supportedModes: [...JEV_SUPPORTED_MODES]
-    }
-    const existingIndex = pool.findIndex(entry => entry.key === key)
-    if (existingIndex >= 0) {
-      pool.splice(existingIndex, 1, nextEntry)
-    } else {
-      pool.push(nextEntry)
-    }
-    updateJevSettings({ endpoint: { ...endpoint, model }, economicModelPool: pool })
-    renderJevModelPool(getJevSettings())
-    emitJevModelPoolChanged()
-    displayNameInput.value = ''
+  document.getElementById('jevPoolAddButton')?.addEventListener('click', () => {
+    const key = addConfiguredLocalModel('jevEndpoint', null, displayNameInput?.value.trim())
+    if (key && displayNameInput) displayNameInput.value = ''
   })
-
+  const mapping = document.getElementById('jevDraftModel')
+  mapping?.addEventListener('change', () => updateJevSettings({ draftModelKey: mapping.value }))
+  const pilotModel = document.getElementById('jevOwnPilotModel')
+  pilotModel?.addEventListener('change', () => {
+    const key = pilotModel.value
+    updateJevSettings({ pilotModelKey: key, ...(!key ? { ownEconomyPilotEnabled: false } : {}) })
+    if (key) applyLocalModelForm('jevEndpoint', resolveLocalPoolModel(key, 'economy'))
+    renderJevModelPool(getJevSettings())
+  })
   renderJevModelPool(settings)
+  document.addEventListener('jevModelPoolChanged', () => renderJevModelPool(getJevSettings()))
 }
 
 export function initJevSettingsPanel() {
@@ -133,7 +70,11 @@ export function initJevSettingsPanel() {
   const pilot = document.getElementById('jevOwnEconomyPilot')
   if (pilot) {
     pilot.checked = settings.ownEconomyPilotEnabled === true
-    pilot.addEventListener('change', () => updateJevSettings({ ownEconomyPilotEnabled: pilot.checked }))
+    pilot.addEventListener('change', () => {
+      const current = getJevSettings()
+      if (pilot.checked && current.pilotModelKey === '') { pilot.checked = false; return }
+      updateJevSettings({ ownEconomyPilotEnabled: pilot.checked })
+    })
   }
   bindJevEndpoint(settings)
   bindJevModelPool(settings)

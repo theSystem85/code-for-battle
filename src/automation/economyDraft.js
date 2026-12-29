@@ -1,6 +1,6 @@
 import { parseCFBL } from './cfbl/parser.js'
-import { getJevSettings, listConfiguredJevEconomicModels } from '../ai/jevSettings.js'
-import { normalizeLocalEndpoint, requestLocalText } from '../ai/localModelEndpoint.js'
+import { getJevSettings, resolveLocalPoolModel } from '../ai/jevSettings.js'
+import { requestLocalText } from '../ai/localModelEndpoint.js'
 import { isEffectivelyOffline } from '../pwa/offlineState.js'
 
 // Only data crosses the model boundary.
@@ -12,11 +12,9 @@ const instructions = [
 ].join(' ')
 
 export function draftProvider(settings = getJevSettings()) {
-  const entry = listConfiguredJevEconomicModels(settings).find(item => item.key === settings.draftModelKey)
-  if (!entry || entry.provider !== settings.endpoint?.provider) return null
-  const endpoint = normalizeLocalEndpoint(entry.provider, settings.endpoint?.baseUrl)
-  if (!endpoint || ['jev-decision', 'cfb-gateway'].includes(endpoint.provider)) return null
-  return { baseUrl: endpoint.baseUrl, model: entry.model, ...(endpoint.provider === 'ollama' ? {} : { provider: endpoint.provider }) }
+  const entry = resolveLocalPoolModel(settings.draftModelKey, 'draft', settings)
+  if (!entry) return null
+  return { baseUrl: entry.baseUrl, model: entry.model, ...(entry.provider === 'ollama' ? {} : { provider: entry.provider }) }
 }
 
 function template(unit, count) {

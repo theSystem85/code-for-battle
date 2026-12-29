@@ -1,6 +1,7 @@
 // FEAT-c3be99435c5775b2fb046b7e2d708b8a — independent factual local commentary.
 import { getGatewaySessionRevision, hasGatewaySessionKey, isLocalModelId, normalizeLocalEndpoint, requestGatewayCommentary, requestGatewayEconomy, requestLocalDecision, requestLocalText } from './localModelEndpoint.js'
 import { isEffectivelyOffline } from '../pwa/offlineState.js'
+import { resolveLocalPoolModel } from './jevSettings.js'
 
 const ordinaryBuilding = new Set(['powerPlant', 'oreRefinery', 'hospital', 'gasStation', 'vehicleWorkshop', 'fireDepartment'])
 const ordinaryUnit = new Set(['harvester', 'ambulance', 'tankerTruck'])
@@ -38,8 +39,10 @@ const DECISION_OPTIONS = Object.freeze(['review power supply', 'review ore incom
 const localConfig = settings => normalizeLocalEndpoint(settings?.provider, settings?.baseUrl)
 
 export function configuredLocalCommentary(settings) {
-  const endpoint = localConfig(settings?.commentary?.localEndpoint)
-  const model = settings?.commentary?.localEndpoint?.model
+  const source = settings?.commentary?.localPoolModelKey == null ? settings?.commentary?.localEndpoint :
+    resolveLocalPoolModel(settings.commentary.localPoolModelKey, 'commentary')
+  const endpoint = localConfig(source)
+  const model = source?.model
   return settings?.commentary?.source === 'local' && endpoint && endpoint.provider !== 'jev-decision' && isLocalModelId(model) && (endpoint.provider !== 'cfb-gateway' || (['qwen', 'pups'].includes(model) && hasGatewaySessionKey()))
     ? { ...endpoint, model, ...(endpoint.provider === 'cfb-gateway' ? { sessionRevision: getGatewaySessionRevision() } : {}) } : null
 }

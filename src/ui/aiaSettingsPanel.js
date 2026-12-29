@@ -10,12 +10,19 @@
 
 import { getAiaSettings, updateAiaSettings, AIA_MIN_POLL_INTERVAL_SECONDS, AIA_MAX_POLL_INTERVAL_SECONDS } from '../aia/aiaSettings.js'
 import { AIA_GATEWAY_MODELS } from '../aia/aiaAdapter.js'
+import { listConfiguredJevEconomicModels, resolveLocalPoolModel } from '../ai/jevSettings.js'
 import { hasGatewaySessionKey } from '../ai/localModelEndpoint.js'
 import { showNotification } from './notifications.js'
 
 function renderModelOptions(select, settings) {
   if (!select) return
-  const pool = AIA_GATEWAY_MODELS
+  const pool = listConfiguredJevEconomicModels().filter(entry => entry.baseUrl && entry.capabilities.includes('aia'))
+  // Existing fixed-gateway selections remain usable until the user switches.
+  // New choices are drawn only from the shared configured pool.
+  if (!settings.modelFromPool && settings.modelKey && !pool.some(entry => entry.key === settings.modelKey)) {
+    const legacy = AIA_GATEWAY_MODELS.find(entry => entry.key === settings.modelKey)
+    if (legacy) pool.push({ ...legacy, label: legacy.label + ' (legacy selection)' })
+  }
   select.textContent = ''
   const placeholder = document.createElement('option')
   placeholder.textContent = settings.modelKey && pool.some(entry => entry.key === settings.modelKey)
@@ -33,7 +40,7 @@ function renderModelOptions(select, settings) {
   const hint = document.getElementById('settingsAiaModelHint')
   if (hint) {
     hint.textContent = hasGatewaySessionKey()
-      ? 'AIA uses the fixed private CFB gateway. Select an already qualified, running model; no fallback or model auto-start.'
+      ? 'Select a configured gateway model from the game model pool. Add one under Local economy models or Independent local commentary; no fallback or model auto-start.'
       : 'Enter the owner-supplied memory-only gateway session key in Local economy models or Independent local commentary. AIA stores no key.'
   }
 }
@@ -58,11 +65,16 @@ export function initAiaSettingsPanel() {
   if (modelSelect) {
     renderModelOptions(modelSelect, settings)
     modelSelect.addEventListener('change', () => {
-      updateAiaSettings({ modelKey: modelSelect.value || '' })
+      updateAiaSettings({ modelKey: modelSelect.value || '', modelFromPool: Boolean(resolveLocalPoolModel(modelSelect.value, 'aia')) })
       document.dispatchEvent(new CustomEvent('aiaSettingsChanged'))
     })
     // Keep the list fresh when the existing JEV pool changes elsewhere.
     document.addEventListener('jevModelPoolChanged', () => {
+      const current = getAiaSettings()
+      if (current.modelFromPool && current.modelKey && !resolveLocalPoolModel(current.modelKey, 'aia')) {
+        updateAiaSettings({ modelKey: '', modelFromPool: true })
+        document.dispatchEvent(new CustomEvent('aiaSettingsChanged'))
+      }
       renderModelOptions(modelSelect, getAiaSettings())
     })
   }

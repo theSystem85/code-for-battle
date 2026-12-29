@@ -22,6 +22,7 @@ export const AIA_MAX_REQUESTS_PER_MINUTE = 4
 export const DEFAULT_AIA_SETTINGS = Object.freeze({
   enabled: false,
   modelKey: '',
+  modelFromPool: false,
   ttsEnabled: true,
   pollIntervalSeconds: 90,
   maxRequestsPerMinute: 2,
@@ -54,6 +55,7 @@ function mergeSettings(base, patch) {
 function normalizeSettings(settings) {
   const normalized = Object.fromEntries(Object.keys(DEFAULT_AIA_SETTINGS).map(key => [key, settings[key]]))
   normalized.enabled = normalized.enabled === true
+  normalized.modelFromPool = normalized.modelFromPool === true
   normalized.ttsEnabled = normalized.ttsEnabled !== false
   normalized.modelKey = typeof normalized.modelKey === 'string' ? normalized.modelKey.trim() : ''
   normalized.pollIntervalSeconds = clampInterval(normalized.pollIntervalSeconds)

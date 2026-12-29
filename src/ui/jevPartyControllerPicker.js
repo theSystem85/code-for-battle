@@ -60,7 +60,7 @@ export function buildPartyControllerOptions({ includeManual = false } = {}) {
   }
   options.push({ value: PARTY_CONTROLLER_VALUE.NATIVE, label: '⚙️ Local AI' })
 
-  listConfiguredJevEconomicModels().forEach(model => {
+  listConfiguredJevEconomicModels().filter(model => model.capabilities.includes('economy')).forEach(model => {
     options.push({
       value: `${JEV_CONTROLLER_PREFIX}${model.key}`,
       label: `🏭 JEV ${model.label} · identity only`,

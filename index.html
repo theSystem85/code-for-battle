@@ -1690,6 +1690,10 @@
               </div>
               <p id="jevEndpointStatus" class="config-modal__note" role="status">Connection not tested. Availability checked after edits; use Test for inference.</p>
               <p class="config-modal__note">Only owner-configured private endpoints with browser access are supported. Direct endpoints do not use credentials; the private gateway accepts an owner-supplied memory-only session key. No automatic model actions or cloud fallback. Party JEV identity is display-only. Preview a bounded own-economy recommendation without issuing orders. The optional own-party construction pilot below is separate.</p>
+              <label class="config-modal__field">
+                <span>Own economy pilot model (from pool):</span>
+                <select id="jevOwnPilotModel" class="config-modal__select"></select>
+              </label>
               <label class="config-modal__field config-modal__field--toggle">
                 <input type="checkbox" id="jevOwnEconomyPilot">
                 <span>Enable own-party ordinary construction pilot (may queue one eligible building)</span>
@@ -1702,7 +1706,7 @@
               </label>
             </details>
             <details class="config-modal__subsection" data-llm-settings-section="party-model-pool">
-              <summary class="config-modal__subsection-summary"><h4 class="config-modal__section-title">Model Pool for Party AI</h4></summary>
+              <summary class="config-modal__subsection-summary"><h4 class="config-modal__section-title">Game Model Pool</h4></summary>
               <div class="config-modal__field config-modal__field--row">
                 <label class="config-modal__field config-modal__field--inline">
                   <span>Provider:</span>
@@ -1719,6 +1723,9 @@
                 <button id="llmPoolAddButton" class="config-modal__button" type="button">Add</button>
               </div>
               <div id="llmPoolList" class="config-modal__note">No LLM models added yet.</div>
+              <h4 class="config-modal__section-title">Local models</h4>
+              <p class="config-modal__note">Add private local models in Local economy models or Independent local commentary. Map each model to its supported features here and in the related settings. Local party-picker entries are identities only, not party controllers.</p>
+              <div id="gameLocalModelPoolList" class="config-modal__note"></div>
             </details>
             <details class="config-modal__subsection" data-llm-settings-section="strategic-timing">
               <summary class="config-modal__subsection-summary"><h4 class="config-modal__section-title">Strategic timing &amp; verbosity</h4></summary>
@@ -1775,6 +1782,10 @@
                 </select>
               </label>
               <label class="config-modal__field">
+                <span>Local commentary model (from pool):</span>
+                <select id="localCommentaryPoolModel" class="config-modal__select"></select>
+              </label>
+              <label class="config-modal__field">
                 <span>API format:</span>
                 <select id="localCommentaryProvider" class="config-modal__select">
                   <option value="ollama">Ollama native chat</option>
@@ -1799,6 +1810,7 @@
               <div class="config-modal__actions">
                 <button id="localCommentaryDiscover" class="config-modal__button" type="button">Discover models</button>
                 <button id="localCommentaryTest" class="config-modal__button" type="button">Test selected model</button>
+                <button id="localCommentaryPoolAdd" class="config-modal__button" type="button">Add to model pool</button>
               </div>
               <p id="localCommentaryStatus" class="config-modal__note" role="status">Connection not tested. Availability checked after edits; use Test for inference.</p>
               <p class="config-modal__note">Independent read-only local narrator of your own aggregate economy. No enemy information, coordinates, tactical orders, arbitrary actions or cloud fallback. The commentary toggle, polling interval and voice settings apply.</p>

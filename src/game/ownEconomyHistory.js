@@ -1,6 +1,7 @@
 // FEAT-dacf90eb0ea04068ba06db44f771563c — local receipts only. Ledger
 // replacement on load/reset invalidates both history and pending attribution.
 import { serializeScopedProductionLedger } from './scopedProductionLedger.js'
+import { resolveLocalPoolModel } from '../ai/jevSettings.js'
 
 const activations = new WeakMap()
 const histories = new WeakMap()
@@ -21,7 +22,8 @@ function pilotIdentity(endpoint) {
 }
 
 export function selectedOwnPilot(state, settings) {
-  return settings?.ownEconomyPilotEnabled === true && localLedger(state) ? pilotIdentity(settings.endpoint) : null
+  return settings?.ownEconomyPilotEnabled === true && localLedger(state)
+    ? pilotIdentity(settings.pilotModelKey == null ? settings.endpoint : resolveLocalPoolModel(settings.pilotModelKey, 'economy', settings)) : null
 }
 
 export function ownEconomyHistory(state) {

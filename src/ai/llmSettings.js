@@ -16,6 +16,7 @@ export const DEFAULT_LLM_SETTINGS = {
     provider: 'openai',
     modelKey: '',
     source: 'pool',
+    localPoolModelKey: null,
     localEndpoint: { provider: 'ollama', baseUrl: 'http://localhost:11434', model: '' },
     promptOverride: '',
     ttsEnabled: true,

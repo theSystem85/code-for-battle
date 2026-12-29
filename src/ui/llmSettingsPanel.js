@@ -2,6 +2,8 @@ import { getLlmSettings, updateLlmSettings } from '../ai/llmSettings.js'
 import { fetchCostMap, fetchModelList, formatModelCost, getModelCostInfo } from '../ai/llmProviders.js'
 import { bindLocalModelFields } from './localModelSettingsFields.js'
 import { showNotification } from './notifications.js'
+import { resolveLocalPoolModel } from '../ai/jevSettings.js'
+import { addConfiguredLocalModel, applyLocalModelForm, matchesLocalPoolEndpoint, renderLocalPoolOptions } from './localModelPool.js'
 
 const PROVIDERS = [
   { id: 'openai', label: 'OpenAI' },
@@ -293,9 +295,40 @@ function bindCommentarySettings(settings) {
     sourceSelect.value = settings.commentary.source === 'local' ? 'local' : 'pool'
     sourceSelect.addEventListener('change', () => updateLlmSettings({ commentary: { source: sourceSelect.value } }))
   }
-  bindLocalModelFields('localCommentary', settings.commentary.localEndpoint || {}, localEndpoint => {
-    updateLlmSettings({ commentary: { localEndpoint } })
+  bindLocalModelFields('localCommentary', resolveLocalPoolModel(settings.commentary.localPoolModelKey, 'commentary') || settings.commentary.localEndpoint || {}, localEndpoint => {
+    const current = getLlmSettings().commentary
+    const selected = resolveLocalPoolModel(current.localPoolModelKey, 'commentary')
+    const patch = matchesLocalPoolEndpoint(selected, localEndpoint) ? {} : { localPoolModelKey: null }
+    updateLlmSettings({ commentary: { localEndpoint, ...patch } })
+    renderLocalPoolOptions(poolSelect, 'commentary', getLlmSettings().commentary.localPoolModelKey, 'Choose model from pool (or configure manually)')
   })
+  const poolSelect = document.getElementById('localCommentaryPoolModel')
+  const refreshLocalOptions = () => renderLocalPoolOptions(poolSelect, 'commentary', getLlmSettings().commentary.localPoolModelKey,
+    'Choose model from pool (or configure manually)')
+  const selectLocalModel = key => {
+    const entry = resolveLocalPoolModel(key, 'commentary')
+    updateLlmSettings({ commentary: { localPoolModelKey: key || '',
+      ...(entry ? { source: 'local', localEndpoint: { provider: entry.provider, baseUrl: entry.baseUrl, model: entry.model } } : {}) } })
+    if (entry) {
+      if (sourceSelect) sourceSelect.value = 'local'
+      applyLocalModelForm('localCommentary', entry)
+    }
+    refreshLocalOptions()
+  }
+  poolSelect?.addEventListener('change', () => selectLocalModel(poolSelect.value))
+  document.getElementById('localCommentaryPoolAdd')?.addEventListener('click', () => {
+    const key = addConfiguredLocalModel('localCommentary', 'commentary')
+    if (key) selectLocalModel(key)
+  })
+  document.addEventListener('jevModelPoolChanged', () => {
+    refreshLocalOptions()
+    const current = getLlmSettings().commentary
+    if (current.localPoolModelKey && !resolveLocalPoolModel(current.localPoolModelKey, 'commentary')) {
+      updateLlmSettings({ commentary: { localPoolModelKey: '', enabled: false } })
+      if (enabledToggle) enabledToggle.checked = false
+    }
+  })
+  refreshLocalOptions()
   const enabledToggle = document.getElementById('llmCommentaryEnabled')
   const modelSelect = document.getElementById('llmCommentaryModel')
   const promptInput = document.getElementById('llmCommentaryPrompt')

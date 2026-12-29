@@ -19,6 +19,7 @@
 import { getAiaSettings } from './aiaSettings.js'
 import { hasGatewaySessionKey, requestGatewayEconomy, requestGatewayCommentary } from '../ai/localModelEndpoint.js'
 import { sanitizeAiaModelTurn } from './aiaCatalog.js'
+import { resolveLocalPoolModel } from '../ai/jevSettings.js'
 
 export const AIA_ADAPTER_CONTRACT_VERSION = 1
 export const AIA_REQUEST_TIMEOUT_MS = 30000
@@ -73,11 +74,14 @@ function composeGatewayTurn(context, choice) {
 
 export function resolveAiaModelConfig(settings = getAiaSettings()) {
   const key = typeof settings?.modelKey === 'string' ? settings.modelKey.trim() : ''
-  const entry = AIA_GATEWAY_MODELS.find(item => item.key === key)
+  const selected = settings?.modelFromPool === true ? resolveLocalPoolModel(key, 'aia') : null
+  const entry = settings?.modelFromPool === true
+    ? AIA_GATEWAY_MODELS.find(item => selected?.provider === 'cfb-gateway' && item.model === selected.model)
+    : AIA_GATEWAY_MODELS.find(item => item.key === key)
   if (!entry || !hasGatewaySessionKey()) return { available: false,
     reason: !key ? 'no-model-key' : !entry ? 'model-not-in-pool' : 'gateway-key-missing',
     provider: null, model: null, label: null }
-  return { available: true, reason: null, provider: 'cfb-gateway', model: entry.model, label: entry.label, baseUrl: GATEWAY_BASE }
+  return { available: true, reason: null, provider: 'cfb-gateway', model: entry.model, label: selected?.label || entry.label, baseUrl: GATEWAY_BASE }
 }
 
 export function createAiaLocalModelAdapter() {
