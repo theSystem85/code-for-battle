@@ -88,3 +88,17 @@ except the fixed local loopback gateway address.
 The prior ordinary local development candidate and voice requirements are
 recorded in the linked TODOs; no prior transcripts, credentials or other
 project history are reproduced here.
+
+### Secure hosted page to the fixed loopback gateway
+
+Gateway requests explicitly declare `targetAddressSpace: 'loopback'` for
+`http://127.0.0.1:8027` only. This standards-based Fetch hint is ignored by
+browsers that do not implement it; it does not override local-network permission,
+mixed-content restrictions, CORS or authorization. The connection-check UI
+reads the browser's `loopback-network` permission (or legacy
+`local-network-access` descriptor if unsupported) when a gateway fetch
+fails without an HTTP status. It distinguishes granted, denied, ask/prompt,
+and unsupported/unknown; it never requests a permission independently of the
+owner's explicit connection check. A granted result is not proof of connectivity.
+An actual hosted Safari connection still requires owner verification; a mock
+test cannot establish that Safari implements the hint or supports the route.

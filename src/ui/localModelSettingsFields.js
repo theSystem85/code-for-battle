@@ -1,4 +1,4 @@
-import { discoverGatewayModels, hasGatewaySessionKey, setGatewaySessionKey, discoverLocalModels, isLocalModelId, normalizeLocalEndpoint, testLocalModel } from '../ai/localModelEndpoint.js'
+import { getGatewayNetworkPermission, discoverGatewayModels, hasGatewaySessionKey, setGatewaySessionKey, discoverLocalModels, isLocalModelId, normalizeLocalEndpoint, testLocalModel } from '../ai/localModelEndpoint.js'
 
 /** Explicit connection checks; never poll or discover on page load. */
 export function bindLocalModelFields(prefix, initial, onSave) {
@@ -116,7 +116,18 @@ export function bindLocalModelFields(prefix, initial, onSave) {
         return
       }
       const knownStatus = /^Endpoint returned HTTP \d+\.$/.test(error.message) ? error.message + ' ' : ''
-      show(`${knownStatus}Could not complete the request. Check model service, authorization, HTTPS/mixed content and browser CORS/private-network policy. No proxy or cloud fallback is used.`)
+      let diagnostic = ''
+      if (endpoint.provider === 'cfb-gateway' && !knownStatus) {
+        const permission = await getGatewayNetworkPermission()
+        if (revision !== current) return
+        diagnostic = ({
+          denied: ' Browser reports local-network access denied. Check this site’s local-network permission in your browser and retry.',
+          prompt: ' Browser reports local-network access is ask/prompt. Allow only the intended site if a browser prompt appears, then retry.',
+          granted: ' Browser reports local-network access granted; this does not establish gateway reachability or CORS approval.',
+          unsupported: ' This browser does not report local-network permission via the Permissions API; permission state is unknown.'
+        })[permission]
+      }
+      show(`${knownStatus}Could not complete the request.${diagnostic} Check model service, authorization, HTTPS/mixed content and browser CORS/private-network policy. No proxy or cloud fallback is used.`)
     } finally {
       if (revision === current) {
         pending = null

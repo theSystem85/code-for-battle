@@ -185,3 +185,38 @@ test('[E99942] opt-in ordinary own-economy pilot uses existing power-plant queue
   expect(await page.evaluate(() => window.ordinaryChoices[0].options)).toContain('review power supply')
   expect(await page.evaluate(() => window.ordinaryChoices[0].options)).toContain('no change')
 })
+
+test('[E99944] fixed loopback gateway check reports browser permission without bypass or extra request', async({ page }) => {
+  await page.addInitScript(() => {
+    const original = window.fetch
+    window.lnaCalls = []
+    window.lnaPermission = 'denied'
+    Object.defineProperty(navigator, 'permissions', { value: { query: async descriptor => {
+      if (!['loopback-network', 'local-network-access'].includes(descriptor.name)) throw new TypeError('unexpected descriptor')
+      if (window.lnaPermission === 'unsupported') throw new TypeError('unsupported descriptor')
+      return { state: window.lnaPermission }
+    } } })
+    window.fetch = async(url, options) => {
+      if (!String(url).startsWith('http://127.0.0.1:8027/')) return original(url, options)
+      window.lnaCalls.push({ target: String(url), addressSpace: options.targetAddressSpace })
+      throw new TypeError('network request failed')
+    }
+  })
+  await prepareRegressionScenario(page, 521, 64, 60000)
+  await page.locator('#helpBtn').click()
+  await page.locator('[data-config-tab="runtime"]').click()
+  await page.locator('[data-llm-settings-section="local-economy"] > summary').click()
+  await page.locator('#jevEndpointProvider').selectOption('cfb-gateway')
+  await page.locator('#jevEndpointKey').fill('c'.repeat(64))
+  const status = page.locator('#jevEndpointStatus')
+  for (const [permission, label] of [['denied', 'local-network access denied'], ['prompt', 'is ask/prompt'],
+    ['unsupported', 'permission state is unknown'], ['granted', 'does not establish gateway reachability']]) {
+    await page.evaluate(value => { window.lnaPermission = value }, permission)
+    await page.locator('#jevEndpointDiscover').click()
+    await expect(status).toContainText(label)
+    await expect(status).toContainText('No proxy or cloud fallback')
+  }
+  expect(await page.evaluate(() => window.lnaCalls)).toEqual(Array(4).fill({
+    target: 'http://127.0.0.1:8027/health', addressSpace: 'loopback'
+  }))
+})

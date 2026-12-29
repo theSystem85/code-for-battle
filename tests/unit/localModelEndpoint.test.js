@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { discoverLocalModels, normalizeLocalEndpoint, requestLocalDecision, requestLocalText, testLocalModel } from '../../src/ai/localModelEndpoint.js'
+import { getGatewayNetworkPermission, discoverLocalModels, normalizeLocalEndpoint, requestLocalDecision, requestLocalText, testLocalModel } from '../../src/ai/localModelEndpoint.js'
 import { buildOwnEconomySummary, configuredLocalCommentary, previewOrdinaryEconomyDecision, requestOwnEconomyCommentary } from '../../src/ai/localEconomyModel.js'
 
 const openai = { provider: 'openai-compatible', baseUrl: 'http://10.12.0.4:8000/v1' }
@@ -126,5 +126,42 @@ describe('dedicated gateway contract', () => {
     mockFetch({ topic: 'unknown', text: 'bogus external text' })
     expect(await requestOwnEconomyCommentary(endpoint, summary)).toBe('')
     setGatewaySessionKey('')
+  })
+})
+
+describe('fixed gateway browser local-network permission', () => {
+  it('[U99890] declares loopback address space only on exact gateway requests', async() => {
+    const { discoverGatewayModels, setGatewaySessionKey } = await import('../../src/ai/localModelEndpoint.js')
+    setGatewaySessionKey('a'.repeat(64))
+    try {
+      mockFetch({ status: 'ok', models: {} })
+      await discoverGatewayModels({ provider: 'cfb-gateway', baseUrl: 'http://127.0.0.1:8027/v1' })
+      expect(fetch).toHaveBeenCalledWith('http://127.0.0.1:8027/health', expect.objectContaining({
+        targetAddressSpace: 'loopback', credentials: 'omit', redirect: 'error'
+      }))
+      mockFetch({ data: [] })
+      await discoverLocalModels(openai)
+      expect(fetch.mock.calls[0][1]).not.toHaveProperty('targetAddressSpace')
+      await expect(discoverGatewayModels({ provider: 'cfb-gateway', baseUrl: 'http://127.0.0.1:8028' })).rejects.toThrow('Invalid gateway')
+      expect(fetch).toHaveBeenCalledTimes(1)
+    } finally { setGatewaySessionKey('') }
+  })
+  it('[U99893] queries permission read-only and distinguishes unsupported browsers from refusal', async() => {
+    const query = vi.fn()
+    vi.stubGlobal('navigator', { permissions: { query } })
+    for (const state of ['granted', 'denied', 'prompt']) {
+      query.mockResolvedValueOnce({ state })
+      expect(await getGatewayNetworkPermission()).toBe(state)
+    }
+    query.mockRejectedValueOnce(new TypeError('Unsupported descriptor')).mockResolvedValueOnce({ state: 'prompt' })
+    expect(await getGatewayNetworkPermission()).toBe('prompt')
+    query.mockRejectedValueOnce(new TypeError('Unsupported descriptor')).mockRejectedValueOnce(new TypeError('Unsupported descriptor'))
+    expect(await getGatewayNetworkPermission()).toBe('unsupported')
+    vi.stubGlobal('navigator', {})
+    expect(await getGatewayNetworkPermission()).toBe('unsupported')
+    expect(query.mock.calls.map(([descriptor]) => descriptor.name)).toEqual([
+      'loopback-network', 'loopback-network', 'loopback-network', 'loopback-network',
+      'local-network-access', 'loopback-network', 'local-network-access'
+    ])
   })
 })

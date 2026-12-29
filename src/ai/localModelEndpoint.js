@@ -16,6 +16,23 @@ export function setGatewaySessionKey(value) {
 export function hasGatewaySessionKey() { return Boolean(gatewaySessionKey) }
 export function getGatewaySessionRevision() { return gatewaySessionRevision }
 
+// Browser-owned permission, read-only. Browsers that don't implement this
+// Permissions API descriptor must not be reported as denied or granted.
+export async function getGatewayNetworkPermission() {
+  const permissions = globalThis.navigator?.permissions
+  if (typeof permissions?.query !== 'function') return 'unsupported'
+  // Newer browsers distinguish loopback from a private LAN. Legacy browsers
+  // may only implement the broader descriptor. A known denial is final.
+  for (const name of ['loopback-network', 'local-network-access']) {
+    try {
+      const result = await permissions.query({ name })
+      if (['granted', 'denied', 'prompt'].includes(result?.state)) return result.state
+    } catch { /* Unsupported descriptor; no request or alternate endpoint. */ }
+  }
+  return 'unsupported'
+}
+
+
 function isPrivateHost(host) {
   if (host === 'localhost' || host === '[::1]') return true
   const parts = host.split('.').map(Number)
@@ -66,6 +83,10 @@ async function requestJson(endpoint, suffix, options = {}, signal) {
         ...(options.headers || {}),
         ...(validated.provider === 'cfb-gateway' ? { Authorization: `Bearer ${gatewaySessionKey}` } : {})
       },
+      // Declare the address space for the exact, fixed, normalized CFB
+      // gateway only. Unsupported browsers ignore the dictionary member.
+      // This is a browser permission hint, not a way around permission/CORS.
+      ...(validated.provider === 'cfb-gateway' ? { targetAddressSpace: 'loopback' } : {}),
       credentials: 'omit',
       redirect: 'error',
       cache: 'no-store',
