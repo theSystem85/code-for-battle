@@ -34,7 +34,7 @@ const definitions = [
   ['cc.base.if.economy','Treasury Feed','base','build','if',1,0,['cc.base.start'],['money','moneyPerMinute','power','always'],[],[]],
   ['cc.base.if.census','Base Census','base','build','if',2,1,['cc.base.if.economy'],['unitCount','buildingCount','burningBuildingCount'],[],[]],
   ['cc.base.if.enemies','Recon Uplink','base','build','if',3,2,['cc.base.if.census'],['enemyUnitCount','enemyBuildingCount'],[],[]],
-  ['cc.base.do.economy','Economy Blueprints','base','build','do',1,0,['cc.base.start'],[],['repairBuilding','sellBuilding'],[['buildBuilding','buildingType',['powerPlant','oreRefinery','concreteWall']]]],
+  ['cc.base.do.economy','Economy Blueprints','base','build','do',1,0,['cc.base.start'],[],['repairBuilding','sellBuilding'],[['buildBuilding','buildingType',['powerPlant','oreRefinery','concreteWall','wallGateHorizontal','wallGateVertical']]]],
   ['cc.base.do.support','Support Blueprints','base','build','do',2,1,['cc.base.do.economy'],[],[],[['buildBuilding','buildingType',['vehicleWorkshop','fireDepartment','hospital','gasStation','ammunitionFactory','radarStation','commandCenter']]]],
   ['cc.base.do.production','Production Blueprints','base','build','do',3,2,['cc.base.do.support'],[],[],[['buildBuilding','buildingType',['vehicleFactory','helipad','airstrip','constructionYard']]]],
   ['cc.base.do.defence','Fortification Blueprints','base','build','do',4,3,['cc.base.do.production'],[],[],[['buildBuilding','buildingType',['turretGunV1','turretGunV2','turretGunV3','rocketTurret','teslaCoil','artilleryTurret']]]],

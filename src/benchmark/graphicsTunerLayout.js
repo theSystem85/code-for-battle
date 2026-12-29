@@ -22,7 +22,7 @@ const BASE = [
   ['turretGunV1', 34, 17], ['turretGunV2', 35, 19], ['turretGunV3', 36, 21],
   ['teslaCoil', 36, 12], ['artilleryTurret', 24, 23], ['rocketTurret', 33, 23],
   ['shipyard', 15, 24], ['concreteWall', 37, 15], ['concreteWall', 37, 16], ['concreteWall', 37, 17],
-  ['street', 18, 16]
+  ['wallGateHorizontal', 42, 8], ['wallGateVertical', 11, 4], ['street', 18, 16]
 ]
 export const GRAPHICS_AIR_TYPES = ['apache', 'f22Raptor', 'f35']
 const LAND = Object.keys(UNIT_PROPERTIES).filter(type => type !== 'base' && !GRAPHICS_AIR_TYPES.includes(type) && !navalUnitTypes.includes(type))

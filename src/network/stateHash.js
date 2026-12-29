@@ -246,6 +246,8 @@ function hashBuilding(building) {
     hash = hashCombine(hash, quantize(building.rallyPoint.y, 1))
   }
 
+  if (Number.isFinite(building.gateLowered)) hash = hashCombine(hash, quantize(building.gateLowered, 1000))
+
   // Hash health
   hash = hashCombine(hash, quantize(building.health, 1))
   hash = hashCombine(hash, quantize(building.maxHealth, 1))

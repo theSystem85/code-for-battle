@@ -1,3 +1,4 @@
+import { isWallGate } from '../game/wallGate.js'
 import { isZenModeEnabled } from '../ui/zenMode.js'
 import { hasWallPedestal, isWallStructure } from '../game/wallStructureVariant.js'
 import { buildingPerspective, buildingHudArtBounds, WALL_PEDESTAL_ART_LIFT } from './buildingPerspective.js'
@@ -147,6 +148,36 @@ export class BuildingRenderer {
     const baseY = building.y * TILE_SIZE - scrollOffset.y
     const width = building.width * TILE_SIZE
     const height = building.height * TILE_SIZE
+    if (isWallGate(building)) {
+      const horizontal = building.type === 'wallGateHorizontal'
+      const lowered = building.gateLowered || 0
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(screenX, baseY, width, height)
+      ctx.clip()
+      ctx.fillStyle = '#777269'
+      if (horizontal) ctx.fillRect(screenX, baseY + TILE_SIZE * 0.53, width, TILE_SIZE * 0.12)
+      else ctx.fillRect(screenX + TILE_SIZE * 0.46, baseY, TILE_SIZE * 0.12, height)
+      if (lowered < 1) {
+        for (let i = 0; i < 3; i++) {
+          const x = screenX + (horizontal ? i * TILE_SIZE : 0)
+          const y = baseY + (horizontal ? 0 : i * TILE_SIZE)
+          ctx.save()
+          // Gate artwork descends into a fixed ground slot rather than sliding sideways.
+          const sink = lowered * TILE_SIZE * 0.6
+          ctx.beginPath()
+          ctx.rect(x, y, TILE_SIZE, horizontal ? TILE_SIZE * 0.65 : TILE_SIZE)
+          ctx.clip()
+          this.renderWallPedestalLayer(ctx, horizontal ? 'concreteWallHorizontal' : 'concreteWallVertical', x, y + sink, TILE_SIZE, TILE_SIZE)
+          ctx.fillStyle = '#a48c44'
+          if (horizontal) ctx.fillRect(x, y + TILE_SIZE * 0.54 + sink, TILE_SIZE, 1)
+          else ctx.fillRect(x + TILE_SIZE * 0.50, y + sink, 1, TILE_SIZE)
+          ctx.restore()
+        }
+      }
+      ctx.restore()
+      return
+    }
     // Only the artwork registration changes. No simulation position, tile,
     // direction, targeting, collision or other building behavior changes.
     const mounted = hasWallPedestal(building)

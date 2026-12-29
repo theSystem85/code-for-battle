@@ -1,3 +1,4 @@
+import { gateAccessAllowed } from './game/wallGate.js'
 import { RESCUE_HELICOPTER, createRescueSupportState, isRescueHospital } from './game/rescueSupport.js'
 import { QUADCOPTER_BATTERY_DISTANCE, QUADCOPTER_FLIGHT_ALTITUDE } from './game/quadcopterBattery.js'
 import { PLANE_FACTORY_AIRCRAFT, findGalaxySpawnTile, isAircraftProducer, isQuadcopterType, isGroundAircraftDelivery } from './production/aircraftProduction.js'
@@ -414,7 +415,7 @@ export const findPath = logPerformance(function findPath(start, end, mapGrid, oc
   let adjustedEnd = { ...end }
   const destTile = mapGrid[adjustedEnd.y][adjustedEnd.x]
   const destType = destTile.type
-  const destHasBuilding = hasBlockingBuilding(destTile)
+  const destHasBuilding = hasBlockingBuilding(destTile) && !gateAccessAllowed(destTile.building, unitOwner)
   const destSeedCrystal = destTile.seedCrystal
   const destinationIsStart = adjustedEnd.x === start.x && adjustedEnd.y === start.y
   const destOccupied = !destinationIsStart &&
@@ -638,16 +639,16 @@ function isTileWithinBounds(mapGrid, x, y) {
   return y >= 0 && y < mapGrid.length && x >= 0 && x < mapGrid[0].length
 }
 
-function isTerrainBlocked(tile) {
-  return tile.type === 'water' || tile.type === 'rock' || hasBlockingBuilding(tile) || tile.seedCrystal
+function isTerrainBlocked(tile, owner) {
+  return tile.type === 'water' || tile.type === 'rock' || (hasBlockingBuilding(tile) && !gateAccessAllowed(tile.building, owner)) || tile.seedCrystal
 }
 
-function isTilePassable(mapGrid, x, y) {
+function isTilePassable(mapGrid, x, y, owner) {
   if (!isTileWithinBounds(mapGrid, x, y)) {
     return false
   }
   const tile = mapGrid[y][x]
-  return !isTerrainBlocked(tile)
+  return !isTerrainBlocked(tile, owner)
 }
 
 function isTilePassableForMode(mapGrid, x, y, options = {}) {
@@ -661,7 +662,7 @@ function isTilePassableForMode(mapGrid, x, y, options = {}) {
     const tile = mapGrid?.[y]?.[x]
     return Boolean(tile && tile.type !== 'rock' && !hasBlockingBuilding(tile) && !tile.seedCrystal)
   }
-  if (!isTilePassable(mapGrid, x, y)) {
+  if (!isTilePassable(mapGrid, x, y, options.unitOwner)) {
     return false
   }
   if (!options.streetOnly) {
@@ -679,7 +680,8 @@ function isTileBlockedForUnit(occupancyMap, x, y, options = {}) {
   if (
     options.movementType !== 'water' &&
     options.movementType !== 'amphibious' &&
-    hasFixedOccupancy(occupancyMap?.[y]?.[x])
+    hasFixedOccupancy(occupancyMap?.[y]?.[x]) &&
+    !(gateAccessAllowed(options.mapGrid?.[y]?.[x]?.building, options.unitOwner) && fixedOccupancyCount(occupancyMap?.[y]?.[x]) === 1)
   ) {
     return true
   }

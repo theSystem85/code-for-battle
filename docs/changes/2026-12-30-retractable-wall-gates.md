@@ -1,0 +1,2 @@
+- [x] **Retractable wall gates** (FEAT-4f46b6f964d54549ab85d7c88c2084b2)
+  - Three-cell wall gates use the selected photo and a subtle muted stripe, lower into the ground for ordinary friendly traffic, and retain simulation state across local saves. Spec: [retractable wall gates](../../specs/retractable-wall-gates.md).

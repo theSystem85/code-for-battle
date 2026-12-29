@@ -77,6 +77,8 @@ const buildingDescriptions = {
   rocketTurret: 'Long-range rocket defense against heavy armor.',
   teslaCoil: 'High-voltage defense that shocks clustered enemies.',
   artilleryTurret: 'Long-range artillery bombardment for siege defense.',
+  wallGateHorizontal: 'Retractable three-tile wall gate (horizontal).',
+  wallGateVertical: 'Retractable three-tile wall gate (vertical).',
   concreteWall: 'Hardened barrier that blocks enemy movement.',
   // FEAT-36d89a5c21d244fe85edf2ac2c19b292 (#1405) / FEAT-c95624c1df0b4e4191cb9a3ac31edec0 (#1406):
   // fictional civilian orbital payloads with abstract, display-only counters.

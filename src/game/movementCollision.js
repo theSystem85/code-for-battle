@@ -1,3 +1,4 @@
+import { gateOpenFor } from './wallGate.js'
 import { areAllied, diplomacyOwner } from './diplomacy.js'
 import {
   TILE_SIZE,
@@ -209,7 +210,7 @@ function isTileBlockedForCollision(mapGrid, tileX, tileY, unit = null) {
     return true
   }
 
-  if (hasBlockingBuilding(tile)) {
+  if (hasBlockingBuilding(tile) && !gateOpenFor(tile.building, unit.owner)) {
     return true
   }
 
@@ -236,6 +237,7 @@ function isPositionBlockedForCollision(unit, targetX, targetY, mapGrid, occupanc
 
   if (!unit.isNaval && occupancyMap && occupancyMap[tileY]) {
     let occupancy = totalOccupancyCount(occupancyMap[tileY][tileX] || 0)
+    if (gateOpenFor(mapGrid[tileY]?.[tileX]?.building, unit.owner)) occupancy = Math.max(0, occupancy - 1)
     const currentTileX = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
     const currentTileY = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
 
@@ -560,7 +562,7 @@ export function checkUnitCollision(unit, mapGrid, occupancyMap, units, wrecks = 
           return { collided: true, type: 'terrain', tileX, tileY }
         }
         // Center tile is on airstrip street — skip building check
-      } else if (hasBlockingBuilding(tile)) {
+      } else if (hasBlockingBuilding(tile) && !gateOpenFor(tile.building, unit.owner)) {
         if ((unit.type === 'apache' || unit.type === 'f35') && tile.building?.type === 'helipad') {
           return { collided: false }
         }
@@ -1396,7 +1398,7 @@ export function calculateCollisionAvoidance(unit, units, mapGrid, occupancyMap) 
         const row = occupancyMap[tileY]
         if (row) {
           const raw = row[tileX] || 0
-          const fixed = fixedOccupancyCount(raw)
+          const fixed = fixedOccupancyCount(raw) - (gateOpenFor(mapGrid[tileY]?.[tileX]?.building, unit.owner) ? 1 : 0)
           const movable = movableOccupancyCount(raw)
           const myTileX = (unitCenterX / TILE_SIZE) | 0
           const myTileY = (unitCenterY / TILE_SIZE) | 0

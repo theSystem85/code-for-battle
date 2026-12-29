@@ -58,6 +58,8 @@ function resolveBuildingImagePath(buildingType, preferDamaged) {
 
 // Get cached building image or load and cache it
 export function getBuildingImage(buildingType, preferDamaged = false, callback = null) {
+  if (buildingType === 'wallGateHorizontal') buildingType = 'concreteWallHorizontal'
+  if (buildingType === 'wallGateVertical') buildingType = 'concreteWallVertical'
   if (typeof preferDamaged === 'function') {
     callback = preferDamaged
     preferDamaged = false

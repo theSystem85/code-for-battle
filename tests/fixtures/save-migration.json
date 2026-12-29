@@ -19,21 +19,36 @@
       "schema": 1
     },
     {
-      "source": "src/missions/mission_full_base_test.js",
+      "source": "scripts/generateFullBaseTest.js",
       "original": {
-        "size": 119247,
-        "sha256": "18e275132957080ccb4355deb291bde2d9b9da5ea9ce8b0f460b28cc05a300c9"
+        "size": 121033,
+        "sha256": "66dcb34a05064d71461e61c80702d1fd531e962bbbe4a6ba80697ad2663a5de9"
       },
       "file": "src/missions/mission_full_base_test.cfbz",
       "stored": {
-        "size": 4569,
-        "sha256": "0896df0af0fa8511aebd221968c2c10a5ba592bd3414e9644220c07c2d678497"
+        "size": 4715,
+        "sha256": "097d42ff207a69bc7d39f4a8fe8f14f6accba557f38f2affd41c1c1f42e5c42b"
       },
       "decoded": {
-        "size": 119169,
-        "sha256": "0c04dbdbccb115b618f45f58a7e73775ca6e7a39e37836b14bcd934a35a7f982"
+        "size": 121033,
+        "sha256": "66dcb34a05064d71461e61c80702d1fd531e962bbbe4a6ba80697ad2663a5de9"
       },
-      "schema": 1
+      "schema": 1,
+      "previousMigrationReceipt": {
+        "source": "src/missions/mission_full_base_test.js",
+        "original": {
+          "size": 119247,
+          "sha256": "18e275132957080ccb4355deb291bde2d9b9da5ea9ce8b0f460b28cc05a300c9"
+        },
+        "stored": {
+          "size": 4569,
+          "sha256": "0896df0af0fa8511aebd221968c2c10a5ba592bd3414e9644220c07c2d678497"
+        },
+        "decoded": {
+          "size": 119169,
+          "sha256": "0c04dbdbccb115b618f45f58a7e73775ca6e7a39e37836b14bcd934a35a7f982"
+        }
+      }
     },
     {
       "source": "src/missions/mission_demo.js",

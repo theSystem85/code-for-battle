@@ -672,6 +672,8 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
       health: building.health,
       maxHealth: building.maxHealth,
       wallPedestal: hasWallPedestal(building) || undefined,
+      gateLowered: building.gateLowered,
+      gateLastUpdate: building.gateLastUpdate,
       constructionProgress: building.constructionProgress,
       constructionStartTime: building.constructionStartTime,
       constructionElapsed,

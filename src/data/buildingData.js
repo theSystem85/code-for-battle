@@ -454,6 +454,14 @@ export const buildingData = {
     health: 1,
     smokeSpots: []
   },
+  wallGateHorizontal: {
+    width: 3, height: 1, cost: 300, power: 0,
+    image: 'wall_gate.webp', displayName: 'Wall Gate (Horizontal)', health: 600, smokeSpots: []
+  },
+  wallGateVertical: {
+    width: 1, height: 3, cost: 300, power: 0,
+    image: 'wall_gate.webp', displayName: 'Wall Gate (Vertical)', health: 600, smokeSpots: []
+  },
   concreteWall: {
     width: 1,
     height: 1,

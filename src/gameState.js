@@ -6,7 +6,7 @@ import { normalizeDecorationSettings } from './game/decorationSettings.js'
 
 export const STARTING_BUILDING_TYPES = Object.freeze([
   'constructionYard', 'oreRefinery', 'powerPlant', 'vehicleFactory', 'vehicleWorkshop',
-  'radarStation', 'hospital', 'helipad', 'gasStation', 'turretGunV1', 'street', 'concreteWall'
+  'radarStation', 'hospital', 'helipad', 'gasStation', 'turretGunV1', 'street', 'concreteWall', 'wallGateHorizontal', 'wallGateVertical'
 ])
 
 export const gameState = {

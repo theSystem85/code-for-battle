@@ -1,3 +1,5 @@
+import { getSpatialQuadtree } from './spatialQuadtree.js'
+import { advanceWallGate, isWallGate } from './wallGate.js'
 import { relayOwnerAssetNotice } from '../network/ownerNotifications.js'
 import { pushNotification } from '../ui/notificationHistory.js'
 import { areAllied, recordDiplomacyDamage } from './diplomacy.js'
@@ -62,6 +64,13 @@ export const updateBuildings = logPerformance(function updateBuildings(gameState
   if (gameState.buildings && gameState.buildings.length > 0) {
     for (let i = gameState.buildings.length - 1; i >= 0; i--) {
       const building = gameState.buildings[i]
+      if (isWallGate(building)) {
+        const nearby = getSpatialQuadtree()?.queryNearbyGround(
+          (building.x + building.width / 2) * TILE_SIZE,
+          (building.y + building.height / 2) * TILE_SIZE, 6 * TILE_SIZE
+        ) || units
+        advanceWallGate(building, nearby, now, gameState)
+      }
 
       if (building.health > 0 && !building.isBeingSold && advanceBuildingConstruction(building, now)) {
         if (building.type === 'civilianReceiverStation') updatePowerSupply(gameState.buildings, gameState)

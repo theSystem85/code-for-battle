@@ -20,7 +20,7 @@ import { overlapsOrdinaryBlueprintReservation } from '../planning/ordinaryBluepr
 import { hasMovableOccupancy, movableOccupancyCount } from '../game/occupancyTags.js'
 import { getValidDecorationCell } from '../rendering/decorationLayout.js'
 
-const NON_EXPANDING_BUILD_AREA_TYPES = new Set(['street', 'concreteWall'])
+const NON_EXPANDING_BUILD_AREA_TYPES = new Set(['street', 'concreteWall', 'wallGateHorizontal', 'wallGateVertical'])
 export const SHIPYARD_BUILD_RANGE_TILES = 4
 export const PLACEMENT_OVERLAY_GREEN = 'rgba(0, 255, 0, 0.5)'
 export const PLACEMENT_OVERLAY_ORANGE = 'rgba(255, 165, 0, 0.5)'
@@ -115,7 +115,7 @@ function canExistingBuildingAnchorPlacement(existingType, placementType) {
     return true
   }
 
-  return existingType === placementType
+  return existingType === placementType || (existingType !== 'street' && placementType !== 'street' && NON_EXPANDING_BUILD_AREA_TYPES.has(existingType) && NON_EXPANDING_BUILD_AREA_TYPES.has(placementType))
 }
 
 /**

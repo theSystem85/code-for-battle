@@ -1,3 +1,4 @@
+import { gateAccessAllowed } from './wallGate.js'
 // Steering Behaviors Module - Boids-style flocking with collision avoidance
 // Implements separation, alignment, cohesion, and formation behaviors
 
@@ -319,12 +320,12 @@ export function calculateObstacleAvoidance(unit, mapGrid, occupancyMap) {
         blocked = tile === 1
       } else if (tile) {
         blocked = tile.type === 'water' || tile.type === 'rock' ||
-                  hasBlockingBuilding(tile) || tile.seedCrystal
+                  (hasBlockingBuilding(tile) && !gateAccessAllowed(tile.building, unit.owner)) || tile.seedCrystal
       }
     }
 
     // Check occupancy
-    if (!blocked && hasFixedOccupancy(occupancyMap?.[tileY]?.[tileX])) {
+    if (!blocked && hasFixedOccupancy(occupancyMap?.[tileY]?.[tileX]) && !gateAccessAllowed(mapGrid?.[tileY]?.[tileX]?.building, unit.owner)) {
       // Check if it's just our own tile
       const currentTileX = Math.floor(unitCx / TILE_SIZE)
       const currentTileY = Math.floor(unitCy / TILE_SIZE)

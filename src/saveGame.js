@@ -945,6 +945,8 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
     health: b.health,
     maxHealth: b.maxHealth,
     wallPedestal: hasWallPedestal(b) || undefined,
+    gateLowered: b.gateLowered,
+    gateLastUpdate: b.gateLastUpdate,
     id: b.id,
     constructionFinished: b.constructionFinished !== false,
     simulationConstructionStartedAt: b.constructionFinished === false ? b.simulationConstructionStartedAt : undefined,
@@ -1544,6 +1546,10 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
     }
     if (Array.isArray(loaded.gameState.availableBuildingTypes)) {
       gameState.availableBuildingTypes = new Set(loaded.gameState.availableBuildingTypes)
+      if (gameState.availableBuildingTypes.has('concreteWall')) {
+        gameState.availableBuildingTypes.add('wallGateHorizontal')
+        gameState.availableBuildingTypes.add('wallGateVertical')
+      }
     }
     if (Array.isArray(loaded.gameState.newUnitTypes)) {
       gameState.newUnitTypes = new Set(loaded.gameState.newUnitTypes)

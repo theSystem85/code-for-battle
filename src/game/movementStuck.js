@@ -1,3 +1,4 @@
+import { gateAccessAllowed } from './wallGate.js'
 import {
   TILE_SIZE,
   STUCK_CHECK_INTERVAL,
@@ -70,11 +71,11 @@ function hasLocalBlockageSignal(unit, mapGrid, occupancyMap, now, recentStaticCo
   const terrainBlocked = unit.isNaval
     ? (tile?.type !== 'water' && !tile?.bridge) || tile?.bridgePier
     : tile?.type === 'water' || tile?.type === 'rock'
-  if (tile && (terrainBlocked || tile.seedCrystal || hasBlockingBuilding(tile))) {
+  if (tile && (terrainBlocked || tile.seedCrystal || (hasBlockingBuilding(tile) && !gateAccessAllowed(tile.building, unit.owner)))) {
     return true
   }
 
-  if (!unit.isNaval && hasFixedOccupancy(occupancyMap?.[nextTile.y]?.[nextTile.x])) {
+  if (!unit.isNaval && hasFixedOccupancy(occupancyMap?.[nextTile.y]?.[nextTile.x]) && !gateAccessAllowed(tile?.building, unit.owner)) {
     const currentTileX = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
     const currentTileY = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
     if (nextTile.x !== currentTileX || nextTile.y !== currentTileY) {

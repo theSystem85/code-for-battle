@@ -16,7 +16,7 @@ export function hasWallPedestal(building) {
 }
 
 export function isWallStructure(building) {
-  return building?.type === 'concreteWall' || hasWallPedestal(building)
+  return building?.type === 'concreteWall' || building?.type === 'wallGateHorizontal' || building?.type === 'wallGateVertical' || hasWallPedestal(building)
 }
 
 export function eligibleWallPedestal(type, wall, owner) {
