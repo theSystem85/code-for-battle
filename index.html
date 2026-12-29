@@ -39,6 +39,7 @@
   <link rel="preload" href="/cursors/default.svg" as="image" type="image/svg+xml">
   <link rel="stylesheet" href="./styles/base.css">
   <link rel="stylesheet" href="./styles/sidebar.css">
+  <link rel="stylesheet" href="./styles/aia.css">
   <link rel="stylesheet" href="./cursors.css">
   <link rel="preload" href="./styles/overlays.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
   <link rel="preload" href="./styles/modals.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
@@ -1880,6 +1881,31 @@
               <summary class="config-modal__subsection-summary"><h4 class="config-modal__section-title">Ollama</h4><span class="config-modal__hint">local models</span></summary>
               <p class="config-modal__note">Configure native Ollama in Local economy models or Independent local commentary. Not part of the unrestricted legacy party model pool.</p>
             </details>
+          </div>
+          <div class="config-modal__section" id="settingsAiaSection">
+            <h3 class="config-modal__section-title">AIA Player Assistant (optional)</h3>
+            <p class="config-modal__note">
+              AIA is an opt-in local assistant for your own economy and ordinary services. It stays disabled by
+              default, never discusses combat or opponents, and sends nothing to a model until you own a completed,
+              powered AI Center and choose a local model. Suggestions only ever run after you click them.
+            </p>
+            <label class="config-modal__field config-modal__field--toggle">
+              <input type="checkbox" id="settingsAiaEnabled">
+              <span>Enable AIA assistant</span>
+            </label>
+            <label class="config-modal__field">
+              <span>AIA local model:</span>
+              <select id="settingsAiaModel" class="config-modal__select"></select>
+            </label>
+            <p id="settingsAiaModelHint" class="config-modal__hint"></p>
+            <label class="config-modal__field config-modal__field--toggle">
+              <input type="checkbox" id="settingsAiaTts">
+              <span>Speak AIA comments (follows Volume/mute)</span>
+            </label>
+            <label class="config-modal__field config-modal__field--inline">
+              <span>Check interval (seconds):</span>
+              <input type="number" id="settingsAiaPollInterval" class="config-modal__input" min="30" max="600" step="5">
+            </label>
           </div>
           <div class="config-modal__section" data-todo-token-settings hidden>
             <h3 class="config-modal__section-title">TODO access</h3>

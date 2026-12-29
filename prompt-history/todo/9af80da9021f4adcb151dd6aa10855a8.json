@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "9af80da9021f4adcb151dd6aa10855a8",
+  "at": "2026-12-29T04:51:25.628Z",
+  "text": "Integrate the completed local Qwen AIA player assistant for ordinary own economy and service commentary, with click-only bounded options and existing private gateway.",
+  "harness": "Dot integration review of local Pi/Qwen candidate",
+  "todoIds": [
+    "FEAT-13b637dcecd34cd18c1e5dcdd363d411"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

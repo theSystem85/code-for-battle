@@ -6,6 +6,7 @@ import { TILE_SIZE, UNIT_COSTS } from '../config.js'
 // Handle game loop and animation management
 
 import { gameState } from '../gameState.js'
+import { synchronizeAiaSessionView } from '../aia/aiaController.js'
 import { updateGame } from '../updateGame.js'
 import { renderGame, renderMinimap } from '../rendering.js'
 import { updateBuildingsUnderRepair, updateBuildingsAwaitingRepair } from '../buildings.js'
@@ -394,6 +395,7 @@ export class GameLoop {
     // Pause or resume sounds when game pause state changes
     if (pauseStateChanged) {
       this.wasPaused = gameState.gamePaused
+      synchronizeAiaSessionView(gameState)
       if (gameState.gamePaused) {
         pauseAllSounds()
       } else {

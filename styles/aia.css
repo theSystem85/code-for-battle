@@ -1,0 +1,221 @@
+/* AIA assistant overlay — bottom-left of the game area.
+ *
+ * Canonical TODO: FEAT-13b637dcecd34cd18c1e5dcdd363d411 (see specs/aia-player-assistant.md).
+ *
+ * Layout rules:
+ * - Desktop: anchored to the bottom-left of the play area, right of the
+ *   fixed sidebar, so it never overlaps the sidebar or HUD chrome.
+ * - Mobile: lifted above the touch-control zone (joysticks/action buttons)
+ *   using the same safe-area and joystick offsets the controls use.
+ * - Buttons never use shadows (UI styleguide); focus states use outlines
+ *   for keyboard and mobile navigation.
+ */
+
+.aia-overlay {
+  position: fixed;
+  left: calc(var(--sidebar-width) + 12px);
+  bottom: calc(12px + var(--safe-area-bottom, 0px));
+  width: min(340px, calc(100vw - var(--sidebar-width) - 24px));
+  max-height: min(46vh, 430px);
+  z-index: var(--z-hud-float);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: rgba(18, 24, 30, 0.93);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  color: #e8eef2;
+  font-family: var(--game-font-family);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.aia-overlay--hidden {
+  display: none;
+}
+
+.aia-overlay--minimized {
+  width: auto;
+  max-width: min(340px, calc(100vw - var(--sidebar-width) - 24px));
+}
+
+.aia-overlay--minimized .aia-overlay__body {
+  display: none;
+}
+
+.aia-overlay__header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+}
+
+.aia-overlay--minimized .aia-overlay__header {
+  border-bottom: none;
+}
+
+.aia-overlay__title {
+  flex: 1;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aia-overlay__minimize,
+.aia-overlay__close {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e8eef2;
+  border-radius: 6px;
+  width: 24px;
+  height: 24px;
+  line-height: 1;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.aia-overlay__minimize:hover,
+.aia-overlay__close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.aia-overlay__minimize:focus-visible,
+.aia-overlay__close:focus-visible,
+.aia-overlay__ask:focus-visible,
+.aia-overlay__suggestion:focus-visible,
+.aia-overlay__chip:focus-visible {
+  outline: 2px solid #7fd4ff;
+  outline-offset: 1px;
+}
+
+.aia-overlay__body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 8px;
+  gap: 8px;
+}
+
+.aia-overlay__status {
+  margin: 0;
+  font-weight: 600;
+  color: #9fd8ff;
+}
+
+.aia-overlay__status[data-aia-status="locked"],
+.aia-overlay__status[data-aia-status="offline"],
+.aia-overlay__status[data-aia-status="no-model"],
+.aia-overlay__status[data-aia-status="unavailable"] {
+  color: #ffd28f;
+}
+
+.aia-overlay__history {
+  overflow-y: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  scrollbar-width: thin;
+}
+
+.aia-overlay__entry-text {
+  margin: 0;
+  padding: 6px 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+}
+
+.aia-overlay__empty {
+  margin: 0;
+  opacity: 0.75;
+}
+
+.aia-overlay__suggestion-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.aia-overlay__suggestion,
+.aia-overlay__ask {
+  appearance: none;
+  border: 1px solid rgba(127, 212, 255, 0.45);
+  background: rgba(127, 212, 255, 0.12);
+  color: #dff2ff;
+  border-radius: 6px;
+  padding: 5px 9px;
+  font-family: var(--game-font-family);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.aia-overlay__suggestion:hover,
+.aia-overlay__ask:hover {
+  background: rgba(127, 212, 255, 0.22);
+}
+
+.aia-overlay__ask:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.aia-overlay__actions {
+  display: flex;
+}
+
+.aia-overlay__footnote {
+  margin: 0;
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.aia-overlay__chip {
+  position: fixed;
+  left: calc(var(--sidebar-width) + 12px);
+  bottom: calc(12px + var(--safe-area-bottom, 0px));
+  z-index: var(--z-hud-float);
+  appearance: none;
+  border: 1px solid rgba(127, 212, 255, 0.45);
+  background: rgba(18, 24, 30, 0.93);
+  color: #dff2ff;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-family: var(--game-font-family);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.aia-overlay__chip--hidden {
+  display: none;
+}
+
+/* Mobile: sit above the touch-control zone instead of behind it. */
+body.mobile-landscape .aia-overlay,
+body.mobile-landscape .aia-overlay__chip {
+  left: 12px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--mobile-action-size) + 28px);
+  width: min(300px, calc(100vw - 24px));
+}
+
+body.mobile-portrait .aia-overlay,
+body.mobile-portrait .aia-overlay__chip {
+  left: 12px;
+  bottom: calc(
+    var(--portrait-joystick-bottom, calc(
+      var(--safe-area-bottom) + var(--portrait-condensed-bar-height, 96px) + 12px + var(--mobile-action-size) + 12px
+    )) + var(--joystick-base-size, 76px) + 8px
+  );
+  width: min(300px, calc(100vw - 24px));
+}
+
+@media (max-width: 720px) {
+  .aia-overlay {
+    max-height: min(38vh, 340px);
+  }
+}

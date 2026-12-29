@@ -45,6 +45,7 @@ import { getProjectedBuildingSmokeSpots } from './rendering/buildingSmokeProject
 import { logPerformance } from './performanceUtils.js'
 import { FRAME_PHASE, framePhases } from './performance/framePhases.js'
 
+import { updateAiaAssistant } from './aia/aiaController.js'
 import { updateEnemyAI } from './enemy.js'
 import { cleanupDestroyedSelectedUnits, getUnitCommandsHandler, selectedUnits } from './inputHandler.js'
 import './game/stuckClusterNotification.js'
@@ -784,6 +785,9 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
       framePhases.begin(FRAME_PHASE.ai)
       updateEnemyAI(units, factories, bullets, mapGrid, gameState)
       framePhases.end(FRAME_PHASE.ai)
+
+      // FEAT-13b637dcecd34cd18c1e5dcdd363d411 — own assistant only, default off.
+      updateAiaAssistant(gameState, now, { units })
 
       // Update buildings under repair
       if (gameState.buildingsUnderRepair && gameState.buildingsUnderRepair.length > 0) {
