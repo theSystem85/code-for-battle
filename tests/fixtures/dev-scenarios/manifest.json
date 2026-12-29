@@ -39,8 +39,14 @@
     "id": "E09227",
     "title": "Unit status bars: healthy unit and damaged loaded service vehicle",
     "todoIds": [
-      "IMP-2811b3ab24b940bbadbb394a85d000c4"
+      "IMP-2811b3ab24b940bbadbb394a85d000c4",
+      "FEAT-e06bf7a335034e639f0ea5b506b49efe"
     ],
+    "demo": {
+      "focusUnit": "bars-damaged",
+      "steps": ["select-single", "deselect"],
+      "hints": ["Select the service truck and inspect its health and supply bars.", "Clear the selection and check that both bars disappear."]
+    },
     "fixture": "E09227.cfbz"
   },
   {

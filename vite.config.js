@@ -121,6 +121,7 @@ export default defineConfig({
   // hand-edited version number.
   define: {
     ...versionDefines(__dirname),
+    __FEATURE_DEMOS__: JSON.stringify(isDevScenarioBuild()),
     __LIVE_UPDATE__: JSON.stringify(LIVE_UPDATE),
     __CFB_DEV_LICENSED_MEDIA__: JSON.stringify(isLicensedMediaBuild(process.env)),
     __CFB_DEV_LICENSED_PERK__: JSON.stringify(isLicensedPerkBuild(process.env)),

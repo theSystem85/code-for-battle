@@ -289,7 +289,7 @@ export function setupTutorialDragHandlers(tutorial) {
       bottom: tutorial.card.style.bottom,
       right: tutorial.card.style.right
     }
-    writeToStorage(TUTORIAL_POSITION_KEY, tutorial.position)
+    if (!tutorial.transient) writeToStorage(TUTORIAL_POSITION_KEY, tutorial.position)
   }
 
   tutorial.card.addEventListener('mousedown', (e) => {

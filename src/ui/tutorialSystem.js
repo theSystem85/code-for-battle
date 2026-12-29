@@ -40,8 +40,9 @@ import { getEffectsVolume, routeNarrationElement, setMusicDuck } from '../sound.
 import { tutorialGuidance } from './tutorialSystem/guidance.js'
 import { configureAudioElement } from '../pwa/audioElementPolicy.js'
 
-class TutorialSystem {
-  constructor() {
+export class TutorialSystem {
+  constructor(transient = false) {
+    this.transient = transient
     this.settings = { ...readFromStorage(TUTORIAL_SETTINGS_KEY, DEFAULT_SETTINGS) }
     const allSteps = buildTutorialSteps()
     this.steps = allSteps.filter(step => !step.mobileOnly || getIsTouchLayout())
@@ -93,6 +94,7 @@ class TutorialSystem {
   }
 
   saveProgress() {
+    if (this.transient) return
     this.progress.version = TUTORIAL_PROGRESS_VERSION
     this.progress.stepId = this.steps[this.stepIndex]?.id || null
     writeToStorage(TUTORIAL_PROGRESS_KEY, this.progress)
@@ -131,7 +133,7 @@ class TutorialSystem {
     // Only update if the position actually changed
     if (JSON.stringify(this.position) !== JSON.stringify(newPosition)) {
       this.position = newPosition
-      writeToStorage(TUTORIAL_POSITION_KEY, this.position)
+      if (!this.transient) writeToStorage(TUTORIAL_POSITION_KEY, this.position)
       if (this.card) {
         Object.assign(this.card.style, this.position)
       }
@@ -413,6 +415,7 @@ class TutorialSystem {
   }
 
   skipTutorial() {
+    if (this.exitDemo) return this.exitDemo()
     this.settings.showTutorial = false
     writeToStorage(TUTORIAL_SETTINGS_KEY, this.settings)
     const showToggle = document.getElementById('tutorialShowOnStartup')
@@ -434,6 +437,7 @@ class TutorialSystem {
   }
 
   async skipStep() {
+    if (this.exitDemo) return
     if (!this.active || this.skipping) return
     this.skipping = true
     if (this.skipStepButton) this.skipStepButton.disabled = true
@@ -475,6 +479,7 @@ class TutorialSystem {
     } else this.stepIndex += 1
     this.progress.stepIndex = this.stepIndex
     if (this.stepIndex >= this.steps.length) {
+      if (this.exitDemo) return this.exitDemo()
       this.progress.completed = true
       this.saveProgress()
       this.stop()

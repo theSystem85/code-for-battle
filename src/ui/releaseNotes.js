@@ -193,6 +193,12 @@ export function initReleaseNotes({ onVisibilityChange = () => {} } = {}) {
     selectTab(selected === 'todo' ? 'todo' : 'index', true)
   }
 
+  if (TODO_ENABLED) document.addEventListener('cfb:review-todo', event => {
+    selected = 'index'
+    open()
+    selectTab('todo', true)
+    void openTodo(event.detail)
+  })
   openButton.addEventListener('click', open)
   modal.querySelector('[data-release-notes-close]').addEventListener('click', close)
   tabs.forEach((tab, index) => {

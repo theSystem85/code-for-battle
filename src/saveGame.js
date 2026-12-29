@@ -183,7 +183,10 @@ function clearLastGameResumePending() {
   }
 }
 
+let demoCheckpoint = null
+
 function canPersistLastGame() {
+  if (demoCheckpoint) return false
   return isGameStorageAvailable() && gameState.gameStarted && !gameState.gameOver
 }
 
@@ -234,6 +237,7 @@ function startPauseWatcher() {
   if (pauseWatchInterval !== null) return
 
   pauseWatchInterval = setInterval(() => {
+    if (demoCheckpoint) return
     const currentlyPaused = Boolean(gameState.gamePaused)
 
     if (currentlyPaused && !lastPauseState) {
@@ -1259,6 +1263,7 @@ export function persistPeriodicCheckpoint() {
 }
 
 export function saveGame(label) {
+  if (demoCheckpoint) throw new Error('Exit the demo before saving')
   checkpointWriteEpoch++
   ensurePlayerBuildHistoryLoaded()
   const saveObj = buildSaveObject(label)
@@ -2337,7 +2342,7 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
     prepareLoadedSaveGraphics(gameInstance?.gameLoop, mapRenderer, textureManager, loaded.gameState.mapTopologySheets, Boolean(resumeContext))
 
     // Auto-start the game after loading
-    gameState.gamePaused = Boolean(resumeContext || window.__cfbUpdateHandoff)
+    gameState.gamePaused = Boolean(resumeContext || window.__cfbUpdateHandoff || (saveObj === demoCheckpoint?.save && demoCheckpoint.paused))
     gameState.gameStarted = true
 
     if (gameInstance && gameInstance.gameLoop && typeof gameInstance.gameLoop.resumeFromPause === 'function') {
@@ -2540,15 +2545,45 @@ function presentGameLoad(task, { builtin = false, label = '', kicker = null } = 
   })
 }
 
+// Keep the verified recovery slot intact even on pagehide during a demo.
+export async function beginDemoCheckpoint(canStart) {
+  if (!__LIVE_UPDATE__ || demoCheckpoint || !canStart()) throw new Error('Demo unavailable')
+  const paused = gameState.gamePaused
+  gameState.gamePaused = true
+  try {
+    if (!await prepareForLiveUpdateReload() || !canStart()) throw new Error('Checkpoint unavailable')
+    const save = decodeSaveObject(getStoredItem(LAST_GAME_STORAGE_KEY))
+    if (typeof save?.state !== 'string') throw new Error('Missing checkpoint')
+    demoCheckpoint = { save, paused }
+  } catch (error) {
+    gameState.gamePaused = paused
+    throw error
+  }
+}
+
+export async function restoreDemoCheckpoint(canRestore) {
+  if (!demoCheckpoint) return
+  await presentGameLoad(() => {
+    if (!canRestore()) throw new Error('Network game active')
+    if (!loadGameFromSaveObject(demoCheckpoint.save, LAST_GAME_STORAGE_KEY)) throw new Error('Checkpoint unavailable')
+    return waitForSavedGamePreparation()
+  }, { label: 'Your game' })
+  gameState.gamePaused = demoCheckpoint.paused
+  lastPauseState = gameState.gamePaused
+  if (!lastPauseState) clearLastGameResumePending()
+  demoCheckpoint = null
+}
+
 // Direct synthetic scenario load uses the normal save loading screen without
 // inserting a named save into the player's save list.
-export function loadDevTestScenario(save) {
+export function loadDevTestScenario(save, canLoad = () => !demoCheckpoint) {
   if (!(import.meta.env.DEV || (typeof __LIVE_UPDATE__ !== 'undefined' && __LIVE_UPDATE__))) return
   if (gameState.multiplayerSession?.isRemote || gameState.partyStates?.some(party => party.partyId !== gameState.humanPlayer && party.owner !== 'AI' && party.lastConnectedAt)) {
     throw new Error('Leave the active multiplayer session before loading a test scenario')
   }
   if (!save || typeof save.label !== 'string' || typeof save.state !== 'string') throw new Error('Invalid scenario save')
   return presentGameLoad(() => {
+    if (!canLoad()) throw new Error('Scenario unavailable')
     const preparation = loadGameFromState(save.state, save.label)
     if (!preparation) throw new Error('Scenario save could not be restored')
     return preparation
@@ -2556,6 +2591,7 @@ export function loadDevTestScenario(save) {
 }
 
 export function loadGame(key) {
+  if (demoCheckpoint) return false
   let saveObj = null
 
   if (key.startsWith(BUILTIN_SAVE_PREFIX)) {
@@ -2596,6 +2632,7 @@ export function loadGame(key) {
 }
 
 export function deleteGame(key) {
+  if (demoCheckpoint) return false
   if (key.startsWith(BUILTIN_SAVE_PREFIX)) {
     window.logger.warn('Built-in missions cannot be deleted:', key)
     return

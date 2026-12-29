@@ -166,7 +166,7 @@ function makeButton(doc, label, onClick, className) {
 
 // Default notice UI: a small bubble at the top of the screen plus a status
 // line under the version in the left sidebar. Every update is announced.
-export function createUpdateNoticeUi(doc = document) {
+export function createUpdateNoticeUi(doc = document, onApplied = null) {
   let bubble = null
   let hideTimer = null
 
@@ -248,6 +248,7 @@ export function createUpdateNoticeUi(doc = document) {
       doc.getElementById('liveUpdateProgress')?.remove()
       render(getLiveModule('update-notice').safeUpdateText(info, swapped, modules), [], { kind: 'safe', digest, autoHideMs: 12000 })
       sidebarStatus(`Live update ${info.commit} applied, no reload needed`)
+      onApplied?.(info, digest)
     },
     showDeferred(info, change, digest) {
       doc.getElementById('liveUpdateProgress')?.remove()
@@ -311,6 +312,7 @@ export function createUpdateNoticeUi(doc = document) {
     showApplied(applied, digest) {
       const restored = applied.expectsResume ? ' Your game was restored.' : ''
       render(`Updated to v${applied.version} (${applied.commit}).${restored}`, [], { kind: 'safe', digest, autoHideMs: 12000 })
+      if (applied.version === APP_VERSION && applied.commit === versionInfo.commit) onApplied?.(applied, digest)
     }
   }
 }
@@ -321,6 +323,7 @@ export function createLiveUpdater({
   fetchImpl = (...args) => win.fetch(...args),
   getGameState = () => null,
   ui = createUpdateNoticeUi(doc),
+  demoActive = () => false,
   prepareReload = async() => {},
   seamlessEnabled = isSeamlessUpdateEnabled,
   reload = info => {
@@ -380,7 +383,7 @@ export function createLiveUpdater({
 
   // Runs only after the player chose "Reload now" / "Load".
   async function applyBreakingUpdate(info = pendingBreaking) {
-    if (applying) return 'busy'
+    if (applying || demoActive()) return 'busy'
     if (!info || compareUpdateBuilds(info, baseline || running) < 0) return 'none'
     if (isMultiplayerActive(getGameState())) return 'deferred'
     let attempt = null
@@ -484,7 +487,7 @@ export function createLiveUpdater({
   swapScheduler.setFallback?.((info, error) => announceBreaking(info, error))
 
   async function applyCompatibleUpdate(info, change) {
-    if (applying || !baseline || pendingBreaking || compareUpdateBuilds(info, baseline) < 0) return 'busy'
+    if (applying || demoActive() || !baseline || pendingBreaking || compareUpdateBuilds(info, baseline) < 0) return 'busy'
     if (isMultiplayerActive(getGameState())) {
       pendingCompatible = null
       ui.showDeferred(info, change, digestFor(info))
@@ -499,7 +502,7 @@ export function createLiveUpdater({
       try {
         stagedStyles = await stageStylesheets(doc, planStylesheetSwaps(baseline, info), { integrity: info.styleIntegrity })
         if (change !== 'hot') await verifyBuild(info)
-        const canApply = () => !isMultiplayerActive(getGameState())
+        const canApply = () => !demoActive() && !isMultiplayerActive(getGameState())
         if (!canApply()) {
           stagedStyles.discard()
           ui.showDeferred(info, change, digestFor(info))
@@ -637,17 +640,27 @@ export async function startLiveUpdate({ intervalMs = LIVE_UPDATE_INTERVAL_MS } =
     url.searchParams.delete('cfb-shell')
     window.history.replaceState(window.history.state, '', url.href)
   }
-  const ui = createUpdateNoticeUi(document)
+  let demoBusy = false
+  let onApplied
+  /* global __FEATURE_DEMOS__ */
+  if (typeof __FEATURE_DEMOS__ !== 'undefined' && __FEATURE_DEMOS__) {
+    const demos = await import('../ui/featureDemos.js').catch(() => null)
+    onApplied = (info, digest) => demos?.offerDemos(info, digest, gameState,
+      () => isMultiplayerActive(gameState), value => { demoBusy = value })
+  }
+  const ui = createUpdateNoticeUi(document, onApplied)
   const updater = createLiveUpdater({
     getGameState: () => gameState,
     ui,
+    demoActive: () => demoBusy,
     prepareReload: prepareRunningGameUpdate
   })
   setActiveLiveSwapScheduler(updater.swapScheduler)
-  void updater.check()
-  setInterval(() => { void updater.check() }, intervalMs)
+  const poll = () => { if (!demoBusy) void updater.check() }
+  poll()
+  setInterval(poll, intervalMs)
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void updater.check()
+    if (document.visibilityState === 'visible') poll()
   })
   // Startup can take longer than a fixed notification timer. Keep the
   // handoff metadata until the checkpoint and first presentation are ready.

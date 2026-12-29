@@ -19,7 +19,7 @@ async function withDeploy(page, mode, run) {
     res.setHeader('cache-control', 'no-store')
     if (path === '/build-info.json' && root === CFB_BUILD_B) {
       const build = JSON.parse(readFileSync(file))
-      build.update = { kind: ['slow', 'restart', 'paused'].includes(mode) ? 'breaking' : 'safe' }
+      build.update = { kind: ['slow', 'restart', 'paused', 'demo'].includes(mode) ? 'breaking' : 'safe' }
       if (mode === 'race' && ++manifestReads > 1) build.commit = 'cccccccc'
       return res.end(JSON.stringify(build))
     }
@@ -37,10 +37,11 @@ async function withDeploy(page, mode, run) {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   try {
     await page.addInitScript(() => localStorage.setItem('cfb-story-intro-v1', 'seen'))
-    await page.goto(`http://127.0.0.1:${server.address().port}/?seed=23&size=64&players=1&tutorial=0`)
+    const tutorial = mode === 'mobile' ? '1' : '0'
+    await page.goto(`http://127.0.0.1:${server.address().port}/?seed=23&size=64&players=1&tutorial=${tutorial}`)
     await page.waitForFunction(() => window.gameState?.gameStarted && navigator.serviceWorker.controller)
     await expect(page.locator('#loadingScreen')).toHaveClass(/loading-screen--hidden/)
-    if (mode !== 'slow') await page.locator('#settingsSeamlessUpdates').evaluate(input => {
+    if (mode !== 'slow' && mode !== 'demo') await page.locator('#settingsSeamlessUpdates').evaluate(input => {
       input.checked = true
       input.dispatchEvent(new Event('change'))
     })
@@ -149,5 +150,120 @@ test('[E99955] @slow a paused game remains paused after the verified snapshot ha
     await expect(page.locator('#liveUpdateBubble')).toContainText(commit)
     expect(await page.evaluate(() => window.gameState.gamePaused)).toBe(true)
     expect(await page.evaluate(() => window.gameState.money)).toBeGreaterThanOrEqual(1234567)
+  })
+})
+
+test.describe('Dev demo builds', () => {
+  test.skip(process.env.CFB_DEMO_BUILDS !== '1', 'Requires the release delta in specs/dev-feature-demos.md')
+  const id = 'FEAT-e06bf7a335034e639f0ea5b506b49efe'
+  test('[E99967] @slow Reload now offers a guided service fixture, restores play and links explicit QA', async({ page }) => {
+    const writes = []
+    const record = readFileSync('TODO/records/6.jsonl', 'utf8').split('\n').find(line => line.includes('"id":"' + id + '"'))
+    await page.context().route('https://api.github.com/repos/**/git/ref/heads/dev', route => route.fulfill({ json: { object: { sha: 'a'.repeat(40) } } }))
+    await page.context().route('https://raw.githubusercontent.com/**/TODO/records/*.jsonl', route =>
+      route.fulfill({ body: route.request().url().endsWith('/6.jsonl') ? record : '' }))
+    await page.context().route('**/api/todo-state', route => {
+      if (route.request().headers().authorization !== 'Bearer synthetic') return route.fulfill({ status: 401 })
+      if (route.request().method() === 'GET') return route.fulfill({ json: { records: {}, canWrite: true } })
+      const input = route.request().postDataJSON()
+      writes.push(input)
+      return route.fulfill({ json: { feedback: { version: 1, qa: { ...input, at: new Date().toISOString() } } } })
+    })
+    await withDeploy(page, 'demo', async commit => {
+      const offer = page.getByRole('button', { name: 'Demo new features now!' })
+      await expect(offer).toHaveCount(0)
+      await page.getByRole('button', { name: 'Reload now' }).click({ timeout: 30000 })
+      await offer.click({ timeout: 60000 })
+      const panel = page.locator('#featureDemos')
+      await expect(panel).toContainText(commit)
+      await panel.getByText('Close', { exact: true }).click()
+      await panel.getByText('Resume demos').click()
+      const start = panel.getByText(/^Start E09227/)
+      page.once('dialog', dialog => dialog.dismiss())
+      await start.click()
+      expect(await page.evaluate(() => window.gameState.money)).toBeGreaterThanOrEqual(1234567)
+      page.once('dialog', dialog => dialog.accept())
+      await start.click()
+      const tutorial = page.locator('#tutorialOverlay')
+      await expect(tutorial).toContainText('Select a Single Unit', { timeout: 25000 })
+      const next = tutorial.getByRole('button', { name: 'Continue' })
+      await expect(next).toBeDisabled()
+      // The recovery and named-save controls remain inaccessible in the normal UI.
+      await expect(page.locator('#sidebar')).toHaveJSProperty('inert', true)
+      const point = await page.evaluate(() => {
+        const state = window.gameState
+        const unit = state.units.find(unit => unit.id === 'bars-damaged')
+        const rect = document.querySelector('#gameCanvas').getBoundingClientRect()
+        return [rect.left + unit.x + 16 - state.scrollOffset.x, rect.top + unit.y + 16 - state.scrollOffset.y]
+      })
+      await page.mouse.click(...point)
+      await next.click({ timeout: 5000 })
+      await expect(tutorial).toContainText('Deselect Units')
+      await page.keyboard.press('Escape')
+      await next.click({ timeout: 5000 })
+      await expect(panel).toContainText('Game restored', { timeout: 20000 })
+      expect(await page.evaluate(() => window.gameState.money)).toBeGreaterThanOrEqual(1234567)
+      await panel.getByText('Review TODO · ' + id).click()
+      const done = page.locator('[data-todo-id="' + id + '"]').getByRole('button', { name: 'Mark done' })
+      await expect(done).toBeDisabled()
+      await page.evaluate(async() => {
+        await new Promise(resolve => {
+          const request = window.indexedDB.open('code-for-battle-todo-credentials', 1)
+          request.onsuccess = () => {
+            const tx = request.result.transaction('credentials', 'readwrite')
+            tx.objectStore('credentials').put('synthetic', 'access-token')
+            tx.oncomplete = () => { request.result.close(); resolve() }
+          }
+        })
+      })
+      await page.getByRole('button', { name: 'Refresh', exact: true }).click()
+      await expect(done).toBeEnabled()
+      expect(writes).toEqual([])
+      await done.click()
+      await expect.poll(() => writes).toEqual([expect.objectContaining({ action: 'qa', status: 'PASSED', revision: 1, id })])
+    })
+  })
+
+  test('[E99968] @slow seamless Load offers once and Skip survives reload', async({ page }) => {
+    await withDeploy(page, 'live', async commit => {
+      const offer = page.getByText('Demo new features now!', { exact: true })
+      await page.locator('#liveUpdateBubble').getByRole('button', { name: 'Load', exact: true }).click({ timeout: 30000 })
+      await expect(offer).toBeVisible({ timeout: 30000 })
+      await expect(page.locator('#appVersion')).toContainText(commit)
+      await page.locator('#featureDemos').getByText('Skip').click()
+      await page.reload()
+      await page.waitForFunction(() => window.gameState?.gameStarted)
+      await expect(offer).toHaveCount(0)
+    })
+  })
+
+  test.describe('touch', () => {
+    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+    test('[E99969] @slow mobile demo refuses a connected session and restores a paused game on early exit', async({ page }) => {
+      await page.addInitScript(() => {
+        localStorage.setItem('rts_tutorial_settings', JSON.stringify({ showTutorial: false, speechEnabled: false }))
+      })
+      await withDeploy(page, 'mobile', async() => {
+        await page.locator('#liveUpdateBubble').getByRole('button', { name: 'Load', exact: true }).tap({ timeout: 30000 })
+        await page.getByText('Demo new features now!', { exact: true }).tap({ timeout: 30000 })
+        const start = page.locator('#featureDemos').getByText(/^Start E09227/)
+        const before = await page.evaluate(() => {
+          window.gameState.gamePaused = true
+          window.previousSession = window.gameState.multiplayerSession
+          window.gameState.multiplayerSession = { status: 'connected', isRemote: true }
+          return localStorage.getItem('rts_tutorial_progress')
+        })
+        await start.tap()
+        await expect(page.locator('#featureDemos')).toContainText('single-player')
+        await page.evaluate(() => { window.gameState.multiplayerSession = window.previousSession })
+        page.once('dialog', dialog => dialog.accept())
+        await start.tap()
+        await page.getByRole('button', { name: 'Exit demo' }).tap({ timeout: 20000 })
+        await expect(page.locator('#featureDemos')).toContainText('Game restored', { timeout: 20000 })
+        expect(await page.evaluate(() => window.gameState.gamePaused)).toBe(true)
+        expect(await page.evaluate(() => window.gameState.money)).toBeGreaterThanOrEqual(1234567)
+        expect(await page.evaluate(() => localStorage.getItem('rts_tutorial_progress'))).toBe(before)
+      })
+    })
   })
 })
