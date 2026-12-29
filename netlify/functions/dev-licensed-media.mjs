@@ -1,6 +1,6 @@
 import { getStore } from '@netlify/blobs'
 import { createHash } from 'node:crypto'
-import { LICENSED_DEV_MEDIA, LICENSED_MEDIA_HOST, LICENSED_MEDIA_REGION, LICENSED_MEDIA_STORE, LICENSED_MEDIA_ENDPOINT, licensedMediaObjectKey } from '../../src/audio/licensedDevMedia.js'
+import { LICENSED_DEV_MEDIA, LICENSED_PERK_MEDIA, LICENSED_MEDIA_HOST, LICENSED_MEDIA_REGION, LICENSED_MEDIA_STORE, LICENSED_MEDIA_ENDPOINT, licensedMediaObjectKey } from '../../src/audio/licensedDevMedia.js'
 
 const notFound = () => new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } })
 
@@ -19,7 +19,7 @@ function byteRange(header, length) {
   return { start, end: Math.min(end, length - 1) }
 }
 
-export function createLicensedMediaHandler({ openStore, enabled = () => false, manifest = LICENSED_DEV_MEDIA }) {
+export function createLicensedMediaHandler({ openStore, enabled = () => false, perkEnabled = () => false, manifest = LICENSED_DEV_MEDIA }) {
   return async(request, context) => {
     // All non-Dev deploy contexts, direct navigation, foreign-origin requests,
     // unexpected methods and arbitrary asset names fail before any storage read.
@@ -31,12 +31,13 @@ export function createLicensedMediaHandler({ openStore, enabled = () => false, m
         !['audio', 'empty'].includes(request.headers.get('Sec-Fetch-Dest'))) return notFound()
     if ([...url.searchParams.keys()].length !== 1) return notFound()
     const name = url.searchParams.get('asset')
-    const key = licensedMediaObjectKey(name, manifest)
+    const available = perkEnabled() ? { ...manifest, ...LICENSED_PERK_MEDIA } : manifest
+    const key = licensedMediaObjectKey(name, available)
     if (!key) return notFound()
-    const asset = manifest[name]
+    const asset = available[name]
     const range = byteRange(request.headers.get('Range'), asset.bytes)
     const headers = new Headers({
-      'Content-Type': 'audio/mpeg',
+      'Content-Type': name.endsWith('.wav') ? 'audio/wav' : 'audio/mpeg',
       'Content-Disposition': 'inline',
       'X-Content-Type-Options': 'nosniff',
       'Accept-Ranges': 'bytes',
@@ -71,6 +72,9 @@ export function createLicensedMediaHandler({ openStore, enabled = () => false, m
 
 export default createLicensedMediaHandler({
   openStore: () => getStore({ name: LICENSED_MEDIA_STORE, region: LICENSED_MEDIA_REGION, consistency: 'strong' }),
+  perkEnabled: () => {
+    try { return Netlify.env.get('CFB_DEV_LICENSED_PERK_READY') === '1' } catch { return false }
+  },
   enabled: () => {
     try { return Netlify.env.get('CFB_DEV_LICENSED_MEDIA_READY') === '1' } catch { return false }
   }

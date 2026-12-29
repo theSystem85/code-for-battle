@@ -20,7 +20,7 @@ export function getLicensedDevTracks(enabled = LICENSED_DEV_MEDIA_ENABLED) {
   return enabled ? Object.freeze(Object.keys(LICENSED_DEV_MEDIA)) : Object.freeze([])
 }
 export const LICENSED_DEV_TRACKS = getLicensedDevTracks()
-export function licensedMediaObjectKey(name, manifest = LICENSED_DEV_MEDIA) {
+export function licensedMediaObjectKey(name, manifest = { ...LICENSED_DEV_MEDIA, ...LICENSED_PERK_MEDIA }) {
   const asset = Object.hasOwn(manifest, name) ? manifest[name] : null
   return asset ? `media-v1/${asset.sha256}/${name}` : null
 }
@@ -33,4 +33,25 @@ export function resolveCataloguePlaybackPath(file, enabled = LICENSED_DEV_MEDIA_
   const prefix = 'sound/music/'
   if (enabled && typeof file === 'string' && file.startsWith(prefix)) return resolveMusicPlaybackPath(file.slice(prefix.length), enabled)
   return file
+}
+
+// Separate readiness prevents music-only Dev deployments from requesting unseeded SFX.
+export const LICENSED_PERK_MEDIA = Object.freeze({
+  'perkResearchLoop.wav': Object.freeze({ bytes: 529278, sha256: '1c6d2bb3799bd46cec78f6e1490a14adc202fe2dce3654e906c22de8606dd74c' }),
+  'perkResearchComplete.wav': Object.freeze({ bytes: 141198, sha256: '7149e08639f7543377b6133f8784ab171bf84fdf64eb70538c4fb7d621062b27' })
+})
+export function isLicensedPerkBuild(env = {}) {
+  return isLicensedMediaBuild(env) && env.CFB_DEV_LICENSED_PERK_READY === '1'
+}
+const licensedPerkEnabled = typeof __CFB_DEV_LICENSED_PERK__ !== 'undefined' && __CFB_DEV_LICENSED_PERK__ === true
+
+// The local PCM files remain a fallback on builds without authorized media.
+export function resolvePerkCuePath(name, preferLocal = false, enabled = licensedPerkEnabled) {
+  if (!['perkResearchLoop.wav', 'perkResearchComplete.wav'].includes(name)) return null
+  return !preferLocal && enabled && Object.hasOwn(LICENSED_PERK_MEDIA, name)
+    ? `${LICENSED_MEDIA_ENDPOINT}?asset=${encodeURIComponent(name)}`
+    : `sound/${name}`
+}
+export function hasLicensedPerkCue(name) {
+  return resolvePerkCuePath(name)?.startsWith(LICENSED_MEDIA_ENDPOINT) === true
 }

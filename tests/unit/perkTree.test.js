@@ -5,6 +5,10 @@ import { PERKS } from '../../src/perks/perkCatalog.js'
 import { RESEARCH_PERKS } from '../../src/perks/researchCatalog.js'
 import { gameState } from '../../src/gameState.js'
 import { applyPerkPurchase, exportPerkState, grantPerkStars, resetPerkState, restorePerkState } from '../../src/perks/perkState.js'
+const cues = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn(), complete: vi.fn() }))
+vi.mock('../../src/audio/perkResearchAudio.js', () => ({
+  startPerkResearchAudio: cues.start, stopPerkResearchAudio: cues.stop, completePerkResearchAudio: cues.complete
+}))
 import { closePerkTree, openPerkTree, openAiPerkTree } from '../../src/ui/perks/perkTree.js'
 
 function dispatchPointer(node, type, pointerType = 'mouse') {
@@ -13,6 +17,7 @@ function dispatchPointer(node, type, pointerType = 'mouse') {
 
 describe('perk tree overlay', () => {
   beforeEach(() => {
+    vi.clearAllMocks()
     document.body.innerHTML = '<button id="outside">outside</button>'
     gameState.humanPlayer = 'player1'; gameState.gamePaused = false; gameState.multiplayerSession = null
     gameState.buildings = [{ type: 'commandCenter', owner: 'player1', health: 100 }]
@@ -21,6 +26,22 @@ describe('perk tree overlay', () => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   })
   afterEach(() => { closePerkTree(); vi.useRealTimers(); vi.restoreAllMocks() })
+  it('[U99935] confirms only a completed local hold, not cancellations or external ownership changes', () => {
+    vi.useFakeTimers()
+    const overlay = openPerkTree('command')
+    const findNode = () => overlay.querySelector('[data-perk-id="cc.base.start"]')
+    dispatchPointer(findNode(), 'pointerdown')
+    expect(cues.start).toHaveBeenCalledTimes(1)
+    dispatchPointer(findNode(), 'pointercancel')
+    vi.advanceTimersByTime(2000)
+    expect(cues.complete).not.toHaveBeenCalled()
+    dispatchPointer(findNode(), 'pointerdown')
+    vi.advanceTimersByTime(2000)
+    expect(cues.complete).toHaveBeenCalledTimes(1)
+    restorePerkState(exportPerkState())
+    expect(cues.complete).toHaveBeenCalledTimes(1)
+    expect(cues.stop).toHaveBeenCalled()
+  })
   it('[U13990] preserves a two-second own purchase hold through identical 100ms perk snapshots', () => {
     vi.useFakeTimers()
     const overlay = openPerkTree('command')

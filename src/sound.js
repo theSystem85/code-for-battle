@@ -113,6 +113,8 @@ export function reloadMasterVolumeFromStorage() {
 }
 
 export const soundFiles = {
+  perkResearchLoop: ['perkResearchLoop.wav'],
+  perkResearchComplete: ['perkResearchComplete.wav'],
   // Original sound categories
   explosion: ['explosion01.mp3', 'explosion02.mp3', 'explosion03.mp3', 'explosion04.mp3'],
   tankShot: ['tankShot01.mp3', 'tankShot02.mp3', 'tankShot03.mp3'],
@@ -657,11 +659,17 @@ function notifyAudioSessionReset() {
   })
 }
 
-function startFixedBuffer(eventName, volume, pan, loop) {
+function startFixedBuffer(eventName, volume, pan, loop, shouldPlay = () => true) {
   const file = soundFiles[eventName]?.[0]
   if (!file || !audioContext || audioContext.state === 'suspended') return Promise.resolve(null)
-  const soundPath = resolveSoundAssetPath(`sound/${file}`)
-  return getCachedAudioBuffer(soundPath).then(buffer => {
+  let soundPath = resolveSoundAssetPath(`sound/${file}`)
+  const load = getCachedAudioBuffer(soundPath).catch(error => {
+    if (!soundPath.startsWith('/.netlify/functions/dev-licensed-media?asset=perkResearch')) throw error
+    soundPath = `sound/${file}`
+    return getCachedAudioBuffer(soundPath)
+  })
+  return load.then(buffer => {
+    if (!shouldPlay()) return null
     const audioId = `fixed:${eventName}:${++fixedAudioSerial}`
     if (loop) decodedSoundCache.retain(soundPath)
     const cleanup = () => {
@@ -681,16 +689,16 @@ function startFixedBuffer(eventName, volume, pan, loop) {
   }).catch(() => null)
 }
 
-export function playFixedSound(eventName, volume = 1) {
+export function playFixedSound(eventName, volume = 1, shouldPlay) {
   if (suppressAudioForAutomation) return Promise.resolve(null)
-  return startFixedBuffer(eventName, volume, 0, false)
+  return startFixedBuffer(eventName, volume, 0, false, shouldPlay)
 }
 
 // Non-positional ambience, using the same decoded-cache and effects volume
 // lifecycle as the existing fixed positional loops.
-export function playFixedLoop(eventName, volume = 1) {
+export function playFixedLoop(eventName, volume = 1, shouldPlay) {
   if (suppressAudioForAutomation) return Promise.resolve(null)
-  return startFixedBuffer(eventName, volume, 0, true)
+  return startFixedBuffer(eventName, volume, 0, true, shouldPlay)
 }
 
 export function updateFixedGain(handle, volume = 1) {

@@ -1,4 +1,5 @@
 import '../../../styles/perks.css'
+import { startPerkResearchAudio, stopPerkResearchAudio, completePerkResearchAudio } from '../../audio/perkResearchAudio.js'
 import { isMultiplayerActive } from '../../pwa/liveUpdate.js'
 import { gameState } from '../../gameState.js'
 import { createPanSurface } from '../../input/panSurface.js'
@@ -19,6 +20,21 @@ let unsubscribe = null
 let pauseWasRunning = false
 let openTooltip = null
 let activeHold = null
+let pendingCue = null
+
+function clearPendingCue() {
+  if (pendingCue) clearTimeout(pendingCue.timeout)
+  pendingCue = null
+}
+
+function confirmPurchaseCue() {
+  if (!pendingCue) return
+  const { player, match, perkId } = pendingCue
+  if (inspectionOwner || owner() !== player || gameState.gameInstanceId !== match || !overlay) { clearPendingCue(); return }
+  if (!getPerkLedger(player).owned.includes(perkId)) return
+  clearPendingCue()
+  completePerkResearchAudio()
+}
 let renderedViewSignature = null
 
 const HOLD_DURATION_MS = 2000
@@ -52,6 +68,7 @@ function readView() {
 
 function cancelHold() {
   if (!activeHold) return
+  stopPerkResearchAudio()
   clearTimeout(activeHold.timer)
   activeHold.button.classList.remove('is-holding')
   activeHold = null
@@ -65,6 +82,8 @@ function attachPurchaseHold(button, perkId) {
     if (!view || view.signature !== renderedViewSignature) { render(); return false }
     if (!canPurchasePerk(player, perkId).ok) return false
 
+    clearPendingCue()
+    startPerkResearchAudio()
     button.classList.add('is-holding')
     activeHold = {
       button,
@@ -75,7 +94,15 @@ function attachPurchaseHold(button, perkId) {
         const current = readView()
         const unchanged = current?.signature === view.signature && renderedViewSignature === view.signature
         cancelHold()
-        if (unchanged && !inspectionOwner && overlay?.contains(button) && owner() === player && canPurchasePerk(player, perkId).ok) requestPerkPurchase(perkId)
+        if (unchanged && !inspectionOwner && overlay?.contains(button) && owner() === player && canPurchasePerk(player, perkId).ok) {
+          const cue = { player, match: gameState.gameInstanceId, perkId, timeout: setTimeout(clearPendingCue, 10000) }
+          pendingCue = cue
+          Promise.resolve(requestPerkPurchase(perkId)).then(result => {
+            if (pendingCue !== cue) return
+            if (!result.ok) clearPendingCue()
+            else confirmPurchaseCue()
+          }).catch(() => { if (pendingCue === cue) clearPendingCue() })
+        }
         else render()
       }, HOLD_DURATION_MS)
     }
@@ -205,6 +232,7 @@ function renderConnectors(canvas, ledger) {
 
 function render() {
   if (!overlay) return
+  confirmPurchaseCue()
   const view = readView()
   // Check eligibility before taking the unchanged-view fast path.
   if (!view) { closePerkTree(); return }
@@ -349,7 +377,9 @@ function openTree(tree, perkId, targetOwner) {
   })
   overlay.addEventListener('selectstart', event => event.preventDefault())
   overlay.addEventListener('dragstart', event => event.preventDefault())
-  window.addEventListener('blur', cancelHold)
+  window.addEventListener('blur', cancelPerkInteraction)
+  window.addEventListener('pagehide', closePerkTree)
+  document.addEventListener('visibilitychange', cancelHiddenHold)
   unsubscribe = subscribePerks(render)
   document.addEventListener('change', render)
   document.addEventListener('partyOwnershipChanged', render)
@@ -361,6 +391,15 @@ function openTree(tree, perkId, targetOwner) {
   viewport.focus()
   focusPerk(perkId)
   return overlay
+}
+
+function cancelPerkInteraction() {
+  cancelHold()
+  clearPendingCue()
+  stopPerkResearchAudio()
+}
+function cancelHiddenHold() {
+  if (document.hidden) cancelPerkInteraction()
 }
 
 export function closePerkTree() {
@@ -376,8 +415,10 @@ export function closePerkTree() {
   connectorObserver?.disconnect(); connectorObserver = null
   cleanupPan?.destroy(); cleanupPan = null
   cleanupViewport?.(); cleanupViewport = null
-  window.removeEventListener('blur', cancelHold)
-  cancelHold()
+  window.removeEventListener('blur', cancelPerkInteraction)
+  window.removeEventListener('pagehide', closePerkTree)
+  document.removeEventListener('visibilitychange', cancelHiddenHold)
+  cancelPerkInteraction()
   openTooltip = null
   overlay.remove(); overlay = null
   if (pauseWasRunning) gameState.gamePaused = false

@@ -3,7 +3,7 @@
 
 import './audioCatalogue.css'
 import { mountVoiceInput } from './voiceInput.js'
-import { resolveCataloguePlaybackPath } from '../audio/licensedDevMedia.js'
+import { resolveCataloguePlaybackPath, hasLicensedPerkCue } from '../audio/licensedDevMedia.js'
 import { AUDIO_CATALOGUE, AUDIO_CATALOGUE_SECTIONS } from '../audio/audioCatalogue.js'
 import { SOUND_VERSION_PAIRS } from '../audio/soundVersionPairs.js'
 import {
@@ -205,7 +205,7 @@ function markActiveRow() {
 }
 
 function selectedCatalogueFile(entry) {
-  if (!entry.legacyFile) return resolveCataloguePlaybackPath(entry.file)
+  if (!entry.legacyFile && !entry.privateAlternative) return resolveCataloguePlaybackPath(entry.file)
   return resolveSoundAssetPath(entry.file)
 }
 
@@ -401,7 +401,7 @@ function buildRow(entry) {
   time.className = 'audio-catalogue__row-time'
   time.textContent = '—'
   row.append(play, expand)
-  if (entry.legacyFile) {
+  if (entry.legacyFile || (entry.privateAlternative && hasLicensedPerkCue(soundFileName(entry.file)))) {
     row.classList.add('audio-catalogue__row--versioned')
     const version = document.createElement('label')
     version.className = 'audio-catalogue__version'
@@ -409,7 +409,7 @@ function buildRow(entry) {
     checkbox.type = 'checkbox'
     checkbox.dataset.id = entry.id
     checkbox.checked = prefersNewSound(soundFileName(entry.file))
-    checkbox.setAttribute('aria-label', `Use the new ${entry.name} sound`)
+    checkbox.setAttribute('aria-label', `Use the ${entry.privateAlternative ? 'local' : 'new'} ${entry.name} sound`)
     checkbox.addEventListener('change', () => {
       setSoundVersion(soundFileName(entry.file), checkbox.checked)
       file.textContent = selectedCatalogueFile(entry)
@@ -427,7 +427,7 @@ function buildRow(entry) {
       else renderTransport()
     })
     const caption = document.createElement('span')
-    caption.textContent = 'New'
+    caption.textContent = entry.privateAlternative ? 'Local' : 'New'
     version.append(checkbox, caption)
     row.append(version)
   }

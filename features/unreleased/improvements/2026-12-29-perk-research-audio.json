@@ -1,0 +1,1 @@
+{"description":"Perk unlocking now uses a quiet cancellable local scan loop and a short confirmation cue when the purchase is accepted. Local MOSS effects are available; private ElevenLabs alternatives remain gated until separately verified and enabled.","todoIds":["IMP-1d3e78fe82b74e4ab3f97c8c04626c19"]}

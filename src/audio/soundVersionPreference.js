@@ -1,6 +1,7 @@
 // Client-only choice between the current sound-effect take and the pre-v3 copy.
 // This never enters game state, saves, replays, or multiplayer snapshots.
 
+import { resolvePerkCuePath } from './licensedDevMedia.js'
 import { getStoredItem, setStoredItem } from '../storage/indexedDbStorage.js'
 
 export const SOUND_VERSION_STORAGE_KEY = 'cfb-sound-version-preferences'
@@ -50,6 +51,10 @@ export function currentSoundAssetPath(fileName) {
 export function resolveSoundAssetPath(assetPath) {
   const normalized = String(assetPath || '').replace(/\\/g, '/').replace(/^\//, '')
   const fileName = soundFileName(normalized)
+  if (normalized === `sound/${fileName}`) {
+    const perkPath = resolvePerkCuePath(fileName, prefersNewSound(fileName))
+    if (perkPath) return perkPath
+  }
   if (!pairs.has(fileName)) return normalized
   if (normalized.startsWith('sound/legacy/')) return normalized
   const current = currentSoundAssetPath(fileName)

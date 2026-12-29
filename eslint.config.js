@@ -61,6 +61,7 @@ export default [
         __APP_VERSION__: 'readonly',
         __LIVE_UPDATE__: 'readonly',
         __CFB_DEV_LICENSED_MEDIA__: 'readonly',
+        __CFB_DEV_LICENSED_PERK__: 'readonly',
         __TODO_REVISIONS__: 'readonly'
       }
     },

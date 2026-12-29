@@ -16,6 +16,7 @@ export default defineConfig({
     'import.meta.env.CFB_BUNDLED': 'true',
     __LIVE_UPDATE__: 'false',
     __CFB_DEV_LICENSED_MEDIA__: 'false',
+    __CFB_DEV_LICENSED_PERK__: 'false',
     __TODO_REVISIONS__: '{}'
   },
   build: { outDir: capacitor.webDir, emptyOutDir: true },

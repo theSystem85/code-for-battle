@@ -13,7 +13,7 @@ import {
 import { computeAppVersion, versionDefines } from './scripts/versioning.mjs'
 import { isLiveUpdateBuild, liveUpdateBuildInfoPlugin, readReleaseEntries } from './scripts/liveUpdateBuildInfo.mjs'
 import { todoBuildRevisions, todoDevPlugin } from './scripts/todo-vite.mjs'
-import { isLicensedMediaBuild } from './src/audio/licensedDevMedia.js'
+import { isLicensedMediaBuild, isLicensedPerkBuild } from './src/audio/licensedDevMedia.js'
 import { GAME_STATE_SCHEMA_VERSION } from './src/gameStateSchema.js'
 
 import { devReleaseHistoryPlugin, prepareDevReleaseHistory } from './scripts/dev-release-history.mjs'
@@ -123,6 +123,7 @@ export default defineConfig({
     ...versionDefines(__dirname),
     __LIVE_UPDATE__: JSON.stringify(LIVE_UPDATE),
     __CFB_DEV_LICENSED_MEDIA__: JSON.stringify(isLicensedMediaBuild(process.env)),
+    __CFB_DEV_LICENSED_PERK__: JSON.stringify(isLicensedPerkBuild(process.env)),
     __TODO_REVISIONS__: JSON.stringify(todoBuildRevisions(__dirname, LIVE_UPDATE))
   },
   plugins: [

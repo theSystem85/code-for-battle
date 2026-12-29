@@ -3,7 +3,7 @@ import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import { createLicensedMediaHandler } from '../../netlify/functions/dev-licensed-media.mjs'
-import { isLicensedMediaBuild, LICENSED_DEV_MEDIA, LICENSED_MEDIA_HOST, LICENSED_MEDIA_ENDPOINT,
+import { isLicensedMediaBuild, LICENSED_DEV_MEDIA, LICENSED_PERK_MEDIA, LICENSED_MEDIA_HOST, LICENSED_MEDIA_ENDPOINT,
   LICENSED_DEV_TRACKS, getLicensedDevTracks, licensedMediaObjectKey, resolveMusicPlaybackPath, resolveCataloguePlaybackPath } from '../../src/audio/licensedDevMedia.js'
 
 const base = `https://${LICENSED_MEDIA_HOST}${LICENSED_MEDIA_ENDPOINT}?asset=music09.mp3`
@@ -34,6 +34,20 @@ describe('private Dev licensed media', () => {
     expect(licensedMediaObjectKey('../asset')).toBeNull()
   })
 
+  it('[U99936] only allows perk WAV metadata after separate readiness and emits correct media type', async() => {
+    const name = 'perkResearchLoop.wav'
+    const url = base.replace('music09.mp3', name)
+    const openStore = vi.fn(() => ({ getMetadata: async() => ({}) }))
+    const disabled = createLicensedMediaHandler({ openStore, enabled: () => true })
+    expect((await disabled(new Request(url, { method: 'HEAD', headers: mediaHeaders }), context)).status).toBe(404)
+    expect(openStore).not.toHaveBeenCalled()
+    const ready = createLicensedMediaHandler({ openStore, enabled: () => true, perkEnabled: () => true })
+    const response = await ready(new Request(url, { method: 'HEAD', headers: mediaHeaders }), context)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Content-Type')).toBe('audio/wav')
+    expect(response.headers.get('Content-Length')).toBe(String(LICENSED_PERK_MEDIA[name].bytes))
+    expect(openStore).toHaveBeenCalledTimes(1)
+  })
   it('[U09351] refuses other hosts, deployments, direct navigation, foreign requests and arbitrary keys without opening storage', async() => {
     const { handle, openStore } = fixture()
     for (const [url, headers, ctx, method] of [

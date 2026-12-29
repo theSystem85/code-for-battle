@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "68fe43c344fc48929bcae9dc4f675f4d",
+  "at": "2026-12-29T03:37:27.033Z",
+  "text": "Add two perk research sound effects, a quiet seamless unlock loop and a satisfying short futuristic completion cue, with local AI and ElevenLabs variants.",
+  "harness": "Dot coding subagent",
+  "todoIds": [
+    "IMP-1d3e78fe82b74e4ab3f97c8c04626c19"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}
