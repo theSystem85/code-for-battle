@@ -329,6 +329,11 @@ function bindCommentarySettings(settings) {
     }
   })
   refreshLocalOptions()
+  document.addEventListener('localModelWizardApplied', () => {
+    const current = getLlmSettings().commentary
+    if (sourceSelect) sourceSelect.value = current.source
+    applyLocalModelForm('localCommentary', resolveLocalPoolModel(current.localPoolModelKey, 'commentary'), false)
+  })
   const enabledToggle = document.getElementById('llmCommentaryEnabled')
   const modelSelect = document.getElementById('llmCommentaryModel')
   const promptInput = document.getElementById('llmCommentaryPrompt')

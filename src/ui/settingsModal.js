@@ -23,6 +23,7 @@ import { initLlmSettingsPanel
 import { initFourOwnerModelCheckPanel } from './fourOwnerModelCheckPanel.js'
 import { initAiaSettingsPanel } from './aiaSettingsPanel.js'
 import { initJevSettingsPanel } from './jevSettingsPanel.js'
+import { initLocalAiSetupWizard } from './localAiSetupWizard.js'
 import { gameState
 } from '../gameState.js'
 import { getAutomationPerkMode, setAutomationPerkMode } from '../perks/perkState.js'
@@ -647,6 +648,7 @@ export function initSettingsModal() {
   initModelUsageStatisticsPanel()
   initJevSettingsPanel()
   initAiaSettingsPanel()
+  initLocalAiSetupWizard()
   initFourOwnerModelCheckPanel()
 
   if (closeBtn) {

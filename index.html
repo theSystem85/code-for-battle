@@ -1644,6 +1644,66 @@
           </div>
           <div class="config-modal__section">
             <h3 class="config-modal__section-title">LLM Strategic AI</h3>
+            <div class="config-modal__subsection" id="aiSetupWizard">
+              <h4 class="config-modal__section-title">AI setup wizard</h4>
+              <p class="config-modal__note">Configure your local models once, then choose which supported game features use them.</p>
+              <button id="aiWizardOpen" class="config-modal__button" type="button">Set up local AI</button>
+              <p id="aiWizardResult" class="config-modal__note" role="status"></p>
+              <div id="aiWizardPanel" hidden>
+                <h4 id="aiWizardProgress" class="config-modal__section-title"></h4>
+                <div id="aiWizardStep0">
+                  <label class="config-modal__field">
+                    <span>Connection</span>
+                    <select id="aiWizardProvider" class="config-modal__select">
+                      <option value="cfb-gateway">AI Lab private gateway (recommended)</option>
+                      <option value="ollama">Ollama</option>
+                      <option value="openai-compatible">OpenAI-compatible local API</option>
+                      <option value="jev-decision">JEV typed decision API</option>
+                    </select>
+                  </label>
+                  <label class="config-modal__field">
+                    <span>Private endpoint</span>
+                    <input type="url" autocomplete="off" id="aiWizardUrl" class="config-modal__input">
+                  </label>
+                  <div id="aiWizardKeyRow">
+                    <label class="config-modal__field">
+                      <span>CFB gateway session key (memory only)</span>
+                      <input type="password" autocomplete="off" id="aiWizardKey" class="config-modal__input">
+                    </label>
+                    <p class="config-modal__note">Use the separate CFB gateway key, not your upstream model API key. Start the intended model in AI Lab first. Approve local-network access for this game site only.</p>
+                  </div>
+                </div>
+                <div id="aiWizardStep1" hidden>
+                  <p class="config-modal__note">Select one or more local models. An offline model can be registered but will not answer until you start it independently.</p>
+                  <div id="aiWizardModels" class="config-modal__note"></div>
+                  <button id="aiWizardDiscover" class="config-modal__button" type="button">Refresh available models</button>
+                  <label class="config-modal__field">
+                    <span>Exact model ID (optional manual entry)</span>
+                    <input id="aiWizardManualModel" autocomplete="off" type="text" class="config-modal__input">
+                  </label>
+                  <button id="aiWizardAddManual" type="button" class="config-modal__button">Select model ID</button>
+                </div>
+                <div id="aiWizardStep2" hidden>
+                  <p class="config-modal__note">Only supported model roles are listed. Feature enable switches remain unchanged. The local party picker identifies the model; it does not activate a party controller.</p>
+                  <label class="config-modal__field"><span>Own economy pilot</span><select id="aiWizardRole-economy" class="config-modal__select"></select></label>
+                  <label class="config-modal__field"><span>Own-economy narrator</span><select id="aiWizardRole-commentary" class="config-modal__select"></select></label>
+                  <label class="config-modal__field"><span>AIA player assistant</span><select id="aiWizardRole-aia" class="config-modal__select"></select></label>
+                  <label class="config-modal__field"><span>Validated economy draft</span><select id="aiWizardRole-draft" class="config-modal__select"></select></label>
+                </div>
+                <div id="aiWizardStep3" hidden>
+                  <div id="aiWizardReview" class="config-modal__note"></div>
+                  <p class="config-modal__note">Optional: verify that a model actually responds. No inference test is run automatically.</p>
+                  <label class="config-modal__field"><span>Model to test</span><select id="aiWizardTestModel" class="config-modal__select"></select></label>
+                  <button id="aiWizardTest" type="button" class="config-modal__button">Test model response</button>
+                </div>
+                <p id="aiWizardStatus" class="config-modal__note" role="status"></p>
+                <div class="config-modal__actions">
+                  <button id="aiWizardBack" class="config-modal__button" type="button">Back</button>
+                  <button id="aiWizardNext" class="config-modal__button" type="button">Next</button>
+                  <button id="aiWizardCancel" class="config-modal__button" type="button">Cancel</button>
+                </div>
+              </div>
+            </div>
             <details class="config-modal__subsection" id="modelUsageStatisticsSection" data-llm-settings-section="token-statistics">
               <summary class="config-modal__subsection-summary"><h4 class="config-modal__section-title">Token usage by game session</h4></summary>
               <p class="config-modal__note">Engine-reported input and output tokens by player on this browser. Unreported requests are counted separately. Up to 20 local session records; no prompt or response content. New page sessions start a new local record.</p>

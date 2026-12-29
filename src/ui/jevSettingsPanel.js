@@ -63,6 +63,10 @@ function bindJevModelPool(settings) {
   })
   renderJevModelPool(settings)
   document.addEventListener('jevModelPoolChanged', () => renderJevModelPool(getJevSettings()))
+  document.addEventListener('localModelWizardApplied', () => {
+    const current = getJevSettings()
+    applyLocalModelForm('jevEndpoint', resolveLocalPoolModel(current.pilotModelKey, 'economy'), false)
+  })
 }
 
 export function initJevSettingsPanel() {
