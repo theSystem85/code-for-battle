@@ -1,3 +1,4 @@
+import { restoredBuildingGridPower } from './game/buildingGridFields.js'
 import { chapterIndex, chapters } from './missions/tideglass.js'
 import { attachSaveOverview, hideSaveOverview } from './ui/saveOverviewPopover.js'
 import { maxRaw, packFile, readSaveText } from './saveEnvelope.js'
@@ -933,6 +934,8 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
 
   const allBuildings = gameState.buildings.map(b => ({
     type: b.type,
+    power: b.type === 'constructionYard' ? undefined : restoredBuildingGridPower(b),
+    powerDisconnected: b.powerDisconnected,
     owner: b.owner,
     x: b.x,
     y: b.y,
@@ -1992,7 +1995,7 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
     factories.length = 0
     loaded.buildings.forEach(b => {
       // Rehydrate defensive buildings (turrets) so they work after loading
-      const building = { ...b, constructionFinished: b.constructionFinished !== false }
+      const building = { ...b, power: restoredBuildingGridPower(b), constructionFinished: b.constructionFinished !== false }
       // Ensure we restore building flag so selection works correctly
       building.isBuilding = true
 

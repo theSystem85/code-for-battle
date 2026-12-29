@@ -18,7 +18,7 @@ export function energyBreakdown(state) {
     row.mw += mw
     rows.set(type, row)
   }
-  if (owner && !state.isSpectator && (!remoteGuest || receipt?.grid)) {
+  if (owner && !state.isSpectator) {
     const normalize = value => value === 'player' ? 'player1' : value
     const owns = value => remoteGuest ? normalize(value) === normalize(owner) : value === owner
     for (const factory of state.factories || []) {
@@ -27,10 +27,12 @@ export function energyBreakdown(state) {
       add('constructionYard', 1, mw > 0 ? 1 : 0, mw)
     }
     for (const building of state.buildings || []) {
-      if (!owns(building.owner) || !(building.health > 0) || building.isBeingSold || !(building.power > 0)) continue
+      if (!owns(building.owner) || !(building.health > 0) || building.isBeingSold ||
+          (!(building.power > 0) && !(buildingData[building.type]?.power > 0 && building.type !== 'constructionYard'))) continue
       const mw = effectiveBuildingGridPower(building)
       add(building.type, 1, mw > 0 ? 1 : 0, mw)
     }
+    if (!rows.has('powerPlant')) add('powerPlant', 0, 0, 0)
     const capacity = getCivilianReceiverCapacity(state)
     const orbitalMW = remoteGuest ? capacity.available : getCivilianReceiverGridFeed(state, owner)
     const installed = Math.max(capacity.installed, orbitalMW)
@@ -40,7 +42,7 @@ export function energyBreakdown(state) {
   }
   const sources = [...rows.values()]
   // Old/partial guest snapshots or transient rebuilds can omit source data.
-  // Do not present a guessed breakdown when it disagrees with the bar.
+  // Keep known rows visible and flag any mismatch with the bar.
   const complete = Boolean(owner && !state.isSpectator && (!remoteGuest || receipt?.grid) && sources.reduce((sum, row) => sum + row.mw, 0) === production)
-  return { production, consumption, balance: production - consumption, sources: complete ? sources : [], complete }
+  return { production, consumption, balance: production - consumption, sources, complete }
 }

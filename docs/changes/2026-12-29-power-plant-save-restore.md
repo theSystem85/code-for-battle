@@ -1,0 +1,1 @@
+- [x] **Power plants missing after a reload** — Retain and restore building grid metadata across save/load and snapshot serialization; show known source rows even while totals reconcile. Spec: [Energy breakdown tooltip](../../specs/energy-breakdown-tooltip.md).

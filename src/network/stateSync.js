@@ -1,3 +1,4 @@
+import { restoredBuildingGridPower } from '../game/buildingGridFields.js'
 import { hasWallPedestal } from '../game/wallStructureVariant.js'
 import { flattening, landLevelBound } from '../game/landRelief.js'
 import { applyOwnerRepairSnapshot } from '../game/buildingRepairStatus.js'
@@ -660,6 +661,8 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
       id: building.id,
       automationCompletion: building.automationCompletion || null,
       type: building.type,
+      power: restoredBuildingGridPower(building),
+      powerDisconnected: building.powerDisconnected,
       owner: building.owner,
       ...(building.type === 'droneFactory' && { rallyPoint: building.rallyPoint ?? null }),
       x: building.x,
@@ -733,7 +736,8 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     maxHealth: factory.maxHealth,
     budget: factory.budget,
     rallyPoint: factory.rallyPoint,
-    productionCountdown: factory.productionCountdown
+    productionCountdown: factory.productionCountdown,
+    powerDisconnected: factory.powerDisconnected
   }))
 
   // Serialize explosions in world pixels. Default destruction frame rects are
@@ -1299,6 +1303,7 @@ export function applyGameStateSnapshot(snapshot) {
             (existing.constructionFinished !== snapshotBuilding.constructionFinished ||
              existing.isBeingSold !== snapshotBuilding.isBeingSold)) gameState.pendingButtonUpdate = true
         Object.assign(existing, buildingData)
+        if (!Number.isFinite(existing.power)) existing.power = restoredBuildingGridPower(existing)
         // Apply converted animation times
         existing.muzzleFlashStartTime = muzzleFlashStartTime
         existing.recoilStartTime = recoilStartTime
@@ -1313,6 +1318,7 @@ export function applyGameStateSnapshot(snapshot) {
         const { muzzleFlashElapsed: _mfe2, recoilElapsed: _re2, constructionElapsed: _ce2, sellElapsed: _se2, ...buildingData } = snapshotBuilding
         const newBuilding = {
           ...buildingData,
+          power: restoredBuildingGridPower(buildingData),
           muzzleFlashStartTime,
           recoilStartTime,
           isBuilding: true,

@@ -34,11 +34,13 @@ describe('energy breakdown', () => {
     expect(result).toMatchObject({ production: 50, consumption: 250, balance: -200, complete: true })
     expect(result.sources.slice(1)).toMatchObject([{ count: 3, active: 0, mw: 0 }, { count: 2, active: 0, mw: 0 }])
   })
-  it('[U99894] does not present guessed source rows if the current grid cannot be reconciled', () => {
+  it('[U99894] flags unreconciled grid totals without hiding known sources', () => {
     const state = fixture()
     state.playerTotalPowerProduction = 4000
-    expect(energyBreakdown(state)).toMatchObject({ production: 4000, sources: [], complete: false })
+    expect(energyBreakdown(state)).toMatchObject({ production: 4000, complete: false })
+    expect(energyBreakdown(state).sources).toContainEqual({ type: 'powerPlant', label: 'Power Plant', count: 3, active: 2, mw: 400 })
     state.multiplayerSession = { localRole: 'client', isRemote: true }
-    expect(energyBreakdown(state)).toMatchObject({ sources: [], complete: false })
+    expect(energyBreakdown(state).complete).toBe(false)
+    expect(energyBreakdown(state).sources).toContainEqual({ type: 'powerPlant', label: 'Power Plant', count: 3, active: 2, mw: 400 })
   })
 })
