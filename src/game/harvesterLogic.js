@@ -495,6 +495,28 @@ export const updateHarvesterLogic = logPerformance(function updateHarvesterLogic
     // In particular, delayed ore searches must not replace its ramp route.
     if (unit.ordinaryWorkshopService) return
     if (isCrewlessOffline(unit) || isCrewlessUpgrading(unit)) return
+    // BUG-213611f251f549a38bf508eb5b531d4d: Empty harvesters may have been restored from an older save without the
+    // transient emergency request, or emptied their tank by harvesting instead
+    // of driving. Re-register the existing fuel-service request once, without
+    // changing their fuel, cargo or manual move order.
+    if (typeof unit.gas === 'number' && unit.gas <= 0) {
+      if (!unit.needsEmergencyFuel) {
+        unit.needsEmergencyFuel = true
+        unit.emergencyFuelRequestTime = Math.max(1, now || 0)
+      }
+      clearScheduledHarvesterAction(unit)
+      if (unit.harvesting) {
+        releaseHarvestReservation(unit)
+        unit.harvesting = false
+        unit.harvestTimer = null
+      }
+      // An already docked harvester can finish unloading its cargo without
+      // driving. Do not start another ore search or movement with no fuel.
+      if (unit.unloadingAtRefinery && unit.unloadStartTime) {
+        completeUnloading(unit, factories, mapGrid, gameState, now, occupancyMap)
+      }
+      return
+    }
     if (!Number.isFinite(unit.level)) {
       unit.level = 0
     }

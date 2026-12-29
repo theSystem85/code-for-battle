@@ -1,0 +1,1 @@
+- [x] **Harvester emergency fuel recovery:** Restore missing emergency fuel requests after save/load and preserve finite, sequential ordinary tanker service so refueled harvesters can obey movement orders. Units with zero fuel remain stationary. TODO: BUG-213611f251f549a38bf508eb5b531d4d. Spec: [Harvester emergency fuel recovery](../../specs/harvester-emergency-fuel-recovery.md).

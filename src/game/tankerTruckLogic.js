@@ -303,8 +303,15 @@ export const updateTankerTruckLogic = logPerformance(function(units, gameState, 
  * Handles immediate emergency fuel requests for units that just ran out of gas
  * This ensures tanker trucks respond immediately to completely out-of-gas units
  */
+function isPendingEmergencyFuelRequest(unit) {
+  // BUG-213611f251f549a38bf508eb5b531d4d: A harvester stays eligible until real fuel is delivered. The assignment
+  // timestamp is cleared when a tanker accepts a request, so losing that
+  // assignment after a reload or service interruption must not strand it.
+  return unit?.needsEmergencyFuel && (unit.emergencyFuelRequestTime || (unit.type === 'harvester' && unit.gas <= 0))
+}
+
 function handleEmergencyFuelRequests(units, gameState) {
-  if (!units.some(unit => unit?.needsEmergencyFuel && unit.emergencyFuelRequestTime)) return
+  if (!units.some(isPendingEmergencyFuelRequest)) return
   // Group units and tankers by owner
   const playerGroups = {}
 
@@ -325,7 +332,7 @@ function handleEmergencyFuelRequests(units, gameState) {
 
     // Find units that have triggered an emergency fuel request and are stopped
     const criticalUnits = playerUnits.filter(u =>
-      (u.needsEmergencyFuel && u.emergencyFuelRequestTime && (!u.movement || !u.movement.isMoving))
+      (isPendingEmergencyFuelRequest(u) && (!u.movement || !u.movement.isMoving))
     )
 
     if (criticalUnits.length === 0 || playerTankers.length === 0) return
@@ -346,6 +353,13 @@ function handleEmergencyFuelRequests(units, gameState) {
       playerTankers.forEach(tanker => {
         // Skip tankers without fuel supply
         if (!tanker.supplyGas || tanker.supplyGas <= 0) return
+        // Do not overwrite another active emergency with a later harvester
+        // request; leave it queued for a genuinely available tanker.
+        if (criticalUnit.type === 'harvester' && (tanker.emergencyTarget ||
+            (tanker.refuelTarget && (tanker.emergencyMode || tanker.refuelTarget.gas <= 0)) ||
+            tanker.factoryExit || tanker.utilityQueue?.lockedByUser ||
+            isCrewlessOffline(tanker) || isCrewlessUpgrading(tanker) || isReturningForSupplies(tanker) ||
+            (tanker.crew && typeof tanker.crew === 'object' && !tanker.crew.loader))) return
 
         // Skip tankers that need refilling themselves
         if (typeof tanker.maxGas === 'number' && tanker.gas / tanker.maxGas < 0.1) return

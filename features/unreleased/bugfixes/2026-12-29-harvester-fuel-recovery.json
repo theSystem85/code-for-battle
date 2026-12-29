@@ -1,0 +1,1 @@
+{"description":"Fuel-depleted harvesters now recover missing emergency fuel requests after loading a save and wait for real tanker fuel without losing queued emergency service. Once refueled, normal movement commands work again; empty tanks still prevent movement.","todoIds":["BUG-213611f251f549a38bf508eb5b531d4d"]}

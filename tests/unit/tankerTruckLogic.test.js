@@ -530,6 +530,55 @@ describe('tankerTruckLogic.js', () => {
       expect(tanker.refuelTimer).toBe(0)
     })
 
+    it('[U99885] services two empty harvester requests without overwriting the first emergency', () => {
+      const first = { id: 'empty-a', type: 'harvester', health: 100, owner: 1, tileX: 10, tileY: 10,
+        gas: 0, maxGas: 1000, needsEmergencyFuel: true, emergencyFuelRequestTime: null }
+      const second = { id: 'empty-b', type: 'harvester', health: 100, owner: 1, tileX: 10, tileY: 11,
+        gas: 0, maxGas: 1000, needsEmergencyFuel: true, emergencyFuelRequestTime: 1000 }
+      const tanker = { id: 'tanker', type: 'tankerTruck', health: 100, owner: 1, tileX: 10, tileY: 10,
+        gas: 1000, maxGas: 1000, supplyGas: 5000, maxSupplyGas: 5000 }
+      const units = [tanker, first, second]
+      gameState.units = units
+      updateTankerTruckLogic(units, gameState, 100)
+      expect(tanker.refuelTarget?.id).toBe(first.id)
+      expect(second.gas).toBe(0)
+      updateTankerTruckLogic(units, gameState, 100)
+      expect(first.gas).toBeGreaterThan(0)
+      expect(second.gas).toBe(0)
+      updateTankerTruckLogic(units, gameState, 10000)
+      expect(first.gas).toBeGreaterThan(0)
+      expect(first.needsEmergencyFuel).toBe(false)
+      updateTankerTruckLogic(units, gameState, 100)
+      expect(tanker.refuelTarget?.id).toBe(second.id)
+      updateTankerTruckLogic(units, gameState, 100)
+      expect(second.gas).toBeGreaterThan(0)
+      expect(tanker.supplyGas).toBeLessThan(5000)
+    })
+
+    it('[U99886] leaves empty harvesters pending when the only tanker lacks supply', () => {
+      const target = { id: 'empty', type: 'harvester', health: 100, owner: 1, tileX: 10, tileY: 10,
+        gas: 0, maxGas: 1000, needsEmergencyFuel: true, emergencyFuelRequestTime: 1000 }
+      const tanker = { id: 'tanker', type: 'tankerTruck', health: 100, owner: 1, tileX: 10, tileY: 10,
+        gas: 1000, maxGas: 1000, supplyGas: 0, maxSupplyGas: 5000 }
+      updateTankerTruckLogic([target, tanker], gameState, 100)
+      expect(target.gas).toBe(0)
+      expect(target.needsEmergencyFuel).toBe(true)
+      expect(target.emergencyFuelRequestTime).toBe(1000)
+      expect(tanker.emergencyTarget).toBeFalsy()
+    })
+
+    it('[U99887] admits a waiting harvester after a previous emergency assignment disappears', () => {
+      const target = { id: 'empty', type: 'harvester', health: 100, owner: 1, tileX: 10, tileY: 10,
+        gas: 0, maxGas: 1000, needsEmergencyFuel: true, emergencyFuelRequestTime: null }
+      const tanker = { id: 'tanker', type: 'tankerTruck', health: 100, owner: 1, tileX: 10, tileY: 10,
+        gas: 1000, maxGas: 1000, supplyGas: 5000, maxSupplyGas: 5000, emergencyMode: true }
+      const units = [target, tanker]
+      updateTankerTruckLogic(units, gameState, 100)
+      expect(tanker.refuelTarget?.id).toBe(target.id)
+      updateTankerTruckLogic(units, gameState, 100)
+      expect(target.gas).toBeGreaterThan(0)
+    })
+
     it('[U04395] should clear emergency flags after successful refuel', () => {
       const target = {
         id: 'u1',

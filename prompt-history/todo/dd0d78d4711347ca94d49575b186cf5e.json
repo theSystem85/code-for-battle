@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "dd0d78d4711347ca94d49575b186cf5e",
+  "at": "2026-12-29T03:09:03.623Z",
+  "text": "Investigate the latest save in which harvesters no longer obey move commands, identify the cause and fix legitimate recovery. Private save contents and location withheld.",
+  "harness": "Dot",
+  "todoIds": [
+    "BUG-213611f251f549a38bf508eb5b531d4d"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

@@ -171,6 +171,26 @@ describe('Harvester Logic', () => {
     resetHarvesterRuntimeState(gameState)
   })
 
+  it('[U99884] restores a lost empty-harvester fuel request without granting fuel or replacing its order', () => {
+    const harvester = createTestHarvester('empty-harvester', 5, 5)
+    harvester.gas = 0
+    harvester.maxGas = 2650
+    harvester.outOfGasPlayed = true
+    harvester.path = [{ x: 6, y: 5 }]
+    harvester.moveTarget = { x: 6, y: 5 }
+    harvester.oreCarried = 100
+    units.push(harvester)
+    updateHarvesterLogic(units, mapGrid, gameState.occupancyMap, gameState, factories, now)
+    expect(harvester.needsEmergencyFuel).toBe(true)
+    expect(harvester.emergencyFuelRequestTime).toBe(now)
+    expect(harvester.gas).toBe(0)
+    expect(harvester.oreCarried).toBe(100)
+    expect(harvester.path).toEqual([{ x: 6, y: 5 }])
+    expect(harvester.moveTarget).toEqual({ x: 6, y: 5 })
+    updateHarvesterLogic(units, mapGrid, gameState.occupancyMap, gameState, factories, now + 1000)
+    expect(harvester.emergencyFuelRequestTime).toBe(now)
+  })
+
   it('[U99912] does not overwrite the booked workshop route with an expired ore search', () => {
     const harvester = createTestHarvester('booked-lift', 5, 5)
     mapGrid[5][6].ore = true
