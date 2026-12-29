@@ -3,6 +3,7 @@
 
 import { readOwnerReceiverDisplaySnapshot } from '../game/civilianReceiver.js'
 import { gameState } from '../gameState.js'
+import { updateEnergyBreakdownTooltip } from './energyBreakdownTooltip.js'
 import { linearFillGradientCss } from '../utils/statusBarGradient.js'
 
 function getEnergyBarGradient(startColor, endColor) {
@@ -158,6 +159,8 @@ export function updateEnergyBar(state = gameState, { updateLowEnergyMode = true 
       mobileEnergyBar.style.background = getEnergyBarGradient('#3f8f44', '#7ce284')
     }
   }
+
+  updateEnergyBreakdownTooltip(state)
 
   // Keep the existing periodic update behavior. An explicit UI refresh after
   // a power switch must not override the grid calculation's runtime flags.

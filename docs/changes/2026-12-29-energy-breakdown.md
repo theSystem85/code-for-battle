@@ -1,0 +1,1 @@
+- [x] **Energy bar source details** — Hover or keyboard-focus the sidebar energy bar to see actual MW and active/total counts per generation source, plus consumption and balance. Spec: [Energy breakdown tooltip](../../specs/energy-breakdown-tooltip.md).

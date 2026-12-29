@@ -4,7 +4,7 @@ import { buildingData } from '../data/buildingData.js'
 import { effectiveBuildingGridPower } from './buildingPowerDisconnect.js'
 
 const normalizeOwner = owner => owner === 'player' ? 'player1' : owner
-const CIVILIAN_POWER_UNITS_PER_ARRAY = 100
+export const CIVILIAN_POWER_UNITS_PER_ARRAY = 100
 const guestDisplaySnapshots = new WeakMap()
 
 function hasConnectedReceiver(state, owner, buildings = state?.buildings || []) {

@@ -2605,3 +2605,7 @@ body.is-touch .save-overview-button {
   flex-basis: 40px;
   min-height: 40px;
 }
+
+.energy-breakdown-tooltip {
+  width: min(340px, calc(100vw - 16px));
+}
