@@ -1907,3 +1907,30 @@ body:not(.mobile-landscape):not(.mobile-portrait) .sidebar-status-row > #offline
     inset-block: max(50px, calc(env(safe-area-inset-top) + 32px)) auto;
   }
 }
+
+/* IMP-f14e589a95734b6491a0c6cf381fcfb9 — independent LLM disclosures. */
+details[data-llm-settings-section] > summary {
+  list-style: none;
+  min-height: 28px;
+}
+details[data-llm-settings-section] > summary::-webkit-details-marker { display: none; }
+details[data-llm-settings-section] > summary .config-modal__section-title {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+details[data-llm-settings-section] > summary::after {
+  content: '▸';
+  flex: 0 0 auto;
+  color: #9fb3c8;
+}
+details[data-llm-settings-section][open] > summary::after { content: '▾'; }
+details[data-llm-settings-section] > summary:focus-visible { outline: 2px solid #4da3ff; outline-offset: 3px; }
+details[data-llm-settings-section][open] > summary { margin-bottom: 12px; }
+details[data-llm-settings-section] .config-modal__field,
+details[data-llm-settings-section] .config-modal__input,
+details[data-llm-settings-section] .config-modal__select { min-width: 0; max-width: 100%; }
+details[data-llm-settings-section] .config-modal__field--row,
+details[data-llm-settings-section] .config-modal__actions { flex-wrap: wrap; }

@@ -33,6 +33,8 @@ async function openDraft(page, configured = true) {
   if (configured) {
     await page.locator('#helpBtn').click()
     await page.locator('[data-config-tab="runtime"]').click()
+    await page.locator('[data-llm-settings-section="local-economy"] > summary').click()
+    await page.locator('#jevEndpointModel').fill('qwen2.5:7b')
     await page.locator('#jevPoolAddButton').click()
     await page.locator('#jevDraftModel').selectOption({ index: 1 })
     await page.locator('#configModalCloseBtn').click()

@@ -63,7 +63,7 @@ export function buildPartyControllerOptions({ includeManual = false } = {}) {
   listConfiguredJevEconomicModels().forEach(model => {
     options.push({
       value: `${JEV_CONTROLLER_PREFIX}${model.key}`,
-      label: `🏭 JEV ${model.label}`,
+      label: `🏭 JEV ${model.label} · identity only`,
       group: 'jev'
     })
   })

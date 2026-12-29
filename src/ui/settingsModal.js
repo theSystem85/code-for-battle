@@ -365,6 +365,7 @@ function bindTabs(modal) {
 }
 
 function openModal(modal, defaultTab = 'keybindings') {
+  modal.querySelectorAll('details[data-llm-settings-section]').forEach(section => { section.open = false })
   setActiveTab(modal, defaultTab)
   refreshDiplomacySettings(modal)
   const graphics = modal.querySelector('[data-config-tab-panel="graphics"]')

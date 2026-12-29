@@ -1643,13 +1643,16 @@
           </div>
           <div class="config-modal__section">
             <h3 class="config-modal__section-title">LLM Strategic AI</h3>
-            <div class="config-modal__subsection">
-              <h4 class="config-modal__section-title">JEV ordinary economy models</h4>
+            <details class="config-modal__subsection" data-llm-settings-section="local-economy">
+              <summary class="config-modal__subsection-summary"><h4 class="config-modal__section-title">Local economy models / JEV decision adapter</h4></summary>
               <p id="jevSupportedModesNote" class="config-modal__note"></p>
               <label class="config-modal__field config-modal__field--inline">
                 <span>Endpoint provider:</span>
                 <select id="jevEndpointProvider" class="config-modal__select">
-                  <option value="ollama">Ollama (local)</option>
+                  <option value="ollama">Ollama native chat</option>
+                  <option value="openai-compatible">OpenAI-compatible local chat (e.g. Qwen)</option>
+                  <option value="jev-decision">JEV typed choice · not chat</option>
+                  <option value="cfb-gateway">Private AI Lab CFB gateway (Qwen / JEV)</option>
                 </select>
               </label>
               <label class="config-modal__field">
@@ -1659,7 +1662,8 @@
               <div class="config-modal__field config-modal__field--row">
                 <label class="config-modal__field config-modal__field--inline">
                   <span>Model:</span>
-                  <select id="jevPoolModel" class="config-modal__select"></select>
+                  <input id="jevEndpointModel" class="config-modal__input" type="text" list="jevEndpointModels" autocomplete="off" placeholder="Exact model ID">
+                  <datalist id="jevEndpointModels"></datalist>
                 </label>
                 <label class="config-modal__field config-modal__field--inline">
                   <span>Display name:</span>
@@ -1667,14 +1671,31 @@
                 </label>
                 <button id="jevPoolAddButton" class="config-modal__button" type="button">Add</button>
               </div>
+              <label class="config-modal__field" id="jevEndpointKeyRow" hidden>
+                <span>Gateway session key (memory only)</span>
+                <input id="jevEndpointKey" class="config-modal__input" type="password" autocomplete="off">
+                <button id="jevEndpointForgetKey" class="config-modal__button" type="button">Forget key</button>
+              </label>
+              <div class="config-modal__actions">
+                <button id="jevEndpointDiscover" class="config-modal__button" type="button">Discover models</button>
+                <button id="jevEndpointTest" class="config-modal__button" type="button">Test selected model</button>
+                <button id="jevEndpointPreview" class="config-modal__button" type="button">Preview own economy decision</button>
+              </div>
+              <p id="jevEndpointStatus" class="config-modal__note" role="status">Connection not tested. No background requests.</p>
+              <p class="config-modal__note">Only owner-configured private endpoints with browser access are supported. Direct endpoints do not use credentials; the private gateway accepts an owner-supplied memory-only session key. No automatic model actions or cloud fallback. Party JEV identity is display-only. Preview a bounded own-economy recommendation without issuing orders. The optional own-party construction pilot below is separate.</p>
+              <label class="config-modal__field config-modal__field--toggle">
+                <input type="checkbox" id="jevOwnEconomyPilot">
+                <span>Enable own-party ordinary construction pilot (may queue one eligible building)</span>
+              </label>
+              <p class="config-modal__note">Off by default. Local single-player only, no hostile party control, at most one model choice per game minute and only an empty native queue. Eligible ordinary power, ore refinery, hospital or workshop; you place buildings manually. Native controls remain available if the model fails.</p>
               <div id="jevPoolList" class="config-modal__note">No JEV ordinary economy models configured yet.</div>
               <label class="config-modal__field">
                 <span>Automation editor mapping model</span>
                 <select id="jevDraftModel" class="config-modal__select"></select>
               </label>
-            </div>
-            <div class="config-modal__subsection">
-              <h4 class="config-modal__section-title">Model Pool for Party AI</h4>
+            </details>
+            <details class="config-modal__subsection" data-llm-settings-section="party-model-pool">
+              <summary class="config-modal__subsection-summary"><h4 class="config-modal__section-title">Model Pool for Party AI</h4></summary>
               <div class="config-modal__field config-modal__field--row">
                 <label class="config-modal__field config-modal__field--inline">
                   <span>Provider:</span>
@@ -1691,7 +1712,9 @@
                 <button id="llmPoolAddButton" class="config-modal__button" type="button">Add</button>
               </div>
               <div id="llmPoolList" class="config-modal__note">No LLM models added yet.</div>
-            </div>
+            </details>
+            <details class="config-modal__subsection" data-llm-settings-section="strategic-timing">
+              <summary class="config-modal__subsection-summary"><h4 class="config-modal__section-title">Strategic timing &amp; verbosity</h4></summary>
             <label class="config-modal__field">
               <span>Strategic polling interval (seconds):</span>
               <input type="number" id="llmStrategicPollingInterval" min="5" max="3600" step="1">
@@ -1704,25 +1727,29 @@
                 <option value="full">Full</option>
               </select>
             </label>
+            </details>
+            <details class="config-modal__subsection" data-llm-settings-section="commentary-general">
+              <summary class="config-modal__subsection-summary"><h4 class="config-modal__section-title">Commentary settings &amp; voice</h4></summary>
             <label class="config-modal__field config-modal__field--toggle">
               <input type="checkbox" id="llmCommentaryEnabled">
-              <span>Enable mean enemy commentary (LLM)</span>
+              <span>Enable commentary (LLM; source below)</span>
             </label>
             <label class="config-modal__field">
               <span>Commentary polling interval (seconds):</span>
               <input type="number" id="llmCommentaryPollingInterval" min="5" max="3600" step="1">
             </label>
             <label class="config-modal__field">
-              <span>Commentary model:</span>
+              <span>Legacy commentary model:</span>
               <select id="llmCommentaryModel" class="config-modal__select"></select>
             </label>
+
             <label class="config-modal__field">
               <span>Commentary prompt override:</span>
               <textarea id="llmCommentaryPrompt" rows="3" placeholder="Leave blank for default taunt prompt"></textarea>
             </label>
             <label class="config-modal__field config-modal__field--toggle">
               <input type="checkbox" id="llmCommentaryTts">
-              <span>Read enemy commentary aloud</span>
+              <span>Read commentary aloud</span>
             </label>
             <label class="config-modal__field">
               <span>Commentary voice:</span>
@@ -1730,14 +1757,53 @@
                 <option value="">Default</option>
               </select>
             </label>
+            </details>
+            <details class="config-modal__subsection" data-llm-settings-section="local-commentary">
+              <summary class="config-modal__subsection-summary"><h4 class="config-modal__section-title">Independent local commentary</h4></summary>
+              <label class="config-modal__field">
+                <span>Commentary source:</span>
+                <select id="llmCommentarySource" class="config-modal__select">
+                  <option value="pool">Existing model pool</option>
+                  <option value="local">Local model · ordinary economy commentary only</option>
+                </select>
+              </label>
+              <label class="config-modal__field">
+                <span>API format:</span>
+                <select id="localCommentaryProvider" class="config-modal__select">
+                  <option value="ollama">Ollama native chat</option>
+                  <option value="openai-compatible">OpenAI-compatible local chat</option>
+                  <option value="cfb-gateway">Private AI Lab CFB gateway (Qwen commentary)</option>
+                </select>
+              </label>
+              <label class="config-modal__field">
+                <span>Private endpoint:</span>
+                <input id="localCommentaryBaseUrl" class="config-modal__input" type="url" autocomplete="off">
+              </label>
+              <label class="config-modal__field">
+                <span>Exact commentary model:</span>
+                <input id="localCommentaryModel" class="config-modal__input" type="text" autocomplete="off" list="localCommentaryModels">
+                <datalist id="localCommentaryModels"></datalist>
+              </label>
+              <label class="config-modal__field" id="localCommentaryKeyRow" hidden>
+                <span>Gateway session key (memory only)</span>
+                <input id="localCommentaryKey" class="config-modal__input" type="password" autocomplete="off">
+                <button id="localCommentaryForgetKey" class="config-modal__button" type="button">Forget key</button>
+              </label>
+              <div class="config-modal__actions">
+                <button id="localCommentaryDiscover" class="config-modal__button" type="button">Discover models</button>
+                <button id="localCommentaryTest" class="config-modal__button" type="button">Test selected model</button>
+              </div>
+              <p id="localCommentaryStatus" class="config-modal__note" role="status">Connection not tested. No background requests.</p>
+              <p class="config-modal__note">Independent read-only local narrator of your own aggregate economy. No enemy information, coordinates, tactical orders, arbitrary actions or cloud fallback. The commentary toggle, polling interval and voice settings apply.</p>
+            </details>
             <div class="config-modal__note">
               Strategic LLM decisions supersede the default AI. Local AI controls micro between LLM ticks.
             </div>
           </div>
           <div class="config-modal__section">
             <h3 class="config-modal__section-title">LLM Providers</h3>
-            <div class="config-modal__subsection">
-              <h4 class="config-modal__section-title">OpenAI</h4>
+            <details class="config-modal__subsection" data-llm-settings-section="openai-provider">
+              <summary class="config-modal__subsection-summary"><h4 class="config-modal__section-title">OpenAI</h4></summary>
               <div class="config-modal__api-key-security" id="llmApiKeySecurity-openai">
                 <label class="config-modal__field">
                   <span>API key:</span>
@@ -1766,9 +1832,9 @@
                 <select id="llmModel-openai" class="config-modal__select"></select>
               </label>
               <button class="config-modal__button" id="llmRefresh-openai" type="button">Refresh OpenAI models</button>
-            </div>
-            <div class="config-modal__subsection">
-              <h4 class="config-modal__section-title">InceptionLabs (Mercury)</h4>
+            </details>
+            <details class="config-modal__subsection" data-llm-settings-section="inceptionlabs-provider">
+              <summary class="config-modal__subsection-summary"><h4 class="config-modal__section-title">InceptionLabs (Mercury)</h4></summary>
               <div class="config-modal__api-key-security" id="llmApiKeySecurity-inceptionlabs">
                 <label class="config-modal__field">
                   <span>API key:</span>
@@ -1796,15 +1862,16 @@
                 <select id="llmModel-inceptionlabs" class="config-modal__select"></select>
               </label>
               <button class="config-modal__button" id="llmRefresh-inceptionlabs" type="button">Refresh InceptionLabs models</button>
-            </div>
-            <details class="config-modal__subsection config-modal__subsection--locked">
+            </details>
+            <details class="config-modal__subsection config-modal__subsection--locked" data-llm-settings-section="anthropic-provider">
               <summary class="config-modal__subsection-summary"><h4 class="config-modal__section-title">Anthropic</h4><span class="config-modal__hint">coming soon!</span></summary>
             </details>
-            <details class="config-modal__subsection config-modal__subsection--locked">
+            <details class="config-modal__subsection config-modal__subsection--locked" data-llm-settings-section="xai-provider">
               <summary class="config-modal__subsection-summary"><h4 class="config-modal__section-title">xAI</h4><span class="config-modal__hint">coming soon!</span></summary>
             </details>
-            <details class="config-modal__subsection config-modal__subsection--locked">
-              <summary class="config-modal__subsection-summary"><h4 class="config-modal__section-title">Ollama</h4><span class="config-modal__hint">coming soon!</span></summary>
+            <details class="config-modal__subsection config-modal__subsection--locked" data-llm-settings-section="ollama-provider">
+              <summary class="config-modal__subsection-summary"><h4 class="config-modal__section-title">Ollama</h4><span class="config-modal__hint">local models</span></summary>
+              <p class="config-modal__note">Configure native Ollama in Local economy models or Independent local commentary. Not part of the unrestricted legacy party model pool.</p>
             </details>
           </div>
           <div class="config-modal__section" data-todo-token-settings hidden>

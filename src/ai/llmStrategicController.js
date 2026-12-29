@@ -16,9 +16,15 @@ import { gameState } from '../gameState.js'
 import { TILE_SIZE, PARTY_COLORS } from '../config.js'
 import { buildingData } from '../data/buildingData.js'
 import { pruneTransitionsUpTo } from '../ai-api/transitionCollector.js'
+import { getJevSettings } from './jevSettings.js'
+import { tickOwnEconomyPilot } from './localOwnEconomyPilot.js'
+import { productionQueue } from '../productionQueue.js'
+import { buildOwnEconomySummary, configuredLocalCommentary, requestOwnEconomyCommentary } from './localEconomyModel.js'
 import { isEffectivelyOffline } from '../pwa/offlineState.js'
 
 const strategicContextTrackers = new Map()
+const ordinaryOwnBuildingTypes = new Set(['powerPlant', 'oreRefinery', 'hospital', 'vehicleWorkshop'])
+const localCommentaryReceipts = new WeakMap()
 
 function getStrategicContextTracker(playerId) {
   if (!strategicContextTrackers.has(playerId)) strategicContextTrackers.set(playerId, createStrategicContextTracker())
@@ -251,6 +257,7 @@ function getPlayerStrategicModelConfig(playerId, state, settings) {
 
 
 function getCommentaryModelConfig(settings) {
+  if (settings.commentary?.source === 'local') return null
   const modelPool = Array.isArray(settings.strategicModelPool) ? settings.strategicModelPool : []
   const selectedKey = settings.commentary?.modelKey || ''
   const selected = selectedKey ? modelPool.find(entry => entry.key === selectedKey) : null
@@ -1408,6 +1415,24 @@ async function runCommentaryTick(state, settings, _now) {
 export function updateLlmStrategicAI(units, factories, _bullets, _mapGrid, state = gameState, now = performance.now()) {
   if (!isHost()) return
   const settings = getLlmSettings()
+  // Separate ordinary own-party queue pilot. Model chooses one eligible category;
+  // the existing user-facing production handler remains authoritative.
+  if (state === gameState && getJevSettings().ownEconomyPilotEnabled === true) {
+    const buttonFor = type => ordinaryOwnBuildingTypes.has(type) ? document.querySelector(`.production-button[data-building-type="${type}"]`) : null
+    const canQueue = type => {
+      const button = buttonFor(type)
+      return Boolean(button && !button.hidden && !button.disabled && button.style.display !== 'none' &&
+        !button.classList.contains('disabled') && !button.classList.contains('ready-for-placement') &&
+        Number.isFinite(buildingData[type]?.cost) && state.money >= buildingData[type].cost &&
+        !productionQueue.currentBuilding && !productionQueue.pausedBuilding &&
+        productionQueue.buildingItems.length === 0 && productionQueue.completedBuildings.length === 0)
+    }
+    void tickOwnEconomyPilot({ state, units, now, canQueue, queue: type => {
+      if (!canQueue(type)) return
+      const button = buttonFor(type)
+      button.dispatchEvent(new CustomEvent('production-button-activate', { detail: { clientY: button.getBoundingClientRect().top + 1 } }))
+    } })
+  }
   if (!settings.commentary.enabled && getAiPlayers(state).length === 0) return
 
   const strategicState = ensureStrategicState(state)
@@ -1435,6 +1460,35 @@ export function updateLlmStrategicAI(units, factories, _bullets, _mapGrid, state
     })
   }
 
+  // Independent local commentary never enters the strategic request or action pipeline.
+  const localCommentary = configuredLocalCommentary(settings)
+  if (settings.commentary?.source === 'local') {
+    const interval = Math.max(5, settings.commentary.pollIntervalSeconds || 60) * 1000
+    if (settings.commentary.enabled && localCommentary && !commentaryState.pending &&
+        now - commentaryState.lastTickAt >= interval && !isEffectivelyOffline()) {
+      const summary = buildOwnEconomySummary(state, units)
+      if (!summary) return
+      const match = state.gameInstanceId
+      const fingerprint = JSON.stringify(localCommentary)
+      const summaryKey = JSON.stringify(summary)
+      const receipt = localCommentaryReceipts.get(state)
+      if (receipt?.match === match && receipt.fingerprint === fingerprint && receipt.summaryKey === summaryKey) return
+      commentaryState.pending = true
+      commentaryState.lastTickAt = now
+      requestOwnEconomyCommentary(localCommentary, summary).then(text => {
+        const current = getLlmSettings()
+        if (current.commentary.enabled && state.gameInstanceId === match &&
+            JSON.stringify(configuredLocalCommentary(current)) === fingerprint && buildOwnEconomySummary(state, [])) {
+          localCommentaryReceipts.set(state, { match, fingerprint, summaryKey })
+          if (text && text !== commentaryState.lastText) publishCommentaryText(state, current, text)
+        }
+      }).catch(() => {
+        // Do not log model replies, endpoint secrets, or game snapshots.
+        window.logger?.warn?.('[LLM] Local commentary unavailable; check model service and browser policy.')
+      }).finally(() => { commentaryState.pending = false })
+    }
+    return
+  }
   const commentaryModelConfig = getCommentaryModelConfig(settings)
   const combinedCommentaryMode = commentaryModelConfig
     ? Boolean(getCombinedCommentaryConfig(getCommentaryPlayerId(state), state, settings, commentaryModelConfig))

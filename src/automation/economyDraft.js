@@ -1,6 +1,6 @@
 import { parseCFBL } from './cfbl/parser.js'
 import { getJevSettings, listConfiguredJevEconomicModels } from '../ai/jevSettings.js'
-import { requestOllamaChat } from '../ai/llmProviders.js'
+import { normalizeLocalEndpoint, requestLocalText } from '../ai/localModelEndpoint.js'
 import { isEffectivelyOffline } from '../pwa/offlineState.js'
 
 // Only data crosses the model boundary.
@@ -13,12 +13,10 @@ const instructions = [
 
 export function draftProvider(settings = getJevSettings()) {
   const entry = listConfiguredJevEconomicModels(settings).find(item => item.key === settings.draftModelKey)
-  if (entry?.provider !== 'ollama' || settings.endpoint?.provider !== 'ollama') return null
-  try {
-    const url = new URL(settings.endpoint.baseUrl)
-    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) return null
-    return { baseUrl: url.href.replace(/\/$/, ''), model: entry.model }
-  } catch { return null }
+  if (!entry || entry.provider !== settings.endpoint?.provider) return null
+  const endpoint = normalizeLocalEndpoint(entry.provider, settings.endpoint?.baseUrl)
+  if (!endpoint || ['jev-decision', 'cfb-gateway'].includes(endpoint.provider)) return null
+  return { baseUrl: endpoint.baseUrl, model: entry.model, ...(endpoint.provider === 'ollama' ? {} : { provider: endpoint.provider }) }
 }
 
 function template(unit, count) {
@@ -51,11 +49,11 @@ export function mapReply(reply) {
 
 export async function requestDraft(provider, transcript, signal) {
   if (isEffectivelyOffline()) throw new Error('Offline')
-  const result = await requestOllamaChat(provider.baseUrl, {
+  const reply = await requestLocalText({ provider: provider.provider || 'ollama', baseUrl: provider.baseUrl }, {
     model: provider.model,
     system: instructions,
     messages: [{ role: 'user', content: transcript }],
-    temperature: 0
-  }, { credentials: 'omit', redirect: 'error', signal })
-  return mapReply(result.text)
+    maxTokens: 96, signal
+  })
+  return mapReply(reply)
 }

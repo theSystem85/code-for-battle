@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "1c90afed50844ba3b70cf16cf6e78715",
+  "at": "2026-12-29T03:57:02.622Z",
+  "text": "Finalize practical local AI-Lab model settings for typed decision models such as JEV and separately optional local LLM commentary; independently expandable LLM settings subsections collapsed by default.",
+  "harness": "Dot coding subagent",
+  "todoIds": [
+    "FEAT-6490a6ebaa257f0faedd9e57853f52d1",
+    "FEAT-513cea415cf245ca8a967b10455817b6",
+    "FEAT-c3be99435c5775b2fb046b7e2d708b8a",
+    "IMP-f14e589a95734b6491a0c6cf381fcfb9"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

@@ -1,0 +1,126 @@
+import { discoverGatewayModels, hasGatewaySessionKey, setGatewaySessionKey, discoverLocalModels, isLocalModelId, normalizeLocalEndpoint, testLocalModel } from '../ai/localModelEndpoint.js'
+
+/** Explicit connection checks; never poll or discover on page load. */
+export function bindLocalModelFields(prefix, initial, onSave) {
+  const id = suffix => document.getElementById(prefix + suffix)
+  const protocol = id('Provider')
+  const baseUrl = id('BaseUrl')
+  const model = id('Model')
+  const list = id('Models')
+  const discover = id('Discover')
+  const test = id('Test')
+  const status = id('Status')
+  if (!protocol || !baseUrl || !model || !list || !discover || !test || !status) return
+  protocol.value = initial.provider || 'ollama'
+  baseUrl.value = initial.baseUrl || ''
+  model.value = initial.model || ''
+  const keyRow = id('KeyRow')
+  const key = id('Key')
+  const forgetKey = id('ForgetKey')
+  function syncKeyVisibility() {
+    if (keyRow) {
+      keyRow.hidden = protocol.value !== 'cfb-gateway'
+      keyRow.style.display = keyRow.hidden ? 'none' : ''
+    }
+    if (key) key.placeholder = hasGatewaySessionKey() ? 'Session key held in memory' : 'Enter session key'
+  }
+  key?.addEventListener('change', () => {
+    clearPending()
+    const saved = setGatewaySessionKey(key.value.trim())
+    key.value = ''
+    syncKeyVisibility()
+    status.textContent = saved ? 'Session key loaded in memory. Not saved to disk.' : 'Invalid key; enter the 64-character owner-supplied gateway key.'
+  })
+  forgetKey?.addEventListener('click', () => {
+    clearPending()
+    setGatewaySessionKey('')
+    if (key) key.value = ''
+    syncKeyVisibility()
+    status.textContent = 'Session key forgotten.'
+  })
+  syncKeyVisibility()
+  let revision = 0
+  let pending = null
+  const getEndpoint = () => normalizeLocalEndpoint(protocol.value, baseUrl.value)
+  function clearPending() {
+    revision++
+    pending?.abort()
+    pending = null
+    discover.disabled = false
+    test.disabled = false
+  }
+  function show(message) { status.textContent = message }
+  function save() {
+    clearPending()
+    list.replaceChildren()
+    const endpoint = getEndpoint()
+    if (!endpoint) {
+      show('Not saved: use a private loopback or LAN/VPN address with the selected API format.')
+      return
+    }
+    const modelId = model.value.trim()
+    if (modelId && !isLocalModelId(modelId)) {
+      show('Not saved: enter a valid model ID.')
+      return
+    }
+    onSave({ ...endpoint, model: modelId })
+    show('Configuration saved locally. Connection not tested.')
+  }
+  protocol.addEventListener('change', () => {
+    if (protocol.value === 'cfb-gateway') baseUrl.value = 'http://127.0.0.1:8027'
+    syncKeyVisibility()
+    save()
+  })
+  baseUrl.addEventListener('change', save)
+  model.addEventListener('change', save)
+  async function check(kind) {
+    save()
+    const endpoint = getEndpoint()
+    if (!endpoint) return
+    const modelId = model.value.trim()
+    if (kind === 'test' && endpoint.provider !== 'jev-decision' && !isLocalModelId(modelId)) {
+      show('Enter an exact model ID or discover models before testing.')
+      return
+    }
+    const current = revision
+    pending = new AbortController()
+    discover.disabled = true
+    test.disabled = true
+    show(kind === 'discover' ? 'Discovering models…' : 'Testing selected model with a harmless request…')
+    try {
+      if (kind === 'discover') {
+        const gatewayModels = endpoint.provider === 'cfb-gateway' ? await discoverGatewayModels(endpoint, pending.signal) : null
+        const models = gatewayModels ? gatewayModels.filter(entry => entry.available && (prefix !== 'localCommentary' || entry.key === 'qwen')).map(entry => entry.key)
+          : await discoverLocalModels(endpoint, pending.signal)
+        if (revision !== current) return
+        list.replaceChildren(...models.map(value => {
+          const option = document.createElement('option')
+          option.value = value
+          return option
+        }))
+        show(gatewayModels ? gatewayModels.map(entry => `${entry.key}: ${entry.id} · ${entry.available ? 'available' : 'offline'} · ${entry.capabilities.join('/')}`).join('; ') + '. Select the short model key.'
+          : endpoint.provider === 'jev-decision' ? (models.length ? `Guarded decision service reachable: ${models[0]}. Select the reported identity or test a fixed choice.` : 'Decision service reachable; this protocol does not enumerate model IDs. Use an owner-known identity, or test a fixed choice.') : models.length ? `Discovered ${models.length} model(s). Choose an ID or type it manually.` : 'Endpoint reachable; no models listed.')
+      } else {
+        const passed = await testLocalModel(endpoint, modelId, pending.signal, prefix === 'localCommentary' ? 'commentary' : 'economy')
+        if (revision !== current) return
+        show(passed ? 'Model test passed: received the expected response.' : 'Endpoint responded, but model did not return the expected test response.')
+      }
+    } catch (error) {
+      if (revision !== current) return
+      if (endpoint.provider === 'cfb-gateway' && !hasGatewaySessionKey()) {
+        show('Enter the owner-supplied gateway session key first.')
+        return
+      }
+      const knownStatus = /^Endpoint returned HTTP \d+\.$/.test(error.message) ? error.message + ' ' : ''
+      show(`${knownStatus}Could not complete the request. Check model service, authorization, HTTPS/mixed content and browser CORS/private-network policy. No proxy or cloud fallback is used.`)
+    } finally {
+      if (revision === current) {
+        pending = null
+        discover.disabled = false
+        test.disabled = false
+      }
+    }
+  }
+  discover.addEventListener('click', () => void check('discover'))
+  test.addEventListener('click', () => void check('test'))
+}

@@ -1,5 +1,6 @@
 import { getLlmSettings, updateLlmSettings } from '../ai/llmSettings.js'
 import { fetchCostMap, fetchModelList, formatModelCost, getModelCostInfo } from '../ai/llmProviders.js'
+import { bindLocalModelFields } from './localModelSettingsFields.js'
 import { showNotification } from './notifications.js'
 
 const PROVIDERS = [
@@ -287,6 +288,14 @@ function attachVoiceOptions(select, settings) {
 }
 
 function bindCommentarySettings(settings) {
+  const sourceSelect = document.getElementById('llmCommentarySource')
+  if (sourceSelect) {
+    sourceSelect.value = settings.commentary.source === 'local' ? 'local' : 'pool'
+    sourceSelect.addEventListener('change', () => updateLlmSettings({ commentary: { source: sourceSelect.value } }))
+  }
+  bindLocalModelFields('localCommentary', settings.commentary.localEndpoint || {}, localEndpoint => {
+    updateLlmSettings({ commentary: { localEndpoint } })
+  })
   const enabledToggle = document.getElementById('llmCommentaryEnabled')
   const modelSelect = document.getElementById('llmCommentaryModel')
   const promptInput = document.getElementById('llmCommentaryPrompt')

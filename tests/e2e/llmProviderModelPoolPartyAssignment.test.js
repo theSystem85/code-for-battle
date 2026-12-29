@@ -52,6 +52,7 @@ test('[E00058] allows mixed-provider LLM model pool and per-party Local/LLM assi
   await page.click('#mapSettingsBtn')
   await expect(page.locator('#configSettingsModal')).toHaveClass(/config-modal--open/)
 
+  await page.locator('[data-llm-settings-section="party-model-pool"] > summary').click()
   await page.selectOption('#llmPoolProvider', 'inceptionlabs')
   await page.selectOption('#llmPoolModel', 'mercury-2')
   await page.fill('#llmPoolInterval', '15')
@@ -65,6 +66,7 @@ test('[E00058] allows mixed-provider LLM model pool and per-party Local/LLM assi
   await expect(page.locator('#llmPoolList')).toContainText('gpt-5-nano (60s)')
 
 
+  await page.locator('[data-llm-settings-section="commentary-general"] > summary').click()
   const commentaryModelSelect = page.locator('#llmCommentaryModel')
   await expect(commentaryModelSelect).toBeVisible()
   await expect(commentaryModelSelect.locator('option')).toContainText(['🤖 Mercury 2 (15s)', '🤖 gpt-5-nano (60s)'])

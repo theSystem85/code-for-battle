@@ -13,10 +13,12 @@ export const DEFAULT_JEV_SETTINGS = {
     provider: 'ollama',
     baseUrl: 'http://localhost:11434'
   },
-  economicModelPool: []
+  economicModelPool: [],
+  ownEconomyPilotEnabled: false
 }
 
 let currentSettings = null
+let pilotRevision = 0
 
 function mergeSettings(base, patch) {
   if (!patch || typeof patch !== 'object') return base
@@ -72,8 +74,13 @@ export function getJevSettings() {
   return loadJevSettings()
 }
 
+export function getJevSettingsRevision() { return pilotRevision }
+
 export function updateJevSettings(patch) {
-  const merged = mergeSettings(loadJevSettings(), patch)
+  const previous = loadJevSettings()
+  const merged = mergeSettings(previous, patch)
+  if (previous.ownEconomyPilotEnabled !== merged.ownEconomyPilotEnabled ||
+      JSON.stringify(previous.endpoint) !== JSON.stringify(merged.endpoint)) pilotRevision++
   merged.economicModelPool = normalizeJevModelPool(merged.economicModelPool)
   currentSettings = merged
   try {
