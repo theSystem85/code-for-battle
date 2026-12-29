@@ -2822,3 +2822,42 @@ body.sidebar-condensed #minimapSatelliteToggle,
   margin-bottom: 0;
   min-height: 1.5em;
 }
+
+/* Fit every actionable control inside the portrait viewport and its safe areas.
+   The landscape/desktop Zen control remains available. */
+body.mobile-portrait #actions #zenModeBtn {
+  display: none;
+}
+
+body.mobile-portrait #actions {
+  min-width: 0;
+  gap: clamp(2px, 1vw, 6px);
+}
+
+body.mobile-portrait #actions .action-button.icon-button {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  max-width: var(--mobile-action-size);
+}
+
+body.mobile-portrait #mobilePortraitActions {
+  gap: clamp(2px, 1vw, 6px);
+}
+
+body.mobile-portrait #mobilePortraitActionsLeft {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+body.mobile-portrait #mobilePortraitActionsLeft #actions {
+  width: 100%;
+  gap: clamp(2px, 1vw, 6px);
+  justify-content: space-between;
+}
+
+body.mobile-portrait #mobileSidebarExpandBtn {
+  flex: 0 1 var(--mobile-action-size);
+  min-width: 36px;
+  max-width: var(--mobile-action-size);
+}

@@ -1,3 +1,4 @@
+import { setGamePauseIcon } from '../ui/pauseButtonIcon.js'
 import { gameState } from '../gameState.js'
 import { createResumableVault } from './resumableVault.js'
 import { createResumableClient } from './resumableClient.js'
@@ -27,13 +28,11 @@ function requireServices() {
 }
 function pause() {
   gameState.gamePaused = true
-  const icon = document.getElementById('pauseBtn')?.querySelector('.play-pause-icon')
-  if (icon) icon.textContent = '▶'
+  setGamePauseIcon(true)
 }
 function resume() {
   gameState.gamePaused = false
-  const icon = document.getElementById('pauseBtn')?.querySelector('.play-pause-icon')
-  if (icon) icon.textContent = '⏸'
+  setGamePauseIcon(false)
   void import('../productionQueue.js').then(({ productionQueue }) => productionQueue.resumeProductionAfterUnpause())
   window.gameInstance?.gameLoop?.resumeFromPause?.()
 }

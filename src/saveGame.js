@@ -1,3 +1,4 @@
+import { setGamePauseIcon } from './ui/pauseButtonIcon.js'
 import { restoredBuildingGridPower } from './game/buildingGridFields.js'
 import { chapterIndex, chapters } from './missions/tideglass.js'
 import { attachSaveOverview, hideSaveOverview } from './ui/saveOverviewPopover.js'
@@ -2353,13 +2354,7 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
     }
 
     // Update pause button to show pause icon since game is now running
-    const pauseBtn = document.getElementById('pauseBtn')
-    if (pauseBtn) {
-      const playPauseIcon = pauseBtn.querySelector('.play-pause-icon')
-      if (playPauseIcon) {
-        playPauseIcon.textContent = gameState.gamePaused ? '▶' : '⏸'
-      }
-    }
+    setGamePauseIcon(gameState.gamePaused)
 
     const speedSlider = document.getElementById('speedMultiplier')
     const speedSliderValue = document.getElementById('speedMultiplierValue')

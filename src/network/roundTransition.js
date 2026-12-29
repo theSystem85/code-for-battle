@@ -1,3 +1,4 @@
+import { setGamePauseIcon } from '../ui/pauseButtonIcon.js'
 // FEAT-243d554ff3144ef29ad66c5926e1091e — event-driven rematch lifecycle.
 import { setRoundTransitionActive } from './roundTransitionGuard.js'
 import { gameState } from '../gameState.js'
@@ -18,8 +19,7 @@ export function canHostProposeRound() { return isHost() && connectedPeers().leng
 
 function setPaused(paused) {
   gameState.gamePaused = paused
-  const icon = document.getElementById('pauseBtn')?.querySelector('.play-pause-icon')
-  if (icon) icon.textContent = paused ? '▶' : '⏸'
+  setGamePauseIcon(paused)
 }
 
 function waitForPeers(round, phase) {

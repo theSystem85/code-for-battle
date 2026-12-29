@@ -1,3 +1,4 @@
+import { setGamePauseIcon } from './pauseButtonIcon.js'
 import { recordScopedProductionCompletion } from '../game/scopedProductionLedger.js'
 import { isCivilianOrbitalPayloadType } from '../game/civilianOrbitalPayloads.js'
 import { isRoundTransitionActive } from '../network/roundTransitionGuard.js'
@@ -96,10 +97,7 @@ export class EventHandlers {
       gameState.gamePaused = !gameState.gamePaused
 
       // Update button icon based on game state
-      const playPauseIcon = pauseBtn.querySelector('.play-pause-icon')
-      if (playPauseIcon) {
-        playPauseIcon.textContent = gameState.gamePaused ? '▶' : '⏸'
-      }
+      setGamePauseIcon(gameState.gamePaused)
 
       // If the game was just unpaused, resume any pending productions
       if (!gameState.gamePaused) {

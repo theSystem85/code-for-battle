@@ -1,3 +1,4 @@
+import { setGamePauseIcon } from './ui/pauseButtonIcon.js'
 import { isOrdinaryBlueprintReservation } from './planning/ordinaryBlueprintPolicy.js'
 import { applyFlameCarpet } from './game/oilTrails.js'
 import { parkQuadcopter, resumeParkedQuadcopter } from './game/quadcopterBattery.js'
@@ -177,11 +178,7 @@ function formatReplayListLabel(timestamp, durationMs = 0) {
 }
 
 function syncPauseButtonIcon() {
-  const pauseBtn = document.getElementById('pauseBtn')
-  const playPauseIcon = pauseBtn?.querySelector('.play-pause-icon')
-  if (playPauseIcon) {
-    playPauseIcon.textContent = gameState.gamePaused ? '▶' : '⏸'
-  }
+  setGamePauseIcon(gameState.gamePaused)
 }
 
 function captureBaselineState() {

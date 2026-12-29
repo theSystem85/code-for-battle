@@ -1,3 +1,4 @@
+import { setGamePauseIcon } from '../ui/pauseButtonIcon.js'
 import { newMapFlattening, flattening, landLevelBound } from './landRelief.js'
 import { createScopedProductionLedger } from './scopedProductionLedger.js'
 import { createCivilianOrbitalHoldings } from './civilianOrbitalPayloads.js'
@@ -998,11 +999,7 @@ class Game {
 
     gameState.gamePaused = false
 
-    const pauseBtn = document.getElementById('pauseBtn')
-    const playPauseIcon = pauseBtn.querySelector('.play-pause-icon')
-    if (playPauseIcon) {
-      playPauseIcon.textContent = '⏸'
-    }
+    setGamePauseIcon(false)
   }
 
 
@@ -1923,13 +1920,7 @@ class Game {
     resetPerkState(getAutomationPerkMode())
     this.productionController?.syncTechTreeWithBuildings()
 
-    const pauseBtn = document.getElementById('pauseBtn')
-    if (pauseBtn) {
-      const playPauseIcon = pauseBtn.querySelector('.play-pause-icon')
-      if (playPauseIcon) {
-        playPauseIcon.textContent = '⏸'
-      }
-    }
+    setGamePauseIcon(false)
   }
 
   updateStatsDisplay() {

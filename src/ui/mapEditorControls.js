@@ -1,3 +1,4 @@
+import { setGamePauseIcon } from './pauseButtonIcon.js'
 import { setSidebarCondensed } from './mobileLayout.js'
 import { fetchAssetJson } from '../utils/assetLoading.js'
 import { computeMapTopologyFingerprint, topologyChangesAllowed } from '../game/mapTopology.js'
@@ -663,11 +664,7 @@ export function setTopologyRegenerator(callback) {
 }
 
 function updatePauseIcon() {
-  const pauseBtn = document.getElementById('pauseBtn')
-  const playPauseIcon = pauseBtn?.querySelector('.play-pause-icon')
-  if (playPauseIcon) {
-    playPauseIcon.textContent = gameState.gamePaused ? '▶' : '⏸'
-  }
+  setGamePauseIcon(gameState.gamePaused)
 }
 
 function updateLockState() {

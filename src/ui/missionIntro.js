@@ -1,3 +1,4 @@
+import { setGamePauseIcon } from './pauseButtonIcon.js'
 import { gameState } from '../gameState.js'
 import { localizeMission, missionText, resolveMissionLocale } from '../missions/missionText.js'
 import { configureAudioElement } from '../pwa/audioElementPolicy.js'
@@ -18,8 +19,7 @@ export function missionIntroAssetPath(filename) {
 }
 
 function setPauseIcon(paused) {
-  const icon = document.getElementById('pauseBtn')?.querySelector('.play-pause-icon')
-  if (icon) icon.textContent = paused ? '▶' : '⏸'
+  setGamePauseIcon(paused)
 }
 
 function holdSimulationForIntro() {

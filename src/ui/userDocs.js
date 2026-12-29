@@ -1,3 +1,4 @@
+import { setGamePauseIcon } from './pauseButtonIcon.js'
 import { gameState } from '../gameState.js'
 import { createReleaseDigest, getManualReleaseDigest } from './releaseDigest.js'
 
@@ -10,8 +11,7 @@ function isStandalone() {
 function pauseForDocument() {
   if (!isStandalone()) return
   gameState.gamePaused = true
-  const icon = document.querySelector('#pauseBtn .play-pause-icon')
-  if (icon) icon.textContent = '▶'
+  setGamePauseIcon(true)
 }
 
 function closeDocsModal(modal) {

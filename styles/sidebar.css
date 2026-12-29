@@ -2609,3 +2609,36 @@ body.is-touch .save-overview-button {
 .energy-breakdown-tooltip {
   width: min(340px, calc(100vw - 16px));
 }
+
+/* Native phone keyboards/fonts may turn playback glyphs into blue emoji.
+   White geometric icons keep the same form on every browser and platform. */
+#pauseBtn .play-pause-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  font-size: 0;
+  line-height: 0;
+  color: #fff;
+}
+
+#pauseBtn .play-pause-icon::before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 20px;
+  background: #fff;
+  clip-path: polygon(12% 0, 100% 50%, 12% 100%);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+
+#pauseBtn .play-pause-icon[data-playback-icon='pause']::before {
+  background: linear-gradient(to right, #fff 0 34%, transparent 34% 66%, #fff 66% 100%);
+  clip-path: none;
+}
+
+#restartBtn .restart-icon {
+  font-variant-emoji: text;
+  color: #fff;
+}
