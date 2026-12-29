@@ -8,6 +8,36 @@ import {
 let activeScheduler = null
 const NO_LIVE_SWAP = Object.freeze({ status: 'none', count: 0 })
 
+const LOCAL_MODULE = /^\/assets\/[\w.-]+-[\w-]{8,}\.js$/
+
+// Use the browser module map and SRI. No eval, blob URLs or second runtime.
+async function preloadVerified(entry) {
+  const files = entry.preload
+  if (!Array.isArray(files) || !files.length || files.length > 2 || files.at(-1)?.url !== entry.url ||
+      files.some(file => !LOCAL_MODULE.test(file?.url) || !/^sha256-[A-Za-z0-9+/]{43}=$/.test(file.integrity))) {
+    throw new Error('Invalid live module integrity manifest')
+  }
+  for (const file of files) {
+    const link = document.createElement('link')
+    if (!link.relList.supports('modulepreload')) throw new Error('Verified module preload unavailable')
+    link.rel = 'modulepreload'
+    link.href = file.url
+    link.integrity = file.integrity
+    let timer
+    try {
+      await new Promise((resolve, reject) => {
+        link.onload = resolve
+        link.onerror = () => reject(new Error('Could not verify the live module'))
+        timer = setTimeout(() => reject(new Error('Timed out verifying the live module')), 15000)
+        document.head.append(link)
+      })
+    } finally {
+      clearTimeout(timer)
+      link.remove()
+    }
+  }
+}
+
 export function createLiveSwapScheduler({
   importModule = url => import(/* @vite-ignore */ url),
   onFailure = () => {},
@@ -29,7 +59,8 @@ export function createLiveSwapScheduler({
     if (!changed.length) throw new Error('Safe JavaScript update has no changed swappable modules')
     const loaded = await Promise.all(changed.map(async key => {
       validateLiveModule(key, getLiveModule(key))
-      if (!/^\/assets\/[\w.-]+-[\w-]{8,}\.js$/.test(after[key].url || '')) throw new Error('Live module must use an immutable local asset URL')
+      if (!LOCAL_MODULE.test(after[key].url || '')) throw new Error('Live module must use an immutable local asset URL')
+      if (next.manifestVersion) await preloadVerified(after[key])
       let timer
       const candidate = await Promise.race([
         importModule(after[key].url),
@@ -87,8 +118,9 @@ export function createLiveSwapScheduler({
       return finish({ status: 'applied', count: applied.length, ...(swapped ? { swapped } : {}) })
     } catch (error) {
       for (const item of applied.reverse()) {
+        try { getLiveModule(item.key).hotDispose?.() } catch { /* Continue restoring the registry. */ }
         restoreLiveModule(item.key, item.previous)
-        item.previous.hotAccept?.(item.handover)
+        try { item.previous.hotAccept?.(item.handover) } catch { /* Still settle and offer recovery. */ }
       }
       swap.discardStyles()
       const result = finish({ status: 'failed', count: 0, error })

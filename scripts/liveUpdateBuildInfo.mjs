@@ -78,7 +78,16 @@ export function collectLiveModules(bundle, root = '') {
     const owner = Object.values(bundle).find(output => output.modules?.[normalizedId])
     const source = owner?.modules[normalizedId].code
     if (!chunk || source === undefined) continue
+    // Only an isolated entry, or a strict facade over one isolated chunk.
+    // Preload the implementation first so the browser verifies both before import.
+    const files = owner === chunk ? [chunk] : [owner, chunk]
+    const isolated = files.every(file => !file.dynamicImports?.length && typeof file.code === 'string') &&
+      !owner.imports?.length && (owner === chunk || (chunk.imports?.length === 1 && chunk.imports[0] === owner.fileName))
     modules[key] = {
+      ...(isolated ? { preload: files.map(file => ({
+        url: '/' + file.fileName,
+        integrity: 'sha256-' + createHash('sha256').update(file.code).digest('base64')
+      })) } : {}),
       url: `/${chunk.fileName}`,
       signature: createHash('sha256').update(normalizeModuleCode(source)).digest('hex').slice(0, 16)
     }
@@ -150,6 +159,26 @@ export function isLiveUpdateBuild(env = process.env) {
   return env.CONTEXT === 'branch-deploy' && env.BRANCH === 'dev'
 }
 
+// A running renderer cannot replace its prepared imagery, sounds or DOM shell.
+// Compute this once at build time, never in the browser or a simulation tick.
+function staticAssetSignature(root, bundle) {
+  const hash = createHash('sha256')
+  function add(name, bytes) {
+    hash.update(JSON.stringify(name)).update(createHash('sha256').update(bytes).digest())
+  }
+  add('index.html', readFileSync(resolve(root, 'index.html')))
+  const directory = resolve(root, 'public')
+  for (const file of readdirSync(directory, { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile()).map(entry => resolve(entry.parentPath, entry.name)).sort()) {
+    add(file.slice(directory.length), readFileSync(file))
+  }
+  for (const key of Object.keys(bundle).sort()) {
+    const file = bundle[key]
+    if (file.type === 'asset' && !/\.(?:css|html|map)$/.test(key)) add(key, file.source)
+  }
+  return hash.digest('hex')
+}
+
 export function liveUpdateBuildInfoPlugin({ root, version, enabled, stateSchemaVersion, devReleaseHistory = null }) {
   return {
     name: 'cfb-live-update-build-info',
@@ -181,6 +210,7 @@ export function liveUpdateBuildInfoPlugin({ root, version, enabled, stateSchemaV
         message: commitInfo.message || '',
         builtAt: commitInfo.builtAt || new Date().toISOString(),
         liveUpdate: Boolean(enabled),
+        ...(enabled ? { staticAssetSignature: staticAssetSignature(root, bundle) } : {}),
         stateSchemaVersion,
         update: readUpdateDecision(readHeadCommitBody(root)),
         releases: readReleaseEntries(root, version),

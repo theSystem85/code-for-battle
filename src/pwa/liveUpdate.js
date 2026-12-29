@@ -6,7 +6,8 @@ import { showLoadingScreen, hideLoadingScreen, waitForLoadingPaint } from '../ui
 // The page polls /build-info.json (written by scripts/liveUpdateBuildInfo.mjs).
 // - Same jsSignature, different commit: only stylesheets (or release-note data)
 //   changed. Swap the changed <link> stylesheets in place, no reload.
-// - Different jsSignature: save the running game into the lastGame checkpoint,
+// - Explicitly compatible modules activate between frames with staged CSS.
+// - Incompatible changes: save the running game into the lastGame checkpoint,
 //   mark it for auto-resume, activate the new service worker and reload. The
 //   boot path (maybeResumeLastPausedGame) restores the save.
 // Enabled only when the build sets __LIVE_UPDATE__ (dev branch deploy or
@@ -54,6 +55,9 @@ export function classifyBuildChange(previous, next, runningSchema = GAME_STATE_S
   if (!next || !previous) return 'none'
   if (next.commit === previous.commit && next.jsSignature === previous.jsSignature
     && JSON.stringify(next.css) === JSON.stringify(previous.css)) return 'none'
+  if (previous.manifestVersion && !next.manifestVersion) return 'breaking'
+  if (previous.staticAssetSignature !== next.staticAssetSignature ||
+      (previous.manifestVersion && (next.liveUpdate !== true || previous.coreJsSignature !== next.coreJsSignature))) return 'breaking'
   if (next.manifestVersion && (next.manifestVersion !== 1 || !next.jsSignature ||
     next.stateSchemaVersion !== runningSchema || previous.stateSchemaVersion !== runningSchema)) return 'breaking'
   if (next.update?.kind === 'breaking') return 'breaking'
@@ -74,10 +78,19 @@ export function classifyBuildChange(previous, next, runningSchema = GAME_STATE_S
 // the old one and the old one is removed only after the new sheet loaded, so
 // the page never renders unstyled.
 async function stageStylesheets(doc, swaps, { timeoutMs = 10000, integrity } = {}) {
+  for (const target of swaps.values()) {
+    if (!/^\/assets\/[\w.-]+\.css$/.test(target) ||
+        (integrity && !/^sha256-[A-Za-z0-9+/]{43}=$/.test(integrity[target]))) {
+      throw new Error('Invalid live stylesheet asset')
+    }
+  }
   const links = [...doc.querySelectorAll('link[rel="stylesheet"]')]
   const staged = []
   const jobs = []
-  const discard = () => staged.forEach(({ fresh }) => fresh.remove())
+  const discard = () => staged.forEach(({ link, fresh }) => {
+    if (!link.isConnected && fresh.isConnected) fresh.replaceWith(link)
+    else fresh.remove()
+  })
   for (const link of links) {
     const path = assetPath(link.getAttribute('href'), doc.baseURI)
     const target = swaps.get(path)
@@ -116,6 +129,8 @@ async function stageStylesheets(doc, swaps, { timeoutMs = 10000, integrity } = {
         const media = link.getAttribute('media')
         if (media === null) fresh.removeAttribute('media')
         else fresh.setAttribute('media', media)
+      }
+      for (const { link } of staged) {
         link.remove()
       }
       return staged.length
@@ -258,13 +273,6 @@ export function createUpdateNoticeUi(doc = document, onApplied = null) {
       ], { kind: change, digest })
       sidebarStatus(`Update ${info.commit} waits for the network match to end (${change === 'breaking' ? 'needs a reload' : 'no reload'})`)
     },
-    showCompatible(info, { onLoad, digest }) {
-      render(`Update v${info.version} (${info.commit}) is ready. Load it in the background without reloading the game.`, [
-        makeButton(doc, 'Load', onLoad, 'live-update-bubble__button live-update-bubble__button--primary'),
-        makeButton(doc, 'Later', () => { ensureBubble().hidden = true }, 'live-update-bubble__button')
-      ], { kind: 'safe', digest })
-      sidebarStatus(`Update ${info.commit} ready, no reload needed `, makeButton(doc, 'Load', onLoad, 'live-update-status__button'))
-    },
     showBreaking(info, { multiplayer, onReload, digest, reason }) {
       doc.getElementById('liveUpdateProgress')?.remove()
       if (multiplayer) {
@@ -337,7 +345,7 @@ export function createLiveUpdater({
   },
   stageUpdate = info => stageGameUpdate(info, { win, fetchImpl, onProgress: progress => ui.showDownloading?.(info, progress) }),
   activateServiceWorker = info => activateWaitingServiceWorker(win, info, undefined, () => !isMultiplayerActive(getGameState())),
-  running = { ...RUNNING_BUILD, releases: releaseEntries },
+  running = { ...RUNNING_BUILD, manifestVersion: 1, releases: releaseEntries },
   runningSchema = GAME_STATE_SCHEMA_VERSION,
   swapScheduler = createLiveSwapScheduler()
 } = {}) {
@@ -346,7 +354,6 @@ export function createLiveUpdater({
   let busy = false
   let announcedBreaking = null
   let pendingBreaking = null
-  let pendingCompatible = null
   let deferredNotice = null
 
   function digestFor(info, previous = baseline || running) {
@@ -362,7 +369,7 @@ export function createLiveUpdater({
     if (!info.manifestVersion) return
     const current = await fetchInfo()
     for (const key of ['manifestVersion', 'commit', 'builtAt', 'version', 'stateSchemaVersion',
-      'jsSignature', 'coreJsSignature', 'css', 'styleIntegrity', 'modules', 'update']) {
+      'jsSignature', 'coreJsSignature', 'liveUpdate', 'staticAssetSignature', 'css', 'styleIntegrity', 'modules', 'update']) {
       if (!current || JSON.stringify(current[key]) !== JSON.stringify(info[key])) {
         throw new Error('The deploy changed during preparation. Check for updates again.')
       }
@@ -375,7 +382,9 @@ export function createLiveUpdater({
     try {
       const response = await fetchImpl(`${BUILD_INFO_URL}?t=${Date.now()}`, { cache: 'no-store', signal: controller.signal })
       if (!response?.ok) return null
-      return await response.json()
+      const info = await response.json()
+      if (!info?.commit || (running.manifestVersion && !info.manifestVersion)) return null
+      return info
     } finally {
       clearTimeout(timeout)
     }
@@ -471,14 +480,13 @@ export function createLiveUpdater({
   }
 
   function announceBreaking(info, error) {
-    pendingCompatible = null
-    pendingBreaking = info
     if (announcedBreaking === info.commit) return 'breaking'
+    pendingBreaking = info
     announcedBreaking = info.commit
     ui.showBreaking(info, {
       reason: error?.message,
       multiplayer: isMultiplayerActive(getGameState()),
-      onReload: () => { void applyBreakingUpdate(info) },
+      onReload: () => { if (pendingBreaking === info) void applyBreakingUpdate(info) },
       digest: digestFor(info)
     })
     return 'breaking'
@@ -489,7 +497,6 @@ export function createLiveUpdater({
   async function applyCompatibleUpdate(info, change) {
     if (applying || demoActive() || !baseline || pendingBreaking || compareUpdateBuilds(info, baseline) < 0) return 'busy'
     if (isMultiplayerActive(getGameState())) {
-      pendingCompatible = null
       ui.showDeferred(info, change, digestFor(info))
       return 'deferred'
     }
@@ -500,7 +507,7 @@ export function createLiveUpdater({
       let stagedStyles
       let swapped = 0
       try {
-        stagedStyles = await stageStylesheets(doc, planStylesheetSwaps(baseline, info), { integrity: info.styleIntegrity })
+        stagedStyles = await stageStylesheets(doc, planStylesheetSwaps(baseline, info), { integrity: info.styleIntegrity || (info.manifestVersion ? {} : undefined) })
         if (change !== 'hot') await verifyBuild(info)
         const canApply = () => !demoActive() && !isMultiplayerActive(getGameState())
         if (!canApply()) {
@@ -519,7 +526,6 @@ export function createLiveUpdater({
           // the actual between-frame registry and stylesheet swap succeeds.
           const result = await swapScheduler.waitForApplication()
           if (result.status === 'deferred') {
-            pendingCompatible = null
             ui.showDeferred(info, change, digestFor(info))
             return 'deferred'
           }
@@ -535,7 +541,6 @@ export function createLiveUpdater({
       updateVersionLabels(doc, info)
       const digest = digestFor(info)
       baseline = info
-      pendingCompatible = null
       ui.showSafe(info, swapped, changedModules.length, digest)
       return change
     } finally {
@@ -564,32 +569,20 @@ export function createLiveUpdater({
       if (isMultiplayerActive(getGameState())) {
         // Network match: tell the player once per commit, apply nothing.
         // The baseline stays, so the next poll after the match applies it.
-        pendingCompatible = null
         if (deferredNotice !== info.commit) {
           deferredNotice = info.commit
           ui.showDeferred(info, change, digestFor(info))
         }
         return 'deferred'
       }
-      if ((change === 'safe' || change === 'hot') && !pendingBreaking) {
-        if (change === 'hot' && seamlessEnabled() && ui.showCompatible) {
-          if (pendingCompatible?.commit !== info.commit) {
-            pendingCompatible = info
-            ui.showCompatible(info, {
-              onLoad: () => {
-                if (pendingCompatible?.commit !== info.commit) return
-                void applyCompatibleUpdate(info, change)
-              },
-              digest: digestFor(info)
-            })
-          }
-          return 'hot-ready'
-        }
-        pendingCompatible = null
+      if ((change === 'safe' || change === 'hot') && pendingBreaking?.commit !== info.commit) {
+        pendingBreaking = null
+        announcedBreaking = null
+        // IMP-a47b059d3c7f4de3a9648a7faad01119 — the experimental setting
+        // controls checkpoint reload staging only. Compatible swaps need no click.
         return applyCompatibleUpdate(info, change)
       }
-      // Breaking, or a safe deploy on top of a pending breaking one (the
-      // running page is already behind, so the reload covers both).
+
       return announceBreaking(info)
     } finally {
       busy = false

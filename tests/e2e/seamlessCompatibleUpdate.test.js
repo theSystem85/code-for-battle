@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('[E09302] Load stages compatible changed modules while playable and reports only the safe-point commit', async({ page }) => {
+test('[E09302] Automatically stages compatible changed modules while playable and reports only the safe-point commit', async({ page }) => {
   const base = {
     version: '0.1.0', commit: 'aaaaaaaa', stateSchemaVersion: 1,
     jsSignature: 'old-js', coreJsSignature: 'same-core',
@@ -43,10 +43,9 @@ test('[E09302] Load stages compatible changed modules while playable and reports
     await window.fixtureUpdater.check()
   }, base)
   offered = next
-  expect(await page.evaluate(() => window.fixtureUpdater.check())).toBe('hot-ready')
-  expect(moduleRequested).toBe(false)
+  await page.evaluate(() => { window.application = window.fixtureUpdater.check() })
   const ticks = await page.evaluate(() => window.fixtureTicks)
-  await page.getByRole('button', { name: 'Load', exact: true }).first().click()
+  await expect(page.getByRole('button', { name: 'Load', exact: true })).toHaveCount(0)
   await expect.poll(() => moduleRequested).toBe(true)
   await expect.poll(() => page.evaluate(() => window.fixtureTicks)).toBeGreaterThan(ticks)
   await expect(page.locator('#probe')).toHaveCSS('font-size', '10px')
@@ -55,6 +54,7 @@ test('[E09302] Load stages compatible changed modules while playable and reports
   await expect.poll(() => page.evaluate(() => window.fixtureUpdater.swapScheduler.hasPending())).toBe(true)
   await expect(page.locator('#appVersion')).toContainText('aaaaaaaa')
   const result = await page.evaluate(() => window.fixtureUpdater.swapScheduler.applyAtSafePoint(window.fixtureState))
+  expect(await page.evaluate(() => window.application)).toBe('hot')
   expect(result).toEqual({ status: 'applied', count: 1, swapped: 1 })
   await expect(page.locator('#appVersion')).toContainText('bbbbbbbb')
   await expect(page.locator('#probe')).toHaveCSS('font-size', '12px')

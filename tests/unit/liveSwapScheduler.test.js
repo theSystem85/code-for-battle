@@ -77,3 +77,26 @@ describe('live module swap scheduler', () => {
     expect(fallback).toHaveBeenCalledWith(next, error)
   })
 })
+
+it('[U98973] refuses missing compiled dependency integrity before importing', async() => {
+  const importModule = vi.fn()
+  const scheduler = createLiveSwapScheduler({ importModule })
+  const next = { ...oldManifest, manifestVersion: 1, modules: { 'update-notice': { url: '/assets/live-12345678.js', signature: 'changed' } } }
+  await expect(scheduler.stage(oldManifest, next)).rejects.toThrow('integrity manifest')
+  expect(importModule).not.toHaveBeenCalled()
+})
+
+it('[U98974] cleans up rejected activation even when its disposal throws', async() => {
+  const previous = getLiveModule('update-notice')
+  const hotDispose = vi.fn(() => { throw new Error('dispose failed') })
+  const scheduler = createLiveSwapScheduler({ importModule: async() => ({
+    hotSwappable: true, safeUpdateText: () => 'new', hotDispose,
+    hotAccept() { throw new Error('accept failed') }
+  }) })
+  const next = { ...oldManifest, modules: { 'update-notice': { url: '/assets/live-12345678.js', signature: 'changed' } } }
+  await scheduler.stage(oldManifest, next)
+  scheduler.applyAtSafePoint()
+  expect((await scheduler.waitForApplication()).status).toBe('failed')
+  expect(hotDispose).toHaveBeenCalledOnce()
+  expect(getLiveModule('update-notice')).toBe(previous)
+})

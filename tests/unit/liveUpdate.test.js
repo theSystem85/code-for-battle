@@ -137,14 +137,16 @@ describe('dev live update', () => {
     const updater = createLiveUpdater({ running: hotBase, runningSchema: 1, fetchImpl: fakeFetch([hotBase, next]), getGameState: () => state,
       seamlessEnabled: () => true, ui, swapScheduler })
     await updater.check()
-    expect(await updater.check()).toBe('hot-ready')
-    ui.showCompatible.mock.calls[0][1].onLoad()
+    const applying = updater.check()
+    expect(await updater.check()).toBe('busy')
+    expect(ui.showCompatible).not.toHaveBeenCalled()
     await vi.waitFor(() => expect(document.head.querySelector('link[data-live-update]')).toBeTruthy())
     document.head.querySelector('link[data-live-update]').dispatchEvent(new Event('load'))
     await vi.waitFor(() => expect(swapScheduler.hasPending()).toBe(true))
     expect(updater.getBaseline().commit).toBe('aaaaaaa')
     expect(ui.showSafe).not.toHaveBeenCalled()
     expect(swapScheduler.applyAtSafePoint(state).status).toBe('failed')
+    expect(await applying).toBe('breaking')
     await vi.waitFor(() => expect(ui.showBreaking).toHaveBeenCalledOnce())
     expect(document.head.querySelector('link[data-live-update]')).toBeNull()
     expect(updater.getBaseline().commit).toBe('aaaaaaa')
@@ -162,11 +164,13 @@ describe('dev live update', () => {
     const updater = createLiveUpdater({ running: hotBase, runningSchema: 1, fetchImpl: fakeFetch([hotBase, next]), getGameState: () => state,
       seamlessEnabled: () => true, ui, swapScheduler })
     await updater.check()
-    expect(await updater.check()).toBe('hot-ready')
-    ui.showCompatible.mock.calls[0][1].onLoad()
+    const applying = updater.check()
+    expect(await updater.check()).toBe('busy')
+    expect(ui.showCompatible).not.toHaveBeenCalled()
     await vi.waitFor(() => expect(swapScheduler.hasPending()).toBe(true))
     state.multiplayerSession = { status: 'connected' }
     expect(swapScheduler.applyAtSafePoint(state).status).toBe('deferred')
+    expect(await applying).toBe('deferred')
     await vi.waitFor(() => expect(ui.showDeferred).toHaveBeenCalledOnce())
     expect(updater.getBaseline().commit).toBe('aaaaaaa')
     expect(ui.showSafe).not.toHaveBeenCalled()
@@ -297,4 +301,32 @@ describe('dev live update', () => {
     expect(shouldBypassServiceWorkerCache('https://x.test/build-info.json?t=1')).toBe(true)
     expect(classifyOfflinePath('build-info.json')).toBe('exclude')
   })
+})
+
+it('[U98971] rejects external stylesheet replacements before inserting links', async() => {
+  document.head.innerHTML = '<link rel="stylesheet" href="/assets/base.css">'
+  await expect(swapStylesheets(document, new Map([['/assets/base.css', '//example.invalid/new.css']]))).rejects.toThrow('Invalid live stylesheet')
+  expect(document.head.querySelectorAll('link')).toHaveLength(1)
+})
+
+it('[U98972] allows a later compatible deploy to supersede failed preparation without stale reload consent', async() => {
+  const ui = fakeUi()
+  const reload = vi.fn()
+  const failed = { ...base, commit: 'bbbbbbb', css: { ...base.css, 'html:0': 'https://example.invalid/a.css' } }
+  const recovered = { ...base, commit: 'ccccccc' }
+  const updater = createLiveUpdater({ running: base, ui, reload, fetchImpl: fakeFetch([base, failed, recovered]) })
+  await updater.check()
+  expect(await updater.check()).toBe('breaking')
+  const stale = ui.showBreaking.mock.calls[0][1]
+  expect(await updater.check()).toBe('safe')
+  stale.onReload()
+  expect(updater.getPending()).toBeNull()
+  expect(updater.getBaseline()).toBe(recovered)
+  expect(reload).not.toHaveBeenCalled()
+})
+
+it('[U98975] requires a checkpoint for changed static assets even when JavaScript matches', () => {
+  const previous = { ...base, staticAssetSignature: 'old' }
+  const next = { ...previous, commit: 'bbbbbbb', staticAssetSignature: 'new', update: { kind: 'safe' } }
+  expect(classifyBuildChange(previous, next)).toBe('breaking')
 })
