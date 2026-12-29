@@ -13,6 +13,7 @@ import { bootMark } from './ui/bootTiming.js'
 import { beginBootProgress, getBootProgress } from './ui/bootProgress.js'
 import { initializeZenMode } from './ui/zenMode.js'
 import { initializeGameStorage } from './storage/indexedDbStorage.js'
+import { initializeGatewayKeyStorage } from './ai/localModelEndpoint.js'
 import { loadContrailTrailSettings } from './rendering/contrailTrails.js'
 import { UNIT_COSTS, RENDERER_BACKEND, loadMapActionLongPressSetting, loadUnitPickerSettings, loadSwipeMiniListSettings, loadGraphicsSettingsFromIndexedDb, resolveRendererBackendAvailability } from './config.js'
 import './ui/mobileJoysticks.js'
@@ -115,7 +116,7 @@ export async function initializeApp() {
   const boot = beginBootProgress()
   trackBootProgress()
   boot.start('storage')
-  await initializeGameStorage()
+  await Promise.all([initializeGameStorage(), initializeGatewayKeyStorage()])
   boot.finish('storage')
   bootMark('storage-ready')
   initializeZenMode()

@@ -1,4 +1,4 @@
-import { checkLocalModelReachability, getGatewayNetworkPermission, getGatewaySessionRevision, discoverGatewayModels, hasGatewaySessionKey, setGatewaySessionKey, discoverLocalModels, isLocalModelId, normalizeLocalEndpoint, testLocalModel } from '../ai/localModelEndpoint.js'
+import { getGatewayKeyPersistence, setGatewayKeyPersistence, checkLocalModelReachability, getGatewayNetworkPermission, getGatewaySessionRevision, discoverGatewayModels, hasGatewaySessionKey, setGatewaySessionKey, discoverLocalModels, isLocalModelId, normalizeLocalEndpoint, testLocalModel } from '../ai/localModelEndpoint.js'
 
 /** One debounced metadata check after a user edit; no polling or page-load requests. */
 export function bindLocalModelFields(prefix, initial, onSave) {
@@ -17,12 +17,22 @@ export function bindLocalModelFields(prefix, initial, onSave) {
   const keyRow = id('KeyRow')
   const key = id('Key')
   const forgetKey = id('ForgetKey')
+  const remember = id('RememberKey')
+  const rememberRow = id('RememberRow')
+  const rememberHint = id('RememberHint')
+  function syncRemember() {
+    const preference = getGatewayKeyPersistence()
+    if (remember) remember.checked = preference.remember
+    if (rememberHint) rememberHint.textContent = preference.failed ? 'Could not change saved key. Browser storage failed; retry or clear site data.' : 'Optional: stores the key unencrypted in this browser’s IndexedDB. Only use on a trusted device.'
+  }
   function syncKeyVisibility() {
     if (keyRow) {
       keyRow.hidden = protocol.value !== 'cfb-gateway'
       keyRow.style.display = keyRow.hidden ? 'none' : ''
     }
-    if (key) key.placeholder = hasGatewaySessionKey() ? 'Session key held in memory' : 'Enter session key'
+    if (key) key.placeholder = hasGatewaySessionKey() ? 'Gateway key available' : 'Enter gateway key'
+    if (rememberRow) rememberRow.hidden = protocol.value !== 'cfb-gateway'
+    syncRemember()
   }
   syncKeyVisibility()
   let revision = 0
@@ -74,13 +84,16 @@ export function bindLocalModelFields(prefix, initial, onSave) {
     key.value = ''
     syncKeyVisibility()
   })
-  forgetKey?.addEventListener('click', () => {
+  remember?.addEventListener('change', () => { void setGatewayKeyPersistence(remember.checked) })
+  document.addEventListener('cfbGatewayPersistenceChanged', syncRemember)
+  forgetKey?.addEventListener('click', async() => {
     clearPending()
-    setGatewaySessionKey('')
+    setGatewaySessionKey('', { persist: false })
+    const removed = await setGatewayKeyPersistence(false, { forceClear: true })
     if (key) key.value = ''
     syncKeyVisibility()
     document.dispatchEvent(new CustomEvent('cfbGatewayKeyChanged', { detail: prefix }))
-    show('Session key forgotten.')
+    show(removed ? 'Session key forgotten.' : 'Memory key cleared; could not delete stored key. Clear site data or retry.')
   })
   document.addEventListener('cfbGatewayKeyChanged', event => {
     if (event.detail === prefix || protocol.value !== 'cfb-gateway') return

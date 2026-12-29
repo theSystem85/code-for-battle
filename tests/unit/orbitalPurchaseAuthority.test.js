@@ -113,7 +113,7 @@ describe('isolated authoritative orbital purchase transaction candidate', () => 
     const complete = advance(progressed, state, 625)
     expect(complete.account.counts.solar).toBe(1)
     expect(complete.wallet.balance).toBe(48000)
-    expect(complete.event).toEqual({ matchId: MATCH, owner: P1, type: SOLAR, sequence: 1, price: 2000 })
+    expect(complete.event).toEqual({ matchId: MATCH, owner: P1, type: SOLAR, sequence: 1, price: 2000, cargo: [SOLAR] })
     expect(advance(complete, state).event).toBeNull()
     expect(apply(complete.account, complete.wallet, state, 1).code).toBe('duplicate')
     expect(funds.balance).toBe(50000)
@@ -290,35 +290,54 @@ describe('isolated authoritative orbital purchase transaction candidate', () => 
   })
 })
 
-it('[U15262] blocks all new orbital types after one completion and holds an earlier order without charging it', () => {
+it('[U15262] blocks all new orbital types after one full batch and holds an earlier order without charging it', () => {
   unlock(P1); unlock(P2)
   const state = { ...world(), simulationTime: 4000 }
-  let x = apply(createOrbitalPurchaseAccount(MATCH, P1), wallet(P1), state, 1)
-  x = apply(x.account, x.wallet, state, 2, 'enqueue', { type: COMPUTE })
+  let x = { account: createOrbitalPurchaseAccount(MATCH, P1), wallet: wallet(P1, 100000) }
+  for (let n = 1; n <= 11; n++) x = apply(x.account, x.wallet, state, n, 'enqueue', { type: n === 11 ? COMPUTE : SOLAR })
+  for (let n = 0; n < 9; n++) {
+    x = advance(x, state)
+    expect(x.event.cargo).toEqual([])
+    expect(x.account.counts.solar).toBe(0)
+    expect(x.account.returnReadyAt).toBe(0)
+  }
   x = advance(x, state)
+  expect(x.event.cargo).toEqual(Array(10).fill(SOLAR))
   expect(x.account.returnReadyAt).toBe(4000 + ORBITAL_RETURN_SEQUENCE_MS)
-  expect(x.wallet.balance).toBe(48000)
+  expect(x.account.queue).toHaveLength(1)
   const restored = restoreOrbitalPurchaseAccount(json(x.account), MATCH, P1)
   for (const [index, type] of [SOLAR, COMPUTE, OBSERVATION, BROADBAND].entries()) {
-    const blocked = apply(x.account, x.wallet, state, 3 + index, 'enqueue', { type })
-    expect(blocked.code).toBe('return-pending')
-    expect(blocked.account.queue).toHaveLength(1)
-    expect(blocked.wallet.balance).toBe(48000)
-    x = blocked
+    x = apply(x.account, x.wallet, state, 12 + index, 'enqueue', { type })
+    expect(x.code).toBe('return-pending')
+    expect(x.account.queue).toHaveLength(1)
   }
   expect(apply(createOrbitalPurchaseAccount(MATCH, P2), wallet(P2), state, 1).code).toBe('accepted')
   expect(restored.returnReadyAt).toBe(x.account.returnReadyAt)
   state.simulationTime = x.account.returnReadyAt - 1
   const waiting = advance(x, state)
   expect(waiting.code).toBe('return-pending')
-  expect(waiting.wallet.balance).toBe(48000)
   expect(waiting.account.active).toBeNull()
-  const cancelled = apply(waiting.account, waiting.wallet, state, 7, 'cancel', { itemSequence: 2 })
-  expect(cancelled.code).toBe('accepted')
-  expect(cancelled.account.queue).toHaveLength(0)
+  expect(waiting.wallet).toEqual(x.wallet)
   state.simulationTime += 1
-  expect(apply(waiting.account, waiting.wallet, state, 7, 'enqueue', { type: SOLAR }).code).toBe('accepted')
   const returned = advance(waiting, state)
-  expect(returned.event.type).toBe(COMPUTE)
-  expect(returned.wallet.balance).toBe(46000)
+  expect(returned.event.cargo).toEqual([COMPUTE])
+  expect(returned.account.counts.compute).toBe(1)
+})
+
+it('[U98402] preserves paid mixed cargo in owner-bound save state and releases it after cancellation', () => {
+  unlock(P1); unlock(P2)
+  const state = world()
+  let x = apply(createOrbitalPurchaseAccount(MATCH, P1), wallet(P1), state, 1)
+  x = apply(x.account, x.wallet, state, 2, 'enqueue', { type: COMPUTE })
+  x = advance(x, state)
+  expect(x.account.pendingCargo).toEqual([SOLAR])
+  expect(x.account.counts.solar).toBe(0)
+  expect(x.event.cargo).toEqual([])
+  expect(restoreOrbitalPurchaseAccount(json(x.account), MATCH, P2)).toBeNull()
+  x.account = restoreOrbitalPurchaseAccount(json(x.account), MATCH, P1)
+  x = apply(x.account, x.wallet, state, 3, 'cancel', { itemSequence: 2 })
+  x = advance(x, state)
+  expect(x.account.counts).toMatchObject({ solar: 1, compute: 0 })
+  expect(x.event.cargo).toEqual([SOLAR])
+  expect(x.wallet.balance).toBe(48000)
 })

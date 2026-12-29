@@ -4,7 +4,7 @@
 // account and wallet, bind commands to the authenticated session party, and
 // share the recipient-only projection. No map objects or operational effects.
 import { isOrbitalReturnPending, orbitalReturnDeadline, orbitalReturnClock, validOrbitalReturnDeadline } from './orbitalReturnTiming.js'
-import { CIVILIAN_ORBITAL_PAYLOAD_TYPES, getCivilianOrbitalPayloadInfo, restoreCivilianOrbitalHoldings } from './civilianOrbitalPayloads.js'
+import { CIVILIAN_ORBITAL_PAYLOAD_TYPES, getCivilianOrbitalPayloadInfo, restoreCivilianOrbitalHoldings, countsWithOrbitalCargo, ORBITAL_CARGO_LIMIT, validOrbitalCargo } from './civilianOrbitalPayloads.js'
 import { quoteCivilianVolumePrice } from './civilianVolumePricing.js'
 import { buildingPrerequisites } from '../production/buildingPrerequisites.js'
 import { hasOperationalBuilding } from '../production/researchCenterRequirements.js'
@@ -39,7 +39,7 @@ export function createOrbitalPurchaseAccount(matchId, owner, legacyHoldings = nu
   return {
     scope: SCOPE, matchId, owner,
     counts: old ? copyCounts(old) : { solar: 0, compute: 0, observation: 0, broadband: 0 },
-    returnReadyAt: old?.returnReadyAt ?? 0,
+    returnReadyAt: old?.returnReadyAt ?? 0, pendingCargo: old?.pendingCargo ?? [],
     lastSequence: 0, lastOutcome: null, lastTick: -1, queue: [], active: null, paused: false
   }
 }
@@ -53,7 +53,7 @@ function restoreItem(item, lastSequence) {
 /** Fail closed on malformed or foreign saved state; no repair by fabrication. */
 export function restoreOrbitalPurchaseAccount(value, matchId, owner) {
   if (!validMatch(matchId) || !validOwner(owner) || value?.scope !== SCOPE || value.matchId !== matchId || value.owner !== owner ||
-    !validCounts(value.counts) || (value.returnReadyAt !== undefined && !validOrbitalReturnDeadline(value.returnReadyAt)) || !safeCount(value.lastSequence) || value.lastSequence > MAX_SEQUENCE ||
+    !validCounts(value.counts) || !validOrbitalCargo(value.pendingCargo) || (value.returnReadyAt !== undefined && !validOrbitalReturnDeadline(value.returnReadyAt)) || !safeCount(value.lastSequence) || value.lastSequence > MAX_SEQUENCE ||
     !Number.isSafeInteger(value.lastTick) || value.lastTick < -1 ||
     typeof value.paused !== 'boolean' || !Array.isArray(value.queue) || value.queue.length > MAX_QUEUE ||
     (value.lastSequence === 0 ? value.lastOutcome !== null : !OUTCOMES.has(value.lastOutcome))) return null
@@ -64,11 +64,11 @@ export function restoreOrbitalPurchaseAccount(value, matchId, owner) {
     const item = restoreItem(value.active, value.lastSequence)
     const { price, paid, durationMs, elapsedMs } = value.active || {}
     if (!item || queue.length >= MAX_QUEUE || queue.some(queued => queued.sequence <= item.sequence) ||
-      value.counts[getCivilianOrbitalPayloadInfo(item.type).category] >= Number.MAX_SAFE_INTEGER || price !== quote(item.type, value.counts) || !safeCount(paid) || !validTime(durationMs) || durationMs <= 0 ||
+      value.counts[getCivilianOrbitalPayloadInfo(item.type).category] >= Number.MAX_SAFE_INTEGER || price !== quote(item.type, countsWithOrbitalCargo(value.counts, value.pendingCargo)) || !safeCount(paid) || !validTime(durationMs) || durationMs <= 0 ||
       !validTime(elapsedMs) || elapsedMs >= durationMs || paid !== Math.floor(price * elapsedMs / durationMs)) return null
     active = { ...item, price, paid, durationMs, elapsedMs }
   }
-  return { scope: SCOPE, matchId, owner, counts: copyCounts(value.counts), returnReadyAt: value.returnReadyAt ?? 0, lastSequence: value.lastSequence,
+  return { scope: SCOPE, matchId, owner, counts: copyCounts(value.counts), returnReadyAt: value.returnReadyAt ?? 0, pendingCargo: [...(value.pendingCargo ?? [])], lastSequence: value.lastSequence,
     lastOutcome: value.lastOutcome, lastTick: value.lastTick, queue, active, paused: value.paused }
 }
 
@@ -206,13 +206,18 @@ export function applyOrbitalPurchaseCommand(account, wallet, binding, command, w
 export function advanceOrbitalPurchases(account, wallet, world, simulationDeltaMs) {
   if (!isAuthorityContext(account, wallet, world) || !validTime(simulationDeltaMs) || !safeCount(world.tick)) return outcome(account, wallet, 'unauthorized')
   if (world.tick <= account.lastTick) return outcome(account, wallet, 'duplicate-tick')
-  if (!account.active && account.queue.length === 0) return outcome(account, wallet, 'idle')
+  if (!account.active && account.queue.length === 0 && !account.pendingCargo?.length) return outcome(account, wallet, 'idle')
   // Persist the tick for a real pending purchase, even when blocked; duplicate
   // invocations of the same host tick cannot later charge or advance it. Idle
   // accounts preserve identity without allocation.
   const ticked = { ...account, lastTick: world.tick }
   if (world.gamePaused || account.paused || world.buildingLaneAvailableByOwner?.[account.owner] !== true || simulationDeltaMs === 0) {
     return outcome(ticked, wallet, 'paused')
+  }
+  // Cancellation of the last queued item releases the already completed cargo.
+  if (!account.active && !account.queue.length && account.pendingCargo?.length && !isOrbitalReturnPending(account, world.simulationTime)) {
+    const cargo = account.pendingCargo
+    return outcome({ ...ticked, counts: countsWithOrbitalCargo(account.counts, cargo), pendingCargo: [], returnReadyAt: orbitalReturnDeadline(world.simulationTime) }, wallet, 'completed', { owner: account.owner, matchId: account.matchId, type: cargo[0], cargo })
   }
   let next = ticked
   let active = account.active
@@ -223,7 +228,7 @@ export function advanceOrbitalPurchases(account, wallet, world, simulationDeltaM
     if (!hasRequirements(world, account.owner, item.type)) return outcome(ticked, wallet, 'requirements')
     const info = getCivilianOrbitalPayloadInfo(item.type)
     if (account.counts[info.category] >= Number.MAX_SAFE_INTEGER) return outcome(ticked, wallet, 'count-limit')
-    const price = quote(item.type, account.counts)
+    const price = quote(item.type, countsWithOrbitalCargo(account.counts, account.pendingCargo))
     const durationMs = durationFor(world, account.owner, price)
     if (!durationMs) return outcome(ticked, wallet, 'requirements')
     active = { ...item, price, paid: 0, durationMs, elapsedMs: 0 }
@@ -238,16 +243,19 @@ export function advanceOrbitalPurchases(account, wallet, world, simulationDeltaM
   const nextWallet = debit ? { ...wallet, balance: wallet.balance - debit } : wallet
   if (!completed) return outcome({ ...next, active: { ...active, elapsedMs, paid } }, nextWallet, 'progress')
   const category = getCivilianOrbitalPayloadInfo(active.type).category
-  if (account.counts[category] >= Number.MAX_SAFE_INTEGER) return outcome(ticked, wallet, 'count-limit')
-  return outcome({ ...next, counts: { ...next.counts, [category]: next.counts[category] + 1 }, active: null, returnReadyAt: orbitalReturnDeadline(world.simulationTime) }, nextWallet,
-    'completed', { owner: account.owner, matchId: account.matchId, type: active.type, sequence: active.sequence, price: active.price })
+  if (countsWithOrbitalCargo(account.counts, account.pendingCargo)[category] >= Number.MAX_SAFE_INTEGER) return outcome(ticked, wallet, 'count-limit')
+  const cargo = [...(next.pendingCargo ?? []), active.type]
+  const dispatch = cargo.length >= ORBITAL_CARGO_LIMIT || next.queue.length === 0
+  return outcome({ ...next, active: null, counts: dispatch ? countsWithOrbitalCargo(next.counts, cargo) : next.counts,
+    pendingCargo: dispatch ? [] : cargo, returnReadyAt: dispatch ? orbitalReturnDeadline(world.simulationTime) : next.returnReadyAt }, nextWallet,
+  'completed', { owner: account.owner, matchId: account.matchId, type: active.type, sequence: active.sequence, price: active.price, cargo: dispatch ? cargo : [] })
 }
 
 /** Private receipt/progress view only for the authenticated owning party. */
 export function projectOrbitalPurchaseAccount(account, binding, simulationTime = 0) {
   if (account?.scope !== SCOPE || !validMatch(account.matchId) || !validOwner(account.owner) || !sameBinding(account, binding)) return null
   return { owner: account.owner, matchId: account.matchId, counts: copyCounts(account.counts),
-    returnReadyAt: account.returnReadyAt ?? 0, returnBlocked: isOrbitalReturnPending(account, simulationTime),
+    returnReadyAt: account.returnReadyAt ?? 0, pendingCargo: [...(account.pendingCargo ?? [])], returnBlocked: isOrbitalReturnPending(account, simulationTime),
     returnRemainingMs: Math.max(0, (account.returnReadyAt ?? 0) - orbitalReturnClock(simulationTime)),
     lastSequence: account.lastSequence, lastOutcome: account.lastOutcome, paused: account.paused,
     queue: account.queue.map(item => ({ ...item })), active: account.active ? { ...account.active } : null }

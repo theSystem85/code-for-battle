@@ -843,7 +843,7 @@
                 </button>
                 <button class="production-button" data-building-type="street">
                   <img draggable="true" src="images/sidebar/placeholder.webp"
-                    data-src="images/sidebar/placeholder.webp" alt="Street" loading="lazy">
+                    data-src="images/sidebar/street.webp" alt="Street" loading="lazy">
                   <span class="building-name">Street</span>
                   <span class="building-cost"></span>
                   <span class="building-power"></span>
@@ -1667,9 +1667,11 @@
                   </label>
                   <div id="aiWizardKeyRow">
                     <label class="config-modal__field">
-                      <span>CFB gateway session key (memory only)</span>
+                      <span>CFB gateway key</span>
                       <input type="password" autocomplete="off" id="aiWizardKey" class="config-modal__input">
                     </label>
+                    <label class="config-modal__field config-modal__field--toggle"><input type="checkbox" id="aiWizardRememberKey"><span>Remember gateway key on this device</span></label>
+                    <p class="config-modal__note" id="aiWizardRememberHint">Optional: stores the key unencrypted in this browser’s IndexedDB. Only use on a trusted device.</p>
                     <p class="config-modal__note">Use the separate CFB gateway key, not your upstream model API key. Start the intended model in AI Lab first. Approve local-network access for this game site only.</p>
                   </div>
                 </div>
@@ -1689,6 +1691,7 @@
                   <label class="config-modal__field"><span>Own-economy narrator</span><select id="aiWizardRole-commentary" class="config-modal__select"></select></label>
                   <label class="config-modal__field"><span>AIA player assistant</span><select id="aiWizardRole-aia" class="config-modal__select"></select></label>
                   <label class="config-modal__field"><span>Validated economy draft</span><select id="aiWizardRole-draft" class="config-modal__select"></select></label>
+                  <p class="config-modal__note" id="aiWizardDraftHint" hidden>A compatible direct local chat model is required for validated economy drafts. Gateway Qwen and typed-choice JEV do not currently expose that text-drafting route.</p>
                 </div>
                 <div id="aiWizardStep3" hidden>
                   <div id="aiWizardReview" class="config-modal__note"></div>
@@ -1739,17 +1742,18 @@
                 <button id="jevPoolAddButton" class="config-modal__button" type="button">Add</button>
               </div>
               <label class="config-modal__field" id="jevEndpointKeyRow" hidden>
-                <span>Gateway session key (memory only)</span>
+                <span>Gateway key</span>
                 <input id="jevEndpointKey" class="config-modal__input" type="password" autocomplete="off">
                 <button id="jevEndpointForgetKey" class="config-modal__button" type="button">Forget key</button>
               </label>
+              <div id="jevEndpointRememberRow" hidden><label class="config-modal__field config-modal__field--toggle"><input type="checkbox" id="jevEndpointRememberKey"><span>Remember gateway key on this device</span></label><p class="config-modal__note" id="jevEndpointRememberHint">Optional: stores the key unencrypted in this browser’s IndexedDB. Only use on a trusted device.</p></div>
               <div class="config-modal__actions">
                 <button id="jevEndpointDiscover" class="config-modal__button" type="button">Discover models</button>
                 <button id="jevEndpointTest" class="config-modal__button" type="button">Test selected model</button>
                 <button id="jevEndpointPreview" class="config-modal__button" type="button">Preview own economy decision</button>
               </div>
               <p id="jevEndpointStatus" class="config-modal__note" role="status">Connection not tested. Availability checked after edits; use Test for inference.</p>
-              <p class="config-modal__note">Only owner-configured private endpoints with browser access are supported. Direct endpoints do not use credentials; the private gateway accepts an owner-supplied memory-only session key. No automatic model actions or cloud fallback. Party JEV identity is display-only. Preview a bounded own-economy recommendation without issuing orders. The optional own-party construction pilot below is separate.</p>
+              <p class="config-modal__note">Only owner-configured private endpoints with browser access are supported. Direct endpoints do not use credentials; the private gateway accepts an owner-supplied gateway key (memory-only by default). No automatic model actions or cloud fallback. Party JEV identity is display-only. Preview a bounded own-economy recommendation without issuing orders. The optional own-party construction pilot below is separate.</p>
               <label class="config-modal__field">
                 <span>Own economy pilot model (from pool):</span>
                 <select id="jevOwnPilotModel" class="config-modal__select"></select>
@@ -1863,10 +1867,11 @@
                 <datalist id="localCommentaryModels"></datalist>
               </label>
               <label class="config-modal__field" id="localCommentaryKeyRow" hidden>
-                <span>Gateway session key (memory only)</span>
+                <span>Gateway key</span>
                 <input id="localCommentaryKey" class="config-modal__input" type="password" autocomplete="off">
                 <button id="localCommentaryForgetKey" class="config-modal__button" type="button">Forget key</button>
               </label>
+              <div id="localCommentaryRememberRow" hidden><label class="config-modal__field config-modal__field--toggle"><input type="checkbox" id="localCommentaryRememberKey"><span>Remember gateway key on this device</span></label><p class="config-modal__note" id="localCommentaryRememberHint">Optional: stores the key unencrypted in this browser’s IndexedDB. Only use on a trusted device.</p></div>
               <div class="config-modal__actions">
                 <button id="localCommentaryDiscover" class="config-modal__button" type="button">Discover models</button>
                 <button id="localCommentaryTest" class="config-modal__button" type="button">Test selected model</button>

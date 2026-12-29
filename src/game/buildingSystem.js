@@ -65,7 +65,8 @@ export const updateBuildings = logPerformance(function updateBuildings(gameState
 
       if (building.health > 0 && !building.isBeingSold && advanceBuildingConstruction(building, now)) {
         if (building.type === 'civilianReceiverStation') updatePowerSupply(gameState.buildings, gameState)
-        if ((building.type === 'droneFactory' || building.type === 'civilianReceiverStation') && building.owner === gameState.humanPlayer) gameState.pendingButtonUpdate = true
+        // Research blueprints already owned must become available when their required facility finishes.
+        if ((building.type === 'technologyResearchCenter' || building.type === 'droneFactory' || building.type === 'civilianReceiverStation') && building.owner === gameState.humanPlayer) gameState.pendingButtonUpdate = true
         if (!building.aiApiCompletionRecorded && gameState.gameStarted && !gameState.mapEditMode) {
           recordBuildingCompleted({
             building,

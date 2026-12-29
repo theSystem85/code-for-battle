@@ -1473,9 +1473,9 @@ export const UNIT_PROPERTIES = {
     rotationSpeed: TANK_WAGON_ROT,
     turretRotationSpeed: 0
   },
-  // Quadcopters travel at 1.92 map pixels per simulation tick (3.60 tiles/s).
+  // Supply quadcopter travels at twice its former base game movement speed.
   scoutQuadcopter: { speed: 1.92, health: 12, maxHealth: 12, rotationSpeed: 0.1, weight: 0.1, airliftable: false, cheatSpawnAirborne: true },
-  supplyQuadcopter: { speed: 1.92, health: 16, maxHealth: 16, rotationSpeed: 0.1, weight: 0.1, airliftable: false, cheatSpawnAirborne: true },
+  supplyQuadcopter: { speed: 3.84, health: 16, maxHealth: 16, rotationSpeed: 0.1, weight: 0.1, airliftable: false, cheatSpawnAirborne: true },
   strikeQuadcopter: { speed: 1.92, health: 10, maxHealth: 10, rotationSpeed: 0.1, weight: 0.1, airliftable: false, cheatSpawnAirborne: true },
   apache: {
     weight: 5.2,

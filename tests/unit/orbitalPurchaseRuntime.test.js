@@ -101,8 +101,8 @@ describe('host adapter candidate for a dedicated abstract orbital order lane', (
     expect(money[0].budget).toBe(50000) // host did not charge its unrelated factory budget
     expect(money[2].budget).toBe(50000)
     expect(advanceOrbitalPurchaseRuntime(state, money, 625)).toEqual([
-      { owner: P1, matchId: MATCH, type: SOLAR, sequence: 1, price: 2000 },
-      { owner: P2, matchId: MATCH, type: SOLAR, sequence: 1, price: 2000 }
+      { owner: P1, matchId: MATCH, type: SOLAR, sequence: 1, price: 2000, cargo: [SOLAR] },
+      { owner: P2, matchId: MATCH, type: SOLAR, sequence: 1, price: 2000, cargo: [SOLAR] }
     ])
     expect(state.money).toBe(48000)
     expect(money[1].budget).toBe(48000)

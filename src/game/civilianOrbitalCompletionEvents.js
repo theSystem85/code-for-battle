@@ -37,13 +37,14 @@ export function findOwnCivilianLaunchBase(state, owner, completedOnly = false) {
  * ignored and return null. The caller must have already recorded the owned
  * count exactly once; this only freezes, bounds and publishes the event.
  */
-export function recordCivilianOrbitalPayloadCompletionEvent({ type, owner, state, launchBase, presentationStart }) {
+export function recordCivilianOrbitalPayloadCompletionEvent({ type, owner, state, launchBase, presentationStart, cargo = [type] }) {
   if (!isCivilianOrbitalPayloadType(type)) return null
   const info = getCivilianOrbitalPayloadInfo(type)
   const event = Object.freeze({
     kind: 'civilian-orbital-payload-completed',
     type,
     category: info.category,
+    cargo: Object.freeze([...cargo]),
     owner: normalizeOwner(owner),
     launchBase: launchBase === undefined ? findOwnCivilianLaunchBase(state, owner) : launchBase,
     simulationTime: Number.isFinite(presentationStart) ? presentationStart : getSimulationTime(state),

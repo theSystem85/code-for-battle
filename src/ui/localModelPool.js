@@ -29,7 +29,9 @@ export function applyLocalModelForm(prefix, entry, notify = true) {
     keyRow.hidden = entry.provider !== 'cfb-gateway'
     keyRow.style.display = keyRow.hidden ? 'none' : ''
   }
-  if (key) key.placeholder = hasGatewaySessionKey() ? 'Session key held in memory' : 'Enter session key'
+  if (key) key.placeholder = hasGatewaySessionKey() ? 'Gateway key available' : 'Enter gateway key'
+  const rememberRow = field('RememberRow')
+  if (rememberRow) rememberRow.hidden = entry.provider !== 'cfb-gateway'
   field('Status').textContent = 'Pool model selected. Connection not tested.'
   if (notify) field('Model').dispatchEvent(new Event('localModelPoolSelection'))
 }

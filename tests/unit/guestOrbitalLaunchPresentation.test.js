@@ -20,7 +20,7 @@ const apply = (guest, count, sequence = 1) => applyOwnerOrbitalSnapshot(guest, p
 beforeEach(resetCivilianOrbitalPayloadCompletionEvents)
 
 describe('guest launch display from accepted own completed-count ordinals', () => {
-  it('[U14010] baselines historical counts, emits each new category ordinal exactly once and ignores duplicate or regressed projections', () => {
+  it('[U14010] baselines historical counts, emits each new cargo trip exactly once and ignores duplicate or regressed projections', () => {
     const guest = ownGuest()
     expect(apply(guest, { solar: 2 }, 2)).toBe(true)
     expect(feed()).toEqual([])
@@ -32,7 +32,7 @@ describe('guest launch display from accepted own completed-count ordinals', () =
     expect(apply(guest, { solar: 3 }, 3)).toBe(true)
     expect(feed()).toEqual([immutable])
     expect(apply(guest, { solar: 4, compute: 1, observation: 1, broadband: 1 }, 7)).toBe(true)
-    expect(feed().map(event => event.type)).toEqual(['civilianSolarArray', 'civilianSolarArray', 'civilianComputeStation', 'civilianEarthObservation', 'civilianBroadbandRelay'])
+    expect(feed().map(event => event.cargo)).toEqual([['civilianSolarArray'], ['civilianSolarArray', 'civilianComputeStation', 'civilianEarthObservation', 'civilianBroadbandRelay']])
     expect(feed().every(event => event.owner === owner && event.launchBase.id === base.id)).toBe(true)
     expect(guest.money).toBe(1234)
     expect(guest.orbitalPurchaseRuntime).toBeUndefined()

@@ -51,6 +51,8 @@ export const CIVILIAN_ORBITAL_PAYLOADS = Object.freeze({
   })
 })
 
+export const ORBITAL_CARGO_LIMIT = 10
+
 export const CIVILIAN_ORBITAL_PAYLOAD_TYPES = Object.freeze(Object.keys(CIVILIAN_ORBITAL_PAYLOADS))
 
 export function isCivilianOrbitalPayloadType(type) {
@@ -93,7 +95,7 @@ export function createCivilianOrbitalHoldings(owner) {
   // counts in place, exactly like scopedProductionLedger. Only the display
   // snapshot returned by getCivilianOrbitalOwnedCounts is frozen.
   return ['player1', 'player2', 'player3', 'player4'].includes(normalized)
-    ? { scope: HOLDINGS_SCOPE, owner: normalized, solar: 0, compute: 0, observation: 0, broadband: 0, purchaseSequence: 0, returnReadyAt: 0 }
+    ? { scope: HOLDINGS_SCOPE, owner: normalized, solar: 0, compute: 0, observation: 0, broadband: 0, purchaseSequence: 0, returnReadyAt: 0, pendingCargo: [] }
     : null
 }
 
@@ -102,10 +104,10 @@ export function restoreCivilianOrbitalHoldings(value) {
       !safeCount(value.solar) || !safeCount(value.compute) ||
       (value.observation !== undefined && !safeCount(value.observation)) ||
       (value.broadband !== undefined && !safeCount(value.broadband)) ||
-      (value.returnReadyAt !== undefined && !validOrbitalReturnDeadline(value.returnReadyAt))) return null
+      (value.returnReadyAt !== undefined && !validOrbitalReturnDeadline(value.returnReadyAt)) || !validOrbitalCargo(value.pendingCargo)) return null
   return { scope: HOLDINGS_SCOPE, owner: normalizeOwner(value.owner), solar: value.solar, compute: value.compute,
     observation: value.observation ?? 0, broadband: value.broadband ?? 0,
-    purchaseSequence: safeCount(value.purchaseSequence) ? value.purchaseSequence : 0, returnReadyAt: value.returnReadyAt ?? 0 }
+    purchaseSequence: safeCount(value.purchaseSequence) ? value.purchaseSequence : 0, returnReadyAt: value.returnReadyAt ?? 0, pendingCargo: [...(value.pendingCargo ?? [])] }
 }
 
 /** Serialize only for the owning local human on the ordinary local game path. */
@@ -145,6 +147,32 @@ function recordableHoldings(state) {
   return null
 }
 
+export function validOrbitalCargo(cargo) {
+  return cargo === undefined || (Array.isArray(cargo) && cargo.length <= ORBITAL_CARGO_LIMIT && cargo.every(isCivilianOrbitalPayloadType))
+}
+
+export function countsWithOrbitalCargo(counts, cargo = []) {
+  const result = { ...counts }
+  for (const type of cargo) {
+    const category = getCivilianOrbitalPayloadInfo(type)?.category
+    if (category && result[category] < Number.MAX_SAFE_INTEGER) result[category]++
+  }
+  return result
+}
+
+export function dispatchLocalOrbitalCargo(state, hasQueuedPayload) {
+  const ledger = recordableHoldings(state)
+  const cargo = ledger?.pendingCargo
+
+
+  if (!cargo?.length || isOrbitalReturnPending(ledger, state.simulationTime) ||
+      (hasQueuedPayload && cargo.length < ORBITAL_CARGO_LIMIT)) return []
+  Object.assign(ledger, countsWithOrbitalCargo(ledger, cargo))
+  ledger.pendingCargo = []
+  ledger.returnReadyAt = orbitalReturnDeadline(state.simulationTime)
+  return cargo
+}
+
 const seenPurchases = new WeakMap()
 
 /**
@@ -152,18 +180,23 @@ const seenPurchases = new WeakMap()
  * identifies the queue item; repeating the same key (or a missing/invalid one)
  * never double-counts. Returns true only when the count actually increased.
  */
-export function recordCivilianOrbitalPayloadCompletion(state, type, purchaseKey) {
+export function recordCivilianOrbitalPayloadCompletion(state, type, purchaseKey, deferDispatch = false) {
   const info = getCivilianOrbitalPayloadInfo(type)
   const ledger = recordableHoldings(state)
   if (!info || !ledger || !safeCount(ledger[info.category])) return false
-  if (ledger[info.category] === Number.MAX_SAFE_INTEGER) return false
+  if (countsWithOrbitalCargo(ledger, ledger.pendingCargo)[info.category] === Number.MAX_SAFE_INTEGER || (ledger.pendingCargo?.length ?? 0) >= ORBITAL_CARGO_LIMIT) return false
   if (typeof purchaseKey !== 'string' || purchaseKey.length === 0 || purchaseKey.length > 256) return false
   let seen = seenPurchases.get(ledger)
   if (!seen) { seen = new Set(); seenPurchases.set(ledger, seen) }
   if (seen.has(purchaseKey)) return false
   seen.add(purchaseKey)
-  ledger[info.category] += 1
-  ledger.returnReadyAt = orbitalReturnDeadline(state.simulationTime)
+  if (deferDispatch) {
+    ledger.pendingCargo ??= []
+    ledger.pendingCargo.push(type)
+  } else {
+    ledger[info.category]++
+    ledger.returnReadyAt = orbitalReturnDeadline(state.simulationTime)
+  }
   return true
 }
 
@@ -187,8 +220,9 @@ export function getCivilianOrbitalOwnedCounts(state) {
  * the price for that very item. Returns a fresh frozen snapshot.
  */
 export function getCivilianOrbitalCommittedCounts(state, buildingItems, currentBuilding = null) {
-  const counts = { ...getCivilianOrbitalOwnedCounts(state) }
   const dedicated = readDedicatedOrbitalView(state)
+  const ownLedger = state?.civilianOrbitalHoldings?.owner === normalizeOwner(state?.humanPlayer) ? state.civilianOrbitalHoldings : null
+  const counts = countsWithOrbitalCargo(getCivilianOrbitalOwnedCounts(state), dedicated?.pendingCargo ?? ownLedger?.pendingCargo ?? [])
   const currentKey = dedicated ? null : currentBuilding?.civilianPurchaseKey || null
   const items = dedicated ? (dedicated.active ? [dedicated.active, ...dedicated.queue] : dedicated.queue) : buildingItems || []
   for (const item of items) {

@@ -23,7 +23,7 @@ const NEW_PAYLOADS = [
 const counter = (payload, count) => `${count} owned · ${count * payload.capacity} ${payload.unit}`
 
 
-async function runCivilianOrbitalFlow(browser, width, [first, second] = OLDER_PAYLOADS, gateOnly = false) {
+async function runCivilianOrbitalFlow(browser, width, [first, second] = OLDER_PAYLOADS, gateOnly = false, batchOnly = false) {
   const isMobile = width === 390
   const context = await browser.newContext({
     viewport: { width, height: 844 },
@@ -167,6 +167,22 @@ async function runCivilianOrbitalFlow(browser, width, [first, second] = OLDER_PA
       state.scrollOffset.x = Math.max(0, (base.x + base.width / 2) * 32 - canvas.clientWidth / 2)
       state.scrollOffset.y = Math.max(0, (base.y + base.height / 2) * 32 - 180)
     })
+    if (batchOnly) {
+      // One synchronous burst simulates stacked clicks on the real button,
+      // with the normal production loop and decorative event listener intact.
+      await solarButton.evaluate(button => { for (let i = 0; i < 11; i++) button.click() })
+      await expect.poll(() => page.evaluate(() => window.gameState.civilianOrbitalHoldings.pendingCargo.length), { timeout: 60000 }).toBeGreaterThan(0)
+      expect(await ownedSolar()).toBe(0)
+      await expect.poll(ownedSolar, { timeout: 60000 }).toBe(10)
+      const getFeed = () => page.evaluate(async() => (await import('/src/game/civilianOrbitalCompletionEvents.js')).getCivilianOrbitalRecentPayloadCompletions())
+      expect((await getFeed()).map(event => event.cargo.length)).toEqual([10])
+      await expect(solarButton).toHaveClass(/disabled/)
+      await page.evaluate(() => { window.gameState.simulationTime = window.gameState.civilianOrbitalHoldings.returnReadyAt })
+      await expect.poll(ownedSolar, { timeout: 60000 }).toBe(11)
+      expect((await getFeed()).map(event => event.cargo.length)).toEqual([10, 1])
+      expect(errors).toEqual([])
+      return
+    }
     await solarButton.click()
     // At 5× the queue may finish before Playwright returns from clicking.
     // Observe either an active real queue item or its completed owned count;
@@ -323,4 +339,9 @@ test('[E13343] builds civilian Earth observation and broadband relay through the
 test('[E15231] blocks every unlocked nominal orbital card through the return and enables new builds when it ends', async({ browser }) => {
   test.setTimeout(120000)
   await runCivilianOrbitalFlow(browser, 1240, OLDER_PAYLOADS, true)
+})
+
+test('[E98400] stacked orbital production waits for ten items and dispatches the remaining item after return', async({ browser }) => {
+  test.setTimeout(180000)
+  await runCivilianOrbitalFlow(browser, 1240, OLDER_PAYLOADS, false, true)
 })

@@ -29,7 +29,7 @@ describe('JEV party controller picker (display only)', () => {
   it('[U10089] lists JEV economic models with human and local choices', () => {
     const labels = buildPartyControllerOptions({ includeManual: false }).map(option => option.label)
     expect(labels).toContain('⚙️ Local AI')
-    expect(labels.some(label => label.includes('JEV Llama 3.2 Local'))).toBe(true)
+    expect(labels.some(label => label.includes('Llama 3.2 Local · identity only'))).toBe(true)
   })
 
   it('[U10090] marks JEV picker values and resolves display identity', () => {

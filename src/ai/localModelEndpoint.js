@@ -1,3 +1,4 @@
+import { readRememberedGatewayKey, writeRememberedGatewayKey } from './gatewayKeyStorage.js'
 // The local model transport is intentionally independent of the party AI pool.
 // Explicit private endpoints only; no secrets, redirects, cookies or cloud fallback.
 export const LOCAL_MODEL_PROTOCOLS = Object.freeze(['ollama', 'openai-compatible', 'jev-decision', 'cfb-gateway'])
@@ -7,10 +8,66 @@ const GUARDED_JEV_MODEL = 'JEV-35B mlx 4bit mixed'
 const PUPS_NARRATOR_ID = 'LoyalAI/Pack-of-Pups-PTQ1_S'
 let gatewaySessionKey = ''
 let gatewaySessionRevision = 0
-export function setGatewaySessionKey(value) {
+let rememberGatewayKey = false
+let persistenceRevision = 0
+let persistenceQueue = Promise.resolve(true)
+let initializationPromise = null
+let gatewayKeyStorageFailed = false
+let gatewayKeyStored = false
+
+function notifyPersistence() {
+  if (typeof document !== 'undefined') document.dispatchEvent(new Event('cfbGatewayPersistenceChanged'))
+}
+
+function queueKeyPersistence() {
+  const value = rememberGatewayKey ? gatewaySessionKey : ''
+  const revision = ++persistenceRevision
+  persistenceQueue = persistenceQueue.then(async() => {
+    try {
+      await writeRememberedGatewayKey(value)
+      gatewayKeyStored = Boolean(value)
+      if (revision === persistenceRevision) { gatewayKeyStorageFailed = false; notifyPersistence() }
+      return true
+    } catch {
+      if (revision === persistenceRevision) { gatewayKeyStorageFailed = true; notifyPersistence() }
+      return false
+    }
+  })
+  return persistenceQueue
+}
+
+/** Startup hydration is separate from game saves and never issues network requests. */
+export function initializeGatewayKeyStorage() {
+  if (typeof window !== 'undefined' && window.top !== window) return Promise.resolve()
+  if (!initializationPromise) {
+    const revision = persistenceRevision
+    const session = gatewaySessionRevision
+    initializationPromise = readRememberedGatewayKey().then(value => {
+      if (revision !== persistenceRevision || session !== gatewaySessionRevision || !value) return
+      rememberGatewayKey = true
+      gatewayKeyStored = true
+      gatewaySessionKey = value
+      gatewaySessionRevision++
+      notifyPersistence()
+    }).catch(() => { /* Unavailable storage leaves memory-only default. */ })
+  }
+  return initializationPromise
+}
+
+export function getGatewayKeyPersistence() { return { remember: rememberGatewayKey, failed: gatewayKeyStorageFailed } }
+export function setGatewayKeyPersistence(enabled, { forceClear = false } = {}) {
+  const previouslyRemembered = rememberGatewayKey
+  rememberGatewayKey = enabled === true
+  notifyPersistence()
+  if (!rememberGatewayKey && !previouslyRemembered && !gatewayKeyStored && !gatewayKeyStorageFailed && !forceClear) return Promise.resolve(true)
+  return queueKeyPersistence()
+}
+export function setGatewaySessionKey(value, { persist = true } = {}) {
   const next = typeof value === 'string' && /^[a-f0-9]{64}$/.test(value) ? value : ''
-  if (next !== gatewaySessionKey) gatewaySessionRevision++
+  const changed = next !== gatewaySessionKey
+  if (changed) gatewaySessionRevision++
   gatewaySessionKey = next
+  if (changed && persist && rememberGatewayKey) void queueKeyPersistence()
   return Boolean(gatewaySessionKey)
 }
 export function hasGatewaySessionKey() { return Boolean(gatewaySessionKey) }

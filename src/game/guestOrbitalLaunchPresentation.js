@@ -63,8 +63,12 @@ export function observeOwnGuestOrbitalCompletion(state, account, returnRemaining
   // wait, instead of extending it by the initial snapshot delivery delay.
   const presentationStart = Number.isFinite(returnRemainingMs)
     ? getSimulationTime(state) - (ORBITAL_RETURN_SEQUENCE_MS - returnRemainingMs) : undefined
+  const cargo = []
   for (const [type, info] of payloads) {
     const count = account.counts[info.category] - previousCounts[info.category]
-    for (let i = 0; i < count; i++) recordCivilianOrbitalPayloadCompletionEvent({ type, owner: account.owner, state, launchBase, presentationStart })
+    for (let i = 0; i < count; i++) cargo.push(type)
   }
+  // Old snapshots had individual completions, but a live return window is one
+  // decorative cargo trip. Never invent extra launch visuals on delayed data.
+  if (cargo.length <= 10) recordCivilianOrbitalPayloadCompletionEvent({ type: cargo[0], cargo, owner: account.owner, state, launchBase, presentationStart })
 }

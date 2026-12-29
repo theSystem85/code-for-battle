@@ -289,7 +289,7 @@ export function advanceOrbitalPurchaseRuntime(state, factories, simulationDeltaM
   for (const owner in runtime.accounts) {
     if (!Object.hasOwn(runtime.accounts, owner) || (runtime.npcOnly && owner === state.humanPlayer)) continue
     const account = runtime.accounts[owner]
-    if (!account.active && account.queue.length === 0) continue
+    if (!account.active && account.queue.length === 0 && !account.pendingCargo?.length) continue
     if (!advancedTick) { runtime.tick += 1; advancedTick = true }
     const walletRef = ownerWallet(state, factories, owner)
     if (!walletRef) continue

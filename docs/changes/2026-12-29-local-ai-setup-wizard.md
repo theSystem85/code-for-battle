@@ -4,7 +4,7 @@ Settings > Runtime Config > LLM Strategic AI now starts with a compact **Set up
 local AI** button. The four stages guide users through:
 
 1. Select the connection. The AI Lab private gateway is the default, with the
-   fixed loopback endpoint and a memory-only session key. Direct private
+   fixed loopback endpoint and a gateway key kept in memory by default. Direct private
    Ollama, OpenAI-compatible and JEV typed endpoints remain available.
 2. Discover and select one or several models. Reachability is metadata, not
    inference. Offline models may be registered for later use.
@@ -15,8 +15,7 @@ local AI** button. The four stages guide users through:
    response test; finish to register the models and apply the mappings.
 
 The wizard does not save model-pool entries or role selections before Finish.
-Cancel leaves those settings unchanged. A supplied gateway key may remain in
-memory for the current page; there are no new persistent secrets. Existing
+Cancel leaves those model settings unchanged. The separate key storage preference applies when continuing from Connection: memory only by default, or explicit unencrypted browser IndexedDB opt-in. The warning is visible beside the checkbox. No key is included in game saves or model pool entries. Existing
 custom model names and exact endpoint registrations are retained. The normal
 enable switches are not modified; users remain in control of whether to enable
 each feature. The advanced sections remain available and independently

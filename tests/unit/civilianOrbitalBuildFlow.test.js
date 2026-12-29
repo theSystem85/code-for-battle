@@ -75,7 +75,9 @@ import { showNotification } from '../../src/ui/notifications.js'
 import { applyPerkPurchase, grantPerkStars, resetPerkState } from '../../src/perks/perkState.js'
 import {
   createCivilianOrbitalHoldings,
-  getCivilianOrbitalOwnedCounts
+  getCivilianOrbitalOwnedCounts,
+  serializeCivilianOrbitalHoldings,
+  restoreCivilianOrbitalHoldings
 } from '../../src/game/civilianOrbitalPayloads.js'
 import {
   getCivilianOrbitalRecentPayloadCompletions,
@@ -151,14 +153,14 @@ function prepareOrdinaryLocalGame() {
 }
 
 /** Drive the real queue until the current building finishes. */
-function runToCompletion() {
+function runToCompletion(expectLaunch = true) {
   const duration = productionQueue.currentBuilding?.duration
   expect(Number.isFinite(duration) && duration > 0).toBe(true)
   const before = getCivilianOrbitalRecentPayloadCompletions().length
   productionQueue.updateProgress(gameState.simulationTime + duration - 1)
   expect(getCivilianOrbitalRecentPayloadCompletions()).toHaveLength(before)
   productionQueue.updateProgress(gameState.simulationTime + duration + 1)
-  expect(getCivilianOrbitalRecentPayloadCompletions().length).toBeGreaterThan(before)
+  expect(getCivilianOrbitalRecentPayloadCompletions()).toHaveLength(before + (expectLaunch ? 1 : 0))
 }
 
 beforeEach(() => {
@@ -258,11 +260,11 @@ describe('civilian orbital payload production and completion', () => {
     productionQueue.addItem('civilianSolarArray', mockButton, true)
     productionQueue.addItem('civilianSolarArray', mockButton, true)
     expect(productionQueue.currentBuilding.civilianPrice).toBe(1280)
-    runToCompletion()
-    expect(getCivilianOrbitalOwnedCounts(gameState).solar).toBe(3)
-    expect(productionQueue.currentBuilding).toBeNull()
-    finishReturn()
+    runToCompletion(false)
+    expect(getCivilianOrbitalOwnedCounts(gameState).solar).toBe(2)
     expect(productionQueue.currentBuilding.civilianPrice).toBe(1024)
+    runToCompletion()
+    expect(getCivilianOrbitalOwnedCounts(gameState).solar).toBe(4)
   })
 
   it('[U13124] charges queued same-type purchases in actual completion order without pricing future items early', () => {
@@ -272,13 +274,9 @@ describe('civilian orbital payload production and completion', () => {
     productionQueue.addItem('civilianSolarArray', mockButton, true)
     productionQueue.addItem('civilianSolarArray', mockButton, true)
     expect(productionQueue.currentBuilding.civilianPrice).toBe(2000)
-    runToCompletion()
-    expect(productionQueue.currentBuilding).toBeNull()
-    finishReturn()
+    runToCompletion(false)
     expect(productionQueue.currentBuilding.civilianPrice).toBe(1600)
-    runToCompletion()
-    expect(productionQueue.currentBuilding).toBeNull()
-    finishReturn()
+    runToCompletion(false)
     expect(productionQueue.currentBuilding.civilianPrice).toBe(1280)
     runToCompletion()
     expect(getCivilianOrbitalOwnedCounts(gameState).solar).toBe(3)
@@ -396,8 +394,8 @@ function finishReturn() {
 
 it('[U15264] does not block ordinary structures behind earlier nominal orbital orders waiting for their return', () => {
   unlockCivilianPerks('tc.orbit.solar')
-  productionQueue.addItem('civilianSolarArray', mockButton, true)
-  productionQueue.addItem('civilianSolarArray', mockButton, true)
+  for (let i = 0; i < 11; i++) productionQueue.addItem('civilianSolarArray', mockButton, true)
+  for (let i = 0; i < 9; i++) runToCompletion(false)
   runToCompletion()
   expect(productionQueue.currentBuilding).toBeNull()
   expect(productionQueue.buildingItems).toHaveLength(1)
@@ -406,4 +404,31 @@ it('[U15264] does not block ordinary structures behind earlier nominal orbital o
   productionQueue.addItem('powerPlant', mockButton, true)
   expect(productionQueue.currentBuilding.type).toBe('powerPlant')
   expect(productionQueue.buildingItems.map(item => item.type)).toEqual(['powerPlant', 'civilianSolarArray'])
+})
+
+it('[U98400] retains mixed paid cargo through save restore and dispatches once the final item finishes', () => {
+  unlockCivilianPerks('tc.orbit.solar', 'tc.orbit.compute')
+  productionQueue.addItem('civilianSolarArray', mockButton, true)
+  productionQueue.addItem('civilianComputeStation', mockButton, true)
+  runToCompletion(false)
+  expect(gameState.civilianOrbitalHoldings.pendingCargo).toEqual(['civilianSolarArray'])
+  const saved = JSON.parse(JSON.stringify(serializeCivilianOrbitalHoldings(gameState)))
+  gameState.civilianOrbitalHoldings = restoreCivilianOrbitalHoldings(saved)
+  expect(getCivilianOrbitalOwnedCounts(gameState).solar).toBe(0)
+  runToCompletion()
+  expect(getCivilianOrbitalRecentPayloadCompletions()[0].cargo).toEqual(['civilianSolarArray', 'civilianComputeStation'])
+  expect(getCivilianOrbitalOwnedCounts(gameState)).toMatchObject({ solar: 1, compute: 1 })
+})
+
+it('[U98401] cancellation releases already paid cargo instead of losing it or waiting indefinitely', () => {
+  unlockCivilianPerks('tc.orbit.solar')
+  productionQueue.addItem('civilianSolarArray', mockButton, true)
+  productionQueue.addItem('civilianSolarArray', mockButton, true)
+  runToCompletion(false)
+  productionQueue.cancelBuildingProduction()
+  productionQueue.updateProgress(gameState.simulationTime)
+  expect(gameState.civilianOrbitalHoldings.pendingCargo).toEqual([])
+  expect(getCivilianOrbitalOwnedCounts(gameState).solar).toBe(1)
+  expect(getCivilianOrbitalRecentPayloadCompletions()).toHaveLength(1)
+  expect(gameState.money).toBe(48000)
 })

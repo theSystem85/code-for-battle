@@ -697,6 +697,15 @@ body.config-modal-open {
   cursor: not-allowed;
 }
 
+/* Empty status placeholders must not render a decorative row. */
+.config-modal__note:empty {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
 .config-modal__note {
   font-size: 13px;
   color: #ffcc66;

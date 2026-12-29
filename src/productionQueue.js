@@ -6,7 +6,8 @@ import {
   getCivilianOrbitalBuildBlock,
   isCivilianOrbitalPayloadType,
   quoteNextCivilianOrbitalPrice,
-  recordCivilianOrbitalPayloadCompletion
+  recordCivilianOrbitalPayloadCompletion,
+  dispatchLocalOrbitalCargo
 } from './game/civilianOrbitalPayloads.js'
 import { ownOrbitalReturnPending } from './game/orbitalOrderView.js'
 import { recordCivilianOrbitalPayloadCompletionEvent } from './game/civilianOrbitalCompletionEvents.js'
@@ -838,12 +839,22 @@ export const productionQueue = {
     }
   },
 
+  dispatchFinishedOrbitalCargo: function() {
+    if (!gameState.civilianOrbitalHoldings?.pendingCargo?.length) return
+    const cargo = dispatchLocalOrbitalCargo(gameState, this.buildingItems.some(item => !item.stackPaused && isCivilianOrbitalPayloadType(item.type)))
+    if (!cargo.length) return
+    if (cargo.includes('civilianSolarArray')) updatePowerSupply(gameState.buildings, gameState)
+    recordCivilianOrbitalPayloadCompletionEvent({ type: cargo[0], cargo, owner: gameState.humanPlayer, state: gameState })
+    gameState.pendingButtonUpdate = true
+  },
+
   updateProgress: function(timestamp) {
     // Skip progress updates if game is paused
     if (gameState.gamePaused) {
       return
     }
 
+    if (this === productionQueue) this.dispatchFinishedOrbitalCargo()
     const isRemoteClientSession = !isHost() && gameState.multiplayerSession?.isRemote
 
     // A queued job waiting solely for an offline facility resumes automatically.
@@ -1284,10 +1295,10 @@ export const productionQueue = {
     this.buildingItems.shift()
     this.updateBatchCounter(current.button, this.buildingItems.filter(item => item.button === current.button).length)
 
-    const recorded = recordCivilianOrbitalPayloadCompletion(gameState, current.type, current.civilianPurchaseKey)
+    const recorded = recordCivilianOrbitalPayloadCompletion(gameState, current.type, current.civilianPurchaseKey, true)
+
     if (recorded) {
-      if (current.type === 'civilianSolarArray') updatePowerSupply(gameState.buildings, gameState)
-      recordCivilianOrbitalPayloadCompletionEvent({ type: current.type, owner: gameState.humanPlayer, state: gameState })
+      this.dispatchFinishedOrbitalCargo()
       showNotification(`${buildingData[current.type].displayName} orbital payload completed.`)
       // Refresh the button price/ownership display on the next simulation frame.
       gameState.pendingButtonUpdate = true

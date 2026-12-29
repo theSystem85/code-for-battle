@@ -1,7 +1,7 @@
 import { addLocalPoolModel, getJevSettings, listConfiguredJevEconomicModels, localModelCapabilities, updateJevSettings } from '../ai/jevSettings.js'
 import { getLlmSettings, updateLlmSettings } from '../ai/llmSettings.js'
 import { getAiaSettings, updateAiaSettings } from '../aia/aiaSettings.js'
-import { discoverGatewayModels, discoverLocalModels, getGatewayNetworkPermission, hasGatewaySessionKey,
+import { discoverGatewayModels, discoverLocalModels, getGatewayNetworkPermission, hasGatewaySessionKey, getGatewayKeyPersistence, setGatewayKeyPersistence,
   isLocalModelId, normalizeLocalEndpoint, setGatewaySessionKey, testLocalModel } from '../ai/localModelEndpoint.js'
 import { emitLocalModelPoolChanged } from './localModelPool.js'
 
@@ -59,10 +59,10 @@ export function initLocalAiSetupWizard() {
     id('KeyRow').hidden = !gateway
     id('Url').readOnly = gateway
     if (gateway) id('Url').value = 'http://127.0.0.1:8027'
-    id('Key').placeholder = hasGatewaySessionKey() ? 'Session key held in memory' : '64-character CFB gateway key'
+    id('Key').placeholder = hasGatewaySessionKey() ? 'Gateway key available' : '64-character CFB gateway key'
   }
 
-  function validateConnection() {
+  async function validateConnection() {
     const nextEndpoint = normalizeLocalEndpoint(id('Provider').value, id('Url').value)
     if (!nextEndpoint) {
       status('Enter a valid private loopback or LAN/VPN address.')
@@ -70,7 +70,7 @@ export function initLocalAiSetupWizard() {
     }
     const key = id('Key')
     if (nextEndpoint.provider === 'cfb-gateway') {
-      if (key.value && !setGatewaySessionKey(key.value.trim())) {
+      if (key.value && !setGatewaySessionKey(key.value.trim(), { persist: false })) {
         key.value = ''
         document.dispatchEvent(new CustomEvent('cfbGatewayKeyChanged', { detail: 'aiWizard' }))
         syncConnection()
@@ -82,6 +82,12 @@ export function initLocalAiSetupWizard() {
         return false
       }
       if (key.value) document.dispatchEvent(new CustomEvent('cfbGatewayKeyChanged', { detail: 'aiWizard' }))
+      const persisted = await setGatewayKeyPersistence(id('RememberKey').checked)
+      if (!persisted) {
+        id('RememberHint').textContent = 'Could not change saved key. Browser storage failed; retry or clear site data.'
+        status('Gateway key storage unavailable. You can retry or choose memory-only.')
+        if (id('RememberKey').checked) return false
+      }
     }
     key.value = ''
     syncConnection()
@@ -167,18 +173,30 @@ export function initLocalAiSetupWizard() {
     }
   }
 
+  function currentRole() {
+    const jev = getJevSettings()
+    const commentary = getLlmSettings().commentary
+    const aia = getAiaSettings()
+    const pool = listConfiguredJevEconomicModels()
+    return {
+      economy: pool.find(entry => entry.key === jev.pilotModelKey)?.label || (jev.pilotModelKey ? 'Unavailable model' : jev.endpoint?.model || ''),
+      commentary: pool.find(entry => entry.key === commentary.localPoolModelKey)?.label || (commentary.localPoolModelKey ? 'Unavailable model' : commentary.source === 'local' ? commentary.localEndpoint?.model || '' : commentary.model || ''),
+      aia: pool.find(entry => entry.key === aia.modelKey)?.label || (aia.modelFromPool && aia.modelKey ? 'Unavailable model' : aia.modelKey || ''),
+      draft: pool.find(entry => entry.key === jev.draftModelKey)?.label || (jev.draftModelKey ? 'Unavailable model' : '')
+    }
+  }
+
   function renderRoles() {
     const candidates = roleCandidates()
-    const current = {
-      economy: getJevSettings().pilotModelKey,
-      commentary: getLlmSettings().commentary.localPoolModelKey,
-      aia: getAiaSettings().modelKey,
-      draft: getJevSettings().draftModelKey
-    }
+    const current = currentRole()
     for (const role of WIZARD_ROLES) {
       const select = id('Role-' + role.id)
-      select.replaceChildren(new window.Option('Keep current setting', ''),
-        ...wizardRoleOptions(candidates, role.id).map(entry => new window.Option(entry.label, entry.key)))
+      const options = wizardRoleOptions(candidates, role.id)
+      if (role.id === 'draft') id('DraftHint').hidden = options.length > 0
+      const currentLabel = current[role.id] || 'Not configured'
+      const keepLabel = 'Keep current: ' + currentLabel + (options.length ? '' : ' (no compatible model)')
+      select.replaceChildren(new window.Option(keepLabel, ''),
+        ...options.map(entry => new window.Option(entry.label, entry.key)))
       const suggested = current[role.id] ? '' : wizardSuggestedModel(candidates, role.id)
       const value = rolePicks[role.id] ?? suggested
       select.value = [...select.options].some(option => option.value === value) ? value : ''
@@ -188,6 +206,7 @@ export function initLocalAiSetupWizard() {
 
   function renderReview() {
     const candidates = roleCandidates()
+    const current = currentRole()
     const summary = id('Review')
     summary.replaceChildren()
     const addLine = line => {
@@ -198,7 +217,7 @@ export function initLocalAiSetupWizard() {
     addLine('Models to register: ' + models.filter(entry => picked.has(entry.key)).map(entry => entry.label).join(', '))
     for (const role of WIZARD_ROLES) {
       const entry = candidates.find(item => item.key === rolePicks[role.id])
-      addLine(role.label + ': ' + (entry?.label || 'Keep current setting'))
+      addLine(role.label + ': ' + (entry?.label || ('Keep current: ' + (current[role.id] || 'Not configured'))))
     }
     const check = id('TestModel')
     check.replaceChildren(new window.Option('Select a model (optional)', ''), ...models.filter(entry => picked.has(entry.key))
@@ -241,6 +260,8 @@ export function initLocalAiSetupWizard() {
     rolePicks = {}
     id('Provider').value = 'cfb-gateway'
     id('Key').value = ''
+    id('RememberKey').checked = getGatewayKeyPersistence().remember
+    id('RememberHint').textContent = 'Optional: stores the key unencrypted in this browser’s IndexedDB. Only use on a trusted device.'
     syncConnection()
     id('Panel').hidden = false
     id('Open').hidden = true
@@ -257,7 +278,7 @@ export function initLocalAiSetupWizard() {
     id('Key').value = ''
     id('Panel').hidden = true
     id('Open').hidden = false
-    id('Result').textContent = 'Setup cancelled. No model pool or feature mapping changes were saved. Any entered gateway key remains in session memory only.'
+    id('Result').textContent = 'Setup cancelled. No model pool or feature mapping changes were saved. The gateway key follows the connection-step storage preference.'
   })
   id('Back').addEventListener('click', () => {
     cancelPending()
@@ -277,9 +298,13 @@ export function initLocalAiSetupWizard() {
     else void discover()
   })
   for (const role of WIZARD_ROLES) id('Role-' + role.id).addEventListener('change', event => { rolePicks[role.id] = event.target.value })
-  id('Next').addEventListener('click', () => {
+  id('Next').addEventListener('click', async() => {
     cancelPending()
-    if (step === 0 && validateConnection()) {
+    if (step === 0) {
+      id('Next').disabled = true
+      const valid = await validateConnection()
+      id('Next').disabled = false
+      if (!valid || id('Panel').hidden || step !== 0) return
       showStep(1)
       renderModels()
       void discover()

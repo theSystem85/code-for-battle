@@ -40,7 +40,7 @@ expandable, keyboard-operable, and collapsed each time settings opens.
   arbitrary proxy. Mixed content, CORS/private-network restrictions and
   authentication failures are surfaced, not bypassed. No cloud fallback.
 - The dedicated gateway is fixed at `http://127.0.0.1:8027`, takes an
-  owner-supplied 64-hex session key in memory only, and reports explicit
+  owner-supplied 64-hex key in memory by default, optionally remembered in a dedicated browser-origin IndexedDB store after explicit opt-in, and reports explicit
   Qwen/JEV availability and capabilities from authenticated `/health`.
   It permits only structured own-economy and commentary endpoints; it is not
   a generic chat proxy. The game does not start models. A separate local service
@@ -106,3 +106,5 @@ and unsupported/unknown; it never requests a permission independently of the
 owner's explicit connection check. A granted result is not proof of connectivity.
 An actual hosted Safari connection still requires owner verification; a mock
 test cannot establish that Safari implements the hint or supports the route.
+
+The optional Remember gateway key checkbox warns that browser storage is unencrypted. It is off by default. Turning it off deletes the remembered copy while retaining the current session key in memory; Forget key clears both. No key is included in game storage, save exports or model pool entries.

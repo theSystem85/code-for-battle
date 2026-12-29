@@ -40,8 +40,8 @@ async function expectJevPickerIntegration(page) {
   await expect(partySelect).toBeVisible()
   await expect(partySelect.locator('option')).toContainText([
     '⚙️ Local AI',
-    '🏭 JEV Llama 3.2 Ordinary',
-    '🏭 JEV Qwen Ordinary'
+    '🏭 Llama 3.2 Ordinary',
+    '🏭 Qwen Ordinary'
   ])
 
   await partySelect.selectOption('jev:ollama:llama3.2:3b')

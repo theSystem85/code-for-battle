@@ -41,7 +41,7 @@ function renderModelOptions(select, settings) {
   if (hint) {
     hint.textContent = hasGatewaySessionKey()
       ? 'Select a configured gateway model from the game model pool. Add one under Local economy models or Independent local commentary; no fallback or model auto-start.'
-      : 'Enter the owner-supplied memory-only gateway session key in Local economy models or Independent local commentary. AIA stores no key.'
+      : 'Enter the owner-supplied gateway key in Local economy models or Independent local commentary. AIA stores no key.'
   }
 }
 

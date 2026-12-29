@@ -731,6 +731,26 @@ describe('Building System', () => {
       vi.restoreAllMocks()
     })
 
+    it('[U99878] queues one own research-center menu refresh at construction completion', () => {
+      gameState.simulationTime = 10000
+      const center = createBuilding('technologyResearchCenter', 3, 3)
+      center.owner = gameState.humanPlayer
+      center.constructionFinished = false
+      center.simulationConstructionStartedAt = 5001
+      gameState.buildings.push(center)
+      updateBuildings(gameState, units, bullets, factories, mapGrid, 16)
+      expect(center.constructionFinished).toBe(false)
+      expect(gameState.pendingButtonUpdate).toBe(false)
+      gameState.simulationTime = 10001
+      updateBuildings(gameState, units, bullets, factories, mapGrid, 16)
+      expect(center.constructionFinished).toBe(true)
+      expect(gameState.pendingButtonUpdate).toBe(true)
+      gameState.pendingButtonUpdate = false
+      gameState.simulationTime = 10002
+      updateBuildings(gameState, units, bullets, factories, mapGrid, 16)
+      expect(gameState.pendingButtonUpdate).toBe(false)
+    })
+
     it('[U00649] removes sold buildings and refreshes power + UI state', () => {
       const now = 10000
       gameState.simulationTime = now
