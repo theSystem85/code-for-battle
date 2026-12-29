@@ -40,7 +40,7 @@ const localConfig = settings => normalizeLocalEndpoint(settings?.provider, setti
 export function configuredLocalCommentary(settings) {
   const endpoint = localConfig(settings?.commentary?.localEndpoint)
   const model = settings?.commentary?.localEndpoint?.model
-  return settings?.commentary?.source === 'local' && endpoint && endpoint.provider !== 'jev-decision' && isLocalModelId(model) && (endpoint.provider !== 'cfb-gateway' || (model === 'qwen' && hasGatewaySessionKey()))
+  return settings?.commentary?.source === 'local' && endpoint && endpoint.provider !== 'jev-decision' && isLocalModelId(model) && (endpoint.provider !== 'cfb-gateway' || (['qwen', 'pups'].includes(model) && hasGatewaySessionKey()))
     ? { ...endpoint, model, ...(endpoint.provider === 'cfb-gateway' ? { sessionRevision: getGatewaySessionRevision() } : {}) } : null
 }
 
@@ -70,8 +70,8 @@ export async function previewOrdinaryEconomyDecision(endpoint, model, summary, s
   return selectOrdinaryEconomyDecision(endpoint, model, summary, DECISION_OPTIONS, signal)
 }
 
-export async function requestOwnEconomyCommentary(endpoint, summary, signal) {
-  if (!summary || isEffectivelyOffline()) return ''
+export async function requestOwnEconomyCommentaryResult(endpoint, summary, signal) {
+  if (!summary || isEffectivelyOffline()) return { status: 'invalid', text: '' }
   let topic
   if (endpoint.provider === 'cfb-gateway') {
     const reply = await requestGatewayCommentary(endpoint, summary, signal)
@@ -80,8 +80,12 @@ export async function requestOwnEconomyCommentary(endpoint, summary, signal) {
     topic = await selectLocalOption(endpoint, endpoint.model, summary, 'Choose the most useful factual economy commentary topic, or skip.', COMMENTARY_OPTIONS, signal)
   }
   // Model only selects topic; factual copy is generated from verified numbers.
-  if (topic === 'credits') return `Your balance is ${summary.credits} credits.`
-  if (topic === 'power') return `Your power supply is ${summary.generatedPower} MW, with ${summary.consumedPower} MW in use.`
-  if (topic === 'services') return `Your ordinary service fleet has ${Object.values(summary.serviceUnits).reduce((a, b) => a + b, 0)} vehicles.`
-  return ''
+  if (topic === 'credits') return { status: 'ok', text: `Your balance is ${summary.credits} credits.` }
+  if (topic === 'power') return { status: 'ok', text: `Your power supply is ${summary.generatedPower} MW, with ${summary.consumedPower} MW in use.` }
+  if (topic === 'services') return { status: 'ok', text: `Your ordinary service fleet has ${Object.values(summary.serviceUnits).reduce((a, b) => a + b, 0)} vehicles.` }
+  return { status: topic === 'skip' ? 'skip' : 'invalid', text: '' }
+}
+
+export async function requestOwnEconomyCommentary(endpoint, summary, signal) {
+  return (await requestOwnEconomyCommentaryResult(endpoint, summary, signal)).text
 }

@@ -4,6 +4,7 @@ export const LOCAL_MODEL_PROTOCOLS = Object.freeze(['ollama', 'openai-compatible
 
 const GATEWAY_BASE = 'http://127.0.0.1:8027'
 const GUARDED_JEV_MODEL = 'JEV-35B mlx 4bit mixed'
+const PUPS_NARRATOR_ID = 'LoyalAI/Pack-of-Pups-PTQ1_S'
 let gatewaySessionKey = ''
 let gatewaySessionRevision = 0
 export function setGatewaySessionKey(value) {
@@ -160,18 +161,34 @@ export async function discoverGatewayModels(endpoint, signal) {
   if (normalizeLocalEndpoint(endpoint?.provider, endpoint?.baseUrl)?.provider !== 'cfb-gateway') throw new Error('Invalid gateway.')
   const payload = await requestJson(endpoint, '/health', {}, signal)
   if (payload?.status !== 'ok' || typeof payload.models !== 'object') throw new Error('Gateway health response invalid.')
-  return ['qwen', 'jev'].map(key => {
+  const models = ['qwen', 'jev'].map(key => {
     const model = payload.models[key]
     return { key, id: isLocalModelId(model?.id) ? model.id : key, available: model?.available === true,
       capabilities: key === 'qwen' ? ['economy', 'commentary'] : ['economy'] }
   })
+  // Older gateway releases do not advertise Pack. Never present it as
+  // available merely because the model is installed or a user typed the alias.
+  const pups = payload.models.pups
+  models.push({ key: 'pups', id: PUPS_NARRATOR_ID,
+    available: pups?.id === PUPS_NARRATOR_ID && pups.available === true &&
+      Array.isArray(pups.capabilities) && pups.capabilities.includes('commentary'),
+    capabilities: ['commentary'] })
+  return models
 }
 
 export function toGatewayState(summary) {
+  const ordinaryNumber = (value, count = false) => {
+    if (!Number.isFinite(value) || value < 0 || (count && !Number.isInteger(value))) throw new Error('Invalid ordinary economy aggregate.')
+    return value
+  }
+  // Defense in depth: no arbitrary caller properties or nested fields go out.
+  const buildings = Object.fromEntries(['powerPlant', 'oreRefinery', 'hospital', 'gasStation', 'vehicleWorkshop', 'fireDepartment']
+    .map(type => [type, ordinaryNumber(summary?.buildings?.[type], true)]))
   return {
-    credits: summary.credits, generatedPower: summary.generatedPower, consumedPower: summary.consumedPower,
-    buildings: { ...summary.buildings },
-    units: { harvesters: summary.serviceUnits.harvester, ambulances: summary.serviceUnits.ambulance, tankers: summary.serviceUnits.tankerTruck }
+    credits: ordinaryNumber(summary?.credits), generatedPower: ordinaryNumber(summary?.generatedPower),
+    consumedPower: ordinaryNumber(summary?.consumedPower), buildings,
+    units: { harvesters: ordinaryNumber(summary?.serviceUnits?.harvester, true), ambulances: ordinaryNumber(summary?.serviceUnits?.ambulance, true),
+      tankers: ordinaryNumber(summary?.serviceUnits?.tankerTruck, true) }
   }
 }
 
@@ -188,10 +205,13 @@ export async function requestGatewayEconomy(endpoint, model, summary, options, s
 }
 
 export async function requestGatewayCommentary(endpoint, summary, signal) {
-  if (normalizeLocalEndpoint(endpoint?.provider, endpoint?.baseUrl)?.provider !== 'cfb-gateway' || endpoint.model !== 'qwen') throw new Error('Choose the gateway Qwen commentary model.')
+  if (normalizeLocalEndpoint(endpoint?.provider, endpoint?.baseUrl)?.provider !== 'cfb-gateway' || !['qwen', 'pups'].includes(endpoint.model)) throw new Error('Choose a supported gateway commentary model.')
   const response = await requestJson(endpoint, '/v1/cfb/commentary', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'qwen', state: toGatewayState(summary) })
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: endpoint.model, state: toGatewayState(summary) })
   }, signal)
+  if (endpoint.model === 'pups' && response?.model !== PUPS_NARRATOR_ID) {
+    throw new Error('Pack-of-Pups narrator identity was not confirmed.')
+  }
   return response
 }
 
@@ -201,12 +221,16 @@ const syntheticEconomy = Object.freeze({ credits: 500, generatedPower: 100, cons
 
 export async function testLocalModel(endpoint, model, signal, capability = 'economy') {
   if (endpoint.provider === 'cfb-gateway') {
-    if (!['qwen', 'jev'].includes(model)) return false
     if (capability === 'commentary') {
-      if (model !== 'qwen') return false
+      if (!['qwen', 'pups'].includes(model)) return false
+      const models = await discoverGatewayModels(endpoint, signal)
+      if (!models.some(entry => entry.key === model && entry.available && entry.capabilities.includes('commentary'))) {
+        throw new Error('Selected commentary model is offline or unqualified.')
+      }
       const result = await requestGatewayCommentary({ ...endpoint, model }, syntheticEconomy, signal)
       return ['credits', 'power', 'services', 'skip'].includes(result?.topic)
     }
+    if (!['qwen', 'jev'].includes(model)) return false
     return Boolean(await requestGatewayEconomy(endpoint, model, syntheticEconomy, ['review power supply', 'no change'], signal))
   }
   if (endpoint.provider === 'jev-decision') {

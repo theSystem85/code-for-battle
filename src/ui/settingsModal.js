@@ -19,6 +19,7 @@ import { uiText
 } from './uiText.js'
 import { initLlmSettingsPanel
 } from './llmSettingsPanel.js'
+import { initFourOwnerModelCheckPanel } from './fourOwnerModelCheckPanel.js'
 import { initJevSettingsPanel } from './jevSettingsPanel.js'
 import { gameState
 } from '../gameState.js'
@@ -642,6 +643,7 @@ export function initSettingsModal() {
   initDiplomacySettings(modal)
   initLlmSettingsPanel()
   initJevSettingsPanel()
+  initFourOwnerModelCheckPanel()
 
   if (closeBtn) {
     closeBtn.addEventListener('click', () => closeModal(modal))

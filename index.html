@@ -1772,7 +1772,7 @@
                 <select id="localCommentaryProvider" class="config-modal__select">
                   <option value="ollama">Ollama native chat</option>
                   <option value="openai-compatible">OpenAI-compatible local chat</option>
-                  <option value="cfb-gateway">Private AI Lab CFB gateway (Qwen commentary)</option>
+                  <option value="cfb-gateway">Private AI Lab CFB gateway (Qwen / qualified Pack-of-Pups commentary)</option>
                 </select>
               </label>
               <label class="config-modal__field">
@@ -1795,6 +1795,13 @@
               </div>
               <p id="localCommentaryStatus" class="config-modal__note" role="status">Connection not tested. No background requests.</p>
               <p class="config-modal__note">Independent read-only local narrator of your own aggregate economy. No enemy information, coordinates, tactical orders, arbitrary actions or cloud fallback. The commentary toggle, polling interval and voice settings apply.</p>
+            </details>
+            <details class="config-modal__subsection" data-llm-settings-section="four-party-model-check">
+              <summary class="config-modal__subsection-summary"><h4 class="config-modal__section-title">Four-owner neutral model check</h4></summary>
+              <p class="config-modal__note">Synthetic ordinary economy only: four independent owner contexts, JEV review choices and Pack-of-Pups read-only narration. No match or queue is changed. Both services must already be qualified and running; the check never starts models.</p>
+              <button id="fourPartyModelCheck" class="config-modal__button" type="button">Run synthetic four-owner model check</button>
+              <p id="fourPartyModelStatus" class="config-modal__note" role="status">Not run.</p>
+              <div id="fourPartyModelResults" class="config-modal__note" hidden></div>
             </details>
             <div class="config-modal__note">
               Strategic LLM decisions supersede the default AI. Local AI controls micro between LLM ticks.

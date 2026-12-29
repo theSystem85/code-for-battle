@@ -90,7 +90,7 @@ export function bindLocalModelFields(prefix, initial, onSave) {
     try {
       if (kind === 'discover') {
         const gatewayModels = endpoint.provider === 'cfb-gateway' ? await discoverGatewayModels(endpoint, pending.signal) : null
-        const models = gatewayModels ? gatewayModels.filter(entry => entry.available && (prefix !== 'localCommentary' || entry.key === 'qwen')).map(entry => entry.key)
+        const models = gatewayModels ? gatewayModels.filter(entry => entry.available && (prefix === 'localCommentary' ? entry.capabilities.includes('commentary') : entry.capabilities.includes('economy'))).map(entry => entry.key)
           : await discoverLocalModels(endpoint, pending.signal)
         if (revision !== current) return
         list.replaceChildren(...models.map(value => {
@@ -109,6 +109,10 @@ export function bindLocalModelFields(prefix, initial, onSave) {
       if (revision !== current) return
       if (endpoint.provider === 'cfb-gateway' && !hasGatewaySessionKey()) {
         show('Enter the owner-supplied gateway session key first.')
+        return
+      }
+      if (error.message === 'Selected commentary model is offline or unqualified.') {
+        show(error.message + ' Start the qualified service separately, then rediscover. No fallback.')
         return
       }
       const knownStatus = /^Endpoint returned HTTP \d+\.$/.test(error.message) ? error.message + ' ' : ''

@@ -104,7 +104,8 @@ describe('dedicated gateway contract', () => {
     mockFetch({ status: 'ok', models: { qwen: { id: 'Qwen fixture', available: true }, jev: { id: 'JEV fixture', available: false } } })
     expect(await discoverGatewayModels(endpoint)).toEqual([
       { key: 'qwen', id: 'Qwen fixture', available: true, capabilities: ['economy', 'commentary'] },
-      { key: 'jev', id: 'JEV fixture', available: false, capabilities: ['economy'] }
+      { key: 'jev', id: 'JEV fixture', available: false, capabilities: ['economy'] },
+      { key: 'pups', id: 'LoyalAI/Pack-of-Pups-PTQ1_S', available: false, capabilities: ['commentary'] }
     ])
     expect(fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer ' + 'a'.repeat(64))
     setGatewaySessionKey('')
