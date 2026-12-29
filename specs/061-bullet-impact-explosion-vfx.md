@@ -80,3 +80,29 @@ Bullet impact explosions should look more realistic and visually rich, but rende
 1. Host snapshots include every live map decal (`impact`, `crater`, `debris`) and clients replace local decals with that list, so mid-match and late-joining clients show the same craters and debris as the host.
 2. Explosion and bullet-impact effects stay in world pixels. Clients rebase effect age onto the simulation clock and do not add a second camera, tile, or center offset.
 3. Client parabolic shells and ballistic rockets replay the host arc. Linear bullets dead-reckon from the snapshot velocity so impacts are not left a snapshot interval behind the detonation.
+
+## Howitzer presentation (IMP-e867df83b49a4e8abbcc1341006665b8)
+
+The existing visual event selects a howitzer profile. Its 240 ms flash reveals two spreading ground puffs, rising debris and radial sparks. Extra smoke slots at full detail drift upward. All motion uses existing simulation time and pooled particles. No gameplay commands, persistence, AI, production, controls or network changes apply.
+
+At 16 simultaneous full-detail events the existing 24 slots each fill the 384 pool. Low detail uses 9 per event with a 128 cap. At 60 Hz the same 23,040 pool checks per second apply even at DPR 2 (4× logical pixel area). Only emission changes. Flash lifetime falls from 400 ms and no draws or buffers are added.
+
+Run `npx vitest run tests/unit/impactVfx.test.js` (U99985). On verified hardware compare the same visible impacts and scrolling before and after at unchanged settings under performance_improvement.md. Hardware timing and Dev acceptance pending.
+
+### Verified feature-specific GPU comparison (2026-12-29)
+
+Visible headed Chrome on the Mac Studio, actual Apple M5 Ultra Metal ANGLE; CDP confirmed hardware accelerated 2D canvas, GPU compositing and rasterization. Same 1280×800 CSS viewport / DPR 2, 16 simultaneous synthetic presentation events, 384 pooled slots, identical camera movement and repeated event interval, same quality. Two before and two after runs in ABBA order, 300 measured frames/run after 30 warmup frames.
+
+| Metric | Before | After |
+| --- | --- | --- |
+| Presented rAF rate | 75.00–75.01 FPS | 75.00 FPS |
+| Frame p95 | 13.8–13.9 ms | 13.8–13.9 ms |
+| Frame p99 | 14.2 ms | 14.3 ms |
+| Worst frame | 14.3 ms | 14.4 ms |
+| Frames above 17.1 ms | 0 / 600 | 0 / 600 |
+| CPU submission p95 | 0.7–0.8 ms | 0.7 ms |
+| CPU submission p99 | 0.8–0.9 ms | 0.7–0.8 ms |
+
+No measurable feature-specific throughput loss; no separate GPU timestamp or full-map acceptance claimed. Full game scrolling under a loaded map, mobile hardware and user aesthetic acceptance remain pending.
+
+Reproduce from the current checkout without touching application state: copy the pre-change visual module to a temporary sibling (`git show e9b69028:src/rendering/vfx/impactVfx.js > src/rendering/vfx/impactVfx.before-benchmark.js`), create a temporary `benchmark-impact.html` containing a 1280×800 CSS-sized canvas, start `npm run dev -- --host 127.0.0.1 --port 4193 --strictPort`, then run `node scripts/performance/impact-vfx-ab.cjs`. Remove only those two temporary fixture files afterwards. The harness stops if the hardware canvas check fails. Real Chrome E99994 confirms actual rendered flash brightness, bilateral dust and complete expiry from a synthetic presentation event. No gameplay is invoked.

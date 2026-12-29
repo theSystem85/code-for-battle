@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "ddc47f68ce654906a2e12c316ca10e15",
+  "at": "2026-12-29T02:36:53.702Z",
+  "text": "Improve the howitzer impact animation in Code for Battle with a more convincing flash, expanding dust, smoke and debris. Preserve rendering performance and existing gameplay. Use Astra 6.3 for a focused, finishable implementation and deliver the tested result on Dev.",
+  "harness": "Codex",
+  "todoIds": [
+    "IMP-e867df83b49a4e8abbcc1341006665b8"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

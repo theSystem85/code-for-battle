@@ -19,6 +19,7 @@ export function selectImpactProfile(type) {
   const configured = UNIT_PROPERTIES[type]?.impactVfxProfile
   if (configured) return configured
   switch (type) {
+    case 'howitzer': return 'howitzer'
     case 'm2': case 'bradley': case 'm2Bradley': case 'bradleyM2': return 'sparky'
     case 'tank': case 'tank_v1': case 'tank-v2': case 'tank-v3':
     case 'tank_v2': case 'tank_v3': return 'blasty'
@@ -117,6 +118,7 @@ export class ImpactVfx {
     const age = now - start
     if (age < 0 || age > 1500) return
     this.seed = exp.visualSeed || ((exp.x * 73856093 ^ exp.y * 19349663 ^ exp.startTime) >>> 0) || 1
+    const howitzer = exp.impactProfile === 'howitzer'
     const sparky = exp.impactProfile === 'sparky'
     const blasty = exp.impactProfile === 'blasty'
     const ground = !exp.impactSurface || exp.impactSurface === 'ground'
@@ -129,7 +131,7 @@ export class ImpactVfx {
       const p = this.particles[this.cursor++ % cap]
       p.ground = ground
       p.kind = i === 0 ? 4 : ground && i === 1 ? 5 : sparky ? (ground && i < 4 ? (i === 2 ? 1 : 3) : 0) : i % (ground ? 4 : 10) === 0 ? 3 : i % 5 === 0 ? 2 : i % (ground ? 2 : 4) === 0 ? 1 : 0
-      const angle = p.kind === 1 || p.kind === 2 || p.kind === 3
+      const angle = howitzer || p.kind === 1 || p.kind === 2 || p.kind === 3
         ? this.random() * Math.PI * 2 : reverse + (this.random() - 0.5) * spread
       const speed = p.kind === 3 ? 5 + this.random() * 10 : 25 + this.random() * (sparky ? 180 : 95)
       p.x = exp.x
@@ -138,6 +140,22 @@ export class ImpactVfx {
       p.vy = p.kind >= 4 ? 0 : Math.sin(angle) * speed - (p.kind === 3 ? 15 : 0)
       p.start = start + (i === 0 ? 0 : this.random() * 65)
       p.life = p.kind === 4 ? (sparky ? 140 : 400) : p.kind === 5 ? 1500 : p.kind === 3 ? 1000 + this.random() * 450 : p.kind === 0 ? 250 + this.random() * 150 : 600 + this.random() * 500
+      // IMP-e867df83b49a4e8abbcc1341006665b8 — stage the existing slots once at emission.
+      if (howitzer) {
+        if (p.kind === 4) {
+          p.life = 240
+        } else if (p.kind === 3) {
+          // The first two ground puffs peel apart even at low detail.
+          if (ground && i <= 8) {
+            p.vx = (i === 4 ? -1 : 1) * (32 + speed)
+            p.vy *= 0.25
+          } else {
+            p.vy -= 24
+          }
+        } else if (p.kind === 1) {
+          p.vy -= 35
+        }
+      }
       this.activeUntil = Math.max(this.activeUntil, p.start + p.life)
       p.size = p.kind === 4 ? (sparky ? 3 : Math.max(8, Number.isFinite(exp.maxRadius) ? exp.maxRadius : TILE_SIZE) * 2.3) : p.kind === 5 ? 10 : p.kind === 3 ? 8 + this.random() * 8 : 1.5 + this.random() * 2
       p.angle = this.random() * Math.PI * 2

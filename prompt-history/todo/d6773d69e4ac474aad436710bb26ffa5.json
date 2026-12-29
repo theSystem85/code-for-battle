@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "d6773d69e4ac474aad436710bb26ffa5",
+  "at": "2026-12-29T02:40:55.754Z",
+  "text": "Verify the requested visualization on a real hardware GPU and add a real-browser pixel regression.",
+  "harness": "Dot",
+  "todoIds": [
+    "IMP-e867df83b49a4e8abbcc1341006665b8"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

@@ -1,3 +1,4 @@
+import { EffectsRenderer } from '../../src/rendering/effectsRenderer.js'
 import { LARGE_EXPLOSION_VISUAL_RADIUS, UNIT_PROPERTIES } from '../../src/config.js'
 import { deterministicRNG } from '../../src/network/deterministicRandom.js'
 import { describe, expect, it, vi } from 'vitest'
@@ -12,6 +13,26 @@ const context = () => ({
 })
 
 describe('impact visuals', () => {
+  it.each([false, true])('[U99985] stages one howitzer flash and separating dust at low detail %s', lowEnd => {
+    const renderer = new EffectsRenderer()
+    const ctx = { ...context(), canvas: { width: 400, height: 400 } }
+    const event = createImpactVisual(100, 100, 0, 40, { type: 'howitzer' }, null, 'ground')
+    event.visualSeed = 123
+    const state = { simulationTime: 100, lowEnd, explosions: [event] }
+    const scroll = { x: 0, y: 0 }
+    renderer.renderExplosions(ctx, state, scroll)
+    expect(ctx.arc).toHaveBeenCalledTimes(2)
+    ctx.arc.mockClear()
+    ctx.ellipse.mockClear()
+    state.simulationTime = 500
+    renderer.renderExplosions(ctx, state, scroll)
+    expect(renderer.impactVfx.cursor).toBe(lowEnd ? 9 : 24)
+    expect(ctx.arc).not.toHaveBeenCalled()
+    const dust = ctx.ellipse.mock.calls.filter(([, , radius]) => radius > 6)
+    expect(dust.some(([x]) => x < 85)).toBe(true)
+    expect(dust.some(([x]) => x > 115)).toBe(true)
+    expect(selectImpactProfile('artilleryTurret')).toBe('default')
+  })
   it('[U07050] separates tank-impact visual radius from gameplay splash radius', () => {
     expect(resolveExplosionVisualRadius(256, { type: 'tank-v2' }, { projectileType: 'shell' }))
       .toBe(LARGE_EXPLOSION_VISUAL_RADIUS * 0.5)
