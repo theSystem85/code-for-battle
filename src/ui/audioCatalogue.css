@@ -1,3 +1,4 @@
+/* BUG-8d0b6ceed1c149b1bf50244d49e6a562: keep the complete Audio tab scrollable. */
 .config-modal__body:has([data-config-tab-panel="audio"].config-modal__content--active) {
   overflow: hidden;
 }
@@ -5,15 +6,20 @@
 [data-config-tab-panel="audio"].config-modal__content--active {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .audio-catalogue {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  min-height: 0;
-  height: min(68vh, 720px);
+  /* Keep the scrollable catalogue at its own usable size. The Voice Input
+     section follows in the tab scroll area instead of shrinking the player. */
+  flex: 0 0 auto;
+  min-width: 0;
+  height: clamp(400px, 68vh, 720px);
   color: #d5dee8;
 }
 
@@ -314,7 +320,7 @@
 
 @media (max-width: 600px), (orientation: portrait) and (max-width: 1024px) {
   .audio-catalogue {
-    height: 100%;
+    height: clamp(440px, 72vh, 720px);
   }
 
   .audio-catalogue__player-head,

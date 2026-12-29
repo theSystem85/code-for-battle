@@ -1,5 +1,6 @@
-.voice-input { margin: 1.5rem 0; border-top: 1px solid #53656c; padding: 1rem 0; }
+.voice-input { flex: 0 0 auto; min-width: 0; margin: 1.5rem 0; border-top: 1px solid #53656c; padding: 1rem 0; }
 .voice-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: .45rem; align-items: center; }
+.voice-grid label { min-width: 0; overflow-wrap: anywhere; }
 .voice-grid input, .voice-test { width: 100%; min-width: 0; box-sizing: border-box; padding: .5rem; color: #eee; background: #23292c; border: 1px solid #75868d; border-radius: 4px; }
 .voice-input button { padding: .5rem .75rem; background: #293c43; color: #eee; border: 1px solid #75868d; border-radius: 4px; }
 .voice-errors { color: #f7af8c; }

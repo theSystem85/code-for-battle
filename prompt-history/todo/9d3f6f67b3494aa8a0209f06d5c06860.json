@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "9d3f6f67b3494aa8a0209f06d5c06860",
+  "at": "2026-12-29T02:08:31.996Z",
+  "text": "The current Settings > Audio screenshot shows the audio preview player and its controls overlapping the Voice Input settings. Restore the intended layout so both sections can be used.",
+  "harness": "Dot",
+  "todoIds": [
+    "BUG-8d0b6ceed1c149b1bf50244d49e6a562"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}
