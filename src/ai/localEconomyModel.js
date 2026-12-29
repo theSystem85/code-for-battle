@@ -44,40 +44,40 @@ export function configuredLocalCommentary(settings) {
     ? { ...endpoint, model, ...(endpoint.provider === 'cfb-gateway' ? { sessionRevision: getGatewaySessionRevision() } : {}) } : null
 }
 
-async function selectLocalOption(endpoint, model, summary, question, options, signal) {
+async function selectLocalOption(endpoint, model, summary, question, options, signal, onUsage) {
   if (!summary || isEffectivelyOffline()) return null
   if (endpoint.provider === 'cfb-gateway') {
-    return requestGatewayEconomy(endpoint, model, summary, options, signal)
+    return requestGatewayEconomy(endpoint, model, summary, options, signal, onUsage)
   }
   if (endpoint.provider === 'jev-decision') {
-    return requestLocalDecision(endpoint, { state: summary, question, options, signal })
+    return requestLocalDecision(endpoint, { state: summary, question, options, signal, onUsage })
   }
   const reply = await requestLocalText(endpoint, {
     model,
     system: `Choose exactly one label from: ${options.join(' | ')}. Reply with that label only. No actions, no advice about other players, no code.`,
     messages: [{ role: 'user', content: JSON.stringify({ question, ownEconomy: summary }) }],
-    maxTokens: 256, signal
+    maxTokens: 256, signal, onUsage
   })
   return options.includes(reply) ? reply : null
 }
 
-export async function selectOrdinaryEconomyDecision(endpoint, model, summary, options, signal) {
+export async function selectOrdinaryEconomyDecision(endpoint, model, summary, options, signal, onUsage) {
   if (!Array.isArray(options) || !options.includes('no change') || options.some(option => !DECISION_OPTIONS.includes(option))) return null
-  return selectLocalOption(endpoint, model, summary, 'Which ordinary management category is most relevant to review?', options, signal)
+  return selectLocalOption(endpoint, model, summary, 'Which ordinary management category is most relevant to review?', options, signal, onUsage)
 }
 
 export async function previewOrdinaryEconomyDecision(endpoint, model, summary, signal) {
   return selectOrdinaryEconomyDecision(endpoint, model, summary, DECISION_OPTIONS, signal)
 }
 
-export async function requestOwnEconomyCommentaryResult(endpoint, summary, signal) {
+export async function requestOwnEconomyCommentaryResult(endpoint, summary, signal, onUsage) {
   if (!summary || isEffectivelyOffline()) return { status: 'invalid', text: '' }
   let topic
   if (endpoint.provider === 'cfb-gateway') {
-    const reply = await requestGatewayCommentary(endpoint, summary, signal)
+    const reply = await requestGatewayCommentary(endpoint, summary, signal, onUsage)
     topic = COMMENTARY_OPTIONS.includes(reply?.topic) ? reply.topic : null
   } else {
-    topic = await selectLocalOption(endpoint, endpoint.model, summary, 'Choose the most useful factual economy commentary topic, or skip.', COMMENTARY_OPTIONS, signal)
+    topic = await selectLocalOption(endpoint, endpoint.model, summary, 'Choose the most useful factual economy commentary topic, or skip.', COMMENTARY_OPTIONS, signal, onUsage)
   }
   // Model only selects topic; factual copy is generated from verified numbers.
   if (topic === 'credits') return { status: 'ok', text: `Your balance is ${summary.credits} credits.` }
@@ -86,6 +86,6 @@ export async function requestOwnEconomyCommentaryResult(endpoint, summary, signa
   return { status: topic === 'skip' ? 'skip' : 'invalid', text: '' }
 }
 
-export async function requestOwnEconomyCommentary(endpoint, summary, signal) {
-  return (await requestOwnEconomyCommentaryResult(endpoint, summary, signal)).text
+export async function requestOwnEconomyCommentary(endpoint, summary, signal, onUsage) {
+  return (await requestOwnEconomyCommentaryResult(endpoint, summary, signal, onUsage)).text
 }

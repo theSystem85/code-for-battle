@@ -1,3 +1,4 @@
+import { initModelUsageStatisticsPanel } from './modelUsageStatisticsPanel.js'
 import { initDiplomacySettings, refreshDiplomacySettings } from './diplomacyPanel.js'
 import { initTodoTokenSettings } from './todoTokenSettings.js'
 import { renderGyroSettings } from '../input/gyro.js'
@@ -643,6 +644,7 @@ export function initSettingsModal() {
   initTodoTokenSettings(modal)
   initDiplomacySettings(modal)
   initLlmSettingsPanel()
+  initModelUsageStatisticsPanel()
   initJevSettingsPanel()
   initAiaSettingsPanel()
   initFourOwnerModelCheckPanel()

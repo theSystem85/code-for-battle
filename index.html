@@ -1644,6 +1644,12 @@
           </div>
           <div class="config-modal__section">
             <h3 class="config-modal__section-title">LLM Strategic AI</h3>
+            <details class="config-modal__subsection" id="modelUsageStatisticsSection" data-llm-settings-section="token-statistics">
+              <summary class="config-modal__subsection-summary"><h4 class="config-modal__section-title">Token usage by game session</h4></summary>
+              <p class="config-modal__note">Engine-reported input and output tokens by player on this browser. Unreported requests are counted separately. Up to 20 local session records; no prompt or response content. New page sessions start a new local record.</p>
+              <div id="modelUsageStatisticsRows" aria-live="polite"></div>
+              <button id="modelUsageStatisticsRefresh" type="button" class="config-modal__button">Refresh statistics</button>
+            </details>
             <details class="config-modal__subsection" data-llm-settings-section="local-economy">
               <summary class="config-modal__subsection-summary"><h4 class="config-modal__section-title">Local economy models / JEV decision adapter</h4></summary>
               <p id="jevSupportedModesNote" class="config-modal__note"></p>

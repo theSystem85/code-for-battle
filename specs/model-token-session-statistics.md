@@ -1,0 +1,7 @@
+# Numeric model usage per local game session
+
+The Runtime Config > LLM Strategic AI > Token usage by game session section shows engine-reported input and output token totals separately by player, including a count of requests with unavailable counters. Numeric totals for up to 20 local page sessions are retained in browser storage; a new game or changed match scopes a new record. Reload begins a new local page-session record while previous numeric records remain accessible. The host records existing requests it makes for each player; a guest records only its own local requests. No cross-client merge or server-side account tracking is added.
+
+Only actual responses through the existing LLM, ordinary local pilot, factual commentary and AIA request paths are observed. Settings discovery and synthetic four-owner probes do not count as gameplay. No prompt, response text, engine IDs, credentials, positions, action or opponent economic data are stored. Unsupported or absent engine counters are explicitly counted as unreported, never inferred. A classifier may report genuine zero output tokens. The gateway independently forwards only these two exact numeric values without broadening its existing authorization or model capabilities.
+
+The isolated gateway has independent default single-active-request lanes; JEV remains serial and Qwen/Pack may be qualified separately for higher limits. Actual parallel runtime capacity and cross-client attribution are separate from this local statistics view.

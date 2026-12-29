@@ -1,3 +1,4 @@
+import { captureModelUsage } from './modelUsageStatistics.js'
 // FEAT-6490a6ebaa257f0faedd9e57853f52d1 / FEAT-513cea415cf245ca8a967b10455817b6 — own-only ordinary pilot.
 import { buildOwnEconomySummary, selectOrdinaryEconomyDecision } from './localEconomyModel.js'
 import { getGatewaySessionRevision, hasGatewaySessionKey, isLocalModelId, normalizeLocalEndpoint } from './localModelEndpoint.js'
@@ -60,7 +61,8 @@ export function tickOwnEconomyPilot({ state, units, now = performance.now(), can
   if (!choices.length) return
   const pending = { match, at: now, pending: true }
   tickets.set(state, pending)
-  return Promise.resolve(decide(endpoint, endpoint.model, summary, [...choices, 'no change'])).then(choice => {
+  const onUsage = captureModelUsage(state, state.humanPlayer)
+  return Promise.resolve(decide(endpoint, endpoint.model, summary, [...choices, 'no change'], undefined, onUsage)).then(choice => {
     if (tickets.get(state) !== pending || state.gameInstanceId !== match || !ownEconomyPilotScope(state) ||
         readRevision() !== revision || JSON.stringify(configuredPilot(readSettings())) !== fingerprint || !choices.includes(choice)) return
     const type = eligible[choice]
@@ -69,5 +71,5 @@ export function tickOwnEconomyPilot({ state, units, now = performance.now(), can
     if (current[choice] === type && canQueue(type)) queue(type)
   }).catch(() => {
     // Native/manual game controls remain available; no alternate model or retry storm.
-  }).finally(() => { pending.pending = false })
+  }).finally(() => { onUsage(null); pending.pending = false })
 }

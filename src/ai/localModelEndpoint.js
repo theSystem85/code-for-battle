@@ -141,7 +141,7 @@ export async function discoverLocalModels(endpoint, signal) {
   return [...new Set(records.map(entry => native ? entry?.name ?? entry?.model : entry?.id).filter(isLocalModelId))].sort().slice(0, 1000)
 }
 
-export async function requestLocalText(endpoint, { model, system, messages, maxTokens = 96, temperature = 0, signal } = {}) {
+export async function requestLocalText(endpoint, { model, system, messages, maxTokens = 96, temperature = 0, signal, onUsage } = {}) {
   const validated = normalizeLocalEndpoint(endpoint?.provider, endpoint?.baseUrl)
   if (!validated || ['jev-decision', 'cfb-gateway'].includes(validated.provider) || !isLocalModelId(model)) throw new Error('Invalid local endpoint or model.')
   const native = validated.provider === 'ollama'
@@ -155,18 +155,20 @@ export async function requestLocalText(endpoint, { model, system, messages, maxT
   const payload = await requestJson(validated, native ? '/api/chat' : '/chat/completions', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
   }, signal)
+  onUsage?.(native ? payload : payload?.usage)
   const text = native ? payload?.message?.content : payload?.choices?.[0]?.message?.content
   if (typeof text !== 'string' || !text.trim() || text.length > 4096) throw new Error('Model returned no usable text.')
   return text.trim()
 }
 
-export async function requestLocalDecision(endpoint, { state, question, options, signal }) {
+export async function requestLocalDecision(endpoint, { state, question, options, signal, onUsage }) {
   const validated = normalizeLocalEndpoint(endpoint?.provider, endpoint?.baseUrl)
   if (validated?.provider !== 'jev-decision' || !Array.isArray(options) || !options.length || options.length > 8) throw new Error('Invalid decision protocol request.')
   const payload = await requestJson(validated, '/decide', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ kind: 'choice', state: typeof state === 'string' ? state : JSON.stringify(state), question, options })
   }, signal)
+  onUsage?.(payload?.usage ?? payload)
   // Accept only an exact choice from the caller's finite trusted set.
   const probabilities = payload?.probabilities
   if (!Array.isArray(payload?.options) || payload.options.length !== options.length ||
@@ -213,7 +215,7 @@ export function toGatewayState(summary) {
   }
 }
 
-export async function requestGatewayEconomy(endpoint, model, summary, options, signal) {
+export async function requestGatewayEconomy(endpoint, model, summary, options, signal, onUsage) {
   if (normalizeLocalEndpoint(endpoint?.provider, endpoint?.baseUrl)?.provider !== 'cfb-gateway' || !['qwen', 'jev'].includes(model)) throw new Error('Invalid gateway economy selection.')
   const labels = ['review power supply', 'review ore income', 'review service fleet', 'no change']
   if (!Array.isArray(options) || options.length < 2 || options.length > 4 || !options.includes('no change') ||
@@ -222,14 +224,16 @@ export async function requestGatewayEconomy(endpoint, model, summary, options, s
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ model, state: toGatewayState(summary), options })
   }, signal)
+  onUsage?.(response?.usage)
   return options.includes(response?.choice) ? response.choice : null
 }
 
-export async function requestGatewayCommentary(endpoint, summary, signal) {
+export async function requestGatewayCommentary(endpoint, summary, signal, onUsage) {
   if (normalizeLocalEndpoint(endpoint?.provider, endpoint?.baseUrl)?.provider !== 'cfb-gateway' || !['qwen', 'pups'].includes(endpoint.model)) throw new Error('Choose a supported gateway commentary model.')
   const response = await requestJson(endpoint, '/v1/cfb/commentary', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: endpoint.model, state: toGatewayState(summary) })
   }, signal)
+  onUsage?.(response?.usage)
   if (endpoint.model === 'pups' && response?.model !== PUPS_NARRATOR_ID) {
     throw new Error('Pack-of-Pups narrator identity was not confirmed.')
   }

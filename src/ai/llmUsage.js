@@ -1,4 +1,5 @@
 import { gameState } from '../gameState.js'
+import { resetModelUsageStatistics } from './modelUsageStatistics.js'
 
 export function ensureLlmUsageState() {
   if (!gameState.llmUsage) {
@@ -12,6 +13,7 @@ export function ensureLlmUsageState() {
 }
 
 export function resetLlmUsage() {
+  resetModelUsageStatistics(gameState)
   gameState.llmUsage = {
     totalTokens: 0,
     totalCostUsd: 0,

@@ -4,6 +4,7 @@ import { applyGameTickOutput } from '../ai-api/applier.js'
 import { getLlmSettings, updateLlmSettings, getProviderSettings } from './llmSettings.js'
 import { fetchCostMap, getModelCostInfo, requestLlmCompletion, QuotaExceededError, AuthenticationError, ApiParameterError } from './llmProviders.js'
 import { recordLlmUsage } from './llmUsage.js'
+import { captureModelUsage } from './modelUsageStatistics.js'
 import { recordReplayCommand } from '../replaySystem.js'
 import { LLM_REQUEST_BUDGETS, estimateRequestPromptTokens, shouldResetResponseChain, buildCarryForwardMemory, trimRollingSummary } from './llmRequestBudget.js'
 import { buildCompactStrategicInput } from './llmStrategicDigest.js'
@@ -1129,6 +1130,7 @@ async function runStrategicTickForPlayer(playerId, state, settings, now, modelCo
     strict: true
   }
 
+  const reportModelUsage = captureModelUsage(state, playerId)
   try {
     const response = await requestLlmCompletion(providerId, {
       model,
@@ -1143,6 +1145,7 @@ async function runStrategicTickForPlayer(playerId, state, settings, now, modelCo
       resetContextReason: requestConfig.resetReason
     })
 
+    reportModelUsage(response.usage)
     applyUsageCost(providerId, model, response.usage, costMap, 'strategic')
 
     const parsed = parseOutput(response.text)
@@ -1211,6 +1214,7 @@ async function runStrategicTickForPlayer(playerId, state, settings, now, modelCo
       pruneConsumedTransitions(state, settings)
     }
   } catch (err) {
+    reportModelUsage(null)
     // Only show error messages if API key is configured
     if (!hasApiKey) {
       window.logger.warn('[LLM] Strategic AI error (no API key configured):', err.message)
@@ -1335,6 +1339,7 @@ async function runCommentaryTick(state, settings, _now) {
     }
   }
 
+  const reportModelUsage = captureModelUsage(state, commentaryPlayerId)
   try {
     const response = await requestLlmCompletion(providerId, {
       model,
@@ -1348,6 +1353,7 @@ async function runCommentaryTick(state, settings, _now) {
       resetContextReason: requestConfig.resetReason
     })
 
+    reportModelUsage(response.usage)
     applyUsageCost(providerId, model, response.usage, costMap, 'commentary')
 
     const rawComment = response.text?.trim()
@@ -1376,6 +1382,7 @@ async function runCommentaryTick(state, settings, _now) {
 
     publishCommentaryText(state, settings, rawComment)
   } catch (err) {
+    reportModelUsage(null)
     // Only show error messages if API key is configured
     if (!hasApiKey) {
       window.logger.warn('[LLM] Commentary error (no API key configured):', err.message)
@@ -1475,7 +1482,8 @@ export function updateLlmStrategicAI(units, factories, _bullets, _mapGrid, state
       if (receipt?.match === match && receipt.fingerprint === fingerprint && receipt.summaryKey === summaryKey) return
       commentaryState.pending = true
       commentaryState.lastTickAt = now
-      requestOwnEconomyCommentary(localCommentary, summary).then(text => {
+      const reportLocalUsage = captureModelUsage(state, state.humanPlayer)
+      requestOwnEconomyCommentary(localCommentary, summary, undefined, reportLocalUsage).then(text => {
         const current = getLlmSettings()
         if (current.commentary.enabled && state.gameInstanceId === match &&
             JSON.stringify(configuredLocalCommentary(current)) === fingerprint && buildOwnEconomySummary(state, [])) {
@@ -1485,7 +1493,7 @@ export function updateLlmStrategicAI(units, factories, _bullets, _mapGrid, state
       }).catch(() => {
         // Do not log model replies, endpoint secrets, or game snapshots.
         window.logger?.warn?.('[LLM] Local commentary unavailable; check model service and browser policy.')
-      }).finally(() => { commentaryState.pending = false })
+      }).finally(() => { reportLocalUsage(null); commentaryState.pending = false })
     }
     return
   }

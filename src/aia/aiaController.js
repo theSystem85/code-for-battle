@@ -1,3 +1,4 @@
+import { captureModelUsage } from '../ai/modelUsageStatistics.js'
 // AIA controller: gating, bounded polling, stale-response invalidation and
 // overlay/TTS orchestration for the player assistant.
 //
@@ -270,8 +271,10 @@ function startRequest(state, now, deps, { manual = false } = {}) {
     evaluateAiaUnlock(state).unlocked
   runtime.inFlight = { epoch, controller }
 
-  requestAiaModelTurn(adapter, { context }, { signal: controller.signal })
+  const onUsage = captureModelUsage(state, state.humanPlayer)
+  requestAiaModelTurn(adapter, { context }, { signal: controller.signal, onUsage })
     .then(turn => {
+      onUsage(null)
       if (!stillCurrent()) return // stale: state changed mid-flight
       if (turn.skip) { runtime.lastContext = context; return }
       const composed = composeAiaCommentary(context, turn, progress)
@@ -287,6 +290,7 @@ function startRequest(state, now, deps, { manual = false } = {}) {
       speakEntry(entry, getAiaSettings())
     })
     .catch(err => {
+      onUsage(null)
       if (!stillCurrent()) return // stale/aborted: discard silently
       const code = err instanceof AiaAdapterError ? err.code : AIA_ADAPTER_ERROR.TRANSPORT
       if (code === AIA_ADAPTER_ERROR.UNAVAILABLE) {

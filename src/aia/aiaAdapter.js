@@ -84,7 +84,7 @@ export function createAiaLocalModelAdapter() {
   return {
     id: 'aia-private-gateway',
     describe() { return resolveAiaModelConfig() },
-    async request(turn, { signal } = {}) {
+    async request(turn, { signal, onUsage } = {}) {
       const config = resolveAiaModelConfig()
       if (!config.available) throw new AiaAdapterError(AIA_ADAPTER_ERROR.UNAVAILABLE, 'AIA gateway not configured.')
       const endpoint = { provider: config.provider, baseUrl: config.baseUrl, model: config.model }
@@ -93,12 +93,12 @@ export function createAiaLocalModelAdapter() {
       try {
         let result
         if (config.model === 'pups') {
-          const reply = await requestGatewayCommentary(endpoint, summary, signal)
+          const reply = await requestGatewayCommentary(endpoint, summary, signal, onUsage)
           const topic = ({ credits: 'economy', power: 'power', services: 'services' })[reply?.topic]
           result = topic ? { topics: [topic], actions: [], emphasis: 'neutral' } :
             reply?.topic === 'skip' ? { topics: [], actions: [], emphasis: 'neutral', skip: true } : null
         } else {
-          const choice = await requestGatewayEconomy(endpoint, config.model, summary, reviewChoices, signal)
+          const choice = await requestGatewayEconomy(endpoint, config.model, summary, reviewChoices, signal, onUsage)
           result = composeGatewayTurn(context, choice)
         }
         if (!result) throw new AiaAdapterError(AIA_ADAPTER_ERROR.INVALID_RESPONSE, 'Invalid finite gateway choice.')
@@ -160,7 +160,7 @@ function extractJsonBlock(text) {
  * against the finite catalog. Always resolves with a sanitized turn or
  * throws an AiaAdapterError with a bounded code.
  */
-export async function requestAiaModelTurn(adapter, turn, { signal } = {}) {
+export async function requestAiaModelTurn(adapter, turn, { signal, onUsage } = {}) {
   if (!adapter || typeof adapter.request !== 'function') {
     throw new AiaAdapterError(AIA_ADAPTER_ERROR.UNAVAILABLE, 'No AIA adapter available')
   }
@@ -168,7 +168,7 @@ export async function requestAiaModelTurn(adapter, turn, { signal } = {}) {
     contractVersion: AIA_ADAPTER_CONTRACT_VERSION,
     context: turn?.context || null
   }
-  const text = await adapter.request(boundedTurn, { signal })
+  const text = await adapter.request(boundedTurn, { signal, ...(onUsage ? { onUsage } : {}) })
   const parsed = extractJsonBlock(text)
   if (!parsed || typeof parsed !== 'object') {
     throw new AiaAdapterError(AIA_ADAPTER_ERROR.INVALID_RESPONSE, 'AIA model returned no valid JSON turn')
