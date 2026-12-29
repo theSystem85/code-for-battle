@@ -1,0 +1,1 @@
+- [x] **Prevent single-instance construction queue deadlocks** (BUG-f1bd2fa0fb454cc58a8fe1a989de5f08). The registered per-player limit covers placed, ready and queued buildings; completed structures disappear from the build menu until lost, and invalid legacy orders are refunded without blocking subsequent construction. Spec: none.

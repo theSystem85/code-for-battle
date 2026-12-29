@@ -235,12 +235,12 @@ export function updateBuildingButtonStates(controller) {
       req.push('operational Radar Station and Command Center')
     }
     const limit = buildingData[type]?.limit
-    const count = playerBuildings.filter(building => building.type === type).length + controller.getBuildingProductionCount(button)
-    if (Number.isFinite(limit) && count >= limit) {
+    // Do not disable an in-progress or ready build: it must remain cancellable
+    // and placeable. Queue admission enforces the full outstanding count.
+    if (Number.isFinite(limit) && productionQueue.countOwnedBuildingType(type) >= limit) {
       button.classList.add('disabled')
       button.dataset.requirement = `Limit ${limit} per player`
-      button.title = button.dataset.requirement
-      button.style.display = ''
+      button.style.display = 'none'
       return
     }
 

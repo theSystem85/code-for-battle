@@ -1,0 +1,1 @@
+{"description": "Buildings limited to one per player cannot be stacked, disappear from the build menu after placement, and no longer block construction when a legacy save contains an invalid duplicate order.", "todoIds": ["BUG-f1bd2fa0fb454cc58a8fe1a989de5f08"]}

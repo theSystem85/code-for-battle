@@ -463,7 +463,7 @@ export class EventHandlers {
 
         const bp = { type: buildingType, x: pos.x, y: pos.y }
         gameState.blueprints.push(bp)
-        productionQueue.addItem(buildingType, button, true, bp)
+        if (productionQueue.addItem(buildingType, button, true, bp) === false) return
         addFootprintToOccupiedTiles(buildingType, pos.x, pos.y, occupiedTiles)
         acceptedPlanningTiles.push(pos)
         lastQueuedTile = pos
@@ -657,7 +657,14 @@ export class EventHandlers {
           gameState.blueprints = []
         }
         gameState.blueprints.push(blueprint)
-        productionQueue.addItem(type, button, true, blueprint)
+        if (productionQueue.addItem(type, button, true, blueprint) === false) {
+          gameState.buildingPlacementMode = false
+          gameState.currentBuildingType = null
+          gameState.draggedBuildingType = null
+          gameState.draggedBuildingButton = null
+          clearChainBuildState()
+          return
+        }
         showNotification(`Blueprint placed for ${buildingData[type].displayName}`)
 
         if (gameState.chainBuildPrimed && shiftHeld) {
@@ -770,6 +777,7 @@ export class EventHandlers {
             productionQueue.updateReadyBuildingCounter(building.button)
           })
 
+          if (productionQueue.reconcileBuildingLimits() && !productionQueue.currentBuilding) productionQueue.startNextBuildingProduction()
           productionQueue.advanceReadyBuildingPlacement()
 
           // Suppress rapid sound spam for mass street placement.

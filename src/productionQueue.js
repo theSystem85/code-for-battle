@@ -370,8 +370,92 @@ export const productionQueue = {
     return cancelledCount
   },
 
+  // BUG-f1bd2fa0fb454cc58a8fe1a989de5f08: The registry limit applies to the whole player-owned pipeline: placed,
+  // ready, currently producing (already at queue[0]) and queued structures.
+  countOwnedBuildingType: function(type) {
+    const owner = gameState.humanPlayer === 'player' ? 'player1' : gameState.humanPlayer
+    return (gameState.buildings || []).filter(building =>
+      building.type === type && building.health > 0 &&
+      (building.owner === 'player' ? 'player1' : building.owner) === owner).length
+  },
+
+  // Recover legacy over-limit stacks without charging for unusable work.
+  // Run only on queue transitions, building changes and save restoration.
+  reconcileBuildingLimits: function() {
+    const limitedTypes = new Set([...this.completedBuildings, ...this.buildingItems]
+      .map(item => item.type).filter(type => Number.isFinite(buildingData[type]?.limit)))
+    if (!limitedTypes.size) return false
+
+    const remaining = new Map([...limitedTypes].map(type =>
+      [type, Math.max(0, buildingData[type].limit - this.countOwnedBuildingType(type))]))
+    const affected = new Set()
+    const canKeep = type => {
+      if (!remaining.has(type)) return true
+      const count = remaining.get(type)
+      if (count <= 0) return false
+      remaining.set(type, count - 1)
+      return true
+    }
+    const refund = amount => {
+      if (isHost() || !gameState.multiplayerSession?.isRemote) gameState.money += amount || 0
+    }
+
+    // Prefer already finished structures, then the active order and FIFO queue.
+    for (let i = 0; i < this.completedBuildings.length;) {
+      const item = this.completedBuildings[i]
+      if (canKeep(item.type)) { i++; continue }
+      this.completedBuildings.splice(i, 1)
+      refund(buildingCosts[item.type])
+      failCompletionReceipt(item.completionReceiptId, 'building limit reached')
+      affected.add(item.button)
+    }
+    for (let i = 0; i < this.buildingItems.length;) {
+      const item = this.buildingItems[i]
+      if (canKeep(item.type)) { i++; continue }
+      if (i === 0 && this.currentBuilding && this.currentBuilding.type === item.type) {
+        refund(this.buildingPaid)
+        this.currentBuilding = null
+        this.buildingPaid = 0
+        this.pausedBuilding = false
+        item.button.classList.remove('active', 'paused')
+      } else {
+        this.refundSuspendedProduction(item)
+      }
+      failCompletionReceipt(item.completionReceiptId, 'building limit reached')
+      this.removeBlueprint(item)
+      this.buildingItems.splice(i, 1)
+      affected.add(item.button)
+    }
+    if (affected.size) {
+      for (const button of affected) {
+        this.updateBatchCounter(button, this.buildingItems.filter(item => item.button === button).length)
+        if (!this.completedBuildings.some(item => item.button === button)) button.classList.remove('ready-for-placement')
+        this.updateReadyBuildingCounter(button)
+      }
+      if (gameState.buildingPlacementMode && limitedTypes.has(gameState.currentBuildingType) &&
+          !this.completedBuildings.some(item => item.type === gameState.currentBuildingType)) {
+        this.stackedPlacementActive = false
+        gameState.buildingPlacementMode = false
+        gameState.currentBuildingType = null
+      }
+      gameState.pendingButtonUpdate = true
+    }
+    return affected.size > 0
+  },
+
   addItem: function(type, button, isBuilding = false, blueprint = null, rallyPoint = null, options = {}) {
     if (isBuilding && !gameState.mapEditMode) {
+      const limit = buildingData[type]?.limit
+      if (Number.isFinite(limit) && this.countOwnedBuildingType(type) +
+          this.buildingItems.filter(item => item.type === type).length +
+          this.completedBuildings.filter(item => item.type === type).length >= limit) {
+        if (blueprint && !this.buildingItems.some(item => item.blueprint === blueprint)) {
+          gameState.blueprints = (gameState.blueprints || []).filter(item => item !== blueprint)
+        }
+        failCompletionReceipt(options.completionReceiptId, 'building limit reached')
+        showNotification(`Limit ${limit} per player`)
+        return false
+      }
       const requirement = getAdvancedBuildingRequirement(type, gameState.buildings, gameState.humanPlayer)
       if (requirement) {
         showNotification(requirement)
@@ -631,6 +715,7 @@ export const productionQueue = {
   },
 
   startNextBuildingProduction: function() {
+    this.reconcileBuildingLimits()
     if (this.buildingItems.length === 0 || this.pausedBuilding) return
 
     // Don't start production if there's already a building in production
@@ -1083,6 +1168,11 @@ export const productionQueue = {
 
   completeCurrentBuildingProduction: function() {
     if (!this.currentBuilding) return
+    this.reconcileBuildingLimits()
+    if (!this.currentBuilding) {
+      this.startNextBuildingProduction()
+      return
+    }
 
     // FEAT-36d89a5c21d244fe85edf2ac2c19b292 (#1405) / FEAT-c95624c1df0b4e4191cb9a3ac31edec0 (#1406):
     // civilian orbital payloads complete as abstract owned purchases. There is
@@ -2045,6 +2135,8 @@ productionQueue.getUnitLane = function(typeOrButton) {
 }
 
 productionQueue.updateProgress = function(timestamp) {
+  // A building change can invalidate a previously paid/paused reservation.
+  if (gameState.pendingButtonUpdate && this.reconcileBuildingLimits() && !this.currentBuilding) this.startNextBuildingProduction()
   unitLaneMethods.updateProgress.call(this, timestamp)
   unitLaneMethods.updateProgress.call(this.unitQueues.naval, timestamp)
   unitLaneMethods.updateProgress.call(this.unitQueues.air, timestamp)
@@ -2075,6 +2167,7 @@ productionQueue.restoreFromSerializableState = function(state) {
   unitLaneMethods.restoreFromSerializableState.call(this, state)
   unitLaneMethods.restoreFromSerializableState.call(this.unitQueues.naval, state?.unitProductionLanes?.naval || {})
   unitLaneMethods.restoreFromSerializableState.call(this.unitQueues.air, state?.unitProductionLanes?.air || {})
+  this.reconcileBuildingLimits()
   this.refreshReadyBuildingTab()
   for (const items of [this.unitItems, this.buildingItems, this.unitQueues.naval.unitItems, this.unitQueues.air.unitItems]) {
     for (const item of items) {

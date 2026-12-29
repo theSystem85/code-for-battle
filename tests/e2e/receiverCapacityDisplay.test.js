@@ -34,7 +34,7 @@ test('[E15222] receiver capacity follows dedicated counts and owner-only status 
     window.receiverDisplayFixture = { state, controller, account, owner, matchId, syncDedicatedOrbitalButtons, applyOwnerReceiverDisplaySnapshot }
     return { production: state.playerTotalPowerProduction, consumption: state.playerPowerConsumption, balance: state.playerPowerSupply }
   })
-  await expect(card).toBeVisible()
+  await expect(card).toBeHidden()
   await expect(label).toHaveText('Orbital: 300/300 units · online')
   await page.evaluate(() => {
     const { account, state, controller, syncDedicatedOrbitalButtons } = window.receiverDisplayFixture

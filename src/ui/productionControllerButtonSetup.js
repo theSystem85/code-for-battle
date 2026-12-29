@@ -561,7 +561,7 @@ export function setupBuildingButtons(controller) {
         const timeSinceLastClick = currentTime - lastClickTime
         lastClickTime = currentTime
 
-        if (timeSinceLastClick <= DOUBLE_CLICK_THRESHOLD) {
+        if (timeSinceLastClick <= DOUBLE_CLICK_THRESHOLD && !Number.isFinite(buildingData[buildingType]?.limit)) {
           // Double-click: Queue another building of the same type (stacking)
           if (gameState.newBuildingTypes.has(buildingType)) {
             gameState.newBuildingTypes.delete(buildingType)

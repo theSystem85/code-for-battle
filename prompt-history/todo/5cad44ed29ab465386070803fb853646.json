@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "5cad44ed29ab465386070803fb853646",
+  "at": "2026-12-29T02:32:30.315Z",
+  "text": "Ensure that buildings which can only be built once do not appear in the build menu once built and have a stack count limited to one. Existing duplicate orders must not block the entire building queue.",
+  "harness": "Dot",
+  "todoIds": [
+    "BUG-f1bd2fa0fb454cc58a8fe1a989de5f08"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

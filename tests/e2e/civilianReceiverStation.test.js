@@ -131,7 +131,7 @@ async function verifyReceiver(browser, width, testInfo) {
     await expect.poll(capacity).toMatchObject({ installed: 200, available: 200, online: true })
     await expect(receiver.locator('.building-power')).toHaveText('Orbital: 200/200 units · online')
     await expect(receiver.locator('.civilian-receiver-capacity')).toHaveText('200/200 u')
-    await expect(receiver.locator('.civilian-receiver-capacity')).toBeVisible()
+    await expect(receiver).toBeHidden()
     await page.screenshot({ path: testInfo.outputPath('receiver-online.png') })
 
     const sharedBalance = () => page.evaluate(() => window.gameState.playerPowerSupply)
@@ -163,22 +163,12 @@ async function verifyReceiver(browser, width, testInfo) {
     await expect.poll(capacity, { timeout: 30000 }).toMatchObject({ installed: 200, available: 200, online: true })
     await page.evaluate(() => window.gameInstance.productionController.syncTechTreeWithBuildings())
     await expect(receiver.locator('.building-power')).toHaveText('Orbital: 200/200 units · online')
-    // The persistent receiver card chip is readable on desktop and phone
-    // even after the one-per-player limit disables additional construction.
-    await receiver.scrollIntoViewIfNeeded()
+    // A built one-per-player structure is hidden from the build menu;
+    // its underlying capacity status remains accurate across save/reload.
     const chip = receiver.locator('.civilian-receiver-capacity')
-    await expect(chip).toBeVisible()
+    await expect(receiver).toBeHidden()
     await expect(chip).toHaveText('200/200 u')
     await expect(chip).toHaveAttribute('aria-label', 'Orbital: 200/200 units · online')
-    if (!mobile) {
-      // The desktop card also retains the full existing long-press detail.
-      const tooltip = page.locator('#productionTooltip')
-      await receiver.hover()
-      await page.mouse.down()
-      await expect(tooltip).toHaveAttribute('aria-hidden', 'false')
-      await page.mouse.up()
-      await expect(tooltip.getByText('Orbital: 200/200 units · online')).toBeVisible()
-    }
     await page.screenshot({ path: testInfo.outputPath('receiver-details.png') })
 
     expect(errors).toEqual([])

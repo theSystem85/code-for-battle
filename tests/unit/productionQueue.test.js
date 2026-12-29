@@ -41,6 +41,7 @@ vi.mock('../../src/logic.js', () => ({
 
 vi.mock('../../src/main.js', () => ({
   buildingCosts: {
+    commandCenter: 3500,
     powerPlant: 500,
     oreRefinery: 2500,
     vehicleFactory: 2000,
@@ -56,6 +57,7 @@ vi.mock('../../src/ui/notifications.js', () => ({
 
 vi.mock('../../src/buildings.js', () => ({
   buildingData: {
+    commandCenter: { width: 3, height: 3, cost: 3500, limit: 1, health: 400, displayName: 'Command Center' },
     powerPlant: { width: 2, height: 2, cost: 500, power: 200, health: 200, displayName: 'Power Plant' },
     oreRefinery: { width: 3, height: 3, cost: 2500, power: -150, health: 200, displayName: 'Ore Refinery' },
     vehicleFactory: { width: 3, height: 3, cost: 2000, power: -100, health: 300, displayName: 'Vehicle Factory' },
@@ -179,6 +181,88 @@ describe('Production Queue System', () => {
       lane.currentUnit = null
       lane.pausedUnit = false
       lane.unitPaid = 0
+    })
+  })
+
+  describe('single-instance building queue limits', () => {
+    const makeButton = () => {
+      const button = document.createElement('button')
+      button.innerHTML = '<div class="batch-counter"></div><div class="production-progress"></div>'
+      return button
+    }
+    const setup = () => {
+      gameState.buildings = [{ type: 'constructionYard', owner: 'player', health: 400 }]
+      return makeButton()
+    }
+
+    it('[U99993] accepts only one order, including its paid ready-to-place state', () => {
+      const command = setup()
+      productionQueue.addItem('commandCenter', command, true)
+      productionQueue.addItem('commandCenter', command, true)
+      expect(productionQueue.buildingItems).toHaveLength(1)
+      productionQueue.completeCurrentBuildingProduction()
+      expect(productionQueue.completedBuildings).toHaveLength(1)
+      productionQueue.addItem('commandCenter', command, true)
+      expect(productionQueue.buildingItems).toHaveLength(0)
+      expect(productionQueue.enableBuildingPlacementMode('commandCenter', command)).toBe(true)
+      productionQueue.cancelReadyBuilding('commandCenter', command)
+      productionQueue.addItem('commandCenter', command, true)
+      expect(productionQueue.buildingItems).toHaveLength(1)
+    })
+
+    it('[U99994] removes a rejected blueprint, respects the owner, and allows rebuilding after loss', () => {
+      const command = setup()
+      const own = { type: 'commandCenter', owner: 'player1', health: 400 }
+      gameState.buildings.push(own, { type: 'commandCenter', owner: 'player2', health: 400 })
+      const bp = { type: 'commandCenter', x: 10, y: 10 }
+      gameState.blueprints.push(bp)
+      expect(productionQueue.addItem('commandCenter', command, true, bp)).toBe(false)
+      expect(gameState.blueprints).toEqual([])
+      expect(productionQueue.buildingItems).toEqual([])
+      own.health = 0
+      productionQueue.addItem('commandCenter', command, true)
+      expect(productionQueue.buildingItems).toHaveLength(1)
+    })
+
+    it('[U99995] repairs stale owned, paid, suspended and ready duplicates and resumes the unrelated queue', () => {
+      const command = setup()
+      const power = makeButton()
+      gameState.buildings.push({ type: 'commandCenter', owner: 'player', health: 400 })
+      const bp = { type: 'commandCenter', x: 10, y: 10 }
+      gameState.blueprints.push(bp)
+      productionQueue.buildingItems = [
+        { type: 'commandCenter', button: command, isBuilding: true, blueprint: bp },
+        { type: 'commandCenter', button: command, isBuilding: true, suspendedProduction: { paid: 250 } },
+        { type: 'powerPlant', button: power, isBuilding: true }
+      ]
+      productionQueue.currentBuilding = { type: 'commandCenter', button: command, blueprint: bp, progress: 0.4 }
+      productionQueue.buildingPaid = 1400
+      productionQueue.pausedBuilding = true
+      productionQueue.completedBuildings = [{ type: 'commandCenter', button: command }]
+      gameState.buildingPlacementMode = true
+      gameState.currentBuildingType = 'commandCenter'
+      const balance = gameState.money
+      expect(productionQueue.reconcileBuildingLimits()).toBe(true)
+      expect(gameState.money).toBe(balance + 1400 + 250 + 3500)
+      expect(gameState.blueprints).toEqual([])
+      expect(productionQueue.completedBuildings).toEqual([])
+      expect(gameState.buildingPlacementMode).toBe(false)
+      expect(productionQueue.reconcileBuildingLimits()).toBe(false)
+      expect(gameState.money).toBe(balance + 5150)
+      productionQueue.startNextBuildingProduction()
+      expect(productionQueue.currentBuilding.type).toBe('powerPlant')
+      expect(productionQueue.buildingItems.map(item => item.type)).toEqual(['powerPlant'])
+    })
+
+    it('[U99996] keeps the first finished item when recovering a legacy duplicate stack', () => {
+      const command = setup()
+      const balance = gameState.money
+      productionQueue.completedBuildings = [{ type: 'commandCenter', button: command }, { type: 'commandCenter', button: command }]
+      productionQueue.buildingItems = [{ type: 'commandCenter', button: command, isBuilding: true }]
+      productionQueue.reconcileBuildingLimits()
+      expect(productionQueue.completedBuildings).toHaveLength(1)
+      expect(productionQueue.buildingItems).toHaveLength(0)
+      expect(gameState.money).toBe(balance + 3500)
     })
   })
 
