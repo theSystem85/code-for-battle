@@ -10,22 +10,22 @@ const projects = [
   ]],
   // FEAT-36d89a5c21d244fe85edf2ac2c19b292 (#1405) / FEAT-c95624c1df0b4e4191cb9a3ac31edec0 (#1406):
   // the purely abstract civilian orbital payloads unlock individually under
-  // Orbital Engineering. They reuse the existing tc.orbit badge art; no new or
+  // Orbital Engineering. Their badges reuse the matching sidebar art; no new or
   // regenerated images. Descriptive, non-brand names per
   // docs/civilian-orbital-artwork-naming.md.
   ['tc.orbit.solar', 'Icarus Solar Satellite', 2, ['tc.orbit'], 'Unlock the fictional solar satellite and receiver station. Standalone capacity; no shared power-grid or combat linkage.', [
     ['civilianSolarArray', 'Icarus Solar Satellite', 'orbital_solar_array_sidebar'],
     ['civilianReceiverStation', 'Receiver Station', 'civilian_receiver_station_sidebar']
-  ], 'images/perks/tc.orbit.webp'],
+  ], 'images/sidebar/orbital_solar_array_sidebar.webp'],
   ['tc.orbit.compute', 'Orbital Compute Station', 2, ['tc.orbit'], 'Unlock the fictional orbital compute station. Abstract display-only capacity; no combat, reconnaissance or engineering linkage.', [
     ['civilianComputeStation', 'Orbital Compute Station', 'orbital_compute_station_sidebar']
-  ], 'images/perks/tc.orbit.webp'],
+  ], 'images/sidebar/orbital_compute_station_sidebar.webp'],
   ['tc.orbit.observation', 'Reconnaissance Satellite', 3, ['tc.orbit'], 'Unlock a fictional reconnaissance satellite. Owned count and abstract observation capacity are display only; no map visibility or operational surveillance.', [
     ['civilianEarthObservation', 'Reconnaissance Satellite', 'orbital_earth_observation_sidebar']
-  ], 'images/perks/tc.orbit.webp'],
+  ], 'images/sidebar/orbital_earth_observation_sidebar.webp'],
   ['tc.orbit.broadband', 'Orbital Broadband Relay', 2, ['tc.orbit'], 'Unlock a fictional broadband relay payload. Owned count and abstract bandwidth are display only; no operational command or control linkage.', [
     ['civilianBroadbandRelay', 'Orbital Broadband Relay', 'orbital_broadband_relay_sidebar']
-  ], 'images/perks/tc.orbit.webp'],
+  ], 'images/sidebar/orbital_broadband_relay_sidebar.webp'],
   ['tc.aerospace', 'Aerospace Engineering', 3, ['tc.foundation'], 'Reserved for flight drones.', []]
 ]
 

@@ -1,0 +1,1 @@
+- [x] **Correct orbital research perk layout** (BUG-331f7bf11bff4384b4dec82ad89a3a6f): four distinct satellite badges using existing matching sidebar art, positioned below Orbital Engineering with unobstructed connector paths. Spec: none (visual correction only).

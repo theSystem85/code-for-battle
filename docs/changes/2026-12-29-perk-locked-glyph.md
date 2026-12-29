@@ -1,0 +1,1 @@
+- [x] **Remove locked perk bullseye decoration** (BUG-651741e6cf9a4ac7830b29b1d741e0d2): locked badges keep their original muted artwork, without the central target glyph, in both perk trees. Spec: none (visual correction only).

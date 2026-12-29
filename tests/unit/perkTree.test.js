@@ -234,7 +234,7 @@ describe('perk tree overlay', () => {
       openPerkTree(tree)
       const badge = document.querySelector(`[data-perk-id="${perkId}"] .perk-node__badge`)
       expect(badge.querySelector('img')?.getAttribute('src'), tree).toBe(`/images/perks/${perkId}.webp`)
-      expect(badge.querySelector('.perk-node__lock'), tree).toBeTruthy()
+      expect(badge.querySelector('.perk-node__lock'), tree).toBeNull()
       expect(badge.querySelector('.perk-node__progress'), tree).toBeTruthy()
       expect(document.querySelectorAll('.perk-node__badge img'), tree).toHaveLength(tree === 'command' ? 40 : RESEARCH_PERKS.length)
       closePerkTree()

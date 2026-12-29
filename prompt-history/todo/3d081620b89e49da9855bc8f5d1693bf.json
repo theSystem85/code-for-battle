@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "3d081620b89e49da9855bc8f5d1693bf",
+  "at": "2026-12-29T03:30:10.314Z",
+  "text": "Remove the central bullseye glyph from all locked perk badges while keeping muted artwork and existing purchase indicators.",
+  "harness": "local coding agent",
+  "todoIds": [
+    "BUG-651741e6cf9a4ac7830b29b1d741e0d2"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

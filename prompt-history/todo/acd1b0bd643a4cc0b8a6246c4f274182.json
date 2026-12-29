@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "acd1b0bd643a4cc0b8a6246c4f274182",
+  "at": "2026-12-29T03:27:06.707Z",
+  "text": "Correct the satellite research perk presentation: distinct matching icons and a child row beneath Orbital Engineering, with unobstructed dependency connectors.",
+  "harness": "local coding agent",
+  "todoIds": [
+    "BUG-331f7bf11bff4384b4dec82ad89a3a6f"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

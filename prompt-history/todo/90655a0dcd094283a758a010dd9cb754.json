@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "90655a0dcd094283a758a010dd9cb754",
+  "at": "2026-12-29T03:28:13.329Z",
+  "text": "Document the manual visual check for orbital research hierarchy.",
+  "todoIds": [
+    "BUG-331f7bf11bff4384b4dec82ad89a3a6f"
+  ],
+  "operation": "refine",
+  "previousPromptIds": []
+}

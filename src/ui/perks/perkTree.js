@@ -134,7 +134,8 @@ function node(perk, ledger, online) {
   button.dataset.perkId = perk.id
   button.setAttribute('aria-label', `${perk.name}, ${owned ? 'owned' : `${perk.cost} stars, ${reasonText[status.reason] || (readOnly ? 'available to AI' : 'available')}`}${readOnly ? ', read only' : ''}`)
   const progressRing = status.ok && !readOnly ? '<svg class="perk-node__progress" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" pathLength="100"/></svg>' : ''
-  button.innerHTML = `<span class="perk-node__badge"><img src="/${perk.badge}" alt=""><span class="perk-node__lock" aria-hidden="true">⌾</span>${progressRing}</span><strong>${perk.name}</strong><span class="perk-node__cost">${perk.auto ? 'included' : Array.from({ length: perk.cost }, () => star(owned)).join('')}</span>`
+  // BUG-651741e6cf9a4ac7830b29b1d741e0d2: locked artwork is muted, never covered by a glyph.
+  button.innerHTML = `<span class="perk-node__badge"><img src="/${perk.badge}" alt="">${progressRing}</span><strong>${perk.name}</strong><span class="perk-node__cost">${perk.auto ? 'included' : Array.from({ length: perk.cost }, () => star(owned)).join('')}</span>`
   const tooltip = document.createElement('aside')
   tooltip.className = 'perk-tooltip'
   tooltip.innerHTML = `<button class="perk-tooltip__close" type="button" aria-label="Close tooltip">×</button><h3>${perk.name}</h3><p>${perk.summary}</p><p><b>How to use:</b> ${perk.howTo}</p><p><b>Unlocks:</b> ${unlockedItems(perk)}</p><p class="perk-tooltip__state">${owned ? 'Owned' : status.ok ? `${perk.cost}★ · ${readOnly ? 'available to AI' : 'ready to unlock'}` : reasonText[status.reason] || 'Locked'}</p>${owned || readOnly ? '' : `<p class="perk-tooltip__hold"><b>${HOLD_HINT}</b></p>`}<a href="/docs/user-documentation.html#${perk.manualAnchor}">Manual →</a>`
@@ -190,6 +191,8 @@ function renderConnectors(canvas, ledger) {
         ? `M${x1},${y1} V${y2 - 42} L${x2},${y2 - 4} V${y2}`
         : `M${x1},${y1} V${elbow} H${x2} V${y2}`
       line.setAttribute('d', path)
+      line.dataset.parent = parent.dataset.perkId
+      line.dataset.child = child.dataset.perkId
     }
   }
   layout()
@@ -221,8 +224,16 @@ function render() {
     foundation.appendChild(node(start, ledger, online))
     const lanes = document.createElement('div')
     lanes.className = 'research-perk-lanes'
-    for (const perk of branches) lanes.appendChild(node(perk, ledger, online))
-    section.append(foundation, lanes)
+    // BUG-331f7bf11bff4384b4dec82ad89a3a6f: separate first-level and orbital child tiers.
+    const orbitChildren = branches.filter(perk => perk.requires.all.includes('tc.orbit'))
+    for (const perk of branches.filter(perk => perk.requires.all.includes(start.id))) {
+      lanes.appendChild(node(perk, ledger, online))
+    }
+    const payloads = document.createElement('div')
+    payloads.className = 'research-perk-payloads'
+    for (const perk of orbitChildren) payloads.appendChild(node(perk, ledger, online))
+    section.style.setProperty('--research-payload-count', String(orbitChildren.length))
+    section.append(foundation, lanes, payloads)
     canvas.appendChild(section)
   } else renderCommandTree(canvas, ledger, online)
   renderConnectors(canvas, ledger)
@@ -325,7 +336,7 @@ function openTree(tree, perkId, targetOwner) {
   cleanupViewport = attachAutomationViewport(overlay, overlay.querySelector('.perk-tree'))
   const viewport = overlay.querySelector('.perk-tree__viewport')
   const canvas = overlay.querySelector('.perk-tree__canvas')
-  if (research) canvas.style.setProperty('--research-perk-count', String(RESEARCH_PERKS.length - 1))
+  if (research) canvas.style.setProperty('--research-perk-count', String(1 + RESEARCH_PERKS.filter(perk => perk.requires.all.includes('tc.orbit')).length))
   const initialX = Math.max(0, (canvas.offsetWidth - viewport.clientWidth) / 2)
   cleanupPan = createPanSurface(viewport, { content: canvas, initialX, speed: 1.2, inertia: true })
   overlay.querySelector('.perk-tree__close').addEventListener('click', closePerkTree)
