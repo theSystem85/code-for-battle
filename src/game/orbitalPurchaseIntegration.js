@@ -1,3 +1,4 @@
+import { updatePowerSupply } from '../buildings.js'
 // Abstract in-game orbital economy integration for verified ordinary multiplayer.
 import { activateOrbitalPurchaseRuntime, activateNpcOnlyOrbitalPurchaseRuntime, promoteNpcOnlyOrbitalPurchaseRuntime, advanceOrbitalPurchaseRuntime, serializeOrbitalPurchaseRuntime, procureNominalNpcOrbitalOrders, procureNominalNpcOrbitalResearch } from './orbitalPurchaseRuntime.js'
 import { ordinaryOrbitalLaneSupported } from './orbitalOrderView.js'
@@ -29,6 +30,7 @@ export function runOrbitalAuthorityStep(state, factories, legacyQueue, deltaMs) 
     }
   }
   const completed = advanceOrbitalPurchaseRuntime(state, factories, deltaMs)
+  if (completed.some(receipt => receipt.type === 'civilianSolarArray')) updatePowerSupply(state.buildings, state)
   for (const receipt of completed) {
     // Host-local presentation only; foreign private receipts aren't broadcast.
     if (!state.replayMode && receipt.owner === state.humanPlayer) {

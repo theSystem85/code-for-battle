@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createCivilianOrbitalHoldings } from '../../src/game/civilianOrbitalPayloads.js'
-import { applyOwnerReceiverDisplaySnapshot, describeCivilianReceiverCapacity, getCivilianReceiverCapacity, makeOwnerReceiverDisplaySnapshot } from '../../src/game/civilianReceiver.js'
+import { applyOwnerReceiverDisplaySnapshot, describeCivilianReceiverCapacity, getCivilianReceiverCapacity, getCivilianReceiverGridFeed, makeOwnerReceiverDisplaySnapshot, readOwnerReceiverDisplaySnapshot } from '../../src/game/civilianReceiver.js'
 import { createOrbitalPurchaseAccount } from '../../src/game/orbitalPurchaseAuthority.js'
+import { updatePowerSupply } from '../../src/buildings.js'
 import { buildingData } from '../../src/data/buildingData.js'
 
 const owner = 'player1'
@@ -24,18 +25,18 @@ const receiver = (overrides = {}) => ({
   constructionFinished: true, isBuilding: true, power: 0, ...overrides
 })
 
-describe('standalone fictional civilian receiver', () => {
+describe('fictional civilian receiver', () => {
   it('[U13940] reports installed arrays but zero available without a complete own connected receiver', () => {
     const state = fixture()
     expect(getCivilianReceiverCapacity(state)).toEqual({ installed: 200, available: 0, online: false })
-    expect(describeCivilianReceiverCapacity(state)).toBe('Orbital: 0/200 units · offline')
+    expect(describeCivilianReceiverCapacity(state)).toBe('Orbital: 0/200 MW · offline')
     state.buildings.push(receiver({ constructionFinished: false }))
     expect(getCivilianReceiverCapacity(state).available).toBe(0)
     state.buildings[0].constructionFinished = true
     expect(getCivilianReceiverCapacity(state)).toEqual({ installed: 200, available: 200, online: true })
   })
 
-  it('[U13941] disconnects and reconnects the counter without ever changing the shared grid or compute holdings', () => {
+  it('[U13941] disconnects and reconnects the pure counter without mutating state or compute holdings', () => {
     const state = fixture({ buildings: [receiver()] })
     const before = { ...state, buildings: undefined }
     state.buildings[0].powerDisconnected = true
@@ -62,7 +63,7 @@ describe('standalone fictional civilian receiver', () => {
     expect(getCivilianReceiverCapacity({ ...state, civilianOrbitalHoldings: createCivilianOrbitalHoldings('player2') }).available).toBe(0)
   })
 
-  it('[U15251] uses the owning dedicated host ledger without granting foreign or shared power', () => {
+  it('[U15251] uses only the owning dedicated host ledger for the pure capacity query', () => {
     const account = createOrbitalPurchaseAccount('match', owner)
     const other = createOrbitalPurchaseAccount('match', 'player2')
     account.counts.solar = 3
@@ -96,12 +97,14 @@ describe('standalone fictional civilian receiver', () => {
       buildings: [receiver()]
     })
     const projection = makeOwnerReceiverDisplaySnapshot(host, owner, owner)
-    expect(projection).toEqual({ owner, matchId: 'host-match', online: true })
+    expect(projection).toEqual({ owner, matchId: 'host-match', online: true, grid: { production: 400, consumption: 0 } })
     expect(makeOwnerReceiverDisplaySnapshot(host, owner, 'player2')).toBeNull()
     expect(getCivilianReceiverCapacity(state).available).toBe(0)
     expect(applyOwnerReceiverDisplaySnapshot(state, projection, false)).toBe(false)
     expect(getCivilianReceiverCapacity(state).available).toBe(0)
     expect(applyOwnerReceiverDisplaySnapshot(state, projection, true)).toBe(true)
+    expect(readOwnerReceiverDisplaySnapshot(state)?.grid).toEqual({ production: 400, consumption: 0 })
+    expect(getCivilianReceiverGridFeed(state, owner)).toBe(0) // guest projection never drives simulation
     expect(getCivilianReceiverCapacity(state)).toEqual({ installed: 400, available: 400, online: true })
     host.buildings[0].powerDisconnected = true
     expect(applyOwnerReceiverDisplaySnapshot(state, makeOwnerReceiverDisplaySnapshot(host, owner, owner), true)).toBe(true)
@@ -122,9 +125,59 @@ describe('standalone fictional civilian receiver', () => {
     expect(getCivilianReceiverCapacity(state)).toEqual({ installed: 0, available: 0, online: false })
   })
 
-  it('[U13944] receiver is ordinary limited construction gated by solar research, with no grid contribution', () => {
+  it('[U13944] receiver is ordinary limited construction gated by solar research; static building power is zero', () => {
     expect(buildingData.civilianReceiverStation).toMatchObject({
       researchPerk: 'tc.orbit.solar', width: 3, height: 3, cost: 1500, power: 0, limit: 1
     })
   })
+
+  it('[U16581] derives 100/200 MW from completed holdings, with one connected receiver and no duplicate feed', () => {
+    const station = receiver({ constructionFinished: false })
+    const state = fixture({ buildings: [station, { owner, type: 'powerPlant', health: 100, power: 200 },
+      { owner, type: 'hospital', health: 100, power: -250 }], factories: [] })
+    state.civilianOrbitalHoldings.solar = 1
+    updatePowerSupply(state.buildings, state)
+    expect(state.playerPowerSupply).toBe(-50)
+    station.constructionFinished = true
+    updatePowerSupply(state.buildings, state)
+    expect(state).toMatchObject({ playerPowerSupply: 50, playerTotalPowerProduction: 300, playerPowerConsumption: 250 })
+    state.civilianOrbitalHoldings.solar = 2
+    state.civilianOrbitalHoldings.returnReadyAt = 99999 // completed payloads remain online during the return gate
+    state.buildings.push(receiver())
+    updatePowerSupply(state.buildings, state)
+    expect(state).toMatchObject({ playerPowerSupply: 150, playerTotalPowerProduction: 400, playerPowerConsumption: 250 })
+    expect(state.powerSupplyByOwner[owner]).toBe(150)
+    station.powerDisconnected = true
+    expect(getCivilianReceiverGridFeed(state, owner)).toBe(200)
+    state.buildings.at(-1).isBeingSold = true
+    updatePowerSupply(state.buildings, state)
+    expect(state.playerPowerSupply).toBe(-50)
+    station.powerDisconnected = false
+    updatePowerSupply(state.buildings, state)
+    expect(state.playerPowerSupply).toBe(150)
+  })
+
+  it('[U16582] separates the dedicated host and NPC ledgers and rejects a different match or foreign account', () => {
+    const account = createOrbitalPurchaseAccount('match', owner)
+    const npc = createOrbitalPurchaseAccount('match', 'player2')
+    account.counts.solar = 1
+    npc.counts.solar = 2
+    account.queue = [{ type: 'civilianSolarArray' }]
+    const state = fixture({ gameInstanceId: 'match', factories: [], buildings: [receiver(), receiver({ owner: 'player2' })],
+      multiplayerSession: { localRole: 'host', isRemote: true, status: 'connected' },
+      orbitalPurchaseRuntime: { scope: 'orbitalPurchaseRuntimeV1', matchId: 'match', accounts: { [owner]: account, player2: npc } } })
+    updatePowerSupply(state.buildings, state)
+    expect(state.playerTotalPowerProduction).toBe(100)
+    expect(state.enemyTotalPowerProduction).toBe(200)
+    expect(state.powerSupplyByOwner).toMatchObject({ [owner]: 100, player2: 200 })
+    state.orbitalPurchaseRuntime.npcOnly = true
+    state.multiplayerSession = { localRole: 'host', isRemote: false, status: 'idle' }
+    updatePowerSupply(state.buildings, state)
+    expect(state.powerSupplyByOwner).toMatchObject({ [owner]: 200, player2: 200 })
+    state.orbitalPurchaseRuntime.npcOnly = false
+    state.gameInstanceId = 'different-match'
+    updatePowerSupply(state.buildings, state)
+    expect(state.powerSupplyByOwner).toMatchObject({ [owner]: 0, player2: 0 })
+  })
+
 })

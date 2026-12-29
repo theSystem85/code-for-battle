@@ -11,6 +11,7 @@ import { sellUnitAtWorkshop } from './game/sellUnitAtWorkshop.js'
 import { getWorkshopUnitSalePrice } from './game/workshopUnitSales.js'
 import { findOwnedUnitAtPoint } from './input/unitHitTest.js'
 import { createReplayEntityReference, recordReplayCommand } from './replaySystem.js'
+import { updatePowerSupply } from './buildings.js'
 import { buildingData } from './data/buildingData.js'
 import { getCascadingBlueprintCancellation } from './planning/blueprintPlanning.js'
 // No need to modify map grid immediately; building removal occurs after the sell animation
@@ -48,7 +49,10 @@ export function sellOwnedBuilding(building, owner, state, { source, replay = fal
     productionQueue?.tryResumeProduction?.()
   }
   building.isBeingSold = true
-  if (building.type === 'civilianReceiverStation') state.pendingButtonUpdate = true
+  if (building.type === 'civilianReceiverStation') {
+    state.pendingButtonUpdate = true
+    updatePowerSupply(state.buildings, state)
+  }
   building.sellStartTime = getSimulationTime(state)
   if (!replay) {
     if (local) {

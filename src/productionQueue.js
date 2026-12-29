@@ -23,7 +23,7 @@ import { findClosestOre } from './logic.js'
 import { buildingCosts, factories, units } from './main.js'
 import { showNotification } from './ui/notifications.js'
 import { clearChainBuildState, gameState } from './gameState.js'
-import { buildingData, canPlaceBuilding, isNearExistingBuilding } from './buildings.js'
+import { buildingData, canPlaceBuilding, isNearExistingBuilding, updatePowerSupply } from './buildings.js'
 import { unitCosts } from './units.js'
 import { announceInsufficientFunds } from './audio/announcerCues.js'
 import { playSound } from './sound.js'
@@ -1277,6 +1277,7 @@ export const productionQueue = {
 
     const recorded = recordCivilianOrbitalPayloadCompletion(gameState, current.type, current.civilianPurchaseKey)
     if (recorded) {
+      if (current.type === 'civilianSolarArray') updatePowerSupply(gameState.buildings, gameState)
       recordCivilianOrbitalPayloadCompletionEvent({ type: current.type, owner: gameState.humanPlayer, state: gameState })
       showNotification(`${buildingData[current.type].displayName} orbital payload completed.`)
       // Refresh the button price/ownership display on the next simulation frame.

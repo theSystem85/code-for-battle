@@ -15,7 +15,7 @@ export function readDedicatedOrbitalView(state) {
   const session = state.multiplayerSession
   if (session?.localRole === 'client') {
     const stored = state.remoteOrbitalPurchaseView
-    return session.isRemote && stored?.instance === state.gameInstanceId && stored.view?.owner === owner ? stored.view : null
+    return session.isRemote && stored && stored.instance === state.gameInstanceId && stored.view?.owner === owner ? stored.view : null
   }
   if (session?.isRemote && session.localRole !== 'host') return null
   const runtime = state.orbitalPurchaseRuntime

@@ -76,7 +76,7 @@ async function verifyReceiver(browser, width, testInfo) {
     const solar = page.locator('[data-building-type="civilianSolarArray"]')
     await expect(receiver).toBeVisible()
     await expect(receiver).not.toHaveClass(/disabled/)
-    await expect(receiver.locator('.building-power')).toHaveText('Orbital: 0/0 units · offline')
+    await expect(receiver.locator('.building-power')).toHaveText('Orbital: 0/0 MW · offline')
     await receiver.scrollIntoViewIfNeeded()
     await expect.poll(() => receiver.locator('img').evaluate(img =>
       img.complete && img.naturalWidth > 0 && img.src.includes('civilian_receiver_station_sidebar.webp'))).toBe(true)
@@ -86,12 +86,35 @@ async function verifyReceiver(browser, width, testInfo) {
     })
     const capacity = () => page.evaluate(async() =>
       (await import('/src/game/civilianReceiver.js')).getCivilianReceiverCapacity(window.gameState))
+    const grid = () => page.evaluate(() => {
+      const state = window.gameState
+      let groundProduction = 0, groundConsumption = 0
+      for (const factory of state.factories || []) {
+        if (factory.owner === state.humanPlayer && factory.health > 0 && !factory.powerDisconnected) groundProduction += 50
+      }
+      for (const building of state.buildings || []) {
+        if (building.owner !== state.humanPlayer || building.health <= 0 || building.isBeingSold ||
+            (building.powerDisconnected && building.constructionFinished !== false)) continue
+        const power = Number.isFinite(building.power) ? building.power : 0
+        if (power > 0) groundProduction += power
+        else if (power < 0) groundConsumption -= power
+      }
+      return { orbitalProduction: state.playerTotalPowerProduction - groundProduction,
+        orbitalBalance: state.playerPowerSupply - (groundProduction - groundConsumption),
+        consumptionDelta: state.playerPowerConsumption - groundConsumption,
+        balance: state.playerPowerSupply, ownerBalance: state.powerSupplyByOwner[state.humanPlayer] }
+    })
+    const expectGrid = async expected => {
+      await expect.poll(grid).toMatchObject({ orbitalProduction: expected, orbitalBalance: expected, consumptionDelta: 0 })
+      const value = await grid()
+      expect(value.ownerBalance).toBe(value.balance)
+      await expect(page.locator(mobile ? '#mobileEnergyValue' : '#energyText')).toHaveText(`${value.balance} MW`)
+    }
     await solar.scrollIntoViewIfNeeded()
     await solar.click()
     await expect.poll(capacity, { timeout: 60000 }).toMatchObject({ installed: 100, available: 0, online: false })
-    await solar.click()
-    await expect.poll(capacity, { timeout: 60000 }).toMatchObject({ installed: 200, available: 0, online: false })
-    await expect(receiver.locator('.building-power')).toHaveText('Orbital: 0/200 units · offline')
+    await expectGrid(0)
+    await expect(receiver.locator('.building-power')).toHaveText('Orbital: 0/100 MW · offline')
     await receiver.scrollIntoViewIfNeeded()
     await receiver.click()
     await expect(receiver).toHaveClass(/ready-for-placement/, { timeout: 60000 })
@@ -128,26 +151,38 @@ async function verifyReceiver(browser, width, testInfo) {
     await mapClick()
     await expect.poll(() => page.evaluate(() => window.gameState.buildings.some(b =>
       b.type === 'civilianReceiverStation' && b.owner === window.gameState.humanPlayer && b.constructionFinished)), { timeout: 30000 }).toBe(true)
-    await expect.poll(capacity).toMatchObject({ installed: 200, available: 200, online: true })
-    await expect(receiver.locator('.building-power')).toHaveText('Orbital: 200/200 units · online')
-    await expect(receiver.locator('.civilian-receiver-capacity')).toHaveText('200/200 u')
+    await expect.poll(capacity).toMatchObject({ installed: 100, available: 100, online: true })
+    await expectGrid(100)
+    // Existing return gate stays active; a completed first satellite continues
+    // contributing while the second cannot yet begin. Fast-forward QA clock
+    // to the actual persisted deadline, never mutate the ledger count.
+    await expect(solar).toHaveClass(/disabled/)
+    await page.evaluate(() => {
+      const state = window.gameState
+      state.simulationTime = Math.max(state.simulationTime, state.civilianOrbitalHoldings.returnReadyAt)
+    })
+    await expect(solar).not.toHaveClass(/disabled/)
+    await solar.scrollIntoViewIfNeeded()
+    await solar.click()
+    await expect.poll(capacity, { timeout: 60000 }).toMatchObject({ installed: 200, available: 200, online: true })
+    await expectGrid(200)
+    await expect(receiver.locator('.building-power')).toHaveText('Orbital: 200/200 MW · online')
+    await expect(receiver.locator('.civilian-receiver-capacity')).toHaveText('200/200 MW')
     await expect(receiver).toBeHidden()
     await page.screenshot({ path: testInfo.outputPath('receiver-online.png') })
 
-    const sharedBalance = () => page.evaluate(() => window.gameState.playerPowerSupply)
-    const prior = await sharedBalance()
     const power = page.locator('#powerDisconnectBtn')
     await power.click()
     await mapClick()
     await expect.poll(capacity).toMatchObject({ installed: 200, available: 0, online: false })
-    await expect(receiver.locator('.building-power')).toHaveText('Orbital: 0/200 units · offline')
-    await expect(receiver.locator('.civilian-receiver-capacity')).toHaveText('0/200 u')
+    await expect(receiver.locator('.building-power')).toHaveText('Orbital: 0/200 MW · offline')
+    await expect(receiver.locator('.civilian-receiver-capacity')).toHaveText('0/200 MW')
     await expect(receiver.locator('.civilian-receiver-capacity')).toHaveAttribute('data-online', 'false')
-    expect(await sharedBalance()).toBe(prior)
+    await expectGrid(0)
     await page.screenshot({ path: testInfo.outputPath('receiver-offline.png') })
     await mapClick()
     await expect.poll(capacity).toMatchObject({ installed: 200, available: 200, online: true })
-    expect(await sharedBalance()).toBe(prior)
+    await expectGrid(200)
     await power.click()
 
     await page.evaluate(async label => (await import('/src/saveGame.js')).saveGame(label), SAVE_LABEL)
@@ -161,14 +196,15 @@ async function verifyReceiver(browser, width, testInfo) {
     await waitForLoadingScreenHidden(page)
     await expect(page.locator('#loadingScreen')).toBeHidden()
     await expect.poll(capacity, { timeout: 30000 }).toMatchObject({ installed: 200, available: 200, online: true })
+    await expectGrid(200)
     await page.evaluate(() => window.gameInstance.productionController.syncTechTreeWithBuildings())
-    await expect(receiver.locator('.building-power')).toHaveText('Orbital: 200/200 units · online')
+    await expect(receiver.locator('.building-power')).toHaveText('Orbital: 200/200 MW · online')
     // A built one-per-player structure is hidden from the build menu;
     // its underlying capacity status remains accurate across save/reload.
     const chip = receiver.locator('.civilian-receiver-capacity')
     await expect(receiver).toBeHidden()
-    await expect(chip).toHaveText('200/200 u')
-    await expect(chip).toHaveAttribute('aria-label', 'Orbital: 200/200 units · online')
+    await expect(chip).toHaveText('200/200 MW')
+    await expect(chip).toHaveAttribute('aria-label', 'Orbital: 200/200 MW · online')
     await page.screenshot({ path: testInfo.outputPath('receiver-details.png') })
 
     expect(errors).toEqual([])

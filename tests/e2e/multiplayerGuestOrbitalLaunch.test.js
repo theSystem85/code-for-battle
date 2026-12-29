@@ -42,7 +42,7 @@ test('[E14010] real guest own orbital completion draws once and rejoining never 
       state.money = 50000
       for (const factory of state.factories) if (factory.owner === 'player2' || factory.id === 'player2') factory.budget = 50000
       for (const owner of ['player1', 'player2']) {
-        for (const type of ['constructionYard', 'powerPlant', 'oreRefinery', 'vehicleFactory', 'technologyResearchCenter', 'rocketLaunchBase', 'spaceshipFactory']) {
+        for (const type of ['constructionYard', 'powerPlant', 'oreRefinery', 'vehicleFactory', 'technologyResearchCenter', 'rocketLaunchBase', 'spaceshipFactory', 'civilianReceiverStation']) {
           if (state.buildings.some(building => building.type === type && building.owner === owner && building.health > 0)) continue
           let placed = false
           for (let y = 8; y < 52 && !placed; y++) {
@@ -104,6 +104,16 @@ test('[E14010] real guest own orbital completion draws once and rejoining never 
       return { counts: readOwnOrbitalOrderView(state)?.counts, feed: getCivilianOrbitalRecentPayloadCompletions().map(event => ({ type: event.type, owner: event.owner, base: event.launchBase?.id })),
         active: hasLaunchPreview(base), draws: { ...window.guestOrbitalVisualDraws } }
     })
+    // Existing real private host/guest channel also proves the ordinary
+    // receiver grid projection survives a fresh invite. Fixture ground
+    // buildings all use zero power, while the existing yard contributes +50.
+    const guestGrid = page => page.evaluate(async() => {
+      const { readOwnerReceiverDisplaySnapshot } = await import('/src/game/civilianReceiver.js')
+      const grid = readOwnerReceiverDisplaySnapshot(window.gameState)?.grid
+      return { net: grid ? grid.production - grid.consumption : null,
+        display: document.getElementById('energyText')?.textContent }
+    })
+    const hostOwnerBalance = owner => host.evaluate(party => window.gameState.powerSupplyByOwner?.[party], owner)
     const buy = async page => {
       await page.evaluate(() => window.gameInstance.productionController.activateTab('buildings'))
       const card = page.locator('[data-building-type="civilianSolarArray"]')
@@ -114,9 +124,13 @@ test('[E14010] real guest own orbital completion draws once and rejoining never 
       await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.25)
     }
     const guestBase = await centerOwnBase(guest)
+    await expect.poll(() => guestGrid(guest)).toMatchObject({ net: 50, display: '50 MW' })
     expect(await observe(guest)).toMatchObject({ counts: { solar: 0 }, feed: [], active: false, draws: { pads: 0, plumes: 0 } })
     await buy(guest)
     await expect.poll(() => observe(guest), { timeout: 20000 }).toMatchObject({ counts: { solar: 1 }, feed: [{ type: 'civilianSolarArray', owner: 'player2', base: guestBase }], active: true })
+    await expect.poll(() => guestGrid(guest)).toMatchObject({ net: 150, display: '150 MW' })
+    expect(await hostOwnerBalance('player2')).toBe(150)
+    expect(await hostOwnerBalance('player1')).toBe(50)
     // Observe actual existing prepared map artwork and a moving flight phase,
     // not just a completion record or a manual preview.
     await expect.poll(async() => (await observe(guest)).draws.pads, { timeout: 15000 }).toBeGreaterThan(0)
@@ -148,6 +162,7 @@ test('[E14010] real guest own orbital completion draws once and rejoining never 
     if (await host.evaluate(() => window.gameState.gamePaused)) await host.locator('#pauseBtn').click()
     expect(await centerOwnBase(rejoined)).toBe(guestBase)
     await expect.poll(() => observe(rejoined)).toMatchObject({ counts: { solar: 1 }, feed: [], active: false, draws: { pads: 0, plumes: 0 } })
+    await expect.poll(() => guestGrid(rejoined)).toMatchObject({ net: 150, display: '150 MW' })
     await rejoined.waitForTimeout(500)
     expect(await observe(rejoined)).toMatchObject({ feed: [], active: false, draws: { pads: 0, plumes: 0 } })
     await host.evaluate(() => { const state = window.gameState; state.simulationTime = Math.max(state.simulationTime, state.orbitalPurchaseRuntime.accounts.player2.returnReadyAt) })
@@ -155,6 +170,9 @@ test('[E14010] real guest own orbital completion draws once and rejoining never 
     await buy(rejoined)
     await expect.poll(() => observe(rejoined), { timeout: 20000 }).toMatchObject({ counts: { solar: 2 }, feed: [{ type: 'civilianSolarArray', owner: 'player2', base: guestBase }], active: true })
     await expect.poll(async() => (await observe(rejoined)).draws.plumes, { timeout: 30000 }).toBeGreaterThan(0)
+    await expect.poll(() => guestGrid(rejoined)).toMatchObject({ net: 250, display: '250 MW' })
+    expect(await hostOwnerBalance('player2')).toBe(250)
+    expect(await hostOwnerBalance('player1')).toBe(50)
     expect((await observe(rejoined)).feed).toHaveLength(1)
     expect((await observe(host)).feed).toEqual([])
   } finally {

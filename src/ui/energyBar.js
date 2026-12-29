@@ -1,6 +1,7 @@
 // energyBar.js
 // Handle energy bar display and management
 
+import { readOwnerReceiverDisplaySnapshot } from '../game/civilianReceiver.js'
 import { gameState } from '../gameState.js'
 import { linearFillGradientCss } from '../utils/statusBarGradient.js'
 
@@ -93,8 +94,9 @@ export function updateEnergyBar(state = gameState, { updateLowEnergyMode = true 
   }
 
   // Use player-specific power values
-  const totalProduction = state.playerTotalPowerProduction || 0
-  const totalConsumption = state.playerPowerConsumption || 0
+  const privateGrid = readOwnerReceiverDisplaySnapshot(state)?.grid
+  const totalProduction = privateGrid?.production ?? (state.playerTotalPowerProduction || 0)
+  const totalConsumption = privateGrid?.consumption ?? (state.playerPowerConsumption || 0)
 
   // Display energy production value
   energyText.textContent = `${totalProduction - totalConsumption} MW`
@@ -159,7 +161,7 @@ export function updateEnergyBar(state = gameState, { updateLowEnergyMode = true 
 
   // Keep the existing periodic update behavior. An explicit UI refresh after
   // a power switch must not override the grid calculation's runtime flags.
-  if (updateLowEnergyMode) {
+  if (updateLowEnergyMode && !privateGrid) {
     state.lowEnergyMode = energyPercentage <= 10
   }
 }

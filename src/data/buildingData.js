@@ -185,7 +185,7 @@ export const buildingData = {
   // the civilian volume quote, see src/game/civilianOrbitalPayloads.js).
   // width/height/health are nominal registry values required by the shared
   // building-data contract; they never describe a placed object. power stays 0:
-  // no shared power-grid, combat, reconnaissance or engineering integration.
+  // solar utility power is derived from completed ownership and a connected receiver; no combat or engineering integration.
   civilianSolarArray: {
     ...buildingPrerequisites.civilianSolarArray,
     width: 1,

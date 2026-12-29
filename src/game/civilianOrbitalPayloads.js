@@ -6,10 +6,10 @@
 // owned counts. Deliberately standalone and fictional:
 // - A payload NEVER becomes a map building. There is no placement mode, no
 //   ground structure, no map sprite and no sell/refund path for it.
-// - No shared power-grid, capacity, combat, reconnaissance, surveillance,
+// - Only the completed solar ledger feeds ordinary civilian grid generation via a receiver (see civilianReceiver.js). No combat, reconnaissance, surveillance,
 //   attack-drone control, targeting, guidance, weapon, radio/beam, propulsion,
 //   flight-engineering, AI, physics or network integration. The capacity
-//   numbers below are display-only fiction and drive no system.
+//   numbers are fictional game values, not physical engineering specifications.
 // - Owned counts persist only on the ordinary local game path, following the
 //   scopedProductionLedger owner-storage contract; multiplayer, replay and
 //   editor sessions are explicitly gated instead of diverging.
@@ -28,7 +28,7 @@ export const CIVILIAN_ORBITAL_PAYLOADS = Object.freeze({
     category: 'solar',
     researchPerk: 'tc.orbit.solar',
     abstractCapacityPerPurchase: 100,
-    capacityUnit: 'abstract power units'
+    capacityUnit: 'MW'
   }),
   civilianComputeStation: Object.freeze({
     category: 'compute',

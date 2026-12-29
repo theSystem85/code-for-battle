@@ -16,7 +16,7 @@ test('[E15222] receiver capacity follows dedicated counts and owner-only status 
     window.gameInstance.gameLoop.stop()
     const { createOrbitalPurchaseAccount } = await import('/src/game/orbitalPurchaseAuthority.js')
     const { syncDedicatedOrbitalButtons } = await import('/src/ui/orbitalOrderControls.js')
-    const { applyOwnerReceiverDisplaySnapshot } = await import('/src/game/civilianReceiver.js')
+    const { applyOwnerReceiverDisplaySnapshot, makeOwnerReceiverDisplaySnapshot, readOwnerReceiverDisplaySnapshot } = await import('/src/game/civilianReceiver.js')
     state.replayMode = false
     state.mapEditMode = false
     state.isSpectator = false
@@ -31,31 +31,39 @@ test('[E15222] receiver capacity follows dedicated counts and owner-only status 
     controller.forceUnlockBuildingType('civilianReceiverStation')
     controller.activateTab('buildings')
     controller.updateBuildingButtonStates()
-    window.receiverDisplayFixture = { state, controller, account, owner, matchId, syncDedicatedOrbitalButtons, applyOwnerReceiverDisplaySnapshot }
+    window.receiverDisplayFixture = { state, controller, account, owner, matchId, syncDedicatedOrbitalButtons, applyOwnerReceiverDisplaySnapshot, makeOwnerReceiverDisplaySnapshot, readOwnerReceiverDisplaySnapshot }
     return { production: state.playerTotalPowerProduction, consumption: state.playerPowerConsumption, balance: state.playerPowerSupply }
   })
   await expect(card).toBeHidden()
-  await expect(label).toHaveText('Orbital: 300/300 units · online')
+  await expect(label).toHaveText('Orbital: 300/300 MW · online')
   await page.evaluate(() => {
     const { account, state, controller, syncDedicatedOrbitalButtons } = window.receiverDisplayFixture
     account.counts.solar = 4
     syncDedicatedOrbitalButtons(controller, state)
   })
-  await expect(label).toHaveText('Orbital: 400/400 units · online')
+  await expect(label).toHaveText('Orbital: 400/400 MW · online')
   await page.evaluate(() => {
     const { account, state, controller, syncDedicatedOrbitalButtons } = window.receiverDisplayFixture
+    const fixture = window.receiverDisplayFixture
+    fixture.grid = fixture.makeOwnerReceiverDisplaySnapshot(state, fixture.owner, fixture.owner).grid
     state.multiplayerSession = { localRole: 'client', isRemote: true, status: 'connected' }
     state.remoteOrbitalPurchaseView = { instance: state.gameInstanceId, view: { ...account, counts: { ...account.counts } } }
     syncDedicatedOrbitalButtons(controller, state)
   })
-  await expect(label).toHaveText('Orbital: 0/400 units · offline')
+  await expect(label).toHaveText('Orbital: 0/400 MW · offline')
   for (const online of [true, false, true]) {
-    await page.evaluate(value => {
-      const { state, controller, owner, matchId, applyOwnerReceiverDisplaySnapshot, syncDedicatedOrbitalButtons } = window.receiverDisplayFixture
-      applyOwnerReceiverDisplaySnapshot(state, { owner, matchId, online: value }, true)
+    const net = await page.evaluate(async value => {
+      const { state, controller, owner, matchId, grid, applyOwnerReceiverDisplaySnapshot, readOwnerReceiverDisplaySnapshot, syncDedicatedOrbitalButtons } = window.receiverDisplayFixture
+      const projection = { ...grid, production: grid.production - (value ? 0 : 400) }
+      const accepted = applyOwnerReceiverDisplaySnapshot(state, { owner, matchId, online: value, grid: projection }, true)
+      const receipt = readOwnerReceiverDisplaySnapshot(state)
+      if (!accepted || receipt?.grid?.production !== projection.production) throw new Error('Authenticated owner grid receipt was not installed')
       syncDedicatedOrbitalButtons(controller, state)
+      ;(await import('/src/ui/energyBar.js')).updateEnergyBar(state, { updateLowEnergyMode: false })
+      return projection.production - projection.consumption
     }, online)
-    await expect(label).toHaveText(online ? 'Orbital: 400/400 units · online' : 'Orbital: 0/400 units · offline')
+    await expect(page.locator('#energyText')).toHaveText(`${net} MW`)
+    await expect(label).toHaveText(online ? 'Orbital: 400/400 MW · online' : 'Orbital: 0/400 MW · offline')
     await expect(card.locator('.civilian-receiver-capacity')).toHaveAttribute('data-online', String(online))
   }
   expect(await page.evaluate(() => ({ production: window.gameState.playerTotalPowerProduction,

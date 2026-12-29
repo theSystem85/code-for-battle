@@ -61,7 +61,7 @@ import {
 } from './config.js'
 import { enforceSmokeParticleCapacity } from './utils/smokeUtils.js'
 import { createUnit } from './units.js'
-import { buildingData, placeBuilding } from './buildings.js'
+import { buildingData, placeBuilding, updatePowerSupply } from './buildings.js'
 import { showNotification } from './ui/notifications.js'
 import { runWithLoadingScreen } from './ui/loadingScreen.js'
 import { milestoneSystem } from './game/milestoneSystem.js'
@@ -2214,6 +2214,7 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
     const textureManager = getTextureManager()
     gameState.occupancyMap = initializeOccupancyMap(units, mapGrid, textureManager)
     restoreOrdinaryWorkshopServices(units, gameState.buildings, gameState)
+    updatePowerSupply(gameState.buildings, gameState)
     updateDangerZoneMaps(gameState)
 
     restoreHarvesterRuntimeState({

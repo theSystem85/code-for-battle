@@ -1,3 +1,4 @@
+import { getCivilianReceiverGridFeed } from './game/civilianReceiver.js'
 import { eligibleWallPedestal, hasWallPedestal, markWallPedestal } from './game/wallStructureVariant.js'
 import { relayOwnerNotification } from './network/ownerNotifications.js'
 import { buildingData } from './data/buildingData.js'
@@ -599,6 +600,26 @@ export function updatePowerSupply(buildings, gameState) {
       }
     }
   })
+
+  // Add each owner's completed orbital generation exactly once, regardless
+  // of receiver count. Existing receiver building power remains zero.
+  const completedOrbitalOwners = new Set()
+  for (const owner of Object.keys(powerSupplyByOwner)) {
+    const canonicalOwner = owner === 'player' ? 'player1' : owner
+    if (completedOrbitalOwners.has(canonicalOwner)) continue
+    completedOrbitalOwners.add(canonicalOwner)
+    const orbitalPower = getCivilianReceiverGridFeed(gameState, owner, buildings)
+    if (!orbitalPower) continue
+    const ownerKey = Object.hasOwn(powerSupplyByOwner, canonicalOwner) ? canonicalOwner : owner
+    powerSupplyByOwner[ownerKey] += orbitalPower
+    if (canonicalOwner === (gameState.humanPlayer === 'player' ? 'player1' : gameState.humanPlayer)) {
+      playerTotalPower += orbitalPower
+      playerTotalProduction += orbitalPower
+    } else {
+      enemyTotalPower += orbitalPower
+      enemyTotalProduction += orbitalPower
+    }
+  }
 
   // Store values in gameState
   gameState.playerPowerSupply = playerTotalPower

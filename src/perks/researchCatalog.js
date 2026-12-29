@@ -13,7 +13,7 @@ const projects = [
   // Orbital Engineering. Their badges reuse the matching sidebar art; no new or
   // regenerated images. Descriptive, non-brand names per
   // docs/civilian-orbital-artwork-naming.md.
-  ['tc.orbit.solar', 'Icarus Solar Satellite', 2, ['tc.orbit'], 'Unlock the fictional solar satellite and receiver station. Standalone capacity; no shared power-grid or combat linkage.', [
+  ['tc.orbit.solar', 'Icarus Solar Satellite', 2, ['tc.orbit'], 'Unlock the fictional solar satellite and receiver station. Each completed satellite adds 100 MW to the ordinary grid while an owned Receiver Station is connected.', [
     ['civilianSolarArray', 'Icarus Solar Satellite', 'orbital_solar_array_sidebar'],
     ['civilianReceiverStation', 'Receiver Station', 'civilian_receiver_station_sidebar']
   ], 'images/sidebar/orbital_solar_array_sidebar.webp'],

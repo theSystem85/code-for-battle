@@ -13,7 +13,7 @@ import { waitForLoadingScreenHidden } from './helpers/loadingScreen.js'
 
 const SAVE_LABEL = 'Civilian Orbital E2E'
 const OLDER_PAYLOADS = [
-  { type: 'civilianSolarArray', perk: 'tc.orbit.solar', category: 'solar', image: 'orbital_solar_array_sidebar.webp', firstPrice: 2000, secondPrice: 1600, thirdPrice: 1280, capacity: 100, unit: 'abstract power units' },
+  { type: 'civilianSolarArray', perk: 'tc.orbit.solar', category: 'solar', image: 'orbital_solar_array_sidebar.webp', firstPrice: 2000, secondPrice: 1600, thirdPrice: 1280, capacity: 100, unit: 'MW' },
   { type: 'civilianComputeStation', perk: 'tc.orbit.compute', category: 'compute', image: 'orbital_compute_station_sidebar.webp', firstPrice: 2000, secondPrice: 1600, thirdPrice: 1280, capacity: 25, unit: 'abstract compute units' }
 ]
 const NEW_PAYLOADS = [

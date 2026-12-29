@@ -6,12 +6,12 @@ export function refreshReceiverCapacityDisplay(controller, state) {
   const card = controller?.buildingButtons?.get('civilianReceiverStation')
   if (!card) return
   const { available, installed, online } = getCivilianReceiverCapacity(state)
-  const label = `Orbital: ${available}/${installed} units · ${online ? 'online' : 'offline'}`
+  const label = `Orbital: ${available}/${installed} MW · ${online ? 'online' : 'offline'}`
   const power = card.querySelector('.building-power')
   if (power) power.textContent = label
   const capacity = card.querySelector('.civilian-receiver-capacity')
   if (capacity) {
-    capacity.textContent = `${available}/${installed} u`
+    capacity.textContent = `${available}/${installed} MW`
     capacity.dataset.online = String(online)
     capacity.setAttribute('aria-label', label)
   }
