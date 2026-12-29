@@ -49,6 +49,25 @@ export function isLowImpactQuality(state) {
 
 // Shared, bounded resource. Preparation runs before gameplay or on an explicit
 // display resize, never from emit/render. Swap only after the new sprite is ready.
+// Unit-space vector paints follow the canvas backing transform at any density.
+let paints
+function radialPaint(ctx, stops) {
+  const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+  for (const [offset, color] of stops) gradient.addColorStop(offset, color)
+  return gradient
+}
+
+function paintImpact(ctx, paint, x, y, radius, alpha, stretch = 1, angle = 0) {
+  ctx.save()
+  ctx.translate(x, y)
+  if (angle) ctx.rotate(angle)
+  ctx.scale(radius, radius * stretch)
+  ctx.globalAlpha = alpha
+  ctx.fillStyle = paint
+  ctx.fillRect(-1, -1, 2, 2)
+  ctx.restore()
+}
+
 let flashCanvas = null
 let flashDpr = 0
 export function prepareImpactFlash(dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1) {
@@ -69,6 +88,13 @@ export function prepareImpactFlash(dpr = (typeof window !== 'undefined' && windo
   gradient.addColorStop(1, 'rgba(255,183,105,0)')
   ctx.fillStyle = gradient
   ctx.fillRect(0, 0, canvas.width, canvas.height)
+  paints = {
+    wave: radialPaint(ctx, [[0.72, '#ffe2b000'], [0.91, '#ffdfa962'], [0.95, '#fffbedff'], [1, '#fff6db00']]),
+    bloom: radialPaint(ctx, [[0, '#fffde3ff'], [0.16, '#ffea97fa'], [0.38, '#ff982dbd'], [0.7, '#ff5c1054'], [1, '#ff490000']]),
+    dust: radialPaint(ctx, [[0, '#a58a63ff'], [1, '#a58a6300']]),
+    smoke: radialPaint(ctx, [[0, '#66636aff'], [1, '#66636a00']]),
+    mark: radialPaint(ctx, [[0, '#30251bff'], [1, '#30251b00']])
+  }
   flashCanvas = canvas
   flashDpr = dpr
   return canvas
@@ -83,7 +109,7 @@ export class ImpactVfx {
   constructor() {
     this.serial = ++rendererSerial
     this.particles = Array.from({ length: MAX_IMPACT_PARTICLES }, () => ({
-      x: 0, y: 0, vx: 0, vy: 0, start: 0, life: 0, size: 0, angle: 0, kind: 0, stretch: 1, ground: false
+      x: 0, y: 0, vx: 0, vy: 0, start: 0, life: 0, size: 0, angle: 0, kind: 0, stretch: 1, ground: false, howitzer: false
     }))
     this.cursor = 0
     this.seed = 1
@@ -130,6 +156,7 @@ export class ImpactVfx {
     for (let i = 0; i < count; i++) {
       const p = this.particles[this.cursor++ % cap]
       p.ground = ground
+      p.howitzer = howitzer
       p.kind = i === 0 ? 4 : ground && i === 1 ? 5 : sparky ? (ground && i < 4 ? (i === 2 ? 1 : 3) : 0) : i % (ground ? 4 : 10) === 0 ? 3 : i % 5 === 0 ? 2 : i % (ground ? 2 : 4) === 0 ? 1 : 0
       const angle = howitzer || p.kind === 1 || p.kind === 2 || p.kind === 3
         ? this.random() * Math.PI * 2 : reverse + (this.random() - 0.5) * spread
@@ -194,6 +221,27 @@ export class ImpactVfx {
       const extent = Math.max(24, p.size * 1.6)
       if (x < -extent || y < -extent || x > width + extent || y > height + extent) continue
       if (state.shadowOfWarEnabled && !state.visibilityMap?.[Math.floor((y + scroll.y) / TILE_SIZE)]?.[Math.floor((x + scroll.x) / TILE_SIZE)]?.visible) continue
+      if (p.howitzer && paints) {
+        if (p.kind === 4) {
+          // A narrow leading crest clears the center before the warm bloom.
+          if (age < 110) {
+            const phase = age / 110
+            paintImpact(ctx, paints.wave, x, y, p.size * (0.18 + 0.82 * phase), 1 - phase * phase)
+          }
+          if (age > 55) {
+            const rise = Math.min(1, (age - 55) / 45)
+            const radius = p.size * Math.min(1, 0.3 + (age - 55) / 135)
+            paintImpact(ctx, paints.bloom, x, y, radius, rise * Math.min(1, fade * 2))
+          }
+          continue
+        }
+        if (p.kind === 3 || p.kind === 5) {
+          const paint = p.kind === 5 ? paints.mark : p.ground ? paints.dust : paints.smoke
+          const radius = p.size * (p.kind === 3 ? 1.6 - fade : 1)
+          paintImpact(ctx, paint, x, y, radius, fade * 0.32, p.stretch, p.angle)
+          continue
+        }
+      }
       ctx.globalAlpha = fade * (p.kind === 3 ? 0.22 : 0.85)
       ctx.fillStyle = COLORS[p.kind]
       if (p.kind === 4) {

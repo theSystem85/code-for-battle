@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "86563171b4ad4ed6b50b23dbe0d71cd2",
+  "at": "2026-12-29T02:45:52.737Z",
+  "text": "Replace the visible stepped color circles in the howitzer impact artwork with a smooth gradient and a distinctly readable, high-definition expanding shockwave before the fireball bloom. Preserve the existing visual performance budget and gameplay. Use Astra 6.3 for a focused implementation on Dev.",
+  "harness": "Codex",
+  "todoIds": [
+    "IMP-e867df83b49a4e8abbcc1341006665b8"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": [
+    "ddc47f68ce654906a2e12c316ca10e15",
+    "d6773d69e4ac474aad436710bb26ffa5"
+  ]
+}

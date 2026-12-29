@@ -7,6 +7,7 @@ import { ImpactVfx, createImpactVisual, resolveExplosionVisualRadius, selectImpa
 const explosion = (profile = 'blasty', seed = 123) => ({ x: 100, y: 100, startTime: 0, maxRadius: 40, impactProfile: profile, impactAngle: Math.PI, impactSurface: 'unit', visualSeed: seed })
 const context = () => ({
   globalAlpha: 0.7, globalCompositeOperation: 'source-over', fillStyle: 'red', strokeStyle: 'blue', lineWidth: 3,
+  save: vi.fn(), restore: vi.fn(), translate: vi.fn(), rotate: vi.fn(), scale: vi.fn(), fillRect: vi.fn(),
   drawImage: vi.fn(), beginPath: vi.fn(), arc: vi.fn(), ellipse: vi.fn(), fill: vi.fn(),
   moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(),
   createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() }))
@@ -21,17 +22,43 @@ describe('impact visuals', () => {
     const state = { simulationTime: 100, lowEnd, explosions: [event] }
     const scroll = { x: 0, y: 0 }
     renderer.renderExplosions(ctx, state, scroll)
-    expect(ctx.arc).toHaveBeenCalledTimes(2)
+    expect(ctx.createRadialGradient).not.toHaveBeenCalled()
+    expect(ctx.arc).not.toHaveBeenCalled()
+    const radial = () => ctx.scale.mock.calls.filter(([x, y]) => x === y && x > 20)
+    expect(radial()).toHaveLength(2)
+    expect(radial()[0][0]).toBeGreaterThan(radial()[1][0])
+    ctx.translate.mockClear()
+    ctx.scale.mockClear()
     ctx.arc.mockClear()
     ctx.ellipse.mockClear()
     state.simulationTime = 500
     renderer.renderExplosions(ctx, state, scroll)
     expect(renderer.impactVfx.cursor).toBe(lowEnd ? 9 : 24)
     expect(ctx.arc).not.toHaveBeenCalled()
-    const dust = ctx.ellipse.mock.calls.filter(([, , radius]) => radius > 6)
+    const dust = ctx.translate.mock.calls.filter((_, i) => ctx.scale.mock.calls[i][0] > 6)
     expect(dust.some(([x]) => x < 85)).toBe(true)
     expect(dust.some(([x]) => x > 115)).toBe(true)
     expect(selectImpactProfile('artilleryTurret')).toBe('default')
+  })
+  it('[U99997] expands the prepared leading crest before starting the bloom without allocating frame gradients', () => {
+    const pool = new ImpactVfx()
+    const ctx = context()
+    const event = { ...explosion('howitzer'), impactSurface: 'ground' }
+    pool.emit(event, 0, false)
+    const radialScales = age => {
+      ctx.scale.mockClear()
+      pool.render(ctx, {}, { x: 0, y: 0 }, age, 400, 400)
+      return ctx.scale.mock.calls.filter(([x, y]) => x === y && x > 10).map(([x]) => x)
+    }
+    const leading = radialScales(15)
+    const expanded = radialScales(48)
+    expect(leading).toHaveLength(1)
+    expect(expanded).toHaveLength(1)
+    expect(expanded[0]).toBeGreaterThan(leading[0])
+    expect(radialScales(100)).toHaveLength(2)
+    expect(radialScales(130)).toHaveLength(1)
+    expect(ctx.createRadialGradient).not.toHaveBeenCalled()
+    expect(pool.cursor).toBe(24)
   })
   it('[U07050] separates tank-impact visual radius from gameplay splash radius', () => {
     expect(resolveExplosionVisualRadius(256, { type: 'tank-v2' }, { projectileType: 'shell' }))

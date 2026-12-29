@@ -3,11 +3,11 @@ import { waitForLoadingScreenHidden } from './helpers/loadingScreen.js'
 
 // A synthetic presentation event exercises the real canvas renderer without
 // issuing a gameplay command or creating a projectile.
-test('[E99994] staged impact artwork flashes, reveals spreading dust, and expires', async({ page }) => {
+async function renderAndReadImpact(page, lowEnd) {
   await page.goto('/?seed=11&size=64&players=1&tutorial=0')
   await page.waitForFunction(() => window.gameState?.gameStarted)
   await waitForLoadingScreenHidden(page)
-  const result = await page.evaluate(async() => {
+  return page.evaluate(async lowEnd => {
     const { EffectsRenderer } = await import('/src/rendering/effectsRenderer.js')
     const { createImpactVisual } = await import('/src/rendering/vfx/impactVfx.js')
     const renderer = new EffectsRenderer()
@@ -16,7 +16,7 @@ test('[E99994] staged impact artwork flashes, reveals spreading dust, and expire
     const ctx = canvas.getContext('2d')
     const event = createImpactVisual(200, 200, 0, 40, { type: 'howitzer' }, null, 'ground')
     event.visualSeed = 123
-    const state = { simulationTime: 0, lowEnd: false, explosions: [event] }
+    const state = { simulationTime: 0, lowEnd, explosions: [event] }
     function frame(time) {
       ctx.clearRect(0, 0, 400, 400)
       state.simulationTime = time
@@ -37,16 +37,41 @@ test('[E99994] staged impact artwork flashes, reveals spreading dust, and expire
       }
       return { warm, left, right, visible }
     }
+    function ray(time) {
+      frame(time)
+      const pixels = ctx.getImageData(200, 200, 100, 1).data
+      return Array.from({ length: 100 }, (_, i) => pixels[i * 4 + 3])
+    }
+    const first = ray(15)
+    const second = ray(48)
     const early = frame(100)
+    const tail = ray(130).slice(30, 75)
     const dust = frame(500)
     state.explosions = []
     const gone = frame(1600)
-    return { early, dust, gone, slots: renderer.impactVfx.cursor }
-  })
-  expect(result.slots).toBe(24)
+    return { first, second, tail, early, dust, gone, slots: renderer.impactVfx.cursor }
+  }, lowEnd)
+}
+
+function assertImpactPresentation(result, expectedSlots) {
+  const peak = ray => ray.indexOf(Math.max(...ray.slice(15)), 15)
+  expect(Math.max(...result.first)).toBeGreaterThan(160)
+  expect(Math.max(...result.second.slice(15, 30))).toBeLessThan(100)
+  expect(peak(result.second)).toBeGreaterThan(peak(result.first) + 15)
+  expect(new Set(result.tail).size).toBeGreaterThan(35)
+  expect(Math.max(...result.tail.slice(1).map((a, i) => Math.abs(a - result.tail[i])))).toBeLessThan(10)
+  expect(result.slots).toBe(expectedSlots)
   expect(result.early.warm).toBeGreaterThan(100)
   expect(result.dust.warm).toBeLessThan(result.early.warm / 4)
   expect(result.dust.left).toBeGreaterThan(5)
   expect(result.dust.right).toBeGreaterThan(5)
   expect(result.gone.visible).toBe(0)
+}
+
+test('[E99994] staged impact artwork flashes, reveals spreading dust, and expires', async({ page }) => {
+  assertImpactPresentation(await renderAndReadImpact(page, false), 24)
+})
+
+test('[E99995] low-detail impact keeps the smooth leading wave and bloom within nine particle slots', async({ page }) => {
+  assertImpactPresentation(await renderAndReadImpact(page, true), 9)
 })
