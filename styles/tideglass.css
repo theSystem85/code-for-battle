@@ -1,0 +1,40 @@
+#tideglass {
+  box-sizing: border-box;
+  width: min(94vw, 32rem);
+  max-height: 84dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: auto;
+  padding: clamp(14px, 4vw, 26px);
+  border: 1px solid #70bdb5;
+  border-radius: 14px;
+  background: #10232c;
+  color: #eef7ef;
+  font: 16px/1.45 system-ui, sans-serif;
+  text-align: left;
+  touch-action: pan-y;
+}
+#tideglass::backdrop { background: #03101699; }
+#tideglass h2 { margin: 4px 0 12px; }
+#tideglass small { text-transform: uppercase; letter-spacing: .12em; color: #81dfd0; }
+#tideglass .dispatch { border-left: 3px solid #efbc73; padding-left: 12px; color: #ffe4bb; }
+#tideglass ul { list-style: none; padding: 0; font-weight: 600; }
+#tideglass video { width: 100%; }
+#tideglass button { min-height: 44px; margin: 3px; white-space: normal; font-size: 15px; }
+#tideglass .chapters button { width: 100%; text-align: left; margin: 2px 0; }
+#tideglass button:disabled { opacity: .73; color: #daecec; }
+#tideglass button:focus-visible { outline: 2px solid #efbc73; }
+#tideglassDock {
+  position: fixed;
+  top: max(54px, calc(env(safe-area-inset-top) + 42px));
+  right: 12px;
+  z-index: 980;
+  background: #10232c;
+  border: 1px solid #81dfd0;
+  color: white;
+  border-radius: 22px;
+  min-height: 44px;
+  padding: 0 16px;
+  cursor: pointer;
+}
+#tideglassOpen { width: 100%; margin-bottom: 6px; }

@@ -1,3 +1,4 @@
+import { chapterIndex, chapters } from './missions/tideglass.js'
 import { attachSaveOverview, hideSaveOverview } from './ui/saveOverviewPopover.js'
 import { maxRaw, packFile, readSaveText } from './saveEnvelope.js'
 import { validateSaveState } from './saveValidation.js'
@@ -1471,9 +1472,10 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
       : (Number.isFinite(gameState.playerCount)
         ? Math.max(2, Math.min(4, Math.floor(gameState.playerCount)))
         : 2)
-    gameState.playerCount = savedPlayerCount
+    const campaign = !resumeContext && chapterIndex(loaded.gameState) >= 0
+    gameState.playerCount = campaign ? 1 : savedPlayerCount
 
-    syncLoadedMapSettings(appliedWidth, appliedHeight, savedSeed, savedOreFieldCount, savedPlayerCount, savedOreTotalValue)
+    if (!campaign) syncLoadedMapSettings(appliedWidth, appliedHeight, savedSeed, savedOreFieldCount, savedPlayerCount, savedOreTotalValue)
 
     const pendingFactoryBudgets = loaded.aiFactoryBudgets || null
     const legacyEnemyMoney = loaded.enemyMoney
@@ -2403,7 +2405,14 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
 
     }
 
-    if (typeof key === 'string' && key.startsWith(BUILTIN_SAVE_PREFIX)) {
+    closeCampaign()
+    if (campaign) {
+      window.tutorialSystem?.stop?.()
+      void waitForSavedGamePreparation().then(async() => {
+        const { showLog } = await import('./ui/tideglass.js')
+        showLog(startChapter)
+      })
+    } else if (typeof key === 'string' && key.startsWith(BUILTIN_SAVE_PREFIX)) {
       queueMissionIntro(getBuiltinMissionById(key.slice(BUILTIN_SAVE_PREFIX.length)))
     }
 
@@ -2927,7 +2936,40 @@ export function updateSaveGamesList() {
 }
 
 // Add initialization function to set up event listeners
+export function closeCampaign() {
+  const dock = document.getElementById('tideglassDock')
+  if (dock && !dock.hidden) {
+    dock.hidden = true
+    if (!window.tutorialSystem?.active) window.tutorialSystem?.clearHighlight?.()
+  }
+  document.getElementById('tideglass')?.close?.()
+}
+
+export async function startChapter(index) {
+  if (gameState.multiplayerSession?.isRemote || gameState.partyStates?.some(p => p.partyId !== gameState.humanPlayer && p.owner !== 'AI' && p.lastConnectedAt)) {
+    showNotification('Leave multiplayer before starting Tideglass.')
+    return
+  }
+  closeCampaign()
+  const chapter = chapters[index]
+  try {
+    await presentGameLoad(async() => {
+      const { readChapter } = await import('./missions/tideglassAssets.js')
+      if (!loadGameFromSaveObject(readChapter(chapter.id), BUILTIN_SAVE_PREFIX + chapter.id)) throw new Error('Chapter could not load')
+    }, { builtin: true, label: chapter.title })
+  } catch (error) {
+    window.logger.warn(error)
+    showNotification('Unable to open chapter. Retry from Save/Load.')
+  }
+}
+
 export function initSaveGameSystem() {
+  const campaignButton = document.getElementById('tideglassOpen')
+  if (campaignButton) campaignButton.onclick = async() => {
+    if (document.getElementById('mobileSidebarModal')?.getAttribute('aria-hidden') === 'false') document.getElementById('mobileSidebarModalClose')?.click()
+    const { showChapters } = await import('./ui/tideglass.js')
+    showChapters(startChapter)
+  }
   const saveGameBtn = document.getElementById('saveGameBtn')
   const downloadSaveBtn = document.getElementById('downloadSaveBtn')
   const importSaveBtn = document.getElementById('importSaveBtn')

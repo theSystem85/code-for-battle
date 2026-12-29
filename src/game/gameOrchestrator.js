@@ -45,7 +45,8 @@ import { initAiPartySync } from '../network/aiPartySync.js'
 import { setProductionControllerRef } from '../network/gameCommandSync.js'
 import { initFactories } from '../factories.js'
 import { initializeGameAssets, generateMap as generateMapFromSetup, cleanupOreFromBuildings } from '../gameSetup.js'
-import { initSaveGameSystem, initLastGameRecovery, maybeResumeLastPausedGame, finishLiveUpdateRecovery, persistLastGameCheckpoint, waitForSavedGamePreparation } from '../saveGame.js'
+import { chapterIndex } from '../missions/tideglass.js'
+import { startChapter, closeCampaign, initSaveGameSystem, initLastGameRecovery, maybeResumeLastPausedGame, finishLiveUpdateRecovery, persistLastGameCheckpoint, waitForSavedGamePreparation } from '../saveGame.js'
 import { initReplaySystem } from '../replaySystem.js'
 import { showNotification } from '../ui/notifications.js'
 import { resetAttackDirections } from '../ai/enemyStrategies.js'
@@ -1617,6 +1618,7 @@ class Game {
   }
 
   async resetGameWithNewMap(seed, options = {}) {
+    closeCampaign()
     clearPathCache()
     clearFlowFields()
     const textures = getTextureManager()
@@ -1754,6 +1756,8 @@ class Game {
     if (getResumableHostProof()) { showNotification('Save this match and use the explicit saved-match resume controls.'); return false }
     if (gameState.multiplayerSession?.isRemote && gameState.multiplayerSession.localRole === 'client') return false
     if (!rematch && canHostProposeRound()) return runHostRoundChange(() => this.resetGame(true))
+    const chapter = chapterIndex(gameState)
+    if (chapter >= 0) return startChapter(chapter)
     window.logger('Resetting game...')
     terminateAllSounds()
 

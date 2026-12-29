@@ -1,3 +1,4 @@
+import { chapterIndex } from '../missions/tideglass.js'
 import { isOrdinaryBlueprintReservation } from '../planning/ordinaryBlueprintPolicy.js'
 import { gameState } from '../gameState.js'
 import {
@@ -64,7 +65,7 @@ export function generateRandomId(prefix = 'id') {
 }
 
 function ensurePartyStates() {
-  const partyCount = Math.max(2, Math.min(gameState.playerCount || 2, MAX_MULTIPLAYER_PARTIES))
+  const partyCount = gameState.playerCount === 1 && chapterIndex(gameState) >= 0 ? 1 : Math.max(2, Math.min(gameState.playerCount || 2, MAX_MULTIPLAYER_PARTIES))
   const localPartyId = normalizePartyId(gameState.humanPlayer || 'player1')
   const isRemoteClient = Boolean(gameState.multiplayerSession?.isRemote && gameState.multiplayerSession?.localRole === 'client')
 

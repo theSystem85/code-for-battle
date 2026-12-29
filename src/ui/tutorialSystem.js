@@ -1,3 +1,4 @@
+import { chapterIndex } from '../missions/tideglass.js'
 import { benchmarkBlocksTutorial } from '../benchmark/tutorialGuard.js'
 import { isGraphicsTunerFrame } from '../benchmark/graphicsTunerFrame.js'
 import { gameState } from '../gameState.js'
@@ -337,7 +338,7 @@ class TutorialSystem {
   }
 
   start({ reset = false, resume = false, manual = false } = {}) {
-    if (benchmarkBlocksTutorial() || !this.settings.showTutorial) {
+    if ((!manual && chapterIndex(gameState) >= 0) || benchmarkBlocksTutorial() || !this.settings.showTutorial) {
       this.stop()
       return
     }
@@ -570,6 +571,10 @@ class TutorialSystem {
       this.backButton.disabled = this.stepIndex === 0
     }
 
+    this.highlightStep(step)
+  }
+
+  highlightStep(step) {
     this.clearHighlight()
     if (step.highlightSelector) {
       const selector = step.id === 'crew-system' && countPlayerBuildings('hospital') > 0

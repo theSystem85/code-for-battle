@@ -6,5 +6,6 @@ export function decodeMission(url) {
   const binary = globalThis.atob(url.slice(url.indexOf(',') + 1))
   const mission = JSON.parse(decodeText(unpackBytes(Uint8Array.from(binary, char => char.charCodeAt(0)))))
   if (!mission.id || typeof mission.state !== 'string') throw new Error('Invalid mission')
-  return Object.assign(mission, { fileSizeBytes: binary.length })
+  // Runtime size belongs to the list UI. Keep the serialized mission identical to its CFBZ payload.
+  return Object.defineProperty(mission, 'fileSizeBytes', { value: binary.length })
 }

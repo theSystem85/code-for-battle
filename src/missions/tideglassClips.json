@@ -1,0 +1,150 @@
+{
+  "script": "docs/tideglass-shots.md",
+  "tracks": [
+    "English dialogue",
+    "location ambience",
+    "spot effects"
+  ],
+  "shots": [
+    {
+      "id": "tideglass-01-a",
+      "beat": "intro",
+      "seconds": 16,
+      "status": "deferred",
+      "path": "/video/tideglass/tideglass-01-a.mp4"
+    },
+    {
+      "id": "tideglass-01-b",
+      "beat": "in-level update",
+      "seconds": 16,
+      "status": "deferred",
+      "path": "/video/tideglass/tideglass-01-b.mp4"
+    },
+    {
+      "id": "tideglass-02-a",
+      "beat": "inter-level",
+      "seconds": 16,
+      "status": "deferred",
+      "path": "/video/tideglass/tideglass-02-a.mp4"
+    },
+    {
+      "id": "tideglass-02-b",
+      "beat": "in-level update",
+      "seconds": 16,
+      "status": "deferred",
+      "path": "/video/tideglass/tideglass-02-b.mp4"
+    },
+    {
+      "id": "tideglass-03-a",
+      "beat": "inter-level",
+      "seconds": 16,
+      "status": "deferred",
+      "path": "/video/tideglass/tideglass-03-a.mp4"
+    },
+    {
+      "id": "tideglass-03-b",
+      "beat": "in-level update",
+      "seconds": 16,
+      "status": "deferred",
+      "path": "/video/tideglass/tideglass-03-b.mp4"
+    },
+    {
+      "id": "tideglass-04-a",
+      "beat": "inter-level",
+      "seconds": 16,
+      "status": "deferred",
+      "path": "/video/tideglass/tideglass-04-a.mp4"
+    },
+    {
+      "id": "tideglass-04-b",
+      "beat": "in-level update",
+      "seconds": 16,
+      "status": "deferred",
+      "path": "/video/tideglass/tideglass-04-b.mp4"
+    },
+    {
+      "id": "tideglass-05-a",
+      "beat": "inter-level",
+      "seconds": 16,
+      "status": "deferred",
+      "path": "/video/tideglass/tideglass-05-a.mp4"
+    },
+    {
+      "id": "tideglass-05-b",
+      "beat": "in-level update",
+      "seconds": 16,
+      "status": "deferred",
+      "path": "/video/tideglass/tideglass-05-b.mp4"
+    },
+    {
+      "id": "tideglass-06-a",
+      "beat": "inter-level",
+      "seconds": 16,
+      "status": "deferred",
+      "path": "/video/tideglass/tideglass-06-a.mp4"
+    },
+    {
+      "id": "tideglass-06-b",
+      "beat": "in-level update",
+      "seconds": 16,
+      "status": "deferred",
+      "path": "/video/tideglass/tideglass-06-b.mp4"
+    },
+    {
+      "id": "tideglass-07-a",
+      "beat": "inter-level",
+      "seconds": 16,
+      "status": "deferred",
+      "path": "/video/tideglass/tideglass-07-a.mp4"
+    },
+    {
+      "id": "tideglass-07-b",
+      "beat": "in-level update",
+      "seconds": 16,
+      "status": "deferred",
+      "path": "/video/tideglass/tideglass-07-b.mp4"
+    },
+    {
+      "id": "tideglass-08-a",
+      "beat": "inter-level",
+      "seconds": 16,
+      "status": "deferred",
+      "path": "/video/tideglass/tideglass-08-a.mp4"
+    },
+    {
+      "id": "tideglass-08-b",
+      "beat": "in-level update",
+      "seconds": 16,
+      "status": "deferred",
+      "path": "/video/tideglass/tideglass-08-b.mp4"
+    },
+    {
+      "id": "tideglass-09-a",
+      "beat": "inter-level",
+      "seconds": 16,
+      "status": "deferred",
+      "path": "/video/tideglass/tideglass-09-a.mp4"
+    },
+    {
+      "id": "tideglass-09-b",
+      "beat": "in-level update",
+      "seconds": 16,
+      "status": "deferred",
+      "path": "/video/tideglass/tideglass-09-b.mp4"
+    },
+    {
+      "id": "tideglass-10-a",
+      "beat": "inter-level",
+      "seconds": 16,
+      "status": "deferred",
+      "path": "/video/tideglass/tideglass-10-a.mp4"
+    },
+    {
+      "id": "tideglass-10-b",
+      "beat": "finale",
+      "seconds": 16,
+      "status": "deferred",
+      "path": "/video/tideglass/tideglass-10-b.mp4"
+    }
+  ]
+}

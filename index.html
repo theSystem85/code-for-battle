@@ -906,11 +906,12 @@
       <div id="saveLoadMenu" class="sidebar-accordion">
         <button id="saveLoadToggle" class="action-button sidebar-accordion__toggle" type="button"
           data-sidebar-accordion-toggle aria-expanded="false" aria-controls="saveLoadContent">
-          <span>Save/Load Game</span>
+          <span>Save/Load Game · Campaign</span>
           <span id="saveLoadToggleIcon" class="sidebar-accordion__icon" data-sidebar-accordion-icon>▼</span>
         </button>
         <div id="saveLoadContent" class="sidebar-accordion__content">
         <div class="sidebar-accordion__body">
+        <button id="tideglassOpen" class="action-button" type="button">Campaign · Tideglass</button>
         <div class="sidebar-save-toolbar">
           <div class="floating-label-input">
             <input id="saveLabelInput" class="sidebar-input" type="text" placeholder=" " maxlength="32">
@@ -2400,6 +2401,8 @@
     </section>
   </div>
 
+  <button type="button" id="tideglassDock" hidden>Check log</button>
+  <dialog id="tideglass" aria-labelledby="tideglassHeading"></dialog>
 </body>
 
 </html>
