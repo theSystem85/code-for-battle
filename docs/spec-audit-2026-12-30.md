@@ -244,6 +244,24 @@ backlog or infer a manual QA result from source inspection.
   081 biome-turn clause and the untraced rock/snow shoreline clauses, and
   the title-level 2026-11-04 U07074–U07078 bodies. No TODO records were
   read or changed. It is an evidence snapshot, not an acceptance test run.
+- [Qwen evidence batch 9](spec-audit-qwen-batch9.md) records 18 sampled
+  generic test-runner configuration/test-ID metadata, Dev
+  workflow/versioning, generic config-search UI, keyboard camera movement,
+  transport numeric diagnostics, serialization compression envelope,
+  multiplayer participant/rejoin metadata and scenery visual-eligibility
+  requirements across 9 specs at commit `f4302bc6`: 1 source-aligned, 11 partial and 6 spec gaps (findings recorded, no spec prose weakened). None of
+  these specs was sampled in an earlier batch. It adds durable, non-normative
+  evidence links to the nine batch-9 specs and records open findings on the
+  stale 023 JSON-coverage-reporter and `HTMLMediaElement` mock claims, the
+  027 video-timing/`test:e2e:file` drift and the source-only headless
+  mute-policy clauses, the dev-branch Netlify-preview wording contradicted by
+  the shipped ignore tests (all PR previews build without a GitHub lookup),
+  the savegame-compression evaluation since adopted as runtime
+  `src/saveEnvelope.js` code (its experiment path no longer exists), the
+  source-only network-stats overlay presentation, the title-level 131
+  snow-placement bodies and the 131 sheet-availability clauses superseded by
+  the retired-sheet registry. No TODO records were read or changed. It is an
+  evidence snapshot, not an acceptance test run.
 - For a requirement with a canonical TODO ID, reuse that ID; link the spec,
   implementation and relevant test in the existing record and relevant spec
   rather than duplicating the item. Existing implementation and QA statuses

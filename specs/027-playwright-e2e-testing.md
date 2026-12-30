@@ -167,3 +167,5 @@ Validates airborne F22 destruction behavior after HP reaches zero:
 ## Related Specs
 - 023-vitest-testing-framework.md - Unit testing framework
 - 024-ci-pr-checks.md - CI integration
+
+Audit evidence: [Qwen batch 9](../docs/spec-audit-qwen-batch9.md) rows 3–4 sampled the runner configuration and the headless audio-mute policy against `playwright.config.js`, the `package.json` scripts and `tests/e2e/headlessMutedStorageState.json` (key names only) at commit `f4302bc6dd6bc25ddb573f0d83dee5eee3affcf4`. Status: spec-gap for configuration; partial for mute policy — the video-on-failure wording and the `test:e2e:file` snippet differ from the shipped config/script, and the mute policy is source-only with no inspected assertion. The apache/F22/airstrip test scenarios were outside the audit scope. Non-normative evidence snapshot: no tests were run and no manual QA is claimed; open findings stay in the report. Independent review: The actual video retention policy is on-first-retry, not on failure.
