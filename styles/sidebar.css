@@ -784,7 +784,8 @@ body.mobile-portrait #actions #powerDisconnectBtn {
   font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-/* Button icons */
+/* Keep the action and status rows on a consistent 20px icon grid.
+   Text labels (such as the control group numbers) can remain wider. */
 .button-icon {
   width: 20px;
   height: 20px;
@@ -1884,9 +1885,9 @@ body.mobile-landscape #mobileBuildMenuContainer .tab-content.active .production-
   margin-top: 10px;
 }
 
-/* Make sure music icon is visible and properly sized */
+/* Match the sidebar action icon grid, including the music toggle. */
 .music-icon {
-  font-size: 24px;
+  font-size: 20px;
   font-weight: bold;
   display: flex;
   align-items: center;
@@ -2626,10 +2627,11 @@ body.is-touch .save-overview-button {
 #pauseBtn .play-pause-icon::before {
   content: '';
   display: block;
-  width: 18px;
-  height: 20px;
+  /* Optical size: solid playback shapes need more internal padding than strokes. */
+  width: 13px;
+  height: 16px;
   background: #fff;
-  clip-path: polygon(12% 0, 100% 50%, 12% 100%);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
 }
 

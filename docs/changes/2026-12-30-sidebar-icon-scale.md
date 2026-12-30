@@ -1,0 +1,3 @@
+- [x] **Consistent sidebar action icon scale**
+  - Keep the existing 20 CSS pixel icon grid, optically reduce the solid white play/pause shape, match the music toggle size, and use a centered vector restart icon without changing button hit areas or playback behavior.
+  - Spec: none (cosmetic toolbar adjustment).
