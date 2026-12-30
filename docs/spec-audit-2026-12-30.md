@@ -280,6 +280,27 @@ backlog or infer a manual QA result from source inspection.
   title-level local-AI accordion/remember-key/pilot-preview clauses and the
   mocked-endpoint scope of the reachability assertions. No TODO records were
   read or changed. It is an evidence snapshot, not an acceptance test run.
+- [Qwen evidence batch 11](spec-audit-qwen-batch11.md) records 19 sampled
+  generic multiplayer heartbeat/pause status, invite-button visual status and
+  party-badge, rematch consent lifecycle, scenery mixed-biome generation,
+  SSE image-converter UI/format metadata, automation view-toggle/text-view
+  accessibility and phone-modal, and generic `.cfbl` import/export
+  validation/UI requirements across 9 specs at commit `569de909`: 1
+  source-aligned, 18 partial and no spec gaps or unverified rows (findings
+  recorded, no spec prose weakened). None of these specs was sampled in an
+  earlier batch. It adds durable, non-normative evidence links to the nine
+  batch-11 specs and records open findings on the source-only 034 reconnect
+  timer labels and kick-timer clause, the unasserted 061 invite progression
+  and badge contrast/width/border surface (the `Invite ready` host
+  notification survives outside the governed status text), the fully
+  untested 064 converter, the source-only 075 distribution modes,
+  plateau-snow bodies, camera-preserving regeneration and stateSync restore,
+  the title-level 103 focus-indicator clause, the unasserted 104
+  keyboard-dispatch path and escape-behavior body, the title-level 105
+  focus-trap/teardown clauses, the source-only rematch timeout/concurrent-
+  proposal/pause-restore branches and the source-only CFBL import sidebar
+  notification/subscription wiring. No TODO records were read or changed. It
+  is an evidence snapshot, not an acceptance test run.
 - For a requirement with a canonical TODO ID, reuse that ID; link the spec,
   implementation and relevant test in the existing record and relevant spec
   rather than duplicating the item. Existing implementation and QA statuses

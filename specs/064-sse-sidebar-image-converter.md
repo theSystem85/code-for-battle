@@ -22,3 +22,5 @@ Add an expandable section in the Sprite Sheet Editor (SSE) sidebar (positioned b
 ## UX Notes
 - Show concise status text for success/failure.
 - Highlight drop-zone affordance while dragging files over it.
+
+Audit evidence: [Qwen batch 11](../docs/spec-audit-qwen-batch11.md) rows 6–7 sampled requirements 1–9 against `index.html` (`#sseImageConverterAccordion` and its inputs before the Tile size control) and `src/ui/mapEditorControls.js` (`getSseConverterConfig` clamping, `buildConvertedFilename`, local-canvas `toBlob` download) at commit `569de9094a1f8bf2bb458f2d230bb60a502bf106`. Status: partial — every clause matches the shipped markup/JS (three numeric inputs with the documented ranges/defaults, `.png/.jpg/.jpeg/.webp` acceptance, local-only conversion, `_q<compression>_<width>x<height>` suffix, floating-label treatment), but no test references the converter and no assertion was inspected. Non-normative evidence snapshot: no tests were run, no conversion output was measured and no manual QA is claimed; open findings stay in the report.
