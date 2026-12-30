@@ -194,6 +194,17 @@ backlog or infer a manual QA result from source inspection.
   source or test file changed since `11a71a7b`, and adds evidence links to
   the ten batch-4 specs. No TODO records were read or changed. It is an
   evidence snapshot, not an acceptance test run.
+- [Qwen evidence batch 5](spec-audit-qwen-batch5.md) records 12 sampled
+  ordinary resource/power/noncombat-production-UI requirements across 10
+  specs at commit `87a5b8b7`: 3 source-aligned and 9 partial (findings
+  recorded, no spec prose weakened; no spec gaps or unverified rows). None of
+  these specs was sampled in an earlier batch. It reuses the already
+  source-linked BUG-213611f2 emergency-fuel ID without touching records, and
+  records open findings on stack-controls replay/presentation assertions, the
+  spawn-progress explicit-pause bar discrepancy, and the 060 stagnation
+  recovery plus an embedded external prompt-history fragment in that spec.
+  No TODO records were read or changed. It is an evidence snapshot, not an
+  acceptance test run.
 - For a requirement with a canonical TODO ID, reuse that ID; link the spec,
   implementation and relevant test in the existing record and relevant spec
   rather than duplicating the item. Existing implementation and QA statuses

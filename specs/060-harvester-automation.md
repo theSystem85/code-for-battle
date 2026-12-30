@@ -31,3 +31,7 @@ finish up but do NOT run the e2e tests now
 
 - `harvester-automation.md` is the operator-facing reference that visualizes this automation.
 - This spec intentionally separates player command ownership from enemy retreat ownership so only one subsystem controls a harvester at a time.
+
+## Audit evidence
+
+Audit evidence: [Qwen batch 5](../docs/spec-audit-qwen-batch5.md) rows 8–9 sampled the player-command ownership and manual ore target handling against `src/game/harvesterLogic.js` `handleManualOreTarget`, the 0.25 manual arrival tolerance and the U01857/U01859/U01860/U01861/U04697 assertions (source-aligned), and the 60-second goal-progress stagnation recovery against the `HARVESTER_LONG_TERM_STAGNATION_MS` gate at `src/game/harvesterLogic.js`:54/:2180–2199 (partial: no inspected assertion found) at commit `87a5b8b7d052bb5ba1e40dc95b9f1560e07a05e5`. Enemy retreat (req 6) is combat-adjacent and was outside that batch's scope. Recorded finding: lines 23–33 of this file contain an embedded external editor-generated prompt-history fragment; it was reported in the batch report and left untouched. Non-normative evidence snapshot: no tests were run for it and no manual QA is claimed.

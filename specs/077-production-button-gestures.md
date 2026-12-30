@@ -26,3 +26,7 @@
 - Regression coverage must exercise a reparented portrait-condensed button whose horizontal `#production` scroll changes without any delivered pointer/touch move before release.
 - `tests/unit/productionQueue.test.js` covers stack count and cancellation in the independent ground, air, and naval production lanes.
 - `npx playwright test tests/e2e/productionButtonGestureParity.test.js tests/e2e/mobileProductionScrollSafety.test.js --project=chromium --reporter=line --workers=1` verifies native desktop building drag, lower-half decrement and drag-rally queuing for ground/air/water, plus real touch scrolling that queues nothing for building/ground/air/water categories.
+
+## Audit evidence
+
+Audit evidence: [Qwen batch 5](../docs/spec-audit-qwen-batch5.md) row 12 sampled the release-coordinate half classification, movement/scroll veto, DOM-ancestry scroll-container resolution after reparenting and the static pan-x/pan-y axes against `src/ui/productionControllerInteractions.js` `isUpperHalfClick`/`attachMobileDragHandlers`, `styles/base.css` touch-action declarations and the U03464–U03471/U07413 assertions at commit `87a5b8b7d052bb5ba1e40dc95b9f1560e07a05e5`. Status: partial; the two cited E2E specs exist but were not run, and the 50 ms WebKit wait timer was not traced separately. Independent review: The specific WebKit wait timer and browser-device assertions were not inspected. Non-normative evidence snapshot: no tests were run for it and no manual QA is claimed.
