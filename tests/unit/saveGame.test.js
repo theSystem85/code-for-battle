@@ -588,7 +588,7 @@ describe('saveGame.js', () => {
       gameState.humanPlayer = 'player1'
       gameState.multiplayerSession = { localRole: 'host', isRemote: true, inviteToken: 'private-test-token' }
       gameState.partyStates = [{ partyId: 'player2', aiActive: false, lastConnectedAt: 123, owner: 'Guest A', shortCode: 'private-short-code' }]
-      saveGameModule.saveGame('PrivateRoster')
+      await saveGameModule.saveGame('PrivateRoster')
       const save = readPersistedSave(key)
       expect(save).not.toContain('private-test-token')
       expect(save).not.toContain('private-short-code')
@@ -1527,6 +1527,36 @@ describe('saveGame.js', () => {
 
       // Each save should have at least a load button
       expect(buttons.length).toBeGreaterThan(0)
+    })
+  })
+
+  describe('map save file drop handlers', () => {
+    afterEach(() => {
+      saveGameModule.resetMapSaveFileDropHandlersForTests()
+      const canvas = document.getElementById('gameCanvas')
+      if (canvas) canvas.remove()
+    })
+
+    it('[U99002] registers map drop handlers independently of the deferred save menu init', () => {
+      const canvas = document.createElement('canvas')
+      canvas.id = 'gameCanvas'
+      document.body.appendChild(canvas)
+
+      saveGameModule.resetMapSaveFileDropHandlersForTests()
+      saveGameModule.initMapSaveFileDropHandlers()
+      expect(() => saveGameModule.initMapSaveFileDropHandlers()).not.toThrow()
+
+      const saveBtn = document.createElement('button')
+      saveBtn.id = 'saveGameBtn'
+      document.body.appendChild(saveBtn)
+      const labelInput = document.createElement('input')
+      labelInput.id = 'saveLabelInput'
+      document.body.appendChild(labelInput)
+      const list = document.createElement('ul')
+      list.id = 'saveGamesList'
+      document.body.appendChild(list)
+
+      expect(() => saveGameModule.initSaveGameSystem()).not.toThrow()
     })
   })
 

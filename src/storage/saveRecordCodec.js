@@ -8,7 +8,7 @@ const fallbackPrefix = 'CFBZ1:'
 const minCompressBytes = 1024
 const maxEnvelopeTextLength = Math.ceil((maxRaw + 1024 * 1024) * 4 / 3) + fallbackPrefix.length + 4
 
-function isSaveRecord(key) {
+export function isSaveRecord(key) {
   return typeof key === 'string' && ((key.startsWith('rts_save_') && key !== 'rts_save_export_format') || key.startsWith('rts_replay_'))
 }
 

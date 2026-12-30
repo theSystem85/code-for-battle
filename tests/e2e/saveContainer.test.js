@@ -124,6 +124,26 @@ test('[E99907] @slow all canonical Dev scenario URLs restore the original JSON a
   }
 })
 
+test('[E99000] dropping a CFBZ file right after startup loads before deferred save UI init', async({ page }) => {
+  await page.goto('/?seed=41&size=100&players=2')
+  await page.waitForFunction(() => window.gameState?.gameStarted && document.getElementById('loadingScreen')?.getAttribute('aria-busy') === 'false')
+  const result = await page.evaluate(async() => {
+    const { packFile } = await import('/src/saveEnvelope.js')
+    const { builtinMissions } = await import('/src/missions/index.js')
+    const mission = { ...builtinMissions[0], label: 'Startup drop' }
+    const expectedMoney = JSON.parse(mission.state).gameState.money
+    const packed = await packFile(new Blob([JSON.stringify(mission)]))
+    const dataTransfer = new window.DataTransfer()
+    dataTransfer.items.add(new window.File([packed], 'startup-drop.cfbz'))
+    document.getElementById('gameCanvas').dispatchEvent(new window.DragEvent('drop', { dataTransfer, bubbles: true }))
+    return { expectedMoney, money: window.gameState.money }
+  })
+  await page.waitForFunction(
+    expected => window.gameState.money === expected,
+    result.expectedMoney
+  )
+})
+
 test('[E99908] @slow dropping a CFBZ file restores its snapshot without writing a named save', async({ page }) => {
   await start(page)
   const result = await page.evaluate(async() => {

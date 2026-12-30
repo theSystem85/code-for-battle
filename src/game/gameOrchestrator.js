@@ -47,7 +47,7 @@ import { setProductionControllerRef } from '../network/gameCommandSync.js'
 import { initFactories } from '../factories.js'
 import { initializeGameAssets, generateMap as generateMapFromSetup, cleanupOreFromBuildings } from '../gameSetup.js'
 import { chapterIndex } from '../missions/tideglass.js'
-import { startChapter, closeCampaign, initSaveGameSystem, initLastGameRecovery, maybeResumeLastPausedGame, finishLiveUpdateRecovery, persistLastGameCheckpoint, waitForSavedGamePreparation } from '../saveGame.js'
+import { startChapter, closeCampaign, initMapSaveFileDropHandlers, initSaveGameSystem, initLastGameRecovery, maybeResumeLastPausedGame, finishLiveUpdateRecovery, persistLastGameCheckpoint, waitForSavedGamePreparation } from '../saveGame.js'
 import { initReplaySystem } from '../replaySystem.js'
 import { showNotification } from '../ui/notifications.js'
 import { resetAttackDirections } from '../ai/enemyStrategies.js'
@@ -1000,6 +1000,7 @@ class Game {
     gameState.gamePaused = false
 
     setGamePauseIcon(false)
+    initMapSaveFileDropHandlers()
   }
 
 

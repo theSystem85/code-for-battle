@@ -29,7 +29,7 @@ async function openSaveList(page) {
     await flushGameStorageWrites()
     updateSaveGamesList()
     const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open('code-for-battle-storage', 1)
+      const request = globalThis.indexedDB.open('code-for-battle-storage', 1)
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error)
     })

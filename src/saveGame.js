@@ -108,10 +108,13 @@ import {
   getStoredEntries,
   getStoredItem,
   getStoredItemSize,
+  hasPendingStorageWrites,
   hasStoredItem,
   isGameStorageAvailable,
+  persistsToIndexedDb,
   removeStoredItem,
-  setStoredItem
+  setStoredItem,
+  waitForStoredItemWrite
 } from './storage/indexedDbStorage.js'
 import {
   COMPACT_SAVE_FORMAT,
@@ -142,6 +145,10 @@ let lastPauseState = Boolean(gameState.gamePaused)
 let saveQuotaExceeded = false
 let storageEstimateCache = null
 let mapFileDropListenersAttached = false
+
+export function resetMapSaveFileDropHandlersForTests() {
+  mapFileDropListenersAttached = false
+}
 let saveGraphicsReady = Promise.resolve()
 
 function deriveDeterministicSessionSeed(state = {}) {
@@ -196,7 +203,7 @@ function saveLastGameCheckpoint(reason = '') {
   if (!canPersistLastGame()) return
 
   try {
-    saveGame(LAST_GAME_LABEL)
+    void saveGame(LAST_GAME_LABEL)
     if (reason) {
       window.logger(`Auto-saved ${LAST_GAME_LABEL} checkpoint (${reason})`)
     }
@@ -216,7 +223,7 @@ export async function prepareForLiveUpdateReload() {
   const saved = canPersistLastGame()
   if (saved) {
     // Propagate serialization/storage errors so an update cannot discard the game.
-    saveGame(LAST_GAME_LABEL)
+    await saveGame(LAST_GAME_LABEL)
     markLastGameResumePending()
   }
   await flushGameStorageWrites()
@@ -1268,7 +1275,7 @@ export function persistPeriodicCheckpoint() {
   return job
 }
 
-export function saveGame(label) {
+export async function saveGame(label) {
   if (demoCheckpoint) throw new Error('Exit the demo before saving')
   checkpointWriteEpoch++
   ensurePlayerBuildHistoryLoaded()
@@ -1276,11 +1283,27 @@ export function saveGame(label) {
   const key = SAVE_STORAGE_KEY_PREFIX + saveObj.label
   const encoded = encodeCompactSave(saveObj)
   setStoredItem(key, encoded)
+  refreshSaveStoragePendingStatus()
+  await waitForStoredItemWrite(key)
+  if (persistsToIndexedDb() && !await verifyStoredItemPersisted(key)) {
+    throw new Error(`Save "${saveObj.label}" did not persist durably`)
+  }
+  refreshSaveStoragePendingStatus()
   if (key !== LAST_GAME_STORAGE_KEY && resumableFeatureEnabled()) {
     storeSavedMultiplayerRoster(key, gameState, saveObj.time)
     rememberActiveResumableSave(key, saveObj.time, encoded)
   }
   saveQuotaExceeded = false
+}
+
+function refreshSaveStoragePendingStatus() {
+  const status = document.getElementById('saveStoragePendingStatus')
+  if (!status) return
+  const pending = hasPendingStorageWrites()
+  status.hidden = !pending
+  status.textContent = pending
+    ? 'Browser storage is still finalizing compressed saves. Keep this tab open until this clears.'
+    : ''
 }
 
 function isQuotaExceededError(error) {
@@ -2858,6 +2881,7 @@ export function updateSaveGamesList() {
 
   hideSaveOverview()
   list.innerHTML = ''
+  refreshSaveStoragePendingStatus()
   const saves = getSaveGames()
   const quota = storageEstimateCache || { usage: 0, quota: FALLBACK_STORAGE_QUOTA_BYTES }
   const freeBytes = Math.max(0, (quota.quota || 0) - (quota.usage || 0))
@@ -3007,6 +3031,58 @@ export async function startChapter(index) {
   }
 }
 
+export function initMapSaveFileDropHandlers() {
+  const gameCanvas = document.getElementById('gameCanvas')
+  if (!gameCanvas || mapFileDropListenersAttached) return
+
+  mapFileDropListenersAttached = true
+
+  const isFileDragEvent = (event) => {
+    const transferTypes = event?.dataTransfer?.types
+    if (!transferTypes) return false
+    return Array.from(transferTypes).includes('Files')
+  }
+
+  const isPointInsideCanvas = (event) => {
+    if (!gameCanvas) return false
+    const rect = gameCanvas.getBoundingClientRect()
+    const clientX = Number.isFinite(event?.clientX) ? event.clientX : -1
+    const clientY = Number.isFinite(event?.clientY) ? event.clientY : -1
+    return clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom
+  }
+
+  document.addEventListener('dragover', (event) => {
+    if (!isFileDragEvent(event)) return
+    if (!isPointInsideCanvas(event)) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'copy'
+  }, true)
+
+  document.addEventListener('drop', async(event) => {
+    if (!isFileDragEvent(event)) return
+    if (!isPointInsideCanvas(event)) return
+    event.preventDefault()
+    event.stopPropagation()
+    const files = Array.from(event.dataTransfer?.files || [])
+    if (files.length === 0) return
+    await loadDroppedFilesWithoutPersisting(files)
+  }, true)
+
+  gameCanvas.addEventListener('dragover', (event) => {
+    if (!event.dataTransfer?.files?.length) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'copy'
+  })
+
+  gameCanvas.addEventListener('drop', async(event) => {
+    if (!event.dataTransfer?.files?.length) return
+    event.preventDefault()
+    event.stopPropagation()
+    const files = Array.from(event.dataTransfer.files)
+    await loadDroppedFilesWithoutPersisting(files)
+  })
+}
+
 export function initSaveGameSystem() {
   const campaignButton = document.getElementById('tideglassOpen')
   if (campaignButton) campaignButton.onclick = async() => {
@@ -3019,7 +3095,6 @@ export function initSaveGameSystem() {
   const importSaveBtn = document.getElementById('importSaveBtn')
   const importSaveInput = document.getElementById('importSaveInput')
   const saveLabelInput = document.getElementById('saveLabelInput')
-  const gameCanvas = document.getElementById('gameCanvas')
   const saveFileFormatSelect = document.getElementById('saveFileFormatSelect')
 
   if (saveFileFormatSelect) {
@@ -3040,7 +3115,7 @@ export function initSaveGameSystem() {
 
     const label = document.getElementById('saveLabelInput').value.trim()
     try {
-      saveGame(label)
+      await saveGame(label)
       if (resumableFeatureEnabled()) await waitForResumableSaveBinding()
       await refreshStorageEstimateCache()
       updateSaveGamesList()
@@ -3086,54 +3161,7 @@ export function initSaveGameSystem() {
     })
   }
 
-  const isFileDragEvent = (event) => {
-    const transferTypes = event?.dataTransfer?.types
-    if (!transferTypes) return false
-    return Array.from(transferTypes).includes('Files')
-  }
-
-  const isPointInsideCanvas = (event) => {
-    if (!gameCanvas) return false
-    const rect = gameCanvas.getBoundingClientRect()
-    const clientX = Number.isFinite(event?.clientX) ? event.clientX : -1
-    const clientY = Number.isFinite(event?.clientY) ? event.clientY : -1
-    return clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom
-  }
-
-  if (gameCanvas && !mapFileDropListenersAttached) {
-    mapFileDropListenersAttached = true
-
-    document.addEventListener('dragover', (event) => {
-      if (!isFileDragEvent(event)) return
-      if (!isPointInsideCanvas(event)) return
-      event.preventDefault()
-      event.dataTransfer.dropEffect = 'copy'
-    }, true)
-
-    document.addEventListener('drop', async(event) => {
-      if (!isFileDragEvent(event)) return
-      if (!isPointInsideCanvas(event)) return
-      event.preventDefault()
-      event.stopPropagation()
-      const files = Array.from(event.dataTransfer?.files || [])
-      if (files.length === 0) return
-      await loadDroppedFilesWithoutPersisting(files)
-    }, true)
-
-    gameCanvas.addEventListener('dragover', (event) => {
-      if (!event.dataTransfer?.files?.length) return
-      event.preventDefault()
-      event.dataTransfer.dropEffect = 'copy'
-    })
-
-    gameCanvas.addEventListener('drop', async(event) => {
-      if (!event.dataTransfer?.files?.length) return
-      event.preventDefault()
-      event.stopPropagation()
-      const files = Array.from(event.dataTransfer.files)
-      await loadDroppedFilesWithoutPersisting(files)
-    })
-  }
+  initMapSaveFileDropHandlers()
 
   // Allow saving by pressing Enter in the input field
   if (saveLabelInput) {

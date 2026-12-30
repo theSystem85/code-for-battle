@@ -2020,6 +2020,13 @@ body.mobile-landscape #mobileBuildMenuContainer .tab-content.active .production-
   background: rgba(247, 74, 74, 0.18);
 }
 
+.save-storage-pending {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #f5d78e;
+}
+
 .save-replay-tabs {
   display: flex;
   gap: 6px;

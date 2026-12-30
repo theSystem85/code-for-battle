@@ -1,6 +1,6 @@
 import { withTimeout } from '../utils/assetLoading.js'
 import { isGraphicsTunerFrame } from '../benchmark/graphicsTunerFrame.js'
-import { decodeStoredRecord, encodeIndexedDbRecord, encodeLegacyRecord, recordPayloadSize } from './saveRecordCodec.js'
+import { decodeStoredRecord, encodeIndexedDbRecord, encodeLegacyRecord, isSaveRecord, recordPayloadSize } from './saveRecordCodec.js'
 const DB_NAME = 'code-for-battle-storage'
 const DB_VERSION = 1
 const STORE_NAME = 'keyValue'
@@ -18,6 +18,7 @@ let databasePromise = null
 let initialized = false
 let initializePromise = null
 let hydrationAbandoned = false
+let lifecycleFlushListenersAttached = false
 
 function getLogger() {
   return globalThis.window?.logger || console
@@ -164,14 +165,26 @@ function queueKeyWrite(key, operation) {
 function persistValue(key, value) {
   if (!supportsIndexedDb()) return Promise.resolve()
   return queueKeyWrite(key, async() => {
+  // Named saves compress asynchronously. Commit the exact text first so an
+  // immediate reload still restores the game even if compression is pending.
+    if (isSaveRecord(key)) {
+      const durablePlain = await runStoreOperation('readwrite', store => {
+        store.put({ key, value })
+        return true
+      })
+      if (durablePlain) persistedSizes.set(key, recordPayloadSize(value))
+    }
+
     const encoded = await encodeIndexedDbRecord(key, value)
-    // A single readwrite transaction atomically replaces the whole record.
-    // If compression or the transaction fails, no partial record is written.
-    const committed = await runStoreOperation('readwrite', store => {
-      store.put({ key, value: encoded })
-      return true
-    })
-    if (committed) persistedSizes.set(key, recordPayloadSize(encoded))
+    if (!isSaveRecord(key) || encoded !== value) {
+      // A single readwrite transaction atomically replaces the whole record.
+      // If compression or the transaction fails, no partial record is written.
+      const committed = await runStoreOperation('readwrite', store => {
+        store.put({ key, value: encoded })
+        return true
+      })
+      if (committed) persistedSizes.set(key, recordPayloadSize(encoded))
+    }
   })
 }
 
@@ -239,6 +252,7 @@ export function initializeGameStorage() {
       }
       initialized = true
       initializationMutations.clear()
+      initBrowserStorageLifecycleFlush()
     })()
   }
 
@@ -251,6 +265,10 @@ export function isGameStorageReady() {
 
 export function isGameStorageAvailable() {
   return supportsIndexedDb() || cache.size >= 0
+}
+
+export function persistsToIndexedDb() {
+  return supportsIndexedDb()
 }
 
 export function getStoredItem(key) {
@@ -342,6 +360,34 @@ export async function verifyStoredItemPersisted(key) {
 
 export async function flushGameStorageWrites() {
   await Promise.allSettled(Array.from(pendingWrites))
+}
+
+export function waitForStoredItemWrite(key) {
+  return keyWrites.get(key) || Promise.resolve()
+}
+
+export function hasPendingStorageWrites() {
+  return pendingWrites.size > 0
+}
+
+export function initBrowserStorageLifecycleFlush() {
+  if (lifecycleFlushListenersAttached) return
+  lifecycleFlushListenersAttached = true
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') void flushGameStorageWrites()
+    })
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', () => {
+      void flushGameStorageWrites()
+    })
+    window.addEventListener('beforeunload', () => {
+      void flushGameStorageWrites()
+    })
+  }
 }
 
 export function resetGameStorageForTests(entries = {}) {

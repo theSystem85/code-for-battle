@@ -265,7 +265,7 @@ async function runCivilianOrbitalFlow(browser, width, [first, second] = OLDER_PA
     // Persistence: save, reload and load the ordinary save again.
     await page.evaluate(async label => {
       const mod = await import('/src/saveGame.js')
-      mod.saveGame(label)
+      await mod.saveGame(label)
     }, SAVE_LABEL)
     await page.reload()
     await page.waitForFunction(() => window.gameState?.gameStarted, null, { timeout: 60000 })

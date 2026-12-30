@@ -185,7 +185,7 @@ async function verifyReceiver(browser, width, testInfo) {
     await expectGrid(200)
     await power.click()
 
-    await page.evaluate(async label => (await import('/src/saveGame.js')).saveGame(label), SAVE_LABEL)
+    await page.evaluate(async label => { await (await import('/src/saveGame.js')).saveGame(label) }, SAVE_LABEL)
     await page.reload()
     await page.waitForFunction(() => window.gameState?.gameStarted, null, { timeout: 60000 })
     await waitForLoadingScreenHidden(page)

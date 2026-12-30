@@ -1,0 +1,4 @@
+{
+  "description": "Saving finishes only after browser storage is durable, and map save drops work as soon as the battle loads.",
+  "todoIds": ["BUG-a5391d955eec4eefa8ee3f08b10d337c", "BUG-1e8675db2b4a4d5ba9b5ae1ef0e77846"]
+}

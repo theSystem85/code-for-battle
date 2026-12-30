@@ -7,7 +7,7 @@ test('[E99961] saves, reloads and exports the same compressed browser checkpoint
   await page.evaluate(async() => {
     const { saveGame } = await import('/src/saveGame.js')
     window.gameState.money = 123456
-    saveGame('Synthetic browser compression')
+    await saveGame('Synthetic browser compression')
   })
   const before = await page.evaluate(async() => {
     const storage = await import('/src/storage/indexedDbStorage.js')
