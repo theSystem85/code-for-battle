@@ -52,12 +52,29 @@ weapon/attack feature, a generic chat proxy or an automation editor.
   fallback; effective effects/master mute and volume, stale/duplicate guards,
   do not interrupt unrelated narration. Pausing/disabling cancels active AIA
   speech. Standard headless automation stays silent.
+- The bottom-left panel also carries one explicit, accessible Economy draft
+  entry button. It opens the existing validated economy review dialog
+  (specs/economy-draft.md) with its own configured JEV draft-model selection
+  — never the AIA commentary/narration model and never the CFB gateway. The
+  player opens the dialog explicitly, types or enables and starts the
+  microphone, reviews the transcript, sends explicitly, reviews the valid
+  editable draft and copies it manually; no new grammar, actions, model
+  endpoint, permissions or automation paths exist. The entry is usable only while the AIA is visible and unlocked by its powered AI Center in a supported session. The standalone Automation editor entry remains independent. A missing draft model is reported as a clear
+  actionable status on the entry and inside the dialog. Losing availability
+  (re-lock, unsupported or hidden session, disabling), hiding, closing,
+  resetting or a match change cancels recognition and any pending draft
+  request; repeated opens never stack a second dialog. Pausing keeps the
+  player-driven dialog alive. The Automation editor path is unchanged.
 
 ## Verification
 
+The AIA draft entry was separately checked on the current Dev candidate: seven new unit cases (U99986–U99992) and Chromium E99999 passed with mocked provider responses. It is disabled while locked/offline/unavailable; no actual microphone or provider was used.
+
 Focused AIA tests cover finite gateway projection and validation, unlock,
 settings isolation, lifecycle/rate/visibility, local composition, ordinary
-click actions, and speech gating. The six Qwen-origin browser E2Es exercise
+click actions, speech gating and the Economy draft entry lifecycle
+(U99986–U99992 plus the mocked E99999, which intercepts the draft endpoint
+and verifies that only ordinary commentary uses the gateway). The six Qwen-origin browser E2Es exercise
 the real panel and native building placement/queue UI in isolated ordinary
 local single-player fixtures with mocked private gateway replies, not actual
 model traffic. The model gateway health and model capacity are separately

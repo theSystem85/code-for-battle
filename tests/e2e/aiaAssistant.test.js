@@ -34,6 +34,13 @@ const SYNTHETIC_JEV_SETTINGS = {
   }]
 }
 
+// Same local pool, but with the shared validated-draft model explicitly
+// selected, so the AIA economy draft entry has a configured provider.
+const DRAFT_JEV_SETTINGS = {
+  ...SYNTHETIC_JEV_SETTINGS,
+  draftModelKey: 'ollama:qwen2.5:3b'
+}
+
 const SYNTHETIC_LLM_SETTINGS = {
   strategic: { enabled: false, tickSeconds: 60, provider: 'openai', verbosity: 'minimal', maxActions: 50 },
   commentary: { enabled: false, provider: 'openai', promptOverride: '', ttsEnabled: true, voiceName: '' },
@@ -57,7 +64,8 @@ const aiaStatus = page => page.locator('[data-testid="aia-status"]')
 async function setupAiaFixture(page, {
   aiaSettings = SYNTHETIC_AIA_SETTINGS,
   modelTurn = MODEL_TURN,
-  fulfillModel = true
+  fulfillModel = true,
+  jevSettings = SYNTHETIC_JEV_SETTINGS
 } = {}) {
   const modelRequests = []
   page.__aiaModelRequests = modelRequests
@@ -110,7 +118,7 @@ async function setupAiaFixture(page, {
         }
       }
     })
-  }, { aiaSettings, jevSettings: SYNTHETIC_JEV_SETTINGS, llmSettings: SYNTHETIC_LLM_SETTINGS })
+  }, { aiaSettings, jevSettings, llmSettings: SYNTHETIC_LLM_SETTINGS })
 
   await page.goto('/?seed=23&size=64&players=1&tutorial=0')
   await waitForLoadingScreenHidden(page)
@@ -389,6 +397,76 @@ test.describe('AIA player assistant', () => {
     await page.waitForFunction(() => Boolean(window.gameState?.gameStarted), null, { timeout: 30000 })
     await waitForAiaStatus(page, 'locked')
     await expect(page.locator('[data-testid="aia-overlay"]')).toBeVisible()
+    expect(page.__aiaPageErrors).toEqual([])
+  })
+
+  test('[E99999] opens the economy draft from the AIA overlay, uses only the configured JEV draft model and cancels with the panel', async({ page }) => {
+    // Fixture-only interception of the shared JEV Ollama endpoint the economy
+    // draft uses (no network, no real model, no credentials).
+    const draftRequests = []
+    page.__draftRequests = draftRequests
+    await page.exposeFunction('recordDraftFixtureRequest', body => draftRequests.push(body))
+    await page.addInitScript(() => {
+      // Same isolated perk fixture as economyDraft.test.js; required by the existing parser.
+      window.__AUTOMATION_PERK_MODE__ = 'allUnlocked'
+      const original = window.fetch
+      window.fetch = async(url, options) => {
+        const target = String(url)
+        if (target === 'http://localhost:11434/api/chat') {
+          await window.recordDraftFixtureRequest(JSON.parse(options.body))
+          return Response.json({ message: { content: 'harvester 4' } })
+        }
+        return original(url, options)
+      }
+    })
+    await setupAiaFixture(page, { jevSettings: DRAFT_JEV_SETTINGS })
+
+    // The explicit entry point lives in the bottom-left AIA overlay and is
+    // requires the AIA unlock before opening the draft.
+    await waitForAiaStatus(page, 'locked')
+    const entry = page.locator('[data-testid="aia-economy-draft"]')
+    await expect(entry).toBeVisible()
+    await expect(entry).toHaveAttribute('data-draft-model', 'configured')
+    await expect(entry).toBeDisabled()
+    await buildOwnAiCenter(page)
+    await waitForAiaStatus(page, 'ready')
+    await expect(entry).toBeEnabled()
+    await expect.poll(() => page.__aiaModelRequests.length).toBe(1)
+    const expectOnlyCommentary = () => {
+      expect(page.__aiaModelRequests.every(request => request.url === 'http://127.0.0.1:8027/v1/cfb/economy' && !request.postData.includes('Keep four harvesters'))).toBe(true)
+    }
+
+    await entry.click()
+    const panel = page.locator('.economy-review')
+    await expect(panel).toBeVisible()
+    // Ordinary AIA commentary may tick independently; it never receives the draft.
+    expectOnlyCommentary()
+
+    // Typed request, explicit send, reviewed valid draft.
+    await panel.getByLabel('English request').fill('Keep four harvesters')
+    await panel.getByRole('button', { name: 'Send for draft' }).click()
+    const draft = panel.getByLabel(/Editable CFBL/)
+    await expect(draft).toHaveValue(/unitCount\(unitType=harvester\)\.absolute < 4/)
+    await expect.poll(() => draftRequests.length).toBe(1)
+    // The request went to the configured JEV draft model, not the gateway.
+    expect(draftRequests[0].model).toBe('qwen2.5:3b')
+    expect(draftRequests[0].messages[1]).toEqual({ role: 'user', content: 'Keep four harvesters' })
+    expectOnlyCommentary()
+
+    // Discard closes the dialog without any insertion, save or activation.
+    await panel.getByRole('button', { name: 'Discard and close' }).click()
+    await expect(panel).toHaveCount(0)
+
+    // Reopen, then hide AIA through the real settings-change path: the open
+    // dialog (recognition and any pending request) is cancelled with it.
+    await entry.click()
+    await expect(panel).toBeVisible()
+    await page.evaluate(async() => {
+      const { updateAiaSettings } = await import('/src/aia/aiaSettings.js')
+      updateAiaSettings({ hidden: true })
+      document.dispatchEvent(new CustomEvent('aiaSettingsChanged'))
+    })
+    await expect(panel).toHaveCount(0)
     expect(page.__aiaPageErrors).toEqual([])
   })
 })

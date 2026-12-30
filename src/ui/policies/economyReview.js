@@ -145,6 +145,8 @@ export function createEconomyReview() {
   close.onclick = dismiss
   panel.oncancel = dismiss
   function open() {
+    // Never stack a duplicate dialog (e.g. repeated explicit entry clicks).
+    if (panel.open) return
     stopCurrentRecognition()
     provider = draftProvider()
     disclosure.textContent = provider

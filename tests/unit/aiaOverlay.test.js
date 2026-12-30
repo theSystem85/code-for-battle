@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest'
 
 import '../setup.js'
 
@@ -16,7 +16,8 @@ vi.mock('../../src/aia/aiaSettings.js', () => ({
   updateAiaSettings: spies.updateAiaSettings
 }))
 
-const { renderAiaOverlay, hideAiaOverlay, destroyAiaOverlay, AIA_OVERLAY_ID, AIA_CHIP_ID } = await import('../../src/aia/aiaOverlay.js')
+const { renderAiaOverlay, hideAiaOverlay, destroyAiaOverlay, dismissAiaEconomyDraft, AIA_OVERLAY_ID, AIA_CHIP_ID } = await import('../../src/aia/aiaOverlay.js')
+const { updateJevSettings } = await import('../../src/ai/jevSettings.js')
 
 function baseView(overrides = {}) {
   return {
@@ -37,6 +38,16 @@ describe('AIA overlay', () => {
     spies.runAiaAction.mockClear()
     spies.validateAiaAction.mockClear()
     spies.updateAiaSettings.mockClear()
+  })
+
+  beforeAll(() => {
+    // jsdom exposes HTMLDialogElement without modal semantics; add the small
+    // slice the shared economy review dialog relies on (open flag + close).
+    const proto = window.HTMLDialogElement.prototype
+    if (typeof proto.showModal !== 'function') {
+      proto.showModal = function() { this.open = true }
+      proto.close = function() { this.open = false }
+    }
   })
 
   it('[U11450] renders status, empty state and footnote for a ready session', () => {
@@ -154,5 +165,95 @@ describe('AIA overlay', () => {
     destroyAiaOverlay()
     expect(document.getElementById(AIA_OVERLAY_ID)).toBeNull()
     expect(document.getElementById(AIA_CHIP_ID)).toBeNull()
+  })
+
+  it('[U99987] renders an explicit accessible Economy draft entry beside Ask AIA now', () => {
+    renderAiaOverlay(baseView({ busy: true, status: 'ready' }))
+    const entry = document.querySelector('[data-testid="aia-economy-draft"]')
+    expect(entry).toBeTruthy()
+    expect(entry.tagName).toBe('BUTTON')
+    expect(entry.textContent).toBe('Economy draft')
+    expect(entry.getAttribute('aria-label')).toBe('Open economy draft assistant')
+    // The draft is player-driven: it stays usable while AIA is busy.
+    expect(entry.disabled).toBe(false)
+    const actions = document.querySelector('.aia-overlay__actions')
+    expect(actions.querySelectorAll('button')).toHaveLength(2)
+    expect(actions.querySelector('[data-testid="aia-ask-now"]')).toBeTruthy()
+  })
+
+  it('[U99992] refuses the AIA economy entry while locked, offline or unavailable', () => {
+    for (const status of ['locked', 'offline', 'unavailable', 'paused']) {
+      renderAiaOverlay(baseView({ status }))
+      const entry = document.querySelector('[data-testid="aia-economy-draft"]')
+      expect(entry.disabled).toBe(true)
+      entry.click()
+      expect(document.querySelector('dialog.economy-review')).toBeNull()
+    }
+  })
+
+  it('[U99988] opens the single shared economy review dialog and refuses duplicates', () => {
+    renderAiaOverlay(baseView())
+    const entry = document.querySelector('[data-testid="aia-economy-draft"]')
+    entry.click()
+    const panels = document.querySelectorAll('dialog.economy-review')
+    expect(panels).toHaveLength(1)
+    expect(panels[0].open).toBe(true)
+    expect(panels[0].querySelector('h3')?.textContent).toBe('My economy · draft assistant')
+    // A repeated explicit open never stacks a second dialog.
+    entry.click()
+    expect(document.querySelectorAll('dialog.economy-review')).toHaveLength(1)
+    dismissAiaEconomyDraft()
+    expect(document.querySelector('dialog.economy-review')).toBeNull()
+  })
+
+  it('[U99989] surfaces actionable missing draft model status on the entry and in the dialog', () => {
+    renderAiaOverlay(baseView())
+    const entry = document.querySelector('[data-testid="aia-economy-draft"]')
+    // No draft model is configured in the default fixture.
+    expect(entry.dataset.draftModel).toBe('missing')
+    expect(entry.title).toMatch(/No economy draft model configured/)
+    entry.click()
+    const panel = document.querySelector('dialog.economy-review')
+    expect(panel.textContent).toContain('Choose an automation editor mapping model in LLM settings')
+    const send = [...panel.querySelectorAll('button')].find(button => button.textContent === 'Send for draft')
+    expect(send.disabled).toBe(true)
+    dismissAiaEconomyDraft()
+  })
+
+  it('[U99990] shows configured draft model status once a draft model is selected', () => {
+    updateJevSettings({
+      endpoint: { provider: 'ollama', baseUrl: 'http://localhost:11434' },
+      economicModelPool: [{ provider: 'ollama', model: 'fixture-draft' }],
+      draftModelKey: 'ollama:fixture-draft'
+    })
+    renderAiaOverlay(baseView())
+    const entry = document.querySelector('[data-testid="aia-economy-draft"]')
+    expect(entry.dataset.draftModel).toBe('configured')
+    entry.click()
+    const panel = document.querySelector('dialog.economy-review')
+    expect(panel.textContent).toContain('http://localhost:11434')
+    expect(panel.textContent).toContain('fixture-draft')
+    const send = [...panel.querySelectorAll('button')].find(button => button.textContent === 'Send for draft')
+    // Provider configured, but nothing typed yet: send stays gated on input.
+    expect(send.disabled).toBe(true)
+    dismissAiaEconomyDraft()
+    updateJevSettings({ draftModelKey: '' })
+  })
+
+  it('[U99991] dismissAiaEconomyDraft cancels an open dialog and destroyAiaOverlay clears it', () => {
+    renderAiaOverlay(baseView())
+    document.querySelector('[data-testid="aia-economy-draft"]').click()
+    expect(document.querySelector('dialog.economy-review').open).toBe(true)
+    dismissAiaEconomyDraft()
+    expect(document.querySelector('dialog.economy-review')).toBeNull()
+    // Dismissing again without an open dialog is a safe no-op.
+    expect(() => dismissAiaEconomyDraft()).not.toThrow()
+    // A full overlay reset (match reset / tests) cancels any open dialog too.
+    renderAiaOverlay(baseView())
+    document.querySelector('[data-testid="aia-economy-draft"]').click()
+    expect(document.querySelector('dialog.economy-review').open).toBe(true)
+    destroyAiaOverlay()
+    expect(document.querySelector('dialog.economy-review')).toBeNull()
+    expect(document.getElementById(AIA_OVERLAY_ID)).toBeNull()
   })
 })

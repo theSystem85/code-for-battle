@@ -14,6 +14,8 @@
 
 import { runAiaAction, validateAiaAction } from './aiaActions.js'
 import { updateAiaSettings } from './aiaSettings.js'
+import { createEconomyReview } from '../ui/policies/economyReview.js'
+import { draftProvider } from '../automation/economyDraft.js'
 
 export const AIA_OVERLAY_ID = 'aiaOverlay'
 export const AIA_CHIP_ID = 'aiaOverlayChip'
@@ -30,6 +32,24 @@ const STATUS_TEXT = {
 
 let lastView = null
 let listenersAttached = false
+// Single shared economy review instance (specs/economy-draft.md). The dialog
+// is only appended to the document when the player explicitly opens it.
+let economyReview = null
+
+function ensureEconomyReview() {
+  if (!economyReview) economyReview = createEconomyReview()
+  return economyReview
+}
+
+/**
+ * Cancel an open AIA economy draft dialog (recognition and any pending draft
+ * request are aborted inside the dialog). No-op when nothing is open.
+ * Called by the controller whenever AIA loses availability, hides, resets or
+ * closes so no stale dialog or capture can outlive the assistant.
+ */
+export function dismissAiaEconomyDraft() {
+  if (economyReview?.isOpen()) economyReview.dismiss()
+}
 
 function ensureOverlay() {
   let overlay = document.getElementById(AIA_OVERLAY_ID)
@@ -92,6 +112,17 @@ function ensureOverlay() {
   askButton.textContent = 'Ask AIA now'
 
   actions.appendChild(askButton)
+
+  // Explicit, accessible Economy draft entry point. It reuses the existing
+  // validated draft dialog (createEconomyReview) and its configured JEV
+  // draft-model selection instead of a second draft implementation; the
+  // Automation editor path keeps its own instance and stays unchanged.
+  const economyEntry = ensureEconomyReview().launch
+  economyEntry.classList.remove('policy-btn')
+  economyEntry.classList.add('aia-overlay__ask')
+  economyEntry.dataset.testid = 'aia-economy-draft'
+  economyEntry.setAttribute('aria-label', 'Open economy draft assistant')
+  actions.appendChild(economyEntry)
 
   const footnote = document.createElement('p')
   footnote.className = 'aia-overlay__footnote'
@@ -255,6 +286,20 @@ export function renderAiaOverlay(view) {
     askButton.disabled = view.busy === true || !['ready'].includes(view.status)
   }
 
+  // Clear, actionable draft-model status on the entry button. The dialog
+  // re-checks the provider on every open and keeps its own send gating.
+  const economyEntry = overlay.querySelector('[data-testid="aia-economy-draft"]')
+  if (economyEntry) {
+    const configured = Boolean(draftProvider())
+    const available = !hidden && !minimized && ['ready', 'no-model'].includes(view.status)
+    economyEntry.disabled = !available
+    if (!available && view.status !== 'paused') dismissAiaEconomyDraft()
+    economyEntry.dataset.draftModel = configured ? 'configured' : 'missing'
+    economyEntry.title = configured
+      ? 'Open the economy draft assistant'
+      : 'No economy draft model configured. Open the assistant for setup guidance.'
+  }
+
   const historyRoot = overlay.querySelector('[data-testid="aia-history"]')
   const suggestionsRoot = overlay.querySelector('[data-testid="aia-suggestions"]')
   if (historyRoot && suggestionsRoot) {
@@ -294,6 +339,8 @@ export function hideAiaOverlay() {
 
 /** Remove overlay elements entirely (match reset / tests). */
 export function destroyAiaOverlay() {
+  dismissAiaEconomyDraft()
+  economyReview = null
   document.getElementById(AIA_OVERLAY_ID)?.remove()
   document.getElementById(AIA_CHIP_ID)?.remove()
   lastView = null

@@ -167,6 +167,8 @@
 
 .aia-overlay__actions {
   display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .aia-overlay__footnote {

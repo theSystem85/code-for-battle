@@ -25,7 +25,7 @@ import { resolveAiaSessionBlock, AIA_SESSION_BLOCK } from './aiaSession.js'
 import { buildAiaContext, diffAiaContexts } from './aiaContext.js'
 import { composeAiaCommentary } from './aiaComposer.js'
 import { resolveAiaAdapter, requestAiaModelTurn, AiaAdapterError, AIA_ADAPTER_ERROR } from './aiaAdapter.js'
-import { renderAiaOverlay, hideAiaOverlay } from './aiaOverlay.js'
+import { renderAiaOverlay, hideAiaOverlay, dismissAiaEconomyDraft } from './aiaOverlay.js'
 import { speakAiaCommentary, resetAiaSpeechState, stopAiaSpeech } from './aiaSpeech.js'
 import { productionQueue as fallbackProductionQueue } from '../productionQueue.js'
 import { gameState as currentGameState } from '../gameState.js'
@@ -77,6 +77,8 @@ export function resetAiaControllerState() {
   runtime.busy = false
   runtime.renderKey = null
   runtime.listenForManualRequests = false
+  // A full controller reset also cancels any open AIA economy draft dialog.
+  dismissAiaEconomyDraft()
   resetAiaSpeechState()
 }
 
@@ -106,14 +108,22 @@ function attachManualRequestListener() {
     requestAiaTurnNow()
   })
   document.addEventListener('aiaSettingsChanged', () => {
+    // The panel was closed, hidden or disabled: cancel an open draft dialog.
+    dismissAiaEconomyDraft()
     invalidateInFlight()
     if (!getAiaSettings().enabled) hideAiaOverlay()
     else renderCurrentView()
   })
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') invalidateInFlight()
+    if (document.visibilityState === 'hidden') {
+      dismissAiaEconomyDraft()
+      invalidateInFlight()
+    }
   })
-  window.addEventListener('pagehide', invalidateInFlight)
+  window.addEventListener('pagehide', () => {
+    dismissAiaEconomyDraft()
+    invalidateInFlight()
+  })
 }
 
 function withinRateLimit(now, settings) {
@@ -349,6 +359,7 @@ export function updateAiaAssistant(state, now, deps = {}) {
   const started = state?.gameStarted === true
   if (runtime.lastGameStarted !== started || (started && (state?.mapSeed !== runtime.mapSeed || state?.gameInstanceId !== runtime.matchId))) {
     if (runtime.lastGameStarted !== null || runtime.history.length > 0) {
+      dismissAiaEconomyDraft()
       invalidateInFlight()
       runtime.history = []
       runtime.lastContext = null
@@ -364,6 +375,7 @@ export function updateAiaAssistant(state, now, deps = {}) {
   }
 
   if (!settings.enabled || !started || state?.gameOver) {
+    dismissAiaEconomyDraft()
     invalidateInFlight()
     hideAiaOverlay()
     return
@@ -378,12 +390,16 @@ export function updateAiaAssistant(state, now, deps = {}) {
   // Bounded unlock evaluation on simulation time; it pauses with the game.
   if (now - runtime.lastUnlockEvalAt >= UNLOCK_EVAL_INTERVAL_MS) {
     runtime.lastUnlockEvalAt = now
+    const previousUnlock = runtime.unlock
     const nextUnlock = evaluateAiaUnlock(state)
-    const changed = nextUnlock.unlocked !== runtime.unlock.unlocked ||
-      nextUnlock.reason !== runtime.unlock.reason ||
-      nextUnlock.centerCount !== runtime.unlock.centerCount
+    const changed = nextUnlock.unlocked !== previousUnlock.unlocked ||
+      nextUnlock.reason !== previousUnlock.reason ||
+      nextUnlock.centerCount !== previousUnlock.centerCount
     runtime.unlock = nextUnlock
     if (changed) {
+      // Losing the unlock cancels an open economy draft dialog; a lock-reason
+      // change while already locked, or regaining the unlock, does not.
+      if (previousUnlock.unlocked && !nextUnlock.unlocked) dismissAiaEconomyDraft()
       // Lock/unlock transitions invalidate any in-flight response.
       invalidateInFlight()
     }
@@ -392,11 +408,15 @@ export function updateAiaAssistant(state, now, deps = {}) {
   // While the tab/page is hidden, skip rendering and all model work; the
   // unlock state above stays fresh for when the player returns.
   if (block) {
+    // Pausing keeps the player-driven draft dialog alive (AIA only waits);
+    // every other unsupported/hidden session cancels it.
+    if (block !== AIA_SESSION_BLOCK.PAUSED) dismissAiaEconomyDraft()
     if (runtime.inFlight) invalidateInFlight()
     else stopAiaSpeech()
     if (block === AIA_SESSION_BLOCK.HIDDEN) return
   }
 
+  if (settings.hidden) dismissAiaEconomyDraft()
   if (settings.hidden && runtime.inFlight) invalidateInFlight()
   if (!settings.hidden && runtime.unlock.unlocked && block === AIA_SESSION_BLOCK.OK && !runtime.inFlight) {
     // Unlocked in a fully supported, visible session: poll the bounded cadence.

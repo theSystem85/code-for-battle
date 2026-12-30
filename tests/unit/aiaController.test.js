@@ -6,6 +6,7 @@ import { setOfflineSnapshot } from '../../src/pwa/offlineState.js'
 const spies = vi.hoisted(() => ({
   renderAiaOverlay: vi.fn(),
   hideAiaOverlay: vi.fn(),
+  dismissAiaEconomyDraft: vi.fn(),
   speakAiaCommentary: vi.fn(),
   resetAiaSpeechState: vi.fn()
 }))
@@ -13,6 +14,7 @@ const spies = vi.hoisted(() => ({
 vi.mock('../../src/aia/aiaOverlay.js', () => ({
   renderAiaOverlay: spies.renderAiaOverlay,
   hideAiaOverlay: spies.hideAiaOverlay,
+  dismissAiaEconomyDraft: spies.dismissAiaEconomyDraft,
   destroyAiaOverlay: vi.fn()
 }))
 vi.mock('../../src/aia/aiaSpeech.js', () => ({
@@ -99,6 +101,7 @@ describe('AIA controller gating and polling', () => {
     resetAiaControllerState()
     spies.renderAiaOverlay.mockClear()
     spies.hideAiaOverlay.mockClear()
+    spies.dismissAiaEconomyDraft.mockClear()
     spies.speakAiaCommentary.mockClear()
     gatewayCalls = []
     resolveTurn = null
@@ -271,6 +274,43 @@ describe('AIA controller gating and polling', () => {
     const state = localState({ gameOver: true })
     updateAiaAssistant(state, 1000, { productionQueue: fakeProductionQueue })
     expect(gatewayCalls).toHaveLength(0)
+    expect(spies.hideAiaOverlay).toHaveBeenCalled()
+  })
+
+  it('[U99986] cancels an open economy draft exactly when AIA loses availability, resets, hides or closes', () => {
+    const state = localState()
+
+    // Unlocking AIA must not cancel the player-driven draft dialog.
+    updateAiaAssistant(state, 1000, { productionQueue: fakeProductionQueue })
+    expect(lastView().status).toBe('ready')
+    expect(spies.dismissAiaEconomyDraft).not.toHaveBeenCalled()
+
+    // Pausing keeps the dialog alive; AIA only waits while paused.
+    state.gamePaused = true
+    synchronizeAiaSessionView(state)
+    expect(lastView().status).toBe('paused')
+    expect(spies.dismissAiaEconomyDraft).not.toHaveBeenCalled()
+    state.gamePaused = false
+
+    // Losing the AI Center re-locks AIA and cancels the draft dialog.
+    state.buildings[0].health = 0
+    updateAiaAssistant(state, 2000, { productionQueue: fakeProductionQueue })
+    expect(lastView().status).toBe('locked')
+    expect(spies.dismissAiaEconomyDraft).toHaveBeenCalledTimes(1)
+
+    // A steady locked state does not repeat the cancel on later ticks.
+    updateAiaAssistant(state, 3000, { productionQueue: fakeProductionQueue })
+    expect(spies.dismissAiaEconomyDraft).toHaveBeenCalledTimes(1)
+
+    // A fresh match resets AIA runtime state and cancels the dialog.
+    state.gameInstanceId = 'match-2'
+    updateAiaAssistant(state, 4000, { productionQueue: fakeProductionQueue })
+    expect(spies.dismissAiaEconomyDraft).toHaveBeenCalledTimes(2)
+
+    // Disabling AIA cancels it and hides the overlay.
+    updateAiaSettings({ enabled: false })
+    updateAiaAssistant(state, 5000, { productionQueue: fakeProductionQueue })
+    expect(spies.dismissAiaEconomyDraft).toHaveBeenCalledTimes(3)
     expect(spies.hideAiaOverlay).toHaveBeenCalled()
   })
 })
