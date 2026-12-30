@@ -1,6 +1,6 @@
 # Zen Mode
 
-- Sidebar toggle and customizable keyboard shortcut (default Shift+Z).
+- Desktop and mobile landscape show the sidebar toggle. [Portrait actions](043-sidebar-action-button-style.md) hide it. Keep the customizable keyboard shortcut (default Shift+Z). The toggle reflects the local state with `aria-pressed` (FEAT-f0e95bff7dcb41b1a45236e29b53c082).
 - Local IndexedDB preference, initially disabled. Never a simulation, save, replay or multiplayer mutation.
 - Map-only presentation: suppress entity HUDs, flags, status badges, health and resource bars, selection, rally/command overlays, building placement guides, debug grids and map tooltips. Preserve map art, physical sprites, hoses/straps, smoke, fire, water and visibility restrictions.
 - Sidebar, minimap, dialogs and normal controls remain available; placement/selection guides are restored immediately when disabled.

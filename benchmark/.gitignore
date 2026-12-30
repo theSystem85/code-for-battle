@@ -1,0 +1,6 @@
+/runs/
+/tmp/
+__pycache__/
+*.pyc
+*.tar
+*.log

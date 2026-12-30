@@ -1,0 +1,160 @@
+# Ordinary feature evidence at fa9b05556e39fa0405d4edf095c68026540a8b3a
+
+The audit inventories 370 tracked Markdown paths under specs at the baseline.
+It samples save workflows, settings, sidebar controls and release descriptions.
+It is not a full implementation review of every spec. Read-only JSONL filtering
+of shards 0 through 5 found 1,003 IMPLEMENTED rows out of 1,091. The selection
+below used title terms for those UI and persistence areas and checked source,
+tests and later superseding specs. The remaining shards are outside this dated sample. No historical list, queue, credentials, issue data or source enters the
+benchmark package.
+
+The To-Do List skill distinguishes implementation from revision-specific user
+verification. Implement Approved TODOs describes an authenticated scheduled
+queue, outside this audit. Its linked evidence principle applies here. No
+record mutations or manual status changes. Art and release skills require
+different deliverables and were excluded. The [benchmark spec](../benchmark/SPEC.md)
+tracks the generic guidance reused.
+
+**Baseline classifications** apply to the stated observation. Covered means
+an aligned written requirement, code and relevant test exist. Gap means
+missing or contradictory prose. Partial means only some of the path is
+specified or exercised. Unverified means the available evidence cannot settle
+the outcome. The last column records candidate action or residual uncertainty.
+U numbers below passed in the scoped run. E numbers identify existing test
+source only. Paths for tests are relative to tests/unit or tests/e2e with
+the suffix .test.js. All numbered records below are IMPLEMENTED. #1081 has
+NOT_APPLICABLE verification and the other numbered records have NOT_TESTED.
+None establishes manual acceptance.
+
+| Baseline | Requirement and canonical reference | Evidence at baseline | Reconciliation |
+| --- | --- | --- | --- |
+| Gap | #1444 IMP-6fc64af92bf44843bcf4811ba80c0894, [051](../specs/051-save-game-import-export.md) 2–6, 11, 21–22 vs [compressed files](../specs/compressed-save-files.md) | index.html importSaveInput and saveFileFormatSelect, src/saveGame.js getSelectedExportFormat, downloadSaveObject and importSaveDataFromFile, saveEnvelope E99902, saveGameImportExport E00102 | Removed JSON-only picker and download claims. CFBZ is the initial download choice, subject to fallback. Browser flow unrun. |
+| Covered | #1444 [browser compression](../specs/browser-save-storage-compression.md), [070](../specs/070-indexeddb-browser-storage.md), 051 §18 | src/saveGame.js saveGame calls encodeCompactSave, src/storage/saveRecordCodec.js, saveRecordCodec U99961–66 | Preserved CFB2 named-save text and distinguished its optional storage envelope. |
+| Covered | #1445 FEAT-c0cc6a693958452e9bd4cf5d8a24e335, [editor](../specs/save-editor-cfbz.md) | src/ui/saveEditorFormat.js buildEditedSave, saveEditorFormat U99971–73, saveEditorFormats E99971–72 | Linked 051 to existing editor contract. Unit evidence covers map preservation and invalid input, not full UI. |
+| Partial | #1081 IMP-97086881d3fed2926c55e37568fc3ab8, [051](../specs/051-save-game-import-export.md) new §28 | src/saveGame.js keydown and click both call performSave. saveGame U03873 checks only that an input exists | Added Enter behavior. Actual key dispatch and durable result remain unverified. |
+| Gap | #1468 BUG-a5391d955eec4eefa8ee3f08b10d337c, [066](../specs/066-savegame-storage-dnd.md) §1 | src/game/gameOrchestrator.js calls initMapSaveFileDropHandlers early. src/saveGame.js guards duplicate registration and calls loadDroppedFilesWithoutPersisting. saveGame U99002 checks repeated initialization without error | Specified early registration and first valid save. A startup drop event was not exercised. |
+| Partial | [066](../specs/066-savegame-storage-dnd.md) §§2–4 vs [overview](../specs/save-overview.md) | src/ui/saveOverviewPopover.js uses formatSaveBytes in src/ui/saveOverview.js, saveOverview U99941–44. src/saveGame.js performSave and downloadSaveObject | Replaced MB-only sizing and JSON-only direct download. Quota recovery after a failed write remains unverified. |
+| Gap | [Global audio](../specs/000-global-specs.md), AGENTS rule 22 | src/ui/settingsModal.js syncAudioCatalogue, src/audio/soundVersionPreference.js, audioCatalogue U07254–55 and soundVersionPreference U07259–61 | Added lazy panel, inventory and per-file preferences. Preview shutdown inspected only. |
+| Gap | #1432 BUG-8d0b6ceed1c149b1bf50244d49e6a562, [Global audio](../specs/000-global-specs.md) | src/ui/audioCatalogue.css vertical scroll, src/ui/voiceInput.css flex sizing, voiceInputLayout E99991–92 check geometry and reachability | Added panel ordering and viewport cases. Browser rendering unverified. |
+| Partial | #1466 BUG-0b1baf8d54934ea08a2de7bfcbe29198, [043](../specs/043-sidebar-action-button-style.md) | styles/base.css portrait flex and Zen rules, styles/sidebar.css playback shape, src/ui/pauseButtonIcon.js, pauseButtonIcon U98405, mobilePortraitActions E98405 and sidebarIconScale E98422 | Scoped earlier expanded-row guidance and added portrait fit, playback labels and dimensions. No phone checks. |
+| Covered | #1415 BUG-86200b4f9e4c4f5580fc3aa612fa2d94, [release descriptions](../specs/dev-release-descriptions.md) | scripts/dev-release-descriptions.mjs fillMissingDeploymentDescriptions, src/ui/releaseDigest.js, devReleaseDescriptions U11200–04 | Kept existing fallback and empty-category rules. No deployment queried. |
+| Unverified | #1440 IMP-f14e589a95734b6491a0c6cf381fcfb9, [settings disclosures](../specs/local-ai-ordinary-economy-and-commentary.md) | index.html independent details elements, src/ui/settingsModal.js clears open flags, localAiModelSettings E99941 narrow layout | Existing text retained. Full keyboard operation and reopen behavior were not run. |
+
+## Local evidence limits
+
+The focused Vitest run selected only the IDs above via npm run test:unit,
+--configLoader runner, an eight-file allowlist through --exclude, and -t.
+26 passed, 59 other tests in those files skipped. The initial Vite temporary
+config write was blocked, then the runner loader succeeded. No full game suite,
+browser, performance, hardware, device or Dev checks were made. Full suites
+would include excluded areas. The audit makes no claim about those areas.
+
+Use the file and ID together. At this baseline npm run lint passed ESLint
+then reported 18 duplicate and three missing test IDs in unchanged suites.
+For example saveOverview and localAiModelSettings share E99941. No ID was
+reassigned. npm run lint:fix:changed found no applicable JavaScript edits.
+
+## Whole-tree triage for Civic Works v2
+
+The initial table is the first manual sample. The following inventory covers
+the complete **baseline** tree, before candidate corrections. The reviewed
+[benchmark contract](../benchmark/SPEC.md) is in this repository. Historical
+trace lookup runs only on the controller, never inside generation.
+
+```sh
+cd benchmark
+python3 -B audit.py --write
+python3 -B audit.py
+python3 -B audit.py --item 1438
+python3 -B audit.py --resolve S239
+```
+
+The first command recreates two ignored tables. The second compares their
+bytes with a fresh scan. Use --item with a permitted index for its ID, category,
+status and available reference paths, or --resolve with a spec key or a
+16-character source/test path digest. Do not feed the inventories to a model.
+
+- **Spec denominator** — Git lists 372 paths under specs at the pinned commit.
+  All receive keys in sorted path order and SHA-256 path prefixes. Of 370
+  Markdown documents, 215 receive an ordinary topic, 108 need scope review
+  and 47 are conservatively excluded. Two supporting files are counted
+  separately. Topic matches include 50 terrain, 41 shell, 35 quality, 21
+  lifecycle, 20 platform, 17 works, 14 archive, 9 logistics, 5 traffic and
+  3 settings. Folder plans and follow-ups are counted as files, not as
+  independent shipped features. Path triage is not a content review.
+- **Record denominator** — The canonical query/get semantics are narrowed
+  locally to exact IMPLEMENTED status via Git show on shards 0 through 5
+  only. No global query, queue or legacy list is read.
+  Every one of the 1,003 distinct matching IDs receives a row with shard and
+  short index. Title then subsystem keyword triage assigns 682 ordinary
+  candidates, 40 needs-scope-review and 281 excluded. These buckets are
+  conservative estimates. Short titles and mixed topics can be misclassified.
+  No titles, descriptions, acceptance criteria or record bodies are exported.
+- **Trace method** — Match existing paths in references and implementationRefs
+  plus exact canonical IDs found by Git grep in topic-filtered baseline specs,
+  source, styles, scripts and tests. Twelve selected rows add manually
+  inspected file links from the tables here. Excluded rows have no links.
+  A link records file existence or an ID occurrence, never proof of behavior.
+  The coarse pass found links to 95 distinct spec paths, including links
+  from scope-review rows. A plan or superseded reference may be among them.
+- **Ordinary candidates** — 389 unmapped (no eligible spec link), 255
+  needs-code-evidence (spec but no retained implementation path), 8 partial
+  (spec and implementation path without a retained test), 30 linked-unverified
+  (all three). These sum to 682. No individual row is automatically marked
+  covered. Unmapped does not establish a missing spec. Direct links can be
+  sparse, stale, generic, or filtered out. No eligibility or QA conclusion
+  is drawn for unavailable records. The narrower manual classifications
+  above and below take precedence for the specific observations described.
+
+Expected SHA-256 values for the generated inventory tables
+
+| Ignored table under benchmark/tmp | SHA-256 |
+| --- | --- |
+| spec-inventory-2026-12-30.csv | c753028a42f39cff9109557d8784a17f768b458d6f319a40250515bbdabd4853 |
+| implemented-inventory-2026-12-30.csv | 4e956fff018faf6b6c1bcf4ae87ac722bd4675cc03820cff4a7fbe58d2fd0924 |
+
+## Additional manual cross-checks
+
+Tests in this table were inspected as source only. No production tests were
+run for the expansion. Historical verification text in existing specs is
+preserved without renewal.
+
+| Baseline | Spec and observed scope | Shipped evidence | Action or limit |
+| --- | --- | --- | --- |
+| Gap | [015](../specs/015-autosave-resume.md) calls the checkpoint localStorage-only | src/saveGame.js LAST_GAME_STORAGE_KEY, setStoredItem and demoCheckpoint guards, src/storage/checkpointEncoder.js, checkpointPipeline U07060–62 | Link storage adapter and document protected demo slot. Worker tests do not establish device recovery. |
+| Partial | [021](../specs/021-tutorial-system.md) vs [110](../specs/110-input-method-controls-and-onboarding.md) | src/ui/tutorialSystem.js constructor, tutorialSystem/storage.js and progress.js migrateTutorialProgress, tutorialInputMethods U04490–96 | Replace device-only hints and old storage description. Include chooser, stable IDs and migration. |
+| Partial | [136](../specs/136-map-settings-apply-button.md) promises disable after every apply | src/ui/mapSettingsApply.js apply captures values before awaiting, mapSettingsApply U02714–15 | Specify refusal and pending edits during regeneration. |
+| Gap | #1447 [Zen](../specs/zen-mode.md) vs portrait rule #1466 | src/ui/zenMode.js syncControls, styles/base.css portrait selector, zenMode U99921–22, mobilePortraitActions E98405 | Scope visibility and pressed state. No hardware evidence. |
+| Gap | #1438 empty [global production section](../specs/000-global-specs.md), covered in [rate spec](../specs/2026-12-29-production-power-deficit.md) | src/buildings.js productionRateByOwner, src/production/timing.js gridProductionRate and syncProductionClock, src/productionQueue.js, productionPowerRate U09994–95 | Add owner rate and retained progress to global index. No new economic behavior. |
+| Covered | #1407 FEAT-9c1a1d9c6dbf45d3a0682e876792488a [power disconnect](../specs/2026-12-25-building-power-disconnect.md) | src/game/buildingPowerDisconnect.js, buildingPowerDisconnect U11284–87 | Existing ownership, service gating and serialized flags retained. |
+| Covered | #632 FEAT-687757e6f6c6b2d892b11313b785f2d4 [offline mode](../specs/095-offline-mode.md) | src/pwa/offlineController.js uses localStorage by default, offlineState.js computeEffectiveOffline, offlineMode U03171–74 | Retained the localStorage exception. Save adapter changes do not imply this preference migrated. |
+| Covered | [Terrain topology](../specs/organic-terrain.md) | src/rendering/organicTerrain.js normalizeBlobMask and terrainHash, organicTerrain U03198–U03200 | Retained topology. Benchmark uses a simpler cardinal mask. |
+| Covered | [Ordinary navigation](../specs/2026-12-22-ordinary-navigation.md) | src/game/ordinaryNavigation.js and pathfinding.js, routeSchedulerDiagnostic U08941–43, ownOccupancyRegression U13400–02 | Kept pacing and collision concerns separate. No live movement or frame evidence. |
+| Partial | [Blueprint reservations](../specs/2026-12-23-ordinary-blueprint-reservation.md) | src/planning/ordinaryBlueprintReservation.js, ordinaryBlueprintReservation U09755–57 and U09761 | Local foundation does not prove connected-session activation. No promotion to complete. |
+| Covered | [Reload handoff](../specs/reload-worker.md) | src/pwa/updateWorker.js activateWaitingServiceWorker, updateWorker U99951–54 | Retain shared deadline and interrupted-install checks. No live update performed. |
+| Unverified | [Native installation](../specs/capacitor.md) | vite.native.config.js, scripts/native-assets.mjs, nativeAssets U98420 | Font packaging evidence cannot certify installed offline startup. |
+| Partial | [Guided demos](../specs/dev-feature-demos.md) | src/saveGame.js captures and restores paused state, featureDemos U98981–85 | Offer mapping and handoff tests do not establish complete interactive restoration. |
+
+## Priorities for the next manual audit
+
+The v3 browser benchmark adds no evidence of completion in the shipped
+game. Keep the 682 ordinary candidates and the unresolved buckets above
+as the original snapshot. Work in the following order.
+
+1. Review the 40 ambiguous records for scope before extending any feature
+   set. For the 389 unmapped rows, start with archive, lifecycle and
+   settings. Look up the current owner spec and any superseding document,
+   then link the exact requirement or leave it unmapped. Keep ambiguous
+   matches separate from confirmed gaps.
+2. For the 255 rows without retained code evidence, begin with durable
+   saves, import failure recovery, settings migrations and offline startup.
+   Trace a UI event through the adapter to the resulting persisted or
+   restored state. Record file, symbol, revision and any contrary evidence.
+3. For the eight partial rows, identify a behavior-level assertion covering
+   the transition, including failure or interruption. For the 30 linked
+   rows, inspect whether the test actually asserts the linked outcome.
+   Keep historical results separate from a current run and user acceptance.
+
+From benchmark/ run `python3 -B audit.py --write` and filter the ignored
+implemented inventory by area and status. Resolve each candidate with
+`python3 -B audit.py --item INDEX`. This is a review queue only.

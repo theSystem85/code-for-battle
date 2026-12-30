@@ -1,16 +1,16 @@
 # Tutorial System
 
 ## Overview
-Introduce an interactive onboarding tutorial that teaches new players the UI/UX flow. The tutorial must use the existing HUD and controls, display a tutorial cursor alongside the real pointer, and require the player to repeat each demonstrated action before advancing. The tutorial should adapt instructions for desktop and mobile control schemes.
+Introduce an interactive onboarding tutorial that teaches new players the UI/UX flow. The tutorial must use the existing HUD and controls, display a tutorial cursor alongside the real pointer, and require the player to repeat each demonstrated action before advancing. Use the [input-method chooser](110-input-method-controls-and-onboarding.md) before the original welcome for new players.
 
 ## Core Requirements
 - **Skippable**: Every step and the full tutorial can be skipped.
 - **English-only**: All text and voice output must be in English.
 - **Demo + Practice**: Each step demonstrates the action via automation, then waits for player replication.
-- **Device-aware**: Instruction text adapts to desktop (mouse + keyboard) vs. mobile (touch + joystick).
+- **Input method** — Adapt hints to the chosen mouse and keyboard, trackpad, touch or gamepad method and current bindings. The choice does not disable other devices.
 - **Speech narration**: All step instructions, including the hint/subtext guidance, are read aloud using the browser Speech Synthesis API. Speech is enabled by default and can be disabled in settings.
 - **Automation-safe speech**: Automated headless test runs must suppress tutorial speech regardless of persisted user settings so E2E execution stays silent.
-- **Persistence**: Store tutorial progress and settings (show tutorial + voice) in localStorage.
+- **Persistence**: Store tutorial progress and settings through the [browser storage adapter](070-indexeddb-browser-storage.md).
 - **Settings integration**: Add "Show tutorial on startup" and "Enable tutorial voice" toggles plus "Start Tutorial" and "Restart Tutorial" buttons.
 - **Extensibility**: Steps are data-driven and easy to expand.
 
@@ -50,12 +50,14 @@ Introduce an interactive onboarding tutorial that teaches new players the UI/UX 
 - In mobile portrait mode, default the tutorial card to the top-left corner (including over the sidebar) and let it span the full screen width when the sidebar is expanded.
 
 ## Data & Storage
-- `rts_tutorial_settings` (localStorage):
+- `rts_tutorial_settings`
   - `showTutorial` (boolean, default true)
   - `speechEnabled` (boolean, default true)
-- `rts_tutorial_progress` (localStorage):
+  - `preferredInputMethod` (initially null)
+- `rts_tutorial_progress`
   - `completed` (boolean)
-  - `stepIndex` (number)
+  - `stepIndex` (number) and stable `stepId` (null when completed)
+  - `version` 2. Resolve legacy indices against the visible steps without the new chooser. Preserve completion. When the player has unfinished progress and no input preference, remember the resume step while the chooser is shown.
 
 ## Implementation Notes
 - Provide a `TutorialSystem` module in `src/ui` with a steps array and demo + completion callbacks.

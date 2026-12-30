@@ -12,4 +12,8 @@ Align expanded sidebar action buttons with the settings-button visual language b
 
 ## Implementation Notes
 - Apply style updates in mobile portrait expanded sidebar selectors (`body.mobile-portrait #actions` and `body.mobile-portrait #actions .action-button.icon-button`).
-- Keep condensed/collapsed portrait action styling unchanged.
+- The original expanded styling rules apply within the space available. The following portrait fit rule also applies to the condensed row.
+
+## Portrait fit and playback (BUG-0b1baf8d54934ea08a2de7bfcbe29198)
+
+Hide Zen in portrait. Let buttons shrink with the available row width and keep pause visible without overlap or horizontal overflow at 320, 390 and 430 CSS pixels. Preserve desktop and landscape Zen access. Within the 20px toolbar icon grid, draw a white 13×16px CSS playback shape. Paused shows play with the accessible name “Resume game” and running shows pause with “Pause game”. Preserve legacy state text without relying on platform emoji rendering.

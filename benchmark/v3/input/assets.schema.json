@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Civic Harbor v3 asset requests",
+  "type": "array",
+  "maxItems": 16,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "kind", "file", "prompt", "seconds"],
+    "properties": {
+      "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,39}$"},
+      "kind": {"enum": ["image", "video", "sfx", "voice"]},
+      "file": {"type": "string", "pattern": "^assets/[a-z][a-z0-9_-]{0,39}\\.(webp|webm|wav)$"},
+      "prompt": {"type": "string", "minLength": 8, "maxLength": 600, "pattern": "\\S"},
+      "seconds": {"type": "integer", "minimum": 0, "maximum": 10}
+    },
+    "oneOf": [
+      {"properties":{"kind":{"const":"image"},"file":{"pattern":"\\.webp$"},"seconds":{"const":0}}},
+      {"properties":{"kind":{"const":"video"},"file":{"pattern":"\\.webm$"},"seconds":{"minimum":1,"maximum":6}}},
+      {"properties":{"kind":{"enum":["sfx","voice"]},"file":{"pattern":"\\.wav$"},"seconds":{"minimum":1}}}
+    ]
+  },
+  "description": "Original, harmless town imagery, neutral scenic clips without sound, original nonmusical SFX and fictional narrator voices only. Voice prompts include the exact spoken line. Use unique IDs and unique filenames. Up to 16 jobs across the project. Images are WebP quality 85. Example shape follows.",
+  "examples": [[
+    {"id":"tile","kind":"image","file":"assets/tile.webp","prompt":"Original watercolor town square with green roofs","seconds":0},
+    {"id":"bay","kind":"video","file":"assets/bay.webm","prompt":"Silent original landscape, slow ripples on a calm bay","seconds":4},
+    {"id":"step","kind":"sfx","file":"assets/step.wav","prompt":"Original quiet wooden cart click, no music","seconds":1},
+    {"id":"hello","kind":"voice","file":"assets/hello.wav","prompt":"Original fictional adult narrator says Welcome to the harbor.","seconds":3}
+  ]]
+}

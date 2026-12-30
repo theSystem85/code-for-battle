@@ -50,6 +50,8 @@ The following unit types are considered attack-capable for cursor/range detectio
 
 ## Production Speed Scaling
 
+For ordinary construction and production, compute the [power rate](2026-12-29-production-power-deficit.md) independently per owner (IMP-962fdc103f924c51adb498d7642f006a). With positive demand, clamp available supply divided by demand to 10–100%. With no demand use full speed. Preserve completed progress when the rate changes and retain the applied rate across queue restoration.
+
 ## Alert Mode Visual Indicators
 
 - `tank-v2` alert mode must render only the larger pulsing red firing-range ring (`TANK_FIRE_RANGE`) and must not render an inner tile-sized red circle.
@@ -123,6 +125,12 @@ Ground and air movement logic is split across modular files to keep each under 1
 - Runtime audio caching is allowed after first use to avoid repeat network fetches.
 - Looped movement audio must fade out immediately (short sub-0.1s fade) when the owning unit stops moving or movement is canceled.
 - Each unit may own at most one active movement loop at a time; async sound-start paths must guard against duplicate per-unit loop playback during loading.
+
+### Settings audio catalogue
+
+- Load the catalogue panel when opening Audio. Stop its preview on leaving the tab or closing Settings. Catalogue shipped tracks and effects once with section, name and usage, respecting the licensed-media build selection.
+- For paired effects use the earlier take by default. Opting into New affects only that file and stays in client storage outside match state.
+- Keep the active Audio panel vertically scrollable. The catalogue, player and footer end before Voice Input, with search, visual mode and voice controls reachable at 1000×600 and 390×844 (BUG-8d0b6ceed1c149b1bf50244d49e6a562).
 
 ## Licensing
 
