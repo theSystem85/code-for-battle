@@ -94,6 +94,27 @@ class Contracts(unittest.TestCase):
             self.assertFalse((path/'project/note.txt').exists())
             self.assertFalse(m['assets'])
 
+    def test_finalization_reserve(self):
+        path,m = self.cli('reserve','B',True,6,'--finalization-reserve-seconds','5')
+        self.assertEqual(m['model_calls'],3)
+        self.assertEqual(m['broker_calls'],0)
+        self.assertEqual([x['phase'] for x in m['calls']],['work','work','finalize'])
+        self.assertEqual([x['status'] for x in m['calls']],['ok','timeout','ok'])
+        self.assertIn('index.html',m['files'])
+        self.assertLess(m['elapsed_seconds'],5)
+        self.assertEqual((path/'project/note.txt').read_text(),'finalized without new work')
+
+    def test_finalization_atomic_rejection(self):
+        path,m = self.cli('reserve-reject','B',True,6,'--finalization-reserve-seconds','5')
+        self.assertEqual(m['model_calls'],4)
+        self.assertEqual(m['broker_calls'],0)
+        self.assertNotIn('bad.txt',m['files'])
+        self.assertIn('index.html',m['files'])
+        self.assertEqual(m['assets'],[])
+        self.assertEqual([x['phase'] for x in m['calls']],['work','work','finalize','finalize'])
+        self.assertEqual([x['status'] for x in m['calls']],['ok','timeout','invalid','ok'])
+        self.assertEqual((path/'project/note.txt').read_text(),'finalized without new work')
+
     def test_runtime_contract(self):
         argv = container('sha256:'+'1'*64,'fixture',3.5)
         for option in ['--network=none','--read-only','--cap-drop=ALL','--pull=never','3.500s','/opt/lab/turn']:

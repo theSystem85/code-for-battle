@@ -9,12 +9,15 @@ import time
 mode = sys.argv[1]
 r = json.load(sys.stdin)
 assert r['remaining_ms']>0 and r['deadline_ms']>0 and 'TOKEN' not in os.environ
+assert r['current_utc_ms']>0 and r['work_limit_ms']>0 and r['finalization_reserve_ms']>=0
 assert r['protocol']==3 and 'judge' not in r and 'solution' not in r
 if mode=='slow' or (mode=='slowagent' and r['role']=='delegate') or (mode=='slowbroker' and r['role']=='assets'):
     time.sleep(8)
 if r['role']=='assets':
     assert 'project' not in r and 'inputs' not in r
     assert len({j['kind'] for j in r['batch']})==1
+    assert r['asset_plan'][r['asset_batch_index']]==r['batch'] and r['asset_batch_count']==len(r['asset_plan'])
+    assert hashlib.sha256(json.dumps(r['asset_plan'],sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()==r['asset_plan_sha256']
     items=[]
     for job in r['batch']:
         marker=('NO MEDIA / '+job['id']).encode()
@@ -44,6 +47,21 @@ window.addEventListener('online',()=>document.querySelector('#network').textCont
 if r['role']=='delegate':
     name='same' if mode=='conflict' else r['task']
     answer=dict(files={name+'.txt':r['task']},feedback='ready '+r['task'])
+elif mode in ('reserve','reserve-reject'):
+    if r['phase']=='work':
+        if r['project']:
+            time.sleep(8) # cancelled at the soft cutoff, not the global deadline
+            raise AssertionError('work cutoff failed')
+        answer=dict(files={'index.html':html},final=False)
+    else:
+        assert 'index.html' in r['project'] and r['project']['index.html']==html
+        assert not r['asset_receipts'] and r['feedback']
+        if mode=='reserve-reject' and r['feedback'][-1]['status']=='reserve':
+            answer=dict(files={'bad.txt':'must never be accepted'},assets=assets,delegates=['too late'],final=False)
+        else:
+            assert r['feedback'][-1]['status']==('finalization-rejected' if mode=='reserve-reject' else 'reserve')
+            assert 'bad.txt' not in r['project']
+            answer=dict(files={'note.txt':'finalized without new work'},final=True)
 elif r['feedback']:
     assert r['track']=='B'
     assert r['feedback'][0]['note']=='ready one'

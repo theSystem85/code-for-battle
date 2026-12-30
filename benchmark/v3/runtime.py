@@ -25,17 +25,20 @@ def container(image, name, seconds):
             '/opt/lab/turn']
 
 
-def invoke(request, image, fixture, end, cap):
+def invoke(request, image, fixture, end, cap, work_end=None):
+    work_end=end if work_end is None else min(end,work_end)
     name = 'civic-' + uuid.uuid4().hex
     with tempfile.TemporaryDirectory() as work, tempfile.TemporaryFile() as src:
         env = dict(PATH='/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin',
                    HOME=work, DOCKER_CONFIG=work, TMPDIR=work)
         request['remaining_ms'] = math.floor((end-time.monotonic())*1000)
-        if request['remaining_ms'] <= 0:
+        request['current_utc_ms']=int(time.time()*1000)
+        request['work_limit_ms']=max(0,math.floor((work_end-time.monotonic())*1000))
+        if request['remaining_ms'] <= 0 or request['work_limit_ms']<=0:
             raise TimeoutError
         src.write(json.dumps(request,separators=(',',':')).encode())
         src.seek(0)
-        remaining = end-time.monotonic()
+        remaining = work_end-time.monotonic()
         if remaining < .001:
             raise TimeoutError
         argv = ([sys.executable,'-I',str(HERE/'fixtures/worker.py'),fixture] if fixture
@@ -47,7 +50,7 @@ def invoke(request, image, fixture, end, cap):
                 with selectors.DefaultSelector() as sel:
                     sel.register(proc.stdout,selectors.EVENT_READ)
                     while True:
-                        if time.monotonic() >= end or not sel.select(max(0,end-time.monotonic())):
+                        if time.monotonic() >= work_end or not sel.select(max(0,work_end-time.monotonic())):
                             raise TimeoutError
                         block = os.read(proc.stdout.fileno(),65536)
                         if not block:
@@ -55,7 +58,7 @@ def invoke(request, image, fixture, end, cap):
                         data.extend(block)
                         if len(data)>cap:
                             raise OverflowError
-                if proc.wait(timeout=max(0,end-time.monotonic())):
+                if proc.wait(timeout=max(0,work_end-time.monotonic())):
                     raise RuntimeError
             except subprocess.TimeoutExpired:
                 raise TimeoutError from None
@@ -70,7 +73,7 @@ def invoke(request, image, fixture, end, cap):
                         subprocess.run([*DOCKER,'rm','-f',name],env=env,cwd=work,timeout=5,
                                        stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         result = json.loads(data)
-        if time.monotonic() >= end:
+        if time.monotonic() >= work_end:
             raise TimeoutError
         if not isinstance(result,dict):
             raise ValueError

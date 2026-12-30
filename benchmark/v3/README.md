@@ -62,9 +62,11 @@ done
   early with final=true or retain the last accepted changes at timeout.
 - The budget starts after input verification and fresh run-directory
   creation. It includes process startup, inference, coordination and broker
-  work. The host clock is monotonic. Each invocation also receives a common
-  UTC deadline, remaining milliseconds and a container watchdog. Late output
-  is discarded. Cleanup, hashing the completed submission and evaluation
+  work. The host clock is monotonic. Every invocation receives the current UTC time, common hard deadline,
+  remaining time, shorter work limit and phase. B reserves the last ten
+  minutes for integration, cancelling all work-phase calls at the cutoff
+  and refusing new media or delegates during finalization. A retains its
+  single-response rule without a reserve. Late output is discarded. Cleanup, hashing the completed submission and evaluation
   happen outside the budget. Do not retry failed trials or select a best run.
 - Use only preinstalled, audited workers. The controller pins the local Docker
   socket and immutable image IDs. It disables image pulls, container network,

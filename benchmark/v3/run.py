@@ -2,6 +2,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+import math
 import json
 from pathlib import Path
 import platform
@@ -9,6 +10,7 @@ import re
 import sys
 import subprocess
 import time
+import uuid
 
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
@@ -17,6 +19,7 @@ sys.path.insert(0,str(ROOT))
 from isolation import run_directory
 from assets import batches, receipt, validate, MAX_MEDIA
 from runtime import invoke
+
 
 INPUTS = ('task.md','worker.md','assets.schema.json')
 PROJECT_LIMIT = 2*1024*1024
@@ -74,6 +77,16 @@ def turn(answer, existing, jobs, child):
     return text_files(patch,existing),feedback,delegates,final
 
 
+def timing(end, absolute_ms, now_mono, utc_ms, reserve_ms, role, track):
+    remaining=max(0,math.floor((end-now_mono)*1000))
+    finalizing=(track=='B' and remaining<=reserve_ms)
+    limit=(remaining if track!='B' or (finalizing and role=='orchestrator')
+           else max(0,remaining-reserve_ms))
+    return {'current_utc_ms':utc_ms,'deadline_ms':absolute_ms,'remaining_ms':remaining,
+            'finalization_reserve_ms':reserve_ms if track=='B' else 0,
+            'phase':'finalize' if finalizing else 'work','work_limit_ms':limit}
+
+
 class IdentityError(Exception):
     pass
 
@@ -92,6 +105,8 @@ class Trial:
         self.utc = time.time()
         self.end = self.start+a.seconds
         self.deadline = int(self.utc*1000)+a.seconds*1000
+        self.run_nonce=uuid.uuid4().hex
+        self.reserve_ms = (a.finalization_reserve_seconds*1000 if a.track=='B' else 0)
 
     def call(self,role,payload):
         start = time.monotonic()
@@ -101,8 +116,13 @@ class Trial:
                    status='failed',usage={})
         if start>=self.end:
             return None,'timeout'
+        fields=timing(self.end,self.deadline,start,int(time.time()*1000),self.reserve_ms,role,a.track)
+        if fields['work_limit_ms']<=0:
+            log['status']='reserve'
+            return None,'reserve'
         self.calls.append(log)
-        req = dict(protocol=3,role=role,track=a.track,deadline_ms=self.deadline,**payload)
+        req = dict(protocol=3,role=role,track=a.track,run_nonce=self.run_nonce,**fields,**payload)
+        log.update(phase=fields['phase'],remaining_ms=fields['remaining_ms'],work_limit_ms=fields['work_limit_ms'])
         if not broker:
             req.update(model=a.model,inputs=self.inputs,input_hashes=self.lock,project=self.files,
                        max_output_tokens=a.tokens,max_response_bytes=a.bytes,asset_receipts=[m for m,_ in self.media.values()])
@@ -111,7 +131,7 @@ class Trial:
             log.update(kind=payload['batch'][0]['kind'],count=len(payload['batch']))
         try:
             cap = (MAX_MEDIA*len(payload['batch'])*4//3+65536 if broker else a.bytes)
-            reply = invoke(req,a.broker if broker else a.worker,a.fixture,self.end,cap)
+            reply = invoke(req,a.broker if broker else a.worker,a.fixture,self.end,cap,work_end=min(self.end,start+fields['work_limit_ms']/1000))
             if not broker:
                 usage = reply.get('usage',{})
                 if not isinstance(usage,dict):
@@ -131,6 +151,8 @@ class Trial:
             return reply,'ok'
         except TimeoutError:
             log['status']='timeout'
+            if fields['phase']=='work' and a.track=='B' and self.reserve_ms>0 and time.monotonic()<self.end:
+                return None,'reserve'
         except OverflowError:
             log['status']='overflow'
         except ERRORS:
@@ -151,6 +173,9 @@ class Trial:
         self.jobs.extend(requests)
         return note,tasks,final
 
+    def in_reserve(self):
+        return self.a.track=='B' and (self.end-time.monotonic())*1000<=self.reserve_ms
+
     def group(self,tasks):
         # Each wave sees one immutable snapshot. Merge in issue order.
         taken = set()
@@ -159,6 +184,9 @@ class Trial:
                 if time.monotonic()>=self.end:
                     raise TimeoutError
                 wave = tasks[i:i+self.a.parallel]
+                if self.in_reserve():
+                    for task in tasks[i:]: self.feedback.append(dict(task=task,status='reserve',note='Final integration reserve: new delegation refused.'))
+                    return
                 replies = list(pool.map(lambda task:self.call('delegate',dict(task=task)),wave))
                 for task,(answer,status) in zip(wave,replies):
                     note = ''
@@ -177,8 +205,15 @@ class Trial:
                         raise TimeoutError
 
     def assets(self):
-        for batch in batches(self.pending,self.a.units):
-            response,status = self.call('assets',dict(batch=batch,units=self.a.units))
+        groups=list(batches(self.pending,self.a.units))
+        if not groups: return
+        # All groups form one exact ordered plan; adapter knows the complete immutable handoff.
+        plan_hash=sha(json.dumps(groups,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode())
+        for index,batch in enumerate(groups):
+            if self.in_reserve():
+                for pending in groups[index:]: self.feedback.append(dict(asset_ids=[r['id'] for r in pending],status='reserve'))
+                break
+            response,status = self.call('assets',dict(batch=batch,units=self.a.units,asset_plan=groups,asset_plan_sha256=plan_hash,asset_batch_index=index,asset_batch_count=len(groups)))
             if status=='ok':
                 try:
                     outputs = receipt(batch,response,bool(self.a.fixture))
@@ -195,11 +230,24 @@ class Trial:
         self.pending.clear()
 
     def run(self):
+        finalization_rejections=0
         while time.monotonic()<self.end:
             answer,status = self.call('orchestrator',dict(feedback=self.feedback))
+            if status=='reserve' and self.a.track=='B':
+                self.feedback.append(dict(status='reserve',scope='orchestrator',note='Work cutoff reached; preserve last accepted project. Finalization only.'))
+                continue
             if status!='ok':
                 return status
             self.feedback = []
+            # Finalization is an integration-only phase. Reject the entire answer
+            # before any files, pending assets or delegation requests can mutate state.
+            if self.in_reserve() and isinstance(answer,dict) and (answer.get('assets') or answer.get('delegates')):
+                finalization_rejections+=1
+                self.calls[-1]['status']='invalid'
+                self.feedback.append(dict(status='finalization-rejected',note='Entire answer rejected: submit only final integration patches, no new media or delegates.'))
+                if finalization_rejections>=2:
+                    return 'invalid'
+                continue
             try:
                 if self.a.track=='A' and answer.get('delegates'):
                     return 'invalid'
@@ -251,12 +299,15 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--track',choices=['A','B'],required=True)
     p.add_argument('--out',required=True)
-    p.add_argument('--fixture',choices=['demo','slow','wrong','escape','conflict','badasset','delegateA','overspend','slowagent','slowbroker'])
+    p.add_argument('--fixture',choices=['demo','slow','wrong','escape','conflict','badasset','delegateA','overspend','slowagent','slowbroker','reserve','reserve-reject'])
     for name in ('worker','broker','model','quant','hardware','engine'):
         p.add_argument('--'+name)
     for name,default in [('seconds',3600),('parallel',2),('units',4),('tokens',32768),('bytes',3145728)]:
         p.add_argument('--'+name,type=int,default=default)
+    p.add_argument('--finalization-reserve-seconds',type=int)
     a = p.parse_args()
+    if a.finalization_reserve_seconds is None: a.finalization_reserve_seconds=0 if a.fixture or a.track=='A' else 600
+    if not 0<=a.finalization_reserve_seconds<a.seconds or (a.track=='A' and a.finalization_reserve_seconds!=0) or (not a.fixture and a.track=='B' and a.finalization_reserve_seconds!=600): p.error('invalid finalization reserve')
     if not (1<=a.seconds<=3600 and 1<=a.parallel<=16 and 4<=a.units<=16
             and 1<=a.tokens<=1000000 and 1<=a.bytes<=8*1024**2):
         p.error('invalid budget')

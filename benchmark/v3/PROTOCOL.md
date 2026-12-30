@@ -23,10 +23,15 @@ or logs on stdout. stderr is discarded. Every request carries these keys.
 | role | orchestrator, delegate or assets |
 | deadline_ms | absolute UTC Unix milliseconds for the whole run |
 | remaining_ms | host budget at request construction, including transport time |
+| current_utc_ms | actual UTC time at dispatch |
+| work_limit_ms | authorized shorter work budget, always bounded by remaining time |
+| finalization_reserve_ms | 600,000 for a real B run; zero for A |
+| phase | work or finalize |
+| run_nonce | per-run nonsecret random identifier |
 
 Before **every** internal request, derive the smaller remaining duration from
 the UTC deadline and elapsed local monotonic time. Propagate deadline_ms
-unchanged to inference, jobs and tools. Do not start a request without
+unchanged to inference, jobs and tools; obey the smaller work_limit_ms. Do not start a request without
 remaining time. Stop cooperatively before timeout. No detached jobs,
 fallback models, out-of-band calls, per-request budget resets or retries.
 Adapters must enforce these requirements internally. The host can bound
@@ -86,10 +91,22 @@ voice and source. Reject unsuitable requests. Never fetch existing assets,
 synthesize music, use a real person's likeness or copy project media.
 A schema and approval flag alone cannot establish provenance.
 
+For B the final 600 seconds are integration-only. All work-phase calls,
+including the orchestrator, stop at the work cutoff; preserve last accepted
+files and send reserve feedback. Reject a finalization response containing
+new media or delegates atomically; allow at most one corrective response.
+A has no reserve.
+
 Group by kind in image, video, SFX and voice order. A batch contains at
 most floor(units / cost) jobs. The default 4 scheduling units allow two
 images at cost 2, one silent video at cost 4, or four audio items at cost 1.
-The controller waits for one batch before starting another. Units are
+Each invocation carries the complete ordered asset_plan, its SHA-256 over
+canonical UTF-8 JSON, and zero-based asset_batch_index and asset_batch_count.
+A trusted broker may fulfill the complete plan once, retaining verified
+receipts in the isolated run, then return each requested batch in order.
+No repeated expensive model epoch per batch and no unreviewed content; real
+broker qualification is separate. The controller waits for one batch before
+starting another. Units are
 concurrency weights, not measured GPU memory. Tune to the lab before
 comparison and hold constant for both tracks. Never launch extra coding
 models as part of media generation.

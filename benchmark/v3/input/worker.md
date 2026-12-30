@@ -22,3 +22,10 @@ next turn. Submit final=true without delegates to finish. Asset requests
 have immutable unique IDs, so request only new work. No access to external
 tools, game source, other runs or evaluator. Respect the remaining time on
 each request. Prioritize a bootable app before polish.
+
+The controller supplies the current UTC time, common absolute deadline,
+remaining global time, work limit, and phase on every request. In B the
+last 600 seconds are reserved for final integration: no new delegate or
+media requests during the finalization phase. A work turn reaching the
+cutoff is cancelled and the next turn receives the accepted project and
+structured feedback. Return a bootable result before the hard deadline.
