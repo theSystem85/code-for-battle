@@ -47,3 +47,5 @@ Functional unit and browser coverage includes narration/task ordering, Continue,
 player-only construction, full crew restoration, money grants, native drag
 previews, and manual deep links. Hardware acceptance of the 75 FPS gate remains
 pending on Patrick's GPU; no software GPU performance benchmark was run.
+
+Audit evidence: [Qwen batch 3](../docs/spec-audit-qwen-batch3.md) row 8 sampled the guidance input-dispatch prohibition, the $20,000 grant, the 1167 ms guidance pauses and the Skip/narration boundary at commit `11a71a7b8718170f87de3d69f604243d08c01ec6`; [batch 4](../docs/spec-audit-qwen-batch4.md) re-verified the cited references unchanged at `9501dfcbee05237a753df191861a0e9a4018848d`. Non-normative evidence snapshot: the row remains partial (the prohibition was verified only at the Skip/crew boundary; cursor timing/recoloring not attributed); no tests were run for it and no manual QA is claimed.

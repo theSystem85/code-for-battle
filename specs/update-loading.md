@@ -26,3 +26,5 @@ Both versions requested 12 changed cursors and one changed bulk file. Each game 
 Follow-up IMP-315cfa7a4dae49049d98f8bdfe2b965c covers stable-name sprite sheet requests across deployments and iOS verification.
 
 PERF-b425e21f769a49b5ae449c7d44aa74dd tracks map preparation separately. This sample showed no measurable map speedup.
+
+Audit evidence: [Qwen batch 4](../docs/spec-audit-qwen-batch4.md) row 6 sampled the single revision-key comparison, six-way concurrency, completed-write counting and the eight-header bulk check against `src/pwa/sw.js` (`reportPrecacheProgress`), `src/pwa/offlineAssetDownload.js` and `scripts/performance/update-loading.mjs` at commit `9501dfcbee05237a753df191861a0e9a4018848d`. Status: partial. Open findings: the boot-route bypass and readiness-reuse claims were not traced; the e2e script requires headed Chrome on non-software GPU and was not executed; the 2026-12-17 measurements remain historical claims. Non-normative evidence snapshot: no tests were run for it and no manual QA is claimed.

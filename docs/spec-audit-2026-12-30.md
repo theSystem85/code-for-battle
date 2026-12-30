@@ -186,6 +186,14 @@ backlog or infer a manual QA result from source inspection.
   defaults 400/50 per `bb56a63b`; spec 136 Stones scaled default 1 vs full
   reference 40 per `c81371d5` and the 2026-10-25 decoration spec) and records
   the rest as open. It is an evidence snapshot, not an acceptance test run.
+- [Qwen evidence batch 4](spec-audit-qwen-batch4.md) records 10 sampled
+  ordinary update-reliability/app-shell requirements at commit `9501dfcb`:
+  2 source-aligned and 8 partial (findings recorded, no spec prose weakened;
+  no spec gaps or unverified rows). It lands the deferred evidence links on
+  the eight batch-3 specs after confirming via `git diff --stat` that no
+  source or test file changed since `11a71a7b`, and adds evidence links to
+  the ten batch-4 specs. No TODO records were read or changed. It is an
+  evidence snapshot, not an acceptance test run.
 - For a requirement with a canonical TODO ID, reuse that ID; link the spec,
   implementation and relevant test in the existing record and relevant spec
   rather than duplicating the item. Existing implementation and QA statuses

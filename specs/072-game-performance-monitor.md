@@ -29,3 +29,5 @@ The recorder stores aggregate counters only: sample count, total, minimum, maxim
 - Chunk cache/miss/redraw/fallback counters and GPU terrain mode.
 - Browser/device viewport, native and effective canvas DPR, canvas backing-store sizes, JS heap when supported.
 - Map dimensions/seed/resource settings/scroll location and current game entity/settings snapshot.
+
+Audit evidence: [Qwen batch 3](../docs/spec-audit-qwen-batch3.md) row 1 sampled the ?monitor gate, the record-button placement and the JSON report API against source and test sources at commit `11a71a7b8718170f87de3d69f604243d08c01ec6`; [batch 4](../docs/spec-audit-qwen-batch4.md) re-verified the cited references unchanged at `9501dfcbee05237a753df191861a0e9a4018848d` (only benchmark, docs and spec Markdown changed since). Non-normative evidence snapshot: the row remains partial; no tests were run for it and no manual QA is claimed; open findings and limitations stay in the reports.

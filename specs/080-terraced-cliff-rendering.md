@@ -211,3 +211,5 @@ Full-map cliff layer hashes matched after reload for both seeds. The WebP shrank
 ## Restored cliff height for #1316
 
 Keep the original 108 south, 92 side and 64 north atlas pixel depths at straight anchors. Use the tall wall artwork and regional material selection from 38fee097. Retain the varied top details, optional snow and benchmark readiness fix. The atlas is again 1,308,882 bytes. The earlier measurements describe the experiment. Future texture work should preserve this height and show both reference maps before replacing the faces.
+
+Audit evidence: [Qwen batch 3](../docs/spec-audit-qwen-batch3.md) row 4 sampled the cliffTerrain topology reference, the 4096x5376 quality-85 atlas header, schemaVersion 3 and the offline compiler scripts at commit `11a71a7b8718170f87de3d69f604243d08c01ec6`; [batch 4](../docs/spec-audit-qwen-batch4.md) re-verified the cited references unchanged at `9501dfcbee05237a753df191861a0e9a4018848d`. Non-normative evidence snapshot: the row remains partial (atlas layout constants not cross-checked cell by cell; FPS figures historical; hardware acceptance pending); no tests were run for it and no manual QA is claimed.

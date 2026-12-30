@@ -14,3 +14,5 @@ A separate timeline retains the 24 most recent document starts, visibility and p
 Errors are written locally to IndexedDB as they occur. A WebKit process termination can only leave records that committed before termination. The report does not collect native crash stacks or operating-system process exit reasons.
 
 To verify, emit a rejection with a Safari-style stack, reload, open the report, and copy it. Confirm that the previous session's error name, message, stack, build and game context appear after pasting.
+
+Audit evidence: [Qwen batch 4](../docs/spec-audit-qwen-batch4.md) row 7 sampled the capture hooks, session caps, timeline and report context against `src/pwa/sessionErrors.js`, the pre-initialization install in `src/startup.js`, the index.html sidebar button and the browserErrorReport e2e source (E00303) at commit `9501dfcbee05237a753df191861a0e9a4018848d`. Status: partial. Open finding: the "after About the Game" placement wording is stale — no such element exists in the repository at the sampled commit; the spec was not weakened. Non-normative evidence snapshot: no tests were run for it and no manual QA is claimed.
