@@ -11,3 +11,5 @@ Map panning on touch devices, specifically iPhone 13 Pro Max, must remain smooth
 ## Verification
 - Required unit suite: `npm run test:unit`.
 - Required changed-file lint autofix: `npm run lint:fix:changed`.
+
+Audit evidence: [Qwen batch 6](../docs/spec-audit-qwen-batch6.md) row 13 sampled the implementation notes against source and test sources at commit `0e86c8df53619cf56254c928dfb46448f638dad0`; the combat-heavy-scene smoothness clause was skipped per the audit scope. Non-normative evidence snapshot: no tests were run and no manual QA is claimed; the 16-tile chunk span and watchdog gating are source-only, the incremental numeric hash clause was not located, and open findings stay in the report.

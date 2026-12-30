@@ -20,3 +20,5 @@ The list's lower edge is a drag handle. The player sets how tall the list may gr
 ## Performance
 
 No simulation tick, animation frame, or entity render path changed. Work runs on pointer, touch, wheel, and resize events. Resize handling only writes one CSS variable. This change does not certify 60 FPS. No hardware GPU was available for that check.
+
+Audit evidence: [Qwen batch 6](../docs/spec-audit-qwen-batch6.md) row 9 sampled behaviors 1–5 against source and test sources at commit `0e86c8df53619cf56254c928dfb46448f638dad0`. Non-normative evidence snapshot: no tests were run and no manual QA is claimed; the cap, handle styling and IndexedDB persistence clauses are partial (U07427/U07429 bodies inspected, U07423–U07430 titles), the portrait-condensed hide clause was only partially traced, and open findings stay in the report. Independent review: The 72px reserve and reclamp/restore assertions were not inspected, and the portrait rule remains unverified.

@@ -23,3 +23,5 @@ The expanded left sidebar keeps one accordion pattern, consistent section spacin
 
 ## Performance
 No simulation-tick, animation-frame, or entity-render path changed. The volume `input` handler now skips sound playback while the pointer is down. This change does not certify presented 75 FPS; a headless session cannot measure that, and no hot-path frame budget was added.
+
+Audit evidence: [Qwen batch 6](../docs/spec-audit-qwen-batch6.md) rows 5–7 sampled requirements 1–7 against source and test sources at commit `0e86c8df53619cf56254c928dfb46448f638dad0`. Non-normative evidence snapshot: no tests were run and no manual QA is claimed; the accordion interaction clauses are behavior-asserted (U04017–U04020) and the volume-slider release clause is partial (U05082–U05084), while the animation, DOM-order, nowrap and form-row-span clauses remain partially verified; open findings stay in the report. Independent review: The named preview sound differs (`confirmed` in the spec, `uiToggleOn` in source); equivalence not established. Keyup was not separately asserted.

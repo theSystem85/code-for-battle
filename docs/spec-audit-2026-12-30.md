@@ -205,6 +205,17 @@ backlog or infer a manual QA result from source inspection.
   recovery plus an embedded external prompt-history fragment in that spec.
   No TODO records were read or changed. It is an evidence snapshot, not an
   acceptance test run.
+- [Qwen evidence batch 6](spec-audit-qwen-batch6.md) records 15 sampled
+  ordinary interface/layout/interaction/resource-tooltip/performance-UI
+  requirements across 9 specs at commit `0e86c8df`: 1 source-aligned, 13
+  partial and 1 unverified (findings recorded, no spec prose weakened; no
+  spec gaps). None of these specs was sampled in an earlier batch. It adds
+  durable, non-normative evidence links to the nine batch-6 specs and
+  records open findings on the source-only 068 bottleneck overlay and 038
+  widget placement clauses, the untested 041 font-fit fallback, the
+  unlocated 073 incremental-hash clause and the unverified
+  `mobileCanvasPixelRatioCap` layer separation. No TODO records were read
+  or changed. It is an evidence snapshot, not an acceptance test run.
 - For a requirement with a canonical TODO ID, reuse that ID; link the spec,
   implementation and relevant test in the existing record and relevant spec
   rather than duplicating the item. Existing implementation and QA statuses

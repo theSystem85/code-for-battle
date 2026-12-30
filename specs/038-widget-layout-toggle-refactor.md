@@ -15,3 +15,5 @@
 ## Validation Notes
 - Verify sidebar button behavior via keyboard handler tests.
 - Run `npm run lint:fix:changed` and relevant unit tests.
+
+Audit evidence: [Qwen batch 6](../docs/spec-audit-qwen-batch6.md) rows 1–4 sampled requirements 1–5 against source and test sources at commit `0e86c8df53619cf56254c928dfb46448f638dad0`. Non-normative evidence snapshot: no tests were run and no manual QA is claimed; the widget placement, frame-limiter relocation, toggle exclusion and LLM-block clauses are source/CSS-only with no inspected assertion, and open findings stay in the report.

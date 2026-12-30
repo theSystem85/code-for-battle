@@ -40,3 +40,5 @@ Round 2 validation: `npm run lint:fix:changed` and `npm run lint` passed. `npm r
 ## Local commit status
 
 Follow-up changes are intentionally left uncommitted as requested; the supervisor commits. No git write, remote, credential or push operations are performed during this follow-up.
+
+Audit evidence: [Qwen batch 6](../docs/spec-audit-qwen-batch6.md) row 15 sampled the hover-sheet presentation and data clauses against source and test sources at commit `0e86c8df53619cf56254c928dfb46448f638dad0`. Non-normative evidence snapshot: no tests were run and no manual QA is claimed; the motion-duration guard is partially inspected (U03484) and the card-content clauses rest on inspected titles (U03474–U03483, U00568–U00570), while typography, badge and width-threshold details remain unverified, the Validation figures are historical claims, and open findings stay in the report.

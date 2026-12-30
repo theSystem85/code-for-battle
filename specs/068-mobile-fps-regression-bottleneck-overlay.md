@@ -102,3 +102,5 @@ Recent street sprite-sheet routing work introduced a major mobile framerate regr
 - A local non-throttled mobile benchmark profile can reach the 60fps target when mobile terrain pixel density is set to 1x.
 - The benchmark evidence is used to validate that mobile render time improves after fixes.
 - Follow-up: the FPS/performance overlay no longer displays terrain chunk cache monitoring; chunk telemetry can remain available to diagnostics/benchmarks without occupying the in-game overlay.
+
+Audit evidence: [Qwen batch 6](../docs/spec-audit-qwen-batch6.md) rows 11–12 sampled requirements 2–3, the final chunk-telemetry acceptance follow-up and requirement 8 against source and test sources at commit `0e86c8df53619cf56254c928dfb46448f638dad0`. Non-normative evidence snapshot: no tests were run and no manual QA is claimed; the bottleneck/heap overlay rows are source-only with no inspected assertion, the chunk-telemetry removal was verified only by absence, the `mobileCanvasPixelRatioCap` layer separation is unverified, and the historical 60 FPS benchmark figures remain unrerun claims; open findings stay in the report.

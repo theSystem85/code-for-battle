@@ -112,3 +112,5 @@ Closed: the root is `display: none` with no children and no requestAnimationFram
 - A building-button hold fires at 500ms, resets when the pointer leaves, and never fires for a unit.
 - A valid blueprint drag calls `addItem` with the tile blueprint and clears the placement ghost. The same clear happens for a release-then-drag place and for a 500ms hold-drag place. An invalid tile keeps planning mode. Cancel and a release over UI clear the ghost. Unit release still queues on the chosen factory.
 - `completeCurrentUnitProduction` spawns from that factory and does not advance the round-robin index.
+
+Audit evidence: [Qwen batch 6](../docs/spec-audit-qwen-batch6.md) row 10 sampled the generic radial-menu API and test-plan items 1–4 against source and test sources at commit `0e86c8df53619cf56254c928dfb46448f638dad0`; the production-adapter clauses (mixed with unit production) were skipped per the audit scope. Non-normative evidence snapshot: no tests were run and no manual QA is claimed; the long-press, budget, hit-test and viewport-fit clauses are source-aligned (U03587–U03590 bodies inspected), and open findings stay in the report.
