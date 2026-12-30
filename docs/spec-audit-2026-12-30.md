@@ -158,3 +158,32 @@ as the original snapshot. Work in the following order.
 From benchmark/ run `python3 -B audit.py --write` and filter the ignored
 implemented inventory by area and status. Resolve each candidate with
 `python3 -B audit.py --item INDEX`. This is a review queue only.
+
+## Incremental reconciliation and existing source of truth
+
+The repository already has canonical TODO records with implementation status,
+revision-specific manual verification and `references` / `implementationRefs`.
+Follow [the current TODO schema and workflow](../specs/repository-todo-management.md)
+and the repository's existing reconciliation rules. Do not maintain a second
+backlog or infer a manual QA result from source inspection.
+
+- [Qwen evidence batch 1](spec-audit-qwen-batch1.md) records 33 sampled
+  requirements at Dev commit `c088e34c`: 18 source-aligned, 9 partial,
+  2 spec gaps and 4 unverified. It includes the independent review correction
+  of E00102. It is an evidence snapshot, not an acceptance test run.
+- For a requirement with a canonical TODO ID, reuse that ID; link the spec,
+  implementation and relevant test in the existing record and relevant spec
+  rather than duplicating the item. Existing implementation and QA statuses
+  are authoritative for their stated revision.
+- For older spec-only requirements without a confirmed ID, add a concise
+  source/test evidence reference to the existing spec when reviewed. Do not
+  invent an ID or mark the requirement implemented from a filename match.
+  Distinguish a missing specification link from missing implementation.
+- Keep evidence snapshots committed in Git; when revisiting a requirement,
+  compare the referenced spec, source and test paths against the reviewed
+  commit. Unchanged references can reuse the previous source review; changes,
+  missing references or insufficient evidence require a focused recheck.
+  Never mark source-aligned findings as manually QA-passed.
+- New or changed implementation must use the existing reconciliation rule
+  in AGENTS.md as part of the same change; record the actual tested scope and
+  maintain a short playable manual test plan when relevant.
