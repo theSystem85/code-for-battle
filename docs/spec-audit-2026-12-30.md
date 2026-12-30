@@ -262,6 +262,24 @@ backlog or infer a manual QA result from source inspection.
   snow-placement bodies and the 131 sheet-availability clauses superseded by
   the retired-sheet registry. No TODO records were read or changed. It is an
   evidence snapshot, not an acceptance test run.
+- [Qwen evidence batch 10](spec-audit-qwen-batch10.md) records 16 sampled
+  generic FPS-overlay number display, replay file UI metadata, local model
+  configuration/reachability, AIA presentation and powered unlock/opt-in
+  gating, ordinary own-economy draft preview/history, numeric token stats and
+  speech opt-in/privacy/settings requirements across 9 specs at commit
+  `6178cbe6`: 2 source-aligned, 12 partial, 1 spec gap and 1 unverified
+  (prospective voice-self-hosted-STT backlog spec with no shipped adapter).
+  None of these specs was sampled in an earlier batch (the baseline index's
+  IMP-f14e589a settings-disclosure row covers different requirements). It
+  adds durable, non-normative evidence links to the nine batch-10 specs and
+  records open findings on the source-only 039 overlay row gate and 056
+  replay list metadata, the title-level AIA draft-entry suite (U99986–
+  U99992/E99999), the source-only economy-draft 30 s timeout/redirect
+  clauses, the source/title-level token-statistics cap and owner-display
+  clauses, the source-only voice-input stop/preview handlers, the
+  title-level local-AI accordion/remember-key/pilot-preview clauses and the
+  mocked-endpoint scope of the reachability assertions. No TODO records were
+  read or changed. It is an evidence snapshot, not an acceptance test run.
 - For a requirement with a canonical TODO ID, reuse that ID; link the spec,
   implementation and relevant test in the existing record and relevant spec
   rather than duplicating the item. Existing implementation and QA statuses

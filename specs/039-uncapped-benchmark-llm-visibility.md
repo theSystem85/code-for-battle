@@ -14,3 +14,5 @@
 ## Validation Notes
 - Update benchmark tracker unit tests to cover near-zero frame-time normalization and duplicate timestamp handling.
 - Run lint autofix and targeted unit suites.
+
+Audit evidence: [Qwen batch 10](../docs/spec-audit-qwen-batch10.md) rows 1–2 sampled requirements 1–4 against `src/ui/fpsDisplay.js` (conditional LLM token/spend rows), `src/ui/benchmarkModal.js` (no LLM summary) and `src/benchmark/benchmarkTracker.js` (`notifyBenchmarkFrame` near-zero and non-increasing-timestamp normalization) with U00473/U00474/U00477 at commit `6178cbe6efe4b3d99613e14f8a9f45e70d5472dc`. Status: rows 3–4 source-aligned (inspected assertions, tests not run); rows 1–2 partial — the overlay row gate and dialog absence are source-only with no inspected assertion. Non-normative evidence snapshot: no tests were run and no manual QA is claimed; open findings stay in the report.
