@@ -26,3 +26,5 @@
 	4. Sidebar input fields use Rajdhani.
 	5. User documentation page uses Rajdhani throughout.
 	6. Rajdhani-rendered CSS text in these scoped surfaces must not be smaller than 14px.
+
+Audit evidence: [Qwen batch 7](../docs/spec-audit-qwen-batch7.md) rows 3–4 sampled the global typeface, canvas-text propagation, open-source licensing and the 2026-02-20 Rajdhani/14px scope against `styles/base.css`, `index.html`, the `src/rendering/` canvas font stacks and `tests/unit/nativeAssets.test.js` U98420 at commit `d65c8d5b13f1d1d535dfe2914e839cdbc0c25f91`. Status: partial — the native OFL/face packaging is asserted; the web-side propagation and the 14px minimum are source-only with no found assertion. Non-normative evidence snapshot: no tests were run and no manual QA is claimed; open findings stay in the report.

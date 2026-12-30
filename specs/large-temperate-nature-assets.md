@@ -37,3 +37,5 @@ Replay all source extraction and compare every resized alpha pixel against origi
 - [x] T04 Default registry/catalog placement checks
 - [x] Final full-suite/lint/build results recorded in the change note
 - [ ] Qualifying-hardware 75 FPS acceptance by Patrick
+
+Audit evidence: [Qwen batch 7](../docs/spec-audit-qwen-batch7.md) rows 12–13 sampled the 24-prop/category/tag/span/scale contract, the detection settings, registry alignment and the metadata guard against `scripts/large-nature-profiles.mjs`, `scripts/build-map-sprite-sheets.mjs`, `public/images/map/sprite_sheets/index.json` and the U05458/U05459/U05433/U01221/E00229 assertion sources at commit `d65c8d5b13f1d1d535dfe2914e839cdbc0c25f91`. Status: partial for rows 12–13 (placement coverage and opt-out clauses title-level). The qualifying-hardware 75 FPS acceptance checkbox stays pending as recorded. Non-normative evidence snapshot: no tests were run and no manual QA is claimed. Independent review: Biome tag evidence is indirect and renderRect containment alone does not establish uniform scale without stretching.

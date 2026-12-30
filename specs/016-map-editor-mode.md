@@ -23,3 +23,5 @@ A host-only map editor lets the host pause gameplay to paint terrain, place buil
 
 ## Additional tools
 - New cheat code: `partyme [party]` switches the current player’s party and reassigns existing player-owned units/buildings to the chosen party.
+
+Audit evidence: [Qwen batch 7](../docs/spec-audit-qwen-batch7.md) rows 15–16 sampled the core interactions, placement/access control and the `partyme` cheat against `src/mapEditor.js`, `src/input/mouseRightClick.js`, `src/input/mouseEventSetup.js`, `src/ui/mapEditorControls.js`, `src/input/cheatSystem.js` and the U02577/U02587–U02598/U02602–U02606/U02631/U02632 assertions at commit `d65c8d5b13f1d1d535dfe2914e839cdbc0c25f91`. Status: spec-gap for the pipette/eraser binding mapping (the shipped editor pipettes on plain right-click and erases on Shift+right-click or Ctrl/Cmd+left-click, while this spec says Alt+Left Click pipettes and plain right-click erases; the spec prose was not weakened and awaits superseding evidence), partial for row 16. Non-normative evidence snapshot: no tests were run and no manual QA is claimed.

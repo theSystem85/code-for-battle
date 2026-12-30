@@ -216,6 +216,20 @@ backlog or infer a manual QA result from source inspection.
   unlocated 073 incremental-hash clause and the unverified
   `mobileCanvasPixelRatioCap` layer separation. No TODO records were read
   or changed. It is an evidence snapshot, not an acceptance test run.
+- [Qwen evidence batch 7](spec-audit-qwen-batch7.md) records 18 sampled
+  ordinary camera/scroll-performance, font, scenery/map-asset, map-editor,
+  sprite-sheet-editor and graphics-settings requirements across 9 specs at
+  commit `d65c8d5b`: 1 source-aligned, 16 partial and 1 spec gap (the 016
+  pipette/eraser binding mapping contradicts the shipped editor bindings;
+  the finding is recorded and the spec prose was not weakened). None of these
+  specs was sampled in an earlier batch. It adds durable, non-normative
+  evidence links to the nine batch-7 specs and records open findings on the
+  assertion-free 030 edge auto-scroll path, the unasserted 040 14px
+  minimum, the untraced 137 per-frame bound clauses, the title-level
+  scrolling-stall worker clauses, the untraced tuner tooltip/Apply path and
+  the title-level large-nature placement and SSE clear-mode bodies. No TODO
+  records were read or changed. It is an evidence snapshot, not an
+  acceptance test run.
 - For a requirement with a canonical TODO ID, reuse that ID; link the spec,
   implementation and relevant test in the existing record and relevant spec
   rather than duplicating the item. Existing implementation and QA statuses
