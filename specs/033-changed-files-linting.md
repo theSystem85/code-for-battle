@@ -18,3 +18,5 @@ Introduce a lint-fix command that only processes files changed in the current gi
 - Running `npm run lint:fix:changed` on a branch with changed lintable files invokes eslint only for those paths.
 - Root-level changed files (including unstaged ` M ...` entries) are passed to eslint with exact filenames and no missing leading characters.
 - `AGENTS.md` contains the updated lint command reference.
+
+Audit evidence: [Qwen batch 12](../docs/spec-audit-qwen-batch12.md) row 3 sampled all requirements and acceptance criteria against `package.json` (`lint:fix:changed`), `scripts/lint-changed.js` (porcelain regex preserving leading status spaces, rename/quoted-path handling, `.js/.mjs/.cjs` root/`src`/`tests` filter, filtered `eslint --fix`, clean no-op exit) and `AGENTS.md` rule 2 at commit `8f847cfd3fb40410c6817fcbfe6827c0f11b67a4`. Status: partial — every clause matches the shipped script exactly, but the entire surface is source-only; no test references the script, so the acceptance-criteria behaviors carry no inspected assertion (tests not run). Non-normative evidence snapshot: no lint command was executed, no manual QA is claimed; open findings stay in the report.

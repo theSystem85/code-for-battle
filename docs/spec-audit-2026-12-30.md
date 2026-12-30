@@ -301,6 +301,31 @@ backlog or infer a manual QA result from source inspection.
   proposal/pause-restore branches and the source-only CFBL import sidebar
   notification/subscription wiring. No TODO records were read or changed. It
   is an evidence snapshot, not an acceptance test run.
+- [Qwen evidence batch 12](spec-audit-qwen-batch12.md) records 13 sampled
+  requirements across 8 specs at commit `8f847cfd`: in-game user documentation
+  navigation/presentation (page, open paths, iframe close behavior, portrait
+  inset/full-width, layering, sidebar row order), the changed-files lint-fix
+  workflow, mobile initial landscape layout stability (sidebar collapse
+  fallback, initial + deferred safe-area sync passes, bell top-left placement
+  for all landscape sizes, portrait canvas inset extent), the grouped
+  historical Netlify lockfile-install declarations (081/085/086 with per-PR
+  failure records preserved), tutorial visibility gating during benchmarks
+  (guard lifecycle, overlay/dock suppression, dedicated URL and `tutorial=0`
+  skips) and the iPad A9X native-rendering research paper status: 1
+  source-aligned, 11 partial, 1 spec gap and no unverified rows (findings
+  recorded, no spec prose weakened). None of these specs was sampled in an
+  earlier batch. It adds durable, non-normative evidence links to the eight
+  batch-12 specs and records open findings on the unasserted 032 Escape/
+  click-out handlers, 📖 toggle button, portrait CSS and row ordering, the
+  fully unasserted 033 `lint-changed.js` surface, the source-only 044 collapse
+  fallback, sync passes, bell position and canvas first-load extent, the stale
+  `test:smoke` clause in the grouped 081/085/086 command (deliberately removed
+  by the nightly-workflow change and pinned by U07479's negative assertion;
+  the lockfile core remains aligned), the source-only benchmark-tutorial
+  runner-level releases, narration-mute hook and graphics-tuner-frame skip
+  clause, and the two research-paper rows whose test-assertion class does not
+  apply (repository-state verification only). No TODO records were read or
+  changed. It is an evidence snapshot, not an acceptance test run.
 - For a requirement with a canonical TODO ID, reuse that ID; link the spec,
   implementation and relevant test in the existing record and relevant spec
   rather than duplicating the item. Existing implementation and QA statuses
