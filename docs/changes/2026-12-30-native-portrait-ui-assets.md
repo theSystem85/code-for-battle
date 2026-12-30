@@ -1,0 +1,2 @@
+- [x] **Native app portrait layout, font and icon**
+  - Capacitor portrait production controls clear the home indicator with a compact horizontal resource row using the bottom safe area around the home indicator and smaller top-left perk control. Native apps bundle licensed Rajdhani fonts and generate launcher icons from the CFB favicon. Existing web/PWA layouts and sources are unchanged. See [native integration](../../specs/capacitor.md).

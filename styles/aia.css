@@ -208,7 +208,7 @@ body.mobile-portrait .aia-overlay__chip {
   left: 12px;
   bottom: calc(
     var(--portrait-joystick-bottom, calc(
-      var(--safe-area-bottom) + var(--portrait-condensed-bar-height, 96px) + 12px + var(--mobile-action-size) + 12px
+      var(--safe-area-bottom) + var(--portrait-resource-extra-height, 0px) + var(--portrait-condensed-bar-height, 96px) + 12px + var(--mobile-action-size) + 12px
     )) + var(--joystick-base-size, 76px) + 8px
   );
   width: min(300px, calc(100vw - 24px));

@@ -1,0 +1,3 @@
+# Rajdhani
+
+Unmodified WOFF2 web font files served by Google Fonts for the family's v17 stylesheet (`https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&display=swap`): Latin, Latin Extended and Devanagari subsets for all four configured weights. The corresponding `rajdhani.css` preserves Google's `@font-face` declarations and Unicode ranges, with only the source URLs replaced by local native-bundle paths. SIL Open Font License 1.1 (`OFL.txt`, from the Google Fonts [catalog revision](https://github.com/google/fonts/tree/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/rajdhani)). The native Vite plugin emits these versioned font files and their license; the web build is unchanged.

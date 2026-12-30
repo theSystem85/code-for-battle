@@ -5,8 +5,15 @@ import { describe, expect, it } from 'vitest'
 const css = readFileSync(resolve(process.cwd(), 'styles/base.css'), 'utf8')
 
 function rule(selector) {
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const match = css.match(new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`))
+  // The native shell shares these exact standalone declarations via :is().
+  // Preserve assertions for the original PWA selector and its shared equivalent.
+  const candidates = selector.includes('.pwa-standalone')
+    ? [selector, selector.replace('.pwa-standalone', ':is(.pwa-standalone, .native-shell)')]
+    : [selector]
+  const match = candidates.map(candidate => {
+    const escaped = candidate.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return css.match(new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`))
+  }).find(Boolean)
   expect(match, `missing rule ${selector}`).toBeTruthy()
   return match[1]
 }

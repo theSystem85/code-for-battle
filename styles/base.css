@@ -1052,7 +1052,7 @@ body.mobile-portrait #mobileJoystickContainer {
   left: var(--portrait-joystick-left, var(--safe-area-left));
   right: var(--portrait-joystick-right, var(--safe-area-right));
   bottom: var(--portrait-joystick-bottom, calc(
-    var(--safe-area-bottom) + var(--portrait-condensed-bar-height, 96px) + 12px + var(--mobile-action-size) + 12px
+    var(--safe-area-bottom) + var(--portrait-resource-extra-height, 0px) + var(--portrait-condensed-bar-height, 96px) + 12px + var(--mobile-action-size) + 12px
   ));
   padding-left: var(--portrait-joystick-pad-left, 12px);
   padding-right: var(--portrait-joystick-pad-right, 12px);
@@ -1545,6 +1545,7 @@ body.mobile-portrait #sidebar {
 body.mobile-portrait {
   --sidebar-width: clamp(220px, 74vw, 320px);
   --portrait-condensed-bar-height: 96px;
+  --portrait-resource-extra-height: 0px;
   --portrait-condensed-toggle-width: calc(var(--mobile-action-size) * 0.88);
 }
 
@@ -1706,7 +1707,7 @@ body.mobile-landscape .mobile-control-groups {
 
 body.mobile-portrait.sidebar-condensed .mobile-control-groups,
 body.mobile-portrait.sidebar-collapsed .mobile-control-groups {
-  bottom: calc(var(--safe-area-bottom) + var(--portrait-condensed-bar-height) + 12px);
+  bottom: calc(var(--safe-area-bottom) + var(--portrait-resource-extra-height, 0px) + var(--portrait-condensed-bar-height) + 12px);
 }
 
 body.mobile-portrait.sidebar-collapsed #sidebar {
@@ -1841,7 +1842,7 @@ body.mobile-portrait.sidebar-condensed #mobileMinimapOverlay.visible {
   height: 150px;
   left: auto !important;
   right: var(--safe-area-right) !important;
-  bottom: calc(var(--safe-area-bottom) + var(--portrait-condensed-bar-height) + var(--mobile-action-size) + 24px);
+  bottom: calc(var(--safe-area-bottom) + var(--portrait-resource-extra-height, 0px) + var(--portrait-condensed-bar-height) + var(--mobile-action-size) + 24px);
   border-radius: 0 !important;
 }
 
@@ -1898,7 +1899,7 @@ body.mobile-portrait.sidebar-condensed #mobilePortraitHud {
   position: fixed;
   left: auto;
   right: calc(var(--safe-area-right) + 12px);
-  bottom: calc(var(--safe-area-bottom) + var(--portrait-condensed-bar-height) + var(--mobile-action-size) + 24px);
+  bottom: calc(var(--safe-area-bottom) + var(--portrait-resource-extra-height, 0px) + var(--portrait-condensed-bar-height) + var(--mobile-action-size) + 24px);
   width: 200px;
   height: 120px;
   overflow: hidden;
@@ -1920,7 +1921,7 @@ body.mobile-portrait.sidebar-condensed #mobilePortraitHud {
   position: fixed;
   left: calc(var(--safe-area-left) + 12px);
   right: calc(var(--safe-area-right) + 12px);
-  bottom: calc(var(--safe-area-bottom) + var(--portrait-condensed-bar-height) + 12px);
+  bottom: calc(var(--safe-area-bottom) + var(--portrait-resource-extra-height, 0px) + var(--portrait-condensed-bar-height) + 12px);
   display: none;
   flex-direction: row;
   align-items: center;
@@ -2027,7 +2028,7 @@ body.mobile-portrait.sidebar-condensed #mobileBuildMenuContainer[aria-hidden="fa
   box-sizing: border-box;
 }
 
-body.pwa-standalone.mobile-portrait.sidebar-condensed #mobileBuildMenuContainer[aria-hidden="false"] {
+body:is(.pwa-standalone, .native-shell).mobile-portrait.sidebar-condensed #mobileBuildMenuContainer[aria-hidden="false"] {
   height: calc(var(--portrait-condensed-bar-height) + var(--safe-area-bottom));
   padding-bottom: var(--safe-area-bottom);
 }
@@ -2036,7 +2037,7 @@ body.mobile-portrait.sidebar-condensed #mobileBuildMenuContainer {
   overflow: visible;
 }
 
-body.mobile-portrait.sidebar-condensed.pwa-standalone #mobileBuildMenuContainer #mobileStatusBar {
+body.mobile-portrait.sidebar-condensed:is(.pwa-standalone, .native-shell) #mobileBuildMenuContainer #mobileStatusBar {
   position: absolute;
   left: 0;
   right: 0;
@@ -2055,14 +2056,14 @@ body.mobile-portrait.sidebar-condensed.pwa-standalone #mobileBuildMenuContainer 
   pointer-events: auto;
 }
 
-body.mobile-portrait.sidebar-condensed.pwa-standalone #mobileMoneyDisplay {
+body.mobile-portrait.sidebar-condensed:is(.pwa-standalone, .native-shell) #mobileMoneyDisplay {
   position: relative;
   flex: 1;
   height: auto;
   align-self: stretch;
 }
 
-body.mobile-portrait.sidebar-condensed.pwa-standalone #mobileMoneyTrack {
+body.mobile-portrait.sidebar-condensed:is(.pwa-standalone, .native-shell) #mobileMoneyTrack {
   position: relative;
   width: 100%;
   height: 100%;
@@ -2071,7 +2072,7 @@ body.mobile-portrait.sidebar-condensed.pwa-standalone #mobileMoneyTrack {
   overflow: hidden;
 }
 
-body.mobile-portrait.sidebar-condensed.pwa-standalone #mobileMoneyBar {
+body.mobile-portrait.sidebar-condensed:is(.pwa-standalone, .native-shell) #mobileMoneyBar {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -2083,7 +2084,7 @@ body.mobile-portrait.sidebar-condensed.pwa-standalone #mobileMoneyBar {
   z-index: 1;
 }
 
-body.mobile-portrait.sidebar-condensed.pwa-standalone #mobileBuildMenuContainer #mobileStatusBar .mobile-resource-row {
+body.mobile-portrait.sidebar-condensed:is(.pwa-standalone, .native-shell) #mobileBuildMenuContainer #mobileStatusBar .mobile-resource-row {
   display: flex;
   align-items: stretch;
   justify-content: center;
@@ -2092,7 +2093,7 @@ body.mobile-portrait.sidebar-condensed.pwa-standalone #mobileBuildMenuContainer 
   padding: 0;
 }
 
-body.mobile-portrait.sidebar-condensed.pwa-standalone #mobileBuildMenuContainer #mobileStatusBar .mobile-resource-value {
+body.mobile-portrait.sidebar-condensed:is(.pwa-standalone, .native-shell) #mobileBuildMenuContainer #mobileStatusBar .mobile-resource-value {
   font-family: var(--game-font-family);
   font-size: 10px;
   font-weight: 500;
@@ -2103,14 +2104,14 @@ body.mobile-portrait.sidebar-condensed.pwa-standalone #mobileBuildMenuContainer 
   text-shadow: 0 0 3px #000;
 }
 
-body.mobile-portrait.sidebar-condensed.pwa-standalone #mobileEnergyBarContainer {
+body.mobile-portrait.sidebar-condensed:is(.pwa-standalone, .native-shell) #mobileEnergyBarContainer {
   position: relative;
   flex: 1;
   height: auto;
   align-self: stretch;
 }
 
-body.mobile-portrait.sidebar-condensed.pwa-standalone #mobileEnergyTrack {
+body.mobile-portrait.sidebar-condensed:is(.pwa-standalone, .native-shell) #mobileEnergyTrack {
   position: relative;
   width: 100%;
   height: 100%;
@@ -2119,7 +2120,7 @@ body.mobile-portrait.sidebar-condensed.pwa-standalone #mobileEnergyTrack {
   overflow: hidden;
 }
 
-body.mobile-portrait.sidebar-condensed.pwa-standalone #mobileEnergyBar {
+body.mobile-portrait.sidebar-condensed:is(.pwa-standalone, .native-shell) #mobileEnergyBar {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -2131,7 +2132,7 @@ body.mobile-portrait.sidebar-condensed.pwa-standalone #mobileEnergyBar {
   z-index: 1;
 }
 
-body.mobile-portrait.sidebar-condensed.pwa-standalone #mobileEnergyValue {
+body.mobile-portrait.sidebar-condensed:is(.pwa-standalone, .native-shell) #mobileEnergyValue {
   position: relative;
   z-index: 2;
   width: 100%;
@@ -2148,7 +2149,7 @@ body.mobile-portrait.sidebar-condensed.pwa-standalone #mobileEnergyValue {
   pointer-events: none;
 }
 
-body.mobile-portrait.sidebar-condensed.pwa-standalone #mobileMoneyValue {
+body.mobile-portrait.sidebar-condensed:is(.pwa-standalone, .native-shell) #mobileMoneyValue {
   position: relative;
   z-index: 2;
   width: 100%;
@@ -2165,16 +2166,16 @@ body.mobile-portrait.sidebar-condensed.pwa-standalone #mobileMoneyValue {
   pointer-events: none;
 }
 
-body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileBuildMenuContainer {
+body.mobile-portrait.sidebar-condensed:not(.pwa-standalone, .native-shell) #mobileBuildMenuContainer {
   overflow: hidden;
 }
 
-body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileBuildMenuContainer #productionArea {
+body.mobile-portrait.sidebar-condensed:not(.pwa-standalone, .native-shell) #mobileBuildMenuContainer #productionArea {
   padding-right: calc(var(--portrait-condensed-toggle-width) * 0.5);
   box-sizing: border-box;
 }
 
-body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileBuildMenuContainer #mobileStatusBar {
+body.mobile-portrait.sidebar-condensed:not(.pwa-standalone, .native-shell) #mobileBuildMenuContainer #mobileStatusBar {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -2194,7 +2195,7 @@ body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileBuildMenuCont
   pointer-events: auto;
 }
 
-body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileBuildMenuContainer #mobileStatusBar .mobile-resource-row {
+body.mobile-portrait.sidebar-condensed:not(.pwa-standalone, .native-shell) #mobileBuildMenuContainer #mobileStatusBar .mobile-resource-row {
   position: relative;
   display: flex;
   align-items: center;
@@ -2206,7 +2207,7 @@ body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileBuildMenuCont
   overflow: visible;
 }
 
-body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileMoneyDisplay {
+body.mobile-portrait.sidebar-condensed:not(.pwa-standalone, .native-shell) #mobileMoneyDisplay {
   position: relative;
   background: transparent;
   flex: 1;
@@ -2217,7 +2218,7 @@ body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileMoneyDisplay 
   overflow: visible;
 }
 
-body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileMoneyTrack {
+body.mobile-portrait.sidebar-condensed:not(.pwa-standalone, .native-shell) #mobileMoneyTrack {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -2230,7 +2231,7 @@ body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileMoneyTrack {
   overflow: visible;
 }
 
-body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileMoneyBar {
+body.mobile-portrait.sidebar-condensed:not(.pwa-standalone, .native-shell) #mobileMoneyBar {
   position: absolute;
   bottom: 0;
   left: 0;
@@ -2243,11 +2244,11 @@ body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileMoneyBar {
   z-index: 0;
 }
 
-body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileMoneyDisplay::before {
+body.mobile-portrait.sidebar-condensed:not(.pwa-standalone, .native-shell) #mobileMoneyDisplay::before {
   display: none;
 }
 
-body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileBuildMenuContainer #mobileStatusBar .mobile-resource-value {
+body.mobile-portrait.sidebar-condensed:not(.pwa-standalone, .native-shell) #mobileBuildMenuContainer #mobileStatusBar .mobile-resource-value {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -2263,7 +2264,7 @@ body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileBuildMenuCont
   white-space: nowrap;
 }
 
-body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileEnergyBarContainer {
+body.mobile-portrait.sidebar-condensed:not(.pwa-standalone, .native-shell) #mobileEnergyBarContainer {
   position: relative;
   width: 100%;
   height: 100%;
@@ -2278,7 +2279,7 @@ body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileEnergyBarCont
   flex: 1;
 }
 
-body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileEnergyTrack {
+body.mobile-portrait.sidebar-condensed:not(.pwa-standalone, .native-shell) #mobileEnergyTrack {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -2291,7 +2292,7 @@ body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileEnergyTrack {
   overflow: visible;
 }
 
-body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileEnergyBar {
+body.mobile-portrait.sidebar-condensed:not(.pwa-standalone, .native-shell) #mobileEnergyBar {
   position: absolute;
   bottom: 0;
   left: 0;
@@ -2303,7 +2304,7 @@ body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileEnergyBar {
   z-index: 1;
 }
 
-body.mobile-portrait.sidebar-condensed:not(.pwa-standalone) #mobileEnergyValue {
+body.mobile-portrait.sidebar-condensed:not(.pwa-standalone, .native-shell) #mobileEnergyValue {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -2860,4 +2861,32 @@ body.mobile-portrait #mobileSidebarExpandBtn {
   flex: 0 1 var(--mobile-action-size);
   min-width: 36px;
   max-width: var(--mobile-action-size);
+}
+
+
+/* Match the standalone PWA resource row in the bottom safe area. Native
+   devices with a zero or small inset reserve only the missing row height.
+   Keep the home indicator's central region free when the inset is large. */
+body.native-shell.mobile-portrait.sidebar-condensed {
+  --portrait-resource-extra-height: max(0px, calc(24px - var(--safe-area-bottom)));
+}
+
+body.native-shell.mobile-portrait.sidebar-condensed #mobileBuildMenuContainer[aria-hidden="false"] {
+  height: calc(var(--portrait-condensed-bar-height) + var(--portrait-resource-extra-height) + var(--safe-area-bottom));
+  padding-bottom: calc(var(--portrait-resource-extra-height) + var(--safe-area-bottom));
+}
+
+body.native-shell.mobile-portrait.sidebar-condensed #mobileBuildMenuContainer #mobileStatusBar {
+  height: calc(var(--portrait-resource-extra-height) + var(--safe-area-bottom));
+  gap: clamp(8px, calc((var(--safe-area-bottom) - 16px) * 20), 148px);
+  padding: 3px max(12px, var(--safe-area-right)) max(3px, calc(var(--safe-area-bottom) - 21px)) max(12px, var(--safe-area-left));
+}
+
+/* Keep long resource values readable inside the narrower native tracks. */
+body.native-shell.mobile-portrait.sidebar-condensed #mobileStatusBar .mobile-resource-row {
+  min-width: 0;
+}
+body.native-shell.mobile-portrait.sidebar-condensed #mobileStatusBar .mobile-resource-value {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }

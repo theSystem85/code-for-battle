@@ -223,3 +223,24 @@ body.mobile-portrait.sidebar-condensed #mobilePortraitHud > .perk-star-control .
     --perk-inline-padding: 24px;
   }
 }
+
+
+/* Native-only top-left chip: visually compact, with a 44px touch target. */
+body.native-shell.mobile-portrait.sidebar-condensed #mobilePortraitHud > .perk-star-control {
+  top: calc(var(--safe-area-top) + 2px);
+  left: calc(var(--safe-area-left) + 4px);
+}
+
+body.native-shell.mobile-portrait.sidebar-condensed #mobilePortraitHud > .perk-star-control .perk-star-chip {
+  position: relative;
+  min-width: 40px;
+  min-height: 26px;
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
+body.native-shell.mobile-portrait.sidebar-condensed #mobilePortraitHud > .perk-star-control .perk-star-chip::before {
+  content: '';
+  position: absolute;
+  inset: -2px -2px -16px -2px;
+}

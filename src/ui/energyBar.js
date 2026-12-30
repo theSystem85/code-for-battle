@@ -119,8 +119,9 @@ export function updateEnergyBar(state = gameState, { updateLowEnergyMode = true 
   if (mobileEnergyBar) {
     const isPortraitCondensed = document?.body?.classList.contains('mobile-portrait')
       && document.body.classList.contains('sidebar-condensed')
-    const isPwaStandalone = document?.body?.classList.contains('pwa-standalone')
-    if (isPortraitCondensed && !isPwaStandalone) {
+    const horizontalStatus = document?.body?.classList.contains('pwa-standalone')
+      || document?.body?.classList.contains('native-shell')
+    if (isPortraitCondensed && !horizontalStatus) {
       mobileEnergyBar.style.height = `${energyPercentage}%`
       mobileEnergyBar.style.width = '100%'
       mobileEnergyBar.style.top = 'auto'

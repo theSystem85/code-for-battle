@@ -1,5 +1,7 @@
+import process from 'node:process'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { generateNativeLauncherIcons } from './native-assets.mjs'
 
 // Restore only missing binary template files. Never overwrite native customizations.
 for (const platform of ['android', 'ios']) {
@@ -10,4 +12,5 @@ for (const platform of ['android', 'ios']) {
       !existsSync(`${platform}/${path}`))
   if (paths.length) execFileSync('tar', ['xf', archive, '-C', platform, ...paths])
 }
+await generateNativeLauncherIcons()
 execFileSync('cap', ['sync'], { stdio: 'inherit', env: { ...process.env, CI: '1' } })

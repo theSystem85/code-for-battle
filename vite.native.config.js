@@ -4,6 +4,7 @@ import { devReleaseHistoryPlugin } from './scripts/dev-release-history.mjs'
 import { devTestScenariosPlugin } from './scripts/dev-test-scenarios.mjs'
 import { defineConfig } from 'vite'
 import { versionDefines } from './scripts/versioning.mjs'
+import { nativeFontAssetsPlugin, nativeFontCss } from './scripts/native-assets.mjs'
 import { manualTechTreePlugin } from './scripts/manual-tech-tree.mjs'
 import capacitor from './capacitor.config.json' with { type: 'json' }
 
@@ -24,6 +25,7 @@ export default defineConfig({
     devReleaseHistoryPlugin(),
     devTestScenariosPlugin({ root: process.cwd(), enabled: false }),
     manualTechTreePlugin(),
+    nativeFontAssetsPlugin(),
     {
       name: 'bundled-game-shell',
       // Keep native builds independent of the web prebuild's tracked version file.
@@ -40,6 +42,7 @@ export default defineConfig({
             .replace('<head>', `<head>
               <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
               <style>
+                ${nativeFontCss}
                 #offlineModeButton, #offlineCacheSettings, #multiplayerSettings,
                 .sidebar-legal-links, #sidebarLandingLink { display: none !important }
               </style>`)

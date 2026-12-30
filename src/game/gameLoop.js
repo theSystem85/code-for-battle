@@ -606,9 +606,10 @@ export class GameLoop {
         const moneyPercentage = Math.min(100, (currentMoney / maxMoney) * 100)
         const isPortraitCondensed = document?.body?.classList.contains('mobile-portrait')
           && document.body.classList.contains('sidebar-condensed')
-        const isPwaStandalone = document?.body?.classList.contains('pwa-standalone')
+        const horizontalStatus = document?.body?.classList.contains('pwa-standalone')
+          || document?.body?.classList.contains('native-shell')
 
-        if (isPortraitCondensed && !isPwaStandalone) {
+        if (isPortraitCondensed && !horizontalStatus) {
           // Vertical bar - fill from bottom to top
           mobileMoneyBar.style.height = `${moneyPercentage}%`
           mobileMoneyBar.style.width = '100%'

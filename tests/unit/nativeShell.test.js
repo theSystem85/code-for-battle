@@ -22,7 +22,7 @@ it('[U99826] opts into offline play only in the native shell without changing sa
 })
 
 class EventTargetWithDocument extends window.EventTarget {
-  document = new window.EventTarget()
+  document = Object.assign(new window.EventTarget(), { body: document.createElement('body') })
   gameState = { gameStarted: true, gamePaused: false }
 }
 
@@ -38,4 +38,13 @@ it('[U99827] pauses once on background and never toggles a paused match on retur
   win.document.dispatchEvent(new Event('visibilitychange'))
   expect(click).toHaveBeenCalledTimes(1)
   expect(win.gameState.gamePaused).toBe(true)
+})
+
+it('[U98412] marks only the supplied native document for native layout', () => {
+  const snapshot = getOfflineSnapshot()
+  const win = new EventTargetWithDocument()
+  startNativeShell(win)
+  expect(win.document.body.classList.contains('native-shell')).toBe(true)
+  expect(document.body.classList.contains('native-shell')).toBe(false)
+  setOfflineSnapshot(snapshot)
 })
