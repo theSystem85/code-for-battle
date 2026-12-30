@@ -12,3 +12,5 @@
 - Three new Unit tests U99971–U99973: legacy source/map preservation, compact source, direct JSON and malformed data rejection. Existing save and compact format Unit suites pass.
 - Two new Chrome End-to-End tests E99971–E99972: real editor file picker, JSON edits, actual CFBZ download and reimport, exact JSON download, corrupt-envelope rejection without losing the draft, compact CFB and CFB2-in-CFBZ import, verified new browser-save persistence, and correct CFBZ fallback export with native compression disabled.
 - Screenshot reviewed on desktop. Native Safari/iOS testing and public Dev deployment are pending integration.
+
+Audit evidence: [Qwen batch 1](../docs/spec-audit-qwen-batch1.md) row 23 (export without a browser-storage write; save-as-new through the compressed adapter) was deferred as unverified at commit `c088e34c3435bf4b9e30fbe655f28a10f80df6bb`; the code paths were not traced in that sample. Non-normative evidence snapshot: no tests were run for it and no manual QA is claimed; open findings and limitations stay in the report.

@@ -37,3 +37,5 @@ Enable players to share efficient compact saves while retaining legacy JSON conv
 ## Validation
 - E2E covers create save -> export -> delete -> import -> load from label behavior.
 - Lint and changed-file checks pass.
+
+Audit evidence: [Qwen batch 1](../docs/spec-audit-qwen-batch1.md) rows 6–12 re-checked the import/export requirements (including the IMP-6fc64af92bf44843bcf4811ba80c0894 range cited above) against source and test sources at commit `c088e34c3435bf4b9e30fbe655f28a10f80df6bb`. Non-normative evidence snapshot: no tests were run for it and no manual QA is claimed; open findings and limitations stay in the report.

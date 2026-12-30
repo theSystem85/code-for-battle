@@ -31,3 +31,7 @@ Runtime game persistence must use IndexedDB instead of direct Web Storage calls.
 
 - The compatibility migration reads legacy Web Storage only through the shared storage module.
 - IndexedDB remains the authoritative browser storage path in normal runtime browsers.
+
+## Audit evidence
+
+Audit evidence: [Qwen batch 1](../docs/spec-audit-qwen-batch1.md) rows 16–17 re-checked the direct Web Storage prohibition and the save/replay key enumeration against source and test sources at commit `c088e34c3435bf4b9e30fbe655f28a10f80df6bb`. Non-normative evidence snapshot: no tests were run for it and no manual QA is claimed; open findings and limitations stay in the report.

@@ -102,3 +102,5 @@ Production check, from a built `dist` served by `vite preview`, in Chromium and 
 Open the Home Screen app while online and leave it in the foreground until Settings → Offline shows the full size and file count and `Storage: persistent` (or the browser's actual persist result). Force-quit, turn on airplane mode, and relaunch. The boot shell must appear without waiting on the network. If the download was interrupted, open the app online again and leave it in front until the count finishes, then repeat the airplane-mode launch.
 
 Screenshots: desktop and phone portrait of the sidebar top with the button online, offline, and the hover tooltip. The tooltip shot shows only the custom tip. Portrait toasts start below the button. The Settings Offline section shows the measured size and file count.
+
+Audit evidence: [Qwen batch 1](../docs/spec-audit-qwen-batch1.md) row 29 re-checked the exact multiplayer offline hint strings (EN/DE) against `src/ui/locales` at commit `c088e34c3435bf4b9e30fbe655f28a10f80df6bb`; they match verbatim. Non-normative evidence snapshot: no tests were run for it and no manual QA is claimed; open findings and limitations stay in the report.

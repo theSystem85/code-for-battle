@@ -43,3 +43,5 @@ CFB_SAVE_EXPERIMENT=1 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH='/Applications/Google 
 ### End-to-end load latency (Mac Studio, Chrome 159)
 
 Opt-in `E99909`: generated 100×100 two-player save, identical source bytes, warm same-page local browser, six alternating rounds with first excluded. Median in milliseconds for original JSON versus CFBZ: file read/decode 6.2 / 25.6; parse 13.1 / 12.9; validated import 21.3 / 41.3; entire import and playable-map preparation 664.2 / 655.1. Sizes 5,774,334 / 210,773 bytes (96.35% reduction). Transfer time is not included; on this machine reconstruction dominates and local end-to-end difference is within normal variation. Physical Safari/iPad and network-constrained devices remain unmeasured.
+
+Audit evidence: [Qwen batch 1](../docs/spec-audit-qwen-batch1.md) rows 20–22 re-checked the wrapper/decode limits, the CFBZ v1 header and the migration receipts/checks against source and test sources at commit `c088e34c3435bf4b9e30fbe655f28a10f80df6bb`. Non-normative evidence snapshot: no tests were run for it and no manual QA is claimed; open findings and limitations stay in the report.

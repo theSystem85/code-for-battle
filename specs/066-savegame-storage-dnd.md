@@ -35,3 +35,7 @@
 ## Non-goals
 - Cloud save sync.
 - Codec implementation belongs to [compressed save files](compressed-save-files.md).
+
+## Audit evidence
+
+Audit evidence: [Qwen batch 1](../docs/spec-audit-qwen-batch1.md) rows 13–15 re-checked requirements 2–4 (download button, tooltip storage estimate, quota behavior) against source and test sources at commit `c088e34c3435bf4b9e30fbe655f28a10f80df6bb`; requirement 1 (BUG-a5391d955eec4eefa8ee3f08b10d337c) was covered by the earlier audit. Non-normative evidence snapshot: no tests were run for it and no manual QA is claimed; open findings and limitations stay in the report.

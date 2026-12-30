@@ -168,9 +168,16 @@ and the repository's existing reconciliation rules. Do not maintain a second
 backlog or infer a manual QA result from source inspection.
 
 - [Qwen evidence batch 1](spec-audit-qwen-batch1.md) records 33 sampled
-  requirements at Dev commit `c088e34c`: 18 source-aligned, 9 partial,
-  2 spec gaps and 4 unverified. It includes the independent review correction
-  of E00102. It is an evidence snapshot, not an acceptance test run.
+  requirements at Dev commit `c088e34c`: after the batch-2 correction,
+  17 source-aligned, 9 partial, 3 spec gaps and 4 unverified. It includes the
+  independent review correction of E00102 and cross-batch Stones default finding. It is an evidence snapshot, not an acceptance test run.
+- [Qwen evidence batch 2](spec-audit-qwen-batch2.md) records 23 sampled
+  requirements across 10 ordinary UI/map-decoration/preferences/
+  render-performance specs at commit `bb00b65e`: 16 source-aligned, 4 partial
+  and 3 spec gaps (findings recorded, no spec prose weakened); no TODO records
+  were read or changed. The same commit adds durable, non-normative evidence
+  links to the batch-1 specs. It is an evidence snapshot, not an acceptance
+  test run.
 - For a requirement with a canonical TODO ID, reuse that ID; link the spec,
   implementation and relevant test in the existing record and relevant spec
   rather than duplicating the item. Existing implementation and QA statuses
