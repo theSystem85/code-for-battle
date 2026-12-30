@@ -55,3 +55,5 @@ Add map generation controls in the sidebar so the host/player can define terrain
 - Average shore depth and lake radius still scale with the configured water percentage. Base anchors stay on land, and streets still reconnect bases after water is stamped.
 - Coastline rendering (shaders, sprites, autotiles, SOT) is unchanged. Only the generated tile types change.
 - Hand-authored mission maps are stored maps and are not passed through this generator.
+
+Audit evidence: [Qwen batch 2](../docs/spec-audit-qwen-batch2.md) rows 4–7 re-checked the terrain inputs, deterministic regeneration with budget clamping and the organic validation bullets against source and test sources at commit `bb00b65e12a3d1d23a9c3bca58da525fde90dc7e`; the cited references were re-verified unchanged at `11a71a7b8718170f87de3d69f604243d08c01ec6`. The fresh-install rocks default finding (row 7: spec 5% vs shipped 10, present since the controls were added in `2bcd7597`) remains open and was not superseded by any explicit commit. Non-normative evidence snapshot: no tests were run for it and no manual QA is claimed; open findings and limitations stay in the report.

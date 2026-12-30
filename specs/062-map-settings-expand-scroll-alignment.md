@@ -13,3 +13,5 @@ When the user expands **Map Settings** in the sidebar, the auto-scroll behavior 
 - Given Map Settings is collapsed and positioned partly below the current sidebar viewport,
   when the user expands it, then the first controls in Map Settings are visible at the top of the sidebar viewport.
 - Given Map Settings is already fully visible, when expanded, no unnecessary scroll jump occurs.
+
+Audit evidence: [Qwen batch 2](../docs/spec-audit-qwen-batch2.md) row 19 re-checked the accordion top-alignment, shared binding and `aria-expanded`/chevron behavior against `src/ui/sidebarAccordion.js` and test sources at commit `bb00b65e12a3d1d23a9c3bca58da525fde90dc7e`; the cited references were re-verified unchanged at `11a71a7b8718170f87de3d69f604243d08c01ec6`. Non-normative evidence snapshot: no tests were run for it and no manual QA is claimed; open findings and limitations stay in the report.

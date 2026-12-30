@@ -178,6 +178,14 @@ backlog or infer a manual QA result from source inspection.
   were read or changed. The same commit adds durable, non-normative evidence
   links to the batch-1 specs. It is an evidence snapshot, not an acceptance
   test run.
+- [Qwen evidence batch 3](spec-audit-qwen-batch3.md) re-verifies the batch-2
+  references at commit `11a71a7b` (unchanged; only AIA files moved since),
+  adds the evidence links to the ten batch-2 specs and samples 8 further
+  ordinary renderer/cache/terrain-visual/tutorial-UI specs. It reconciles two
+  findings with explicit acceptance evidence (decoration woodland/tree
+  defaults 400/50 per `bb56a63b`; spec 136 Stones scaled default 1 vs full
+  reference 40 per `c81371d5` and the 2026-10-25 decoration spec) and records
+  the rest as open. It is an evidence snapshot, not an acceptance test run.
 - For a requirement with a canonical TODO ID, reuse that ID; link the spec,
   implementation and relevant test in the existing record and relevant spec
   rather than duplicating the item. Existing implementation and QA statuses

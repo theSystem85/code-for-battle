@@ -65,15 +65,14 @@ To prevent this first-paint flash on mobile portrait devices:
    - Added button initialization in `ensureMobileLayoutElements`
    - Added click event listener to toggle `sidebar-condensed` state
 
-2. **index.html**mobilePortraitActions` container (above condensed bar)
+2. **index.html** — `mobilePortraitActions` container (above condensed bar)
    - Uses `action-button icon-button` classes
    - Includes ARIA labels and hamburger icon
 
 3. **style.css**
    - Set display rules for portrait condensed mode only
    - Applied `order: -2` to position button leftmost in action row
-   - Inherits styling from existing action button classesnce
-   - Set display rules for portrait condensed mode only
+   - Inherits styling from existing action button classes
    - Applied icon rotation for vertical orientation
 
 4. **styles/base.css**
@@ -128,3 +127,7 @@ mobileLayoutState = {
 - Spec 021: Tutorial System (mobile portrait layout considerations)
 - Mobile layout system in general (landscape/portrait modes)
 - Build menu drag-to-place functionality
+
+Current location note (descriptive): the expand-button state, initialization and click handler now live in `src/ui/mobileLayout.js` (`mobileLayoutState`, element lookup, `setSidebarCondensed` toggle with portrait guard) and the display rules in `styles/base.css` (`body.mobile-portrait.sidebar-condensed` selector, `order: -2`); `src/main.js` was split into orchestrator, mobile-layout and device-lifecycle modules by commit `b841c4c5a` (2026-01-31). The entries above preserve the original file attribution. Recorded as a finding in [Qwen batch 2](../docs/spec-audit-qwen-batch2.md) row 9.
+
+Audit evidence: [Qwen batch 2](../docs/spec-audit-qwen-batch2.md) rows 8–9 re-checked the portrait expand button and the removed `expand-from-bar` swipe/fallback against source and test sources at commit `bb00b65e12a3d1d23a9c3bca58da525fde90dc7e`; references re-verified unchanged at `11a71a7b8718170f87de3d69f604243d08c01ec6`. [Qwen batch 3](../docs/spec-audit-qwen-batch3.md) repaired the garbled Files Modified fragments and added the current-location note (descriptive only; no requirement changed). Non-normative evidence snapshot: no tests were run for it and no manual QA is claimed; open findings and limitations stay in the report.

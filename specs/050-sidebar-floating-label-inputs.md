@@ -27,3 +27,5 @@ Introduce a reusable floating label input wrapper style for sidebar form control
 - Use a `.floating-label-input` wrapper around native `<input>` and `<textarea>` tags with sibling `<label>`.
 - Use `:placeholder-shown` and `:focus` transitions for the floating behavior.
 - Keep checkbox inputs unchanged.
+
+Audit evidence: [Qwen batch 2](../docs/spec-audit-qwen-batch2.md) rows 10–11 re-checked the floating-label wrapper styling and the sidebar markup migration against source and test sources at commit `bb00b65e12a3d1d23a9c3bca58da525fde90dc7e`; the cited references were re-verified unchanged at `11a71a7b8718170f87de3d69f604243d08c01ec6`. The Seed+Players row bullet finding (row 11) is normative wording and remains open; it was not weakened. Non-normative evidence snapshot: no tests were run for it and no manual QA is claimed; open findings and limitations stay in the report.

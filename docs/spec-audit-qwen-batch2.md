@@ -63,6 +63,10 @@ evidence cannot settle it.
   (`decorationSettings.js`:33/:51). The batch-1 report now points to this correction; the normative spec 136 text is
   left unchanged so the next review can reconcile its
   "default 40" wording. No TODO record or QA status was touched.
+  *Update (batch 3): the spec 136 Stones wording has since been reconciled —
+  see [batch 3](spec-audit-qwen-batch3.md) "Reconciliation" and
+  `specs/136-map-settings-apply-button.md`. The row-30 correction stands as
+  recorded above; the snapshot text is not rewritten.*
 - Spec 022's garbled "Files Modified" fragments and stale file paths (row 9),
   spec 037's tooltip wording (row 16), spec 057 terrain req 0 rocks default
   (row 7), spec 050's Seed+Players row bullet (row 11), the decoration
@@ -122,3 +126,18 @@ zen-mode's FEAT ID) were the only IDs reused; none were invented.
   `bb00b65e12a3d1d23a9c3bca58da525fde90dc7e`; they shift with any further
   commit. Unchanged references can reuse this source review; changed or
   missing references require a focused recheck.
+
+## Update (batch 3, committed after this snapshot)
+
+[Batch 3](spec-audit-qwen-batch3.md) re-verified every reference in this
+snapshot at `11a71a7b8718170f87de3d69f604243d08c01ec6` (only AIA assistant
+files changed in `src/`, `styles/`, `index.html` and `tests/` since
+`bb00b65e`; all row references remain valid) and added the non-normative
+evidence links to the ten audited specs. Two findings were reconciled with
+spec edits there: row 20's woodland/tree defaults (400/50, total 472 —
+explicitly accepted by `bb56a63b`) and the cross-batch 136 Stones default
+(scaled 1 vs full reference 40). Rows 7 (rocks default), 9/11 (stale file
+paths, Seed+Players bullet), 16 (tooltip wording) and 23 (schema-version
+sentence) remain open findings; row 9's garbled Files Modified fragments
+were repaired as a descriptive fix. This snapshot is otherwise preserved
+unchanged; no status in it was re-scored and no test was executed here.
