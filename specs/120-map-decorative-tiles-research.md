@@ -67,3 +67,5 @@ npm run lint:fix:changed
 ```
 
 Netlify remains: `npm ci --include=dev && npm run build && npm run test:smoke`.
+
+Audit evidence: [Qwen batch 14](../docs/spec-audit-qwen-batch14.md) rows 1–2 sampled the anchor-based placement runtime (organic-ground hybrid, `decorationLayout.js` pools/anchor passes, whole-footprint re-validation) and the supporting cut-out/occupancy/cliff clauses against `src/rendering/decorationLayout.js`, `src/rendering/textureManager.js`, `src/rendering/mapRenderer.js`, `src/units.js` and the decoration unit tests (U01196–U01200, U01197, U06197 bodies inspected) at commit `af743f5060fc76a24e8c0db53c43aff42808b522`. Status: the Runtime behavior section is source-aligned; partial — the research-hypothesis section still uses present tense for the removed `getLandClassificationTag`/`isLandTileImpassable` symbols and the delivered `dt_*` sheet table/packer record was superseded by the dtv2 generation (`5155df0cc`; sheets now retired in `spriteSheetRegistry.js`). Non-normative evidence snapshot: no tests were run and no manual QA is claimed; open findings stay in the report.

@@ -40,3 +40,5 @@ Add a separate benchmark path for a physical iPhone because the iOS Simulator be
 
 - Playwright cannot directly automate real iPhone Safari/Chrome the same way it controls desktop Chromium or iOS Simulator Safari.
 - The real-device test therefore uses a manual-open handshake plus in-page telemetry. A browser crash or tab death appears as missing final telemetry after heartbeats and fails the test with the last received sample.
+
+Audit evidence: [Qwen batch 14](../docs/spec-audit-qwen-batch14.md) row 22 sampled the real-device harness metadata (separate script, app server + telemetry collector, printed URL, ≥100×100 map, auto-run benchmark URL, auto-scroll, heartbeat telemetry and the seven documented failure conditions) as historical harness metadata against `package.json` and `tests/e2e/iosRealDeviceBenchmark.test.js` (E00054 full body inspected in source) at commit `af743f5060fc76a24e8c0db53c43aff42808b522`. Status: source-aligned — every sampled clause matches the shipped script/test source. No device, log or benchmark run was performed and no manual QA is claimed; open findings stay in the report.

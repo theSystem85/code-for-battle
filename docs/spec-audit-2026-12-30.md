@@ -346,6 +346,26 @@ backlog or infer a manual QA result from source inspection.
   assertions and the source-only runtime black-key/cache-signature chain. No
   TODO records were read or changed. It is an evidence snapshot, not an
   acceptance test run.
+- [Qwen evidence batch 14](spec-audit-qwen-batch14.md) records 22 sampled
+  requirement rows across 10 ordinary scenery/visual-data, topology-cache,
+  shoreline, decoration-cache, gyro-state, gamepad-shell and iOS-harness
+  specs at commit `af743f50`: 3 source-aligned, 15 partial, 4 spec gaps
+  and no unverified rows (findings recorded, no spec prose weakened). None of
+  these specs was sampled in an earlier batch. It adds durable, non-normative
+  evidence links to the ten batch-14 specs and records open findings on the
+  stale 120 research-hypothesis symbols and superseded dtv1 sheet/packer
+  record, the 121 roadside-ring supersession by its own 0.62.0 section, the
+  unrecorded forest/city spacing exceptions against the blanket six-tile
+  identity rule, the vestigial 1/40 ground-detail density versus the budget
+  `groundDetailCount` placement, the stale 133 four-tile shore pass and the removed `shoreTags.mjs` reference,
+  the source-only 134 SSE-collection/legacy-fingerprint clauses, the
+  source-only 135 rotation performance declarations, the 2026-11-12
+  21-versus-22 sheet-count drift, the source-only gyro permission/status/
+  blur handlers, the descriptive 092 "indexes 0–3" poller clause, the
+  source-only 092 tab layout and `applyCoopCamera` integration, and the
+  source-inspected-only E00053–E00055 harness assertions (no device, browser
+  or benchmark run). No TODO records were read or changed. It is an evidence
+  snapshot, not an acceptance test run.
 - For a requirement with a canonical TODO ID, reuse that ID; link the spec,
   implementation and relevant test in the existing record and relevant spec
   rather than duplicating the item. Existing implementation and QA statuses

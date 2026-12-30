@@ -36,3 +36,5 @@ Publication cleanup runs only during resource release. The seam fix moves the ex
 - [ ] T01 Decoration restoration on the dev deployment
 - [ ] T02 Complete decoration edges on the dev deployment
 - [ ] T03 Strict 75 FPS reference-scene acceptance
+
+Audit evidence: [Qwen batch 14](../docs/spec-audit-qwen-batch14.md) rows 14–15 sampled the cache lifecycle, the seam fix and the validation record against `src/rendering/mapRenderer.js` (`releaseChunkResources`, atomic decoration publication, second-pass ground-before-decoration compositing, `chunkPadding = 2`) and the tests U07130 (two cases) and E00259 (bodies inspected) at commit `af743f5060fc76a24e8c0db53c43aff42808b522`. Status: row 14 source-aligned; partial for row 15 — "all 21 sheets" is a dated count (22 webp+json pairs are bundled now) and the test counts, GPU diagnostic and 75 FPS paragraphs are historical observations, not re-verified. Non-normative evidence snapshot: no tests were run and no manual QA is claimed; open findings stay in the report.
