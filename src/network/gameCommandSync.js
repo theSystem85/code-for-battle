@@ -381,7 +381,7 @@ function applyCommand(command) {
         const { buildingId, disconnected } = command.payload
         const building = gameState.buildings.find(b => b.id === buildingId)
         if (building) {
-          applyRemoteBuildingPowerDisconnect(building, disconnected)
+          applyRemoteBuildingPowerDisconnect(building, disconnected, gameState)
         }
       }
       break

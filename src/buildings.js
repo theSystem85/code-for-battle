@@ -703,7 +703,7 @@ export function updatePowerSupply(buildings, gameState) {
   gameState.totalPowerProduction = playerTotalProduction
   gameState.powerConsumption = playerTotalConsumption
 
-  syncAllBuildingPowerRuntimeFlags(buildings)
+  syncAllBuildingPowerRuntimeFlags(buildings, gameState)
 
   return playerTotalPower
 }

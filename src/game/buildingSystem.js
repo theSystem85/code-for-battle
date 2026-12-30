@@ -1,5 +1,6 @@
 import { getSpatialQuadtree } from './spatialQuadtree.js'
 import { advanceWallGate, isWallGate } from './wallGate.js'
+import { isBuildingActivityEnabled } from './buildingPowerDisconnect.js'
 import { relayOwnerAssetNotice } from '../network/ownerNotifications.js'
 import { pushNotification } from '../ui/notificationHistory.js'
 import { areAllied, recordDiplomacyDamage } from './diplomacy.js'
@@ -301,6 +302,7 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
   const _teslaCoils = buildings.filter(b => b.type === 'teslaCoil' && b.health > 0)
 
   buildings.forEach(building => {
+    if (!isBuildingActivityEnabled(building, gameState)) return
     const veteranBonuses = (building.level || 0) > 0 && veteranDefenceTypes.has(building.type) && isCommandPerkActive(building.owner, CAPSTONE_PERK_ID)
     if (veteranBonuses && building.selfRepair && building.health < building.maxHealth && !isBuildingBurning(building, gameState.mapGrid)) {
       if (!Number.isFinite(building.lastRepairTime)) building.lastRepairTime = now

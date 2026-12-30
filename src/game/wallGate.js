@@ -20,6 +20,7 @@ export function advanceWallGate(gate, units, now, state) {
   if (!isWallGate(gate)) return
   const dt = Math.max(0, Math.min(250, now - (gate.gateLastUpdate ?? now)))
   gate.gateLastUpdate = now
+  if (gate.powerDisconnected) return
   const left = gate.x * TILE_SIZE
   const top = gate.y * TILE_SIZE
   const right = left + gate.width * TILE_SIZE

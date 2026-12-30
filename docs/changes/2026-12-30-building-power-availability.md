@@ -1,0 +1,3 @@
+- [x] **Apply building activity power state consistently**
+  - Manual power disconnect takes precedence over the existing building availability state. Grid-dependent virtual building classes suspend at a deficit for their own party only, while the existing conventional gun turret and ordinary production rules remain unchanged. Preserve manual switch state across restore/sync and pause disconnected gate motion; ordinary dock and landing facility service eligibility respects the same building activity predicate.
+  - Spec: none (building availability regression).

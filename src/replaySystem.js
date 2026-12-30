@@ -1067,7 +1067,7 @@ function executeReplayCommand(entry) {
     }
     if (command.type === COMMAND_TYPES.BUILDING_POWER_DISCONNECT) {
       const building = resolveReplayEntityReference(command.targetRef)
-      if (building && applyRemoteBuildingPowerDisconnect(building, command.disconnected)) {
+      if (building && applyRemoteBuildingPowerDisconnect(building, command.disconnected, gameState)) {
         updatePowerSupply(gameState.buildings, gameState)
       }
       return

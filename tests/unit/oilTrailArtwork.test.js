@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { TILE_SIZE } from '../../src/config.js'
 import { prepareOilSprites, renderOilTrails } from '../../src/rendering/oilTrailRenderer.js'
+import { beginMapMutationTransaction, commitMapMutationTransaction } from '../../src/rendering/prepared/mapMutationNotifier.js'
 
 vi.mock('../../src/game/oilTrails.js', () => ({ getOilTrailAt: (state, x, y) => state.oilTrails.find(t => t.x === x && t.y === y) }))
 vi.mock('../../src/game/tileDecals.js', () => ({ isDecalBlockedTile: () => false }))
@@ -203,4 +204,28 @@ it('[U13145] ignores hidden oil neighbours when classifying visible isolated art
   })
   expect(ctx.stroke).toHaveBeenCalled()
   expect(stamps(ctx).every(call => call.slice(-2).every(size => size === 10))).toBe(true)
+}))
+
+
+it('[U98438] resamples oil ink coordinates on map replacement without clearing valid records', () => withSprites(() => {
+  const grid = landGrid()
+  const mark = { x: 1, y: 1, expiresAt: 5000, litAt: null }
+  const state = { simulationTime: 100, humanPlayer: 'player1', oilTrails: [mark] }
+  const unit = { owner: 'player1', type: 'harvester', oilLeakActive: true, x: 22, y: 24 }
+  const ctx = trackContext()
+  const center = () => {
+    const [,,,, x, y, w, h] = stamps(ctx)[0]
+    return [x + w / 2, y + h / 2]
+  }
+  renderOilTrails(ctx, state, { x: 0, y: 0 }, grid, [unit])
+  expect(center()).toEqual([38, 40])
+  // Refreshes can reuse state identities; cached sub-tile centres must not
+  // come from the old presentation. Authoritative tile records still exist.
+  const transaction = beginMapMutationTransaction({ width: 6, height: 6 }, { replace: true })
+  commitMapMutationTransaction(transaction)
+  unit.x = 34; unit.y = 36
+  clear(ctx)
+  renderOilTrails(ctx, state, { x: 0, y: 0 }, grid, [unit])
+  expect(center()).toEqual([50, 52])
+  expect(state.oilTrails).toEqual([mark])
 }))

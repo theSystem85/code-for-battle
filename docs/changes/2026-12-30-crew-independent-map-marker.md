@@ -1,0 +1,3 @@
+- [x] **Crew-independent ground vehicle map identity marker** (tracking #1344)
+  - Show a compact cyan robot badge on visible retrofitted ground vehicle sprites, regardless of the connection or availability state. It is hidden in Zen mode and follows the existing visibility rules. The selected-unit status HUD is unchanged.
+  - Spec: [Crew-independent ground vehicles](../../specs/crewless-ground-retrofit.md).

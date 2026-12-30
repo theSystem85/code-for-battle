@@ -315,3 +315,25 @@ test('[E13161] portrait accepts a zero-consumption ordinary facility and restore
     await verifyExpandedOrdinaryPowerToggle(await mobile.newPage(), true)
   } finally { await mobile.close() }
 })
+
+test('[E98425] a manually disconnected ordinary gate suspends its automatic movement until restored', async({ page }) => {
+  await startSkirmish(page)
+  const skip = page.getByRole('button', { name: 'Skip tutorial' })
+  if (await skip.isVisible()) await skip.click()
+  const fixture = await injectPowerClickFixture(page, { type: 'wallGateHorizontal', power: 0 })
+  await page.locator('#powerDisconnectBtn').click()
+  await page.mouse.click(fixture.x, fixture.y)
+  const advance = () => page.evaluate(async() => {
+    const { advanceWallGate } = await import('/src/game/wallGate.js')
+    const gs = window.gameState
+    const gate = gs.buildings.find(b => b.id === 'power-click-fixture')
+    gate.gateLowered = 0
+    gate.gateLastUpdate = 1000
+    const traffic = [{ owner: gate.owner, type: 'harvester', health: 100, x: gate.x * 32, y: (gate.y - 2) * 32, moveTarget: { x: gate.x, y: gate.y + 2 } }]
+    advanceWallGate(gate, traffic, 1150, gs)
+    return { disconnected: gate.powerDisconnected, lowered: gate.gateLowered }
+  })
+  expect(await advance()).toEqual({ disconnected: true, lowered: 0 })
+  await page.mouse.click(fixture.x, fixture.y)
+  expect(await advance()).toEqual({ disconnected: false, lowered: 0.5 })
+})

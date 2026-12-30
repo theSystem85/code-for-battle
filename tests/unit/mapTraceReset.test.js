@@ -100,4 +100,21 @@ describe('map traces on restart', () => {
     expect(state.mines).toEqual([])
     expect(state.waterMines).toEqual([])
   })
+
+  it('[U98437] discards previous-match oil and fire lists without mutating unrelated state', () => {
+    const unit = { type: 'harvester', oilLeakActive: true, health: 50 }
+    const state = {
+      oilTrails: [{ x: 1, y: 1, expiresAt: 60000, litAt: null }],
+      fires: [{ x: 2, y: 2, age: 2, suppression: 0 }],
+      units: [unit],
+      simulationTime: 500
+    }
+    clearTransientMapTraces(state)
+    expect(state.oilTrails).toEqual([])
+    expect(state.fires).toEqual([])
+    expect(state.units[0]).toBe(unit)
+    expect(unit.oilLeakActive).toBe(true)
+    expect(state.simulationTime).toBe(500)
+  })
+
 })

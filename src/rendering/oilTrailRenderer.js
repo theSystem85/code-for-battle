@@ -1,4 +1,5 @@
 import { getFireSprites } from './fireSprites.js'
+import { addMapReplacedListener } from './prepared/mapMutationNotifier.js'
 import { isDecalBlockedTile } from '../game/tileDecals.js'
 import { getRegisteredDecorationLayout } from '../game/decorationLayoutRegistry.js'
 import { FIRE_DETAIL, FIRE_EXTINGUISH_SECONDS, TILE_SIZE } from '../config.js'
@@ -32,7 +33,7 @@ const MIN_FLAME_DISTANCE = 5.5
 // the authoritative lifecycle. For newly observed, visible ordinary service
 // marks, retain the actual sub-tile centre sampled at rendering time.
 const ordinaryTypes = new Set(['harvester', 'tankerTruck', 'ambulance', 'fireEngine'])
-const visualPositions = new WeakMap()
+let visualPositions = new WeakMap()
 
 function sampleVisualPositions(state, visibleUnits, grid, layout, now) {
   let cache = visualPositions.get(state)
@@ -164,7 +165,13 @@ function covered(grid, layout, x, y) {
 // At 60 Hz and 192 visible marks, <= 46,080 indexed neighbour checks/s.
 // IMP-6b8dce91b2744f5fa7171525c30b058f. One pool stamp and one bounded
 // centre-to-centre stroke path (at most four segments) per visible mark.
-const oilInkLayers = new WeakMap()
+let oilInkLayers = new WeakMap()
+// Keep the prepared sprite atlas, but discard sampled positions and temporary
+// ink surfaces on whole-map replacement, including a save/checkpoint restore.
+addMapReplacedListener(() => {
+  visualPositions = new WeakMap()
+  oilInkLayers = new WeakMap()
+})
 const MAX_OIL_LAYER_PIXELS = 16 * 1024 * 1024
 
 // Composite only the dark artwork into a reusable transparent surface. This

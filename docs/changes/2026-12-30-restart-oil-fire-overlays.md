@@ -1,0 +1,3 @@
+- [x] **Clear stale oil and fire overlays on a fresh in-game restart**
+  - Use the shared fresh-match trace reset for both Restart and New Map, and invalidate map-specific oil artwork caches on map replacement. Legitimate active state from a saved game or live-update checkpoint remains restorable.
+  - Spec: none (transient visual reset regression).

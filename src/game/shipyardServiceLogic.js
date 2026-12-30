@@ -1,6 +1,7 @@
 import { AMMO_RESUPPLY_TIME, GAS_REFILL_TIME, TILE_SIZE } from '../config.js'
 import { isReturningForSupplies } from './serviceUnitIndex.js'
 import { logPerformance } from '../performanceUtils.js'
+import { isBuildingActivityEnabled } from './buildingPowerDisconnect.js'
 import {
   hasShipyardServiceDependency,
   isNavalUnitInShipyardServiceArea
@@ -82,8 +83,7 @@ function hasOwnedServiceBuilding(buildings, owner, service) {
   const requiredType = SUPPLY_SHIP_SERVICE_REQUIREMENTS[service]
   return Boolean(requiredType) && (buildings || []).some(building =>
     building?.type === requiredType &&
-    building.health > 0 &&
-    building.constructionFinished !== false &&
+    building.health > 0 && building.constructionFinished !== false && isBuildingActivityEnabled(building) &&
     normalizeOwner(building.owner) === normalizeOwner(owner)
   )
 }
@@ -144,7 +144,7 @@ function updateSupplyShipService(units, buildings, delta) {
 
 export const updateShipyardServiceLogic = logPerformance(function updateShipyardServiceLogic(units, buildings, mapGrid, delta) {
   const shipyards = (buildings || []).filter(building =>
-    building?.type === 'shipyard' && building.health > 0 && building.constructionFinished !== false
+    building?.type === 'shipyard' && building.health > 0 && building.constructionFinished !== false && isBuildingActivityEnabled(building)
   )
 
   ;(units || []).forEach(unit => {

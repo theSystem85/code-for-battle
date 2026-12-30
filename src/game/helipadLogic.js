@@ -1,5 +1,6 @@
 import { HELIPAD_FUEL_CAPACITY, HELIPAD_RELOAD_TIME, TILE_SIZE, TANKER_SUPPLY_CAPACITY, HELIPAD_AMMO_RESERVE, AMMO_TRUCK_RANGE, AMMO_RESUPPLY_TIME, AMMO_TRUCK_CARGO } from '../config.js'
 import { logPerformance } from '../performanceUtils.js'
+import { isBuildingActivityEnabled } from './buildingPowerDisconnect.js'
 import { getBuildingIdentifier } from '../utils.js'
 import { getHelipadLandingCenter, isHelipadAvailableForUnit } from '../utils/helipadUtils.js'
 import { ensureAirstripOperations, reconcileAirstripParking, setAirstripSlotOccupant } from '../utils/airstripUtils.js'
@@ -116,7 +117,7 @@ function isUnitAdjacentToBuilding(unit, building, range) {
 export const updateHelipadLogic = logPerformance(function(units, buildings, _gameState, delta) {
   if (!Array.isArray(buildings) || buildings.length === 0) return
 
-  const helipads = buildings.filter(b => (b.type === 'helipad' || b.type === 'airstrip') && b.health > 0)
+  const helipads = buildings.filter(b => (b.type === 'helipad' || b.type === 'airstrip') && b.health > 0 && isBuildingActivityEnabled(b, _gameState))
   if (helipads.length === 0) return
 
   airstripAircraftById.clear()

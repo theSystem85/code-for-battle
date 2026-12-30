@@ -340,7 +340,7 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
           const owner = cmd.sourcePartyId
           const building = gameState.buildings.find(item => item.id === cmd.payload.buildingId)
           if (building && canToggleBuildingPowerDisconnect(building, owner, gameState)) {
-            applyRemoteBuildingPowerDisconnect(building, cmd.payload.disconnected)
+            applyRemoteBuildingPowerDisconnect(building, cmd.payload.disconnected, gameState)
             updatePowerSupply(gameState.buildings, gameState)
           }
         } else if (cmd.commandType === COMMAND_TYPES.UNIT_SELL && cmd.payload) {

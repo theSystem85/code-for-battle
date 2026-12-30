@@ -1,4 +1,5 @@
 import { isZenModeEnabled } from '../ui/zenMode.js'
+import { drawCrewIndependentMarker } from './crewIndependentMarker.js'
 import { drawTowStrap, getOrdinaryTowAnchorFractions } from './towStrapVisual.js'
 import { isOrdinaryAttachedServiceWreck, isOrdinaryAttachedServiceUnit } from '../game/ordinaryRecoveryTow.js'
 import { getRescueHelicopterVisual, RESCUE_HELICOPTER_MAP_RENDER_SCALE } from './rescueHelicopterVisual.js'
@@ -2302,6 +2303,7 @@ export class UnitRenderer {
     this.renderQueueNumber(ctx, unit, scrollOffset)
     this.renderGroupNumber(ctx, unit, scrollOffset)
     this.renderPolicyActiveIcon(ctx, unit, scrollOffset)
+    drawCrewIndependentMarker(ctx, unit, scrollOffset)
     this.renderAttackTargetIndicator(ctx, unit, centerX, centerY, entityIndex)
     this.renderUtilityServiceIndicator(ctx, unit, centerX, centerY, entityIndex)
     this.renderWorkshopRepairIndicator(ctx, unit, centerX, centerY)

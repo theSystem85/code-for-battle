@@ -5,6 +5,11 @@ import { showNotification } from '../ui/notifications.js'
 
 export { ORDINARY_CIVILIAN_BUILDING_TYPES }
 
+// Fictional building classes that require a balanced game power grid.
+// This metadata is deliberately independent of the building-data module.
+export const GRID_REQUIRED_BUILDING_TYPES = Object.freeze(['rocketTurret', 'teslaCoil', 'artilleryTurret'])
+const gridRequiredTypes = new Set(GRID_REQUIRED_BUILDING_TYPES)
+
 export function isPowerDisconnectEligible(building) {
   // FEAT-9c1a1d9c6dbf45d3a0682e876792488a: grid eligibility is independent
   // of construction blueprint scope and of the numeric MW contribution.
@@ -30,6 +35,27 @@ export function isOrdinaryCivilianBuildingOperational(building) {
   return true
 }
 
+// A building's manual switch always takes precedence. Some game building
+// types also require a non-deficit grid; ordinary production keeps its
+// existing scaled speed instead of being disabled by this rule.
+function ownerGridBalance(building, state) {
+  const owner = building?.owner
+  const canonicalOwner = owner === 'player' ? 'player1' : owner
+  const supplies = state?.powerSupplyByOwner
+  const balance = supplies?.[canonicalOwner] ?? supplies?.[owner] ?? (canonicalOwner === 'player1' ? supplies?.player : undefined)
+  if (Number.isFinite(balance)) return balance
+  if (canonicalOwner === (state?.humanPlayer === 'player' ? 'player1' : state?.humanPlayer)) return state?.playerPowerSupply
+  return undefined
+}
+
+export function isBuildingGridLimited(building, state) {
+  return gridRequiredTypes.has(building?.type) && ownerGridBalance(building, state) < 0
+}
+
+export function isBuildingActivityEnabled(building, state) {
+  return Boolean(building && !building.powerDisconnected && !isBuildingGridLimited(building, state))
+}
+
 // Tell ordinary production queues when the existing service site(s) are
 // deliberately offline, rather than destroyed or absent. Existing cancellation
 // and destruction semantics remain distinct.
@@ -52,23 +78,24 @@ export function effectiveBuildingGridPower(building) {
   return Number.isFinite(building.power) ? building.power : 0
 }
 
-export function syncBuildingPowerRuntimeFlags(building) {
+export function syncBuildingPowerRuntimeFlags(building, state) {
   if (!isPowerDisconnectEligible(building)) return
   // Preserve other existing runtime flags for newly eligible buildings that
   // have never been switched. Only explicit disconnect state owns these flags.
   if (!ORDINARY_CIVILIAN_BUILDING_TYPES.includes(building.type) &&
-      typeof building.powerDisconnected !== 'boolean') return
-  const operational = isOrdinaryCivilianBuildingOperational(building)
+      typeof building.powerDisconnected !== 'boolean' && !gridRequiredTypes.has(building.type)) return
+  const gridLimited = !building.powerDisconnected && isBuildingGridLimited(building, state)
+  const operational = isOrdinaryCivilianBuildingOperational(building) && !gridLimited
   building.powered = operational
   building.isPowered = operational
-  if (building.powerDisconnected) {
-    building.lowPower = false
+  if (building.powerDisconnected || gridRequiredTypes.has(building.type)) {
+    building.lowPower = gridLimited
   }
 }
 
-export function syncAllBuildingPowerRuntimeFlags(buildings = []) {
+export function syncAllBuildingPowerRuntimeFlags(buildings = [], state) {
   for (const building of buildings) {
-    syncBuildingPowerRuntimeFlags(building)
+    syncBuildingPowerRuntimeFlags(building, state)
   }
 }
 
@@ -76,7 +103,7 @@ export function applyLocalBuildingPowerDisconnect(building, owner, state, { noti
   if (!canToggleBuildingPowerDisconnect(building, owner)) return false
   building.powerDisconnected = !building.powerDisconnected
   if (building.type === 'civilianReceiverStation') state.pendingButtonUpdate = true
-  syncBuildingPowerRuntimeFlags(building)
+  syncBuildingPowerRuntimeFlags(building, state)
   if (notify && canCommandPolicy(owner, state.humanPlayer)) {
     playSound(building.powerDisconnected ? 'uiToggleOff' : 'uiToggleOn', 0.9)
     showNotification(
@@ -88,9 +115,9 @@ export function applyLocalBuildingPowerDisconnect(building, owner, state, { noti
   return true
 }
 
-export function applyRemoteBuildingPowerDisconnect(building, disconnected) {
+export function applyRemoteBuildingPowerDisconnect(building, disconnected, state) {
   if (!building || !isPowerDisconnectEligible(building)) return false
   building.powerDisconnected = Boolean(disconnected)
-  syncBuildingPowerRuntimeFlags(building)
+  syncBuildingPowerRuntimeFlags(building, state)
   return true
 }
