@@ -37,6 +37,8 @@ The added result check runs once per terrain cell only during an existing ground
 - Unit/browser coverage verifies biome turn orientations share alpha at tile boundaries.
 - Unit coverage verifies street fringe rendering continues to use the original corner-triangle path.
 
+Audit evidence: [Qwen batch 8](../docs/spec-audit-qwen-batch8.md) rows 14–16 sampled the one-pixel oriented SOT overlap, the Safari canvas-context recovery and the biome-turn shared endpoints against `src/rendering/organicTerrain.js` (`getSotDrawBounds`, `biomeTransitionCoverage`, `drawBiomeShore`) and the U03204/U07418/U03215 assertions at commit `81e1a980a9782e5d956f80163178b1a07bbedee2`. Status: partial for the SOT-overlap and Safari-recovery clauses (the 256-results-per-bake bound is unasserted); partial for the biome-turn clause (title only); the rock-owned shoreline and snow-plateau clauses were not traced. The spec's benchmark figures are historical claims on the stated hosts; no performance target is claimed met here. Non-normative evidence snapshot: no tests were run and no manual QA is claimed; open findings stay in the report. Independent review: U03204 verifies shared geometry, not the individual legacy/street rendering call sites. The cited assertion establishes discard and restoration, not the cache-hit no-new-operation invariant.
+
 ## Performance
 
 ### Shared-junction corner correction (2026-09-15)

@@ -73,3 +73,5 @@ npm run dev
 - Footer imprint, privacy, and contact links follow the page language
 - Header and footer show "View on GitHub" in English and "Auf GitHub ansehen" in German, and both open the repository in a new tab
 - The game sidebar shows GitHub after Privacy and before the landing link, also in a new tab
+
+Audit evidence: [Qwen batch 8](../docs/spec-audit-qwen-batch8.md) rows 3–5 sampled the locale routes/selection order, the sidebar GitHub link placement and attributes and the backdrop parallax/reduced-motion handling against `src/landing/landingLocale.js`, `src/landing/sidebarLink.js` and the U02306/U02307/U02314 assertions (U02311/U02312 title-level) at commit `81e1a980a9782e5d956f80163178b1a07bbedee2`. Status: source-aligned for the locale and GitHub-link clauses; partial for the parallax/reduced-motion clauses (titles only). Non-normative evidence snapshot: no tests were run and no manual QA is claimed; open findings stay in the report.

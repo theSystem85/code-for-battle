@@ -113,6 +113,8 @@ Add a new Sprite Sheet Editor (SSE) modal in Map Settings that allows tile segme
 - Asset validation confirmed `meadow.webp`, `soil.webp`, `snow.webp`, and `sand.webp` are 1024×1024 WebP files encoded at quality 85 by the conversion step. Grass intentionally uses only the original meadow material after visual review.
 - Opt-in command `PERF_BENCHMARK=1 PERF_BENCHMARK_DURATION_MS=6000 PERF_ENFORCE_FIXED_BUDGET=1 PERF_MOBILE_FIXED_MIN_FPS=8 npx playwright test tests/e2e/mobileFpsRegressionBenchmark.test.js --project=chromium --reporter=line` executed the live scene but failed the existing desktop assertion: desktop 54.11 FPS (required >60), mobile 7.22 FPS, average mobile CPU render 47.27 ms, mobile heap 57.5 MB. No before/after regression comparison was available in this environment; this result is recorded as a baseline/environment gate failure.
 
+Audit evidence: [Qwen batch 8](../docs/spec-audit-qwen-batch8.md) rows 6–8 sampled the retired-sheet cleanup/filtering, the always-procedural-water handling of a stored `useProceduralWaterRendering` value and the enabled-sheet-only land classification against `src/ui/spriteSheetRegistry.js`, `src/config.js` and the U02646/U02648/U04448/U04449 assertions at commit `81e1a980a9782e5d956f80163178b1a07bbedee2`. Status: partial — the U02648/U04448 bodies are inspected; the retired-whitelist migration and multi-sheet pooling are title-level, and the ignored stored water flag is source-only. Non-normative evidence snapshot: no tests were run and no manual QA is claimed; open findings stay in the report.
+
 ## Follow-up (2026-04-15): Version B Animated Sprite-Sheet Editor
 - SSE sidebar now has mode tabs:
   - `Static` (existing tile metadata workflow)

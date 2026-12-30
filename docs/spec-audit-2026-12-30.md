@@ -230,6 +230,20 @@ backlog or infer a manual QA result from source inspection.
   the title-level large-nature placement and SSE clear-mode bodies. No TODO
   records were read or changed. It is an evidence snapshot, not an
   acceptance test run.
+- [Qwen evidence batch 8](spec-audit-qwen-batch8.md) records 18 sampled
+  ordinary loading-UX, public landing-page, sprite-sheet-editor,
+  sprite-streaming/lifecycle, street, shoreline, ore and river-layout
+  requirements across 9 specs at commit `81e1a980`: 4 source-aligned and 14
+  partial (findings recorded, no spec prose weakened; no spec gaps).
+  None of these specs was sampled in an earlier batch. It adds durable,
+  non-normative evidence links to the nine batch-8 specs and records open
+  findings on the unasserted 080 500 ms/reduced-motion clauses, the
+  title-level 090 parallax clauses, the source-only 047 ignored water flag
+  and title-level migration/pooling bodies, the source-only 138 protocol
+  contract, the title-level 051 SOT-fill/underlay clauses, the title-level
+  081 biome-turn clause and the untraced rock/snow shoreline clauses, and
+  the title-level 2026-11-04 U07074–U07078 bodies. No TODO records were
+  read or changed. It is an evidence snapshot, not an acceptance test run.
 - For a requirement with a canonical TODO ID, reuse that ID; link the spec,
   implementation and relevant test in the existing record and relevant spec
   rather than duplicating the item. Existing implementation and QA statuses

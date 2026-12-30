@@ -49,5 +49,7 @@ After the change, a WebGL cold load climbed through the asset phase (about 9% �
 - `npm run test:unit`
 - Manual: refresh the game and confirm the screen covers boot, then disappears into a playable map. Restart from the sidebar, change a map setting, and load a mission or save; the screen returns for each and leaves no overlay.
 
+Audit evidence: [Qwen batch 8](../docs/spec-audit-qwen-batch8.md) rows 1–2 sampled the determinate/indeterminate display, session ownership, the paint-then-reload contract, the boot-bar monotonicity/finish-gated 100% rule, the 500 ms minimum visibility and the reduced-motion handling against `src/ui/loadingScreen.js`, `src/ui/bootProgress.js`, `styles/base.css` and the U02380–U02385 / U00509–U00511 assertions at commit `81e1a980a9782e5d956f80163178b1a07bbedee2`. Status: source-aligned for the session/progress clauses; partial for the 500 ms floor and the reduced-motion CSS (source-only, no found assertion). Non-normative evidence snapshot: no tests were run and no manual QA is claimed; open findings stay in the report.
+
 ## Performance
 - The overlay is not on the simulation or render hot path. Hidden state disables its CSS animation and pointer events.

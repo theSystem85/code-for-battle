@@ -47,6 +47,8 @@ These operations run at human/configuration or map-restore frequency, not per ti
 
 The hardware display/browser cadence is about 60 Hz and cannot certify 75 presented FPS. All application-caused CPU/GPU deadline misses, memory/GC limitations and qualifying-hardware/reference-workload acceptance remain outstanding unless explicitly measured otherwise. Do not declare the full performance project accepted on averages alone.
 
+Audit evidence: [Qwen batch 8](../docs/spec-audit-qwen-batch8.md) row 11 sampled the sheet-change preparation boundary (invalidate-before-SOT ordering, awaiting the replacement publication, and the native checkbox off→on→off flow with page retention, pause preservation and zero camera-triggered bakes) against `src/ui/mapEditorControls.js` (`applyIntegratedSpriteSheetRuntime`), U07073 and E00254 at commit `81e1a980a9782e5d956f80163178b1a07bbedee2`. Status: source-aligned for the sampled clauses; U07074–U07078 are title-level. The spec's measured FPS/byte figures are historical claims on the stated M1 host; 75-FPS and hardware acceptance remain pending as the spec states — no performance target is claimed met here. Non-normative evidence snapshot: no tests were run and no manual QA is claimed; open findings stay in the report.
+
 ## Verified results and exact commands
 
 The user confirmed localhost:5137, checkbox-only changes and all default sheets enabled. No listener was present on that port when checked after the first isolated capture. The verified current checkout was then served on `http://127.0.0.1:5137` using `npm run dev -- --host 127.0.0.1 --port 5137 --strictPort`; the exact same control/default-selection flow was verified there.
