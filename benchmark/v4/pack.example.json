@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "libraryRoot": "/srv/benchmark-libraries/civic-harbor-v4",
+  "review": {
+    "reviewer": "example-reviewer",
+    "date": "2026-12-30",
+    "note": "Placeholder example only. Every entry must name a neutral ordinary asset of the reviewed read-only library. Replace with the real reviewed manifest; the zero sha256 placeholders are rejected until real digests are recorded."
+  },
+  "assets": [
+    {"path": "town/harbor.webp", "kind": "image", "sha256": "0000000000000000000000000000000000000000000000000000000000000000", "logicalName": "harbor", "license": {"id": "CC0-1.0", "approved": true, "origin": "original-neutral"}},
+    {"path": "town/bay.webm", "kind": "video", "sha256": "0000000000000000000000000000000000000000000000000000000000000000", "logicalName": "bay", "license": {"id": "CC0-1.0", "approved": true, "origin": "original-neutral"}},
+    {"path": "town/cart-click.wav", "kind": "sfx", "sha256": "0000000000000000000000000000000000000000000000000000000000000000", "logicalName": "cart-click", "license": {"id": "CC0-1.0", "approved": true, "origin": "original-neutral"}},
+    {"path": "town/welcome.wav", "kind": "voice", "sha256": "0000000000000000000000000000000000000000000000000000000000000000", "logicalName": "welcome", "license": {"id": "CC0-1.0", "approved": true, "origin": "original-neutral"}}
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Civic Harbor v4 supplied asset requests (track A)",
+  "type": "array",
+  "maxItems": 16,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "kind", "logicalName"],
+    "properties": {
+      "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,39}$"},
+      "kind": {"enum": ["image", "video", "sfx", "voice"]},
+      "logicalName": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,39}$"}
+    }
+  },
+  "description": "Track A only. Reference an item of the reviewed supplied library by logicalName. Requests carry no prompt text, durations or file paths. The host re-verifies the pack (path, sha256, license approval, verified format metadata) and materializes the bytes at assets/<id>.<ext>. There is no generation and no broker on this track. Example shape follows.",
+  "examples": [[
+    {"id": "art", "kind": "image", "logicalName": "harbor"},
+    {"id": "clip", "kind": "video", "logicalName": "bay"},
+    {"id": "effect", "kind": "sfx", "logicalName": "cart-click"},
+    {"id": "voice", "kind": "voice", "logicalName": "welcome"}
+  ]]
+}

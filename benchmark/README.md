@@ -6,8 +6,16 @@ track with same-model delegates, local asset broker handoff and a separate
 Playwright judge. The [frozen brief](v3/input/task.md) describes the project.
 The [audit](../docs/spec-audit-2026-12-30.md) records unresolved evidence.
 
+**[Civic Harbor v4](v4/README.md)** is the explicitly versioned track-split
+infrastructure candidate (protocol 4): a one-shot track A with a read-only
+reviewed supplied asset library and no media generator, and a 60-minute track
+B with generated assets through the original broker. It reuses the v3 frozen
+brief and broker schema by hash, keeps the same judge categories, and marks
+the two tracks as different competitive conditions. v2 and v3 stay intact;
+v4 adds new files only and is not a scored benchmark yet.
+
 Use **[Civic Works v2](SPEC.md)** below for fast regression checks. Its
-function-level scores are separate from v3. Both tiers live here. Never
+function-level scores are separate from v3 and v4. All tiers live here. Never
 commit runs, generated media, logs, inventories or package archives.
 
 This is a pilot, not a reconstruction benchmark for every current CFB feature. The audit identifies technical and specification gaps to address before broader coverage can be claimed. Neither track has been qualified against the real AI Lab backend yet.
