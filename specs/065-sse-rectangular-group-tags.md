@@ -31,3 +31,5 @@
 
 ## Persistence
 - Decal save/load payload includes grouped footprint metadata (`groupWidth`, `groupHeight`, `groupOriginX`, `groupOriginY`) so grouped debris rendering survives save/resume.
+
+Audit evidence: [Qwen batch 13](../docs/spec-audit-qwen-batch13.md) row 7 sampled the group-tag workflow and runtime grouping against `src/ui/spriteSheetEditor.js` (`DEFAULT_SSE_TAGS` :70, `applyGroupTagToTile` :1010–1018, `removeGroupTagsFromTile` :1021–1044, live rectangle feedback :1143–1153, auto-increment/click-removal :1184–1194), `index.html` (:2432–2445), `src/rendering/textureManager.js` (rectangle validation :496–504, larger-first sort :533–535, 1x1 exclusion :403–404), `src/game/tileDecals.js` (:109–158) and `src/saveGame.js`/`src/network/stateSync.js` with U04456/U04457/E00227 at commit `dccaedbadf43e252e3118c0dd8680ab058ebaf97`. Status: partial — the runtime catalog, exclusivity, debris footprint stamping and persistence round-trip match exactly with inspected assertions (tests not run); the eight SSE group-paint workflow clauses are source-only. Non-normative evidence snapshot: no tests were run and no manual QA is claimed; open findings stay in the report.

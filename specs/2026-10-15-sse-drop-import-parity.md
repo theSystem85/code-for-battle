@@ -16,3 +16,5 @@
 ## Tests
 - E2E: `tests/e2e/spriteSheetEditorDrop.test.js` dispatches real `DataTransfer` drop events for an image with MIME type, `.png`/`.webp` with an empty MIME type, and image + JSON together (JSON listed first).
 - Unit: `tests/unit/spriteSheetEditorDrop.test.js` covers type detection, JSON without a loaded sheet, and unsupported files.
+
+Audit evidence: [Qwen batch 13](../docs/spec-audit-qwen-batch13.md) row 8 sampled all five drop requirements against `src/ui/spriteSheetEditor.js` (`isDroppedJsonFile` :1342–1348, `isDroppedImageFile` :1350–1355, `loadDroppedFiles` image-before-JSON order :1381–1415, no-sheet and unsupported warnings :1480–1484/:1369) with U04157–U04160 and E00109–E00111 at commit `dccaedbadf43e252e3118c0dd8680ab058ebaf97`. Status: partial — every requirement matches the shipped handlers and carries an inspected behavior-level assertion on both the unit and E2E sides (tests not run), including the JSON-listed-first mixed-drop ordering. Non-normative evidence snapshot: no tests were run and no manual QA is claimed; open findings stay in the report.

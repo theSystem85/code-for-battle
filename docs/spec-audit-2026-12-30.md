@@ -326,6 +326,26 @@ backlog or infer a manual QA result from source inspection.
   clause, and the two research-paper rows whose test-assertion class does not
   apply (repository-state verification only). No TODO records were read or
   changed. It is an evidence snapshot, not an acceptance test run.
+- [Qwen evidence batch 13](spec-audit-qwen-batch13.md) records 11 sampled
+  requirement rows across 10 specs at commit `dccaedba`: the CSS stylesheet
+  split and cascade order, the CI PR-check workflow configuration, README
+  structure/links/presentation, legal-page routes/placement/discoverability
+  (plus the stale 2026-04-13 back-link follow-up), the SSE transparent
+  extraction, rectangular group tags, drop-import parity, extend-sheet
+  controller and isolation/compact editors (ordinary display and metadata
+  only) and the in-world status-bar gradient (cosmetic UI): 0 source-aligned,
+  8 partial, 3 spec gaps and no unverified rows (findings recorded, no spec
+  prose weakened). None of these specs was sampled in an earlier batch. It
+  adds durable, non-normative evidence links to the ten batch-13 specs and
+  records open findings on the stale 023 layout list and nonexistent
+  `public/sw.js` reference, the source-only 024 step list, the unmeasured
+  035 WebP quality clause, the 056 "Back to game" follow-up contradicted by
+  the December 2026 re-addition pinned by E00306, the source-only 065
+  group-paint workflow, the stale `createBlankSheet` 8x4 defaults in the
+  extend-sheet spec (shipped 18/18), the title-level extend/controller/compact
+  assertions and the source-only runtime black-key/cache-signature chain. No
+  TODO records were read or changed. It is an evidence snapshot, not an
+  acceptance test run.
 - For a requirement with a canonical TODO ID, reuse that ID; link the spec,
   implementation and relevant test in the existing record and relevant spec
   rather than duplicating the item. Existing implementation and QA statuses

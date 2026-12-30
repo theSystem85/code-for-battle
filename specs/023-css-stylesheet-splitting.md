@@ -26,3 +26,5 @@ Load order matters and mirrors the original file order:
 - Add overlays or settings/menu-related rules to `styles/overlays.css`.
 - Add modal/dialog/tutorial styling to `styles/modals.css`.
 - If a new stylesheet is added, update `index.html` and `public/sw.js` to include it.
+
+Audit evidence: [Qwen batch 13](../docs/spec-audit-qwen-batch13.md) row 1 sampled the split and cascade-order requirement against `index.html` (base/sidebar direct links at :40–41; overlays/modals preload links in document order at :44–45 with a noscript fallback at :48–52) at commit `dccaedbadf43e252e3118c0dd8680ab058ebaf97`. Status: spec-gap — the four named files keep their relative cascade order, but the layout list is stale (six newer `styles/` files exist) and the maintenance note references the nonexistent `public/sw.js` (the worker is `src/pwa/sw.js` with a generated offline manifest); no test asserts the split. Non-normative evidence snapshot: no tests were run and no manual QA is claimed; open findings stay in the report.
