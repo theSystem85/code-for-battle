@@ -11,6 +11,10 @@ Decided by Patrick on 2026-10-18 (brainstorm item B-007). AGENTS.md ("Deployment
 - `main` is protected (PRs only, `smoke-test` check, no force-push or deletion; admins are not included). Patrick sets the protection himself.
 - Release: release commit via `npm run release`, PR `dev` -> `main` with rebase merge (all commits kept), tag `vX.Y.Z` on `main` (`npm run release:tag` re-points it after the rebase rewrote the ids), then force-push `dev` to `main` only if nothing new landed on `dev`.
 
+## Game-impact-only Dev release history
+
+IMP-fbd82dfe16ca4d5bba7e80a01c6e1278: Verified repository-only changes do not create game release entries; skip a Dev build for a proven non-game-only range unless a documentation artifact needs publication. Never skip source, assets, runtime styles or unknown build inputs. Production and PR previews are unchanged. Historical game-release visibility is determined from verified paths, not commit subjects.
+
 ## Versioning
 
 - `package.json` = last released version. Each change adds `features/unreleased/<features|improvements|bugfixes>/<name>.json` with `{ "description": "...", "breaking"?: true }`.

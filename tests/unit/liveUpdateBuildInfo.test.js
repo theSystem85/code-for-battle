@@ -32,6 +32,15 @@ describe('live update build info', () => {
     expect(manifest.jsSignature).toBe(computeJsSignature(bundle, { version: '0.65.0', root: process.cwd() }))
   })
 
+  it('[U08013] records the verified deployment cursor separately even when no game releases qualify', () => {
+    const emitted = []
+    const plugin = liveUpdateBuildInfoPlugin({ root: process.cwd(), version: '0.65.0', enabled: false, stateSchemaVersion: 1, devReleaseHistory: [] })
+    plugin.generateBundle.call({ emitFile: file => emitted.push(file) }, {}, bundleWith({ code: 'run()' }))
+    const manifest = JSON.parse(emitted.find(file => file.fileName === 'build-info.json').source)
+    expect(manifest.devReleaseHistory).toEqual([])
+    expect(manifest.devReleaseHistoryHead).toBe(manifest.commit)
+  })
+
   it('[U05218] keeps the JS signature for stylesheet, release-note and version-only changes', () => {
     const a = computeJsSignature(bundleWith({ code: 'run()' }), { version: '0.62.2' })
     const b = computeJsSignature(bundleWith({ code: 'run()', version: '0.63.0', digest: '"../../features/unreleased/features/y.json": __vite_glob_1_0,', cssName: 'sidebar-CCCCCCCC.css' }), { version: '0.63.0' })

@@ -214,7 +214,7 @@ export function liveUpdateBuildInfoPlugin({ root, version, enabled, stateSchemaV
         stateSchemaVersion,
         update: readUpdateDecision(readHeadCommitBody(root)),
         releases: readReleaseEntries(root, version),
-        ...(devReleaseHistory ? { devReleaseHistory } : {}),
+        ...(devReleaseHistory !== null ? { devReleaseHistory, devReleaseHistoryHead: commitInfo.commit || 'unknown' } : {}),
         jsSignature: computeJsSignature(bundle, { version, root }),
         coreJsSignature: computeJsSignature(bundle, { version, root, excludeModules: Object.values(LIVE_MODULES) }),
         modules: collectLiveModules(bundle, root),

@@ -69,6 +69,8 @@ Pushes to `dev` are not gated and deploys are not gated, so the agent that pushe
 
 If Playwright reports a missing browser, check `command -v chromium` before trying a download. When the system browser is present, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH="$(command -v chromium)"` and run the smoke and changed commands above. Do not add `--project=chromium`: `@slow` specs run in the `chromium-slow` project and `@flaky` specs run in `chromium-flaky`. This uses the browser already installed even when the Playwright CDN is blocked. For older checkouts, verify that `playwright.config.js` reads `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.
 
+Dev release history records game-impacting deployments only. Documentation, specs, skills, backlog, benchmarks, tests and other non-game-only changes must not create a separate game release or a version-note entry. Repository-only changes skip Dev builds when the full cached-to-current range contains no game/build inputs; documentation bundled into the game or served publicly can still deploy without a game release row. Keep Git history; filter only the in-game Dev release archive using verified changed paths.
+
 A docs-only change skips the test commands in this list, including smoke and changed. Run `npm run lint` only, then push straight to `dev` (rule 21). A strict TODO-only commit uses the lightweight validation and push workflow below.
 
 GitHub Actions (`.github/workflows/ci.yml`) only runs for PRs into `main` and pushes to `main`. The only workflow allowed on `dev` is `.github/workflows/e2e-nightly.yml` (02:00 UTC and `workflow_dispatch`). Do not add any other CI job for `dev`.

@@ -1,8 +1,11 @@
+/* global fetch, AbortSignal, console */
 // Dev release history records published branch deployments, not arbitrary
 // commits. The previous branch alias is still live while Netlify builds.
 // IMP-ca2df82a374d45358b1eef6a0c852ceb
 import process from 'node:process'
 import { execFileSync } from 'node:child_process'
+import { qualifyRelease } from './dev-release-scope.mjs'
+import historicalExclusions from './dev-release-exclusions.json' with { type: 'json' }
 import { fillMissingDeploymentDescriptions } from './dev-release-descriptions.mjs'
 import { appendReleaseNote, buildUnreleasedRelease, mergeReleaseEntries, RELEASE_CATEGORIES } from '../src/ui/releaseData.js'
 
@@ -67,12 +70,12 @@ export function devDeploymentDelta(previous, current) {
   return result
 }
 
-export function buildDevHistory(previous, current, bootstrap = seed) {
+export function buildDevHistory(previous, current, bootstrap = seed, qualifies = () => null) {
   let older = bootstrap
   if (validManifest(previous)) {
-    if (Array.isArray(previous.devReleaseHistory) && previous.devReleaseHistory.length &&
+    if (Array.isArray(previous.devReleaseHistory) &&
         previous.devReleaseHistory.every(entry => validRelease(entry) && validCommit(entry.commit)) &&
-        sameCommit(previous.devReleaseHistory[0].commit, previous.commit)) {
+        (sameCommit(previous.devReleaseHistoryHead, previous.commit) || sameCommit(previous.devReleaseHistory[0]?.commit, previous.commit))) {
       older = previous.devReleaseHistory
     } else {
       const known = older.findIndex(entry => sameCommit(entry.commit, previous.commit))
@@ -80,9 +83,13 @@ export function buildDevHistory(previous, current, bootstrap = seed) {
         { ...emptyNote(previous.version, previous.commit), historyUnavailable: true }, ...older
       ]
     }
-    if (sameCommit(previous.commit, current.commit)) return older
+    if (sameCommit(previous.commit, current.commit)) return older.filter(entry => qualifies(entry.previousCommit,entry.commit) !== false)
   }
+  // A skipped release can have been deployed (e.g. public documentation);
+  // the manifest still records the actual deployment head independently.
+  // Retain order and the actual previous-deployment provenance for game entries.
   return [devDeploymentDelta(previous, current), ...older.filter(entry => !sameCommit(entry.commit, current.commit))]
+    .filter(entry => qualifies(entry.previousCommit, entry.commit) !== false)
 }
 
 // For the last verified migration deployment only, a matching cached or parent commit can be
@@ -130,7 +137,12 @@ export async function prepareDevReleaseHistory(current, env = process.env, fetch
   }
   if (!validManifest(previous)) previous = readVerifiedBootstrap(env, root)
   if (!validManifest(previous)) console.warn('Dev release history: previous deployment could not be verified; delta unavailable.')
-  const history = buildDevHistory(previous, current)
+  const history = buildDevHistory(previous, current, seed, (base, head) => {
+    // A cached commit is sufficient for path classification, never for
+    // inventing a historical release delta or claiming it was deployed.
+    const comparisonBase = base || (sameCommit(head, current.commit) ? env.CACHED_COMMIT_REF : null)
+    return qualifyRelease(comparisonBase, head, root, historicalExclusions)
+  })
   return fillMissingDeploymentDescriptions(history, commit => {
     if (!validCommit(commit)) return null
     try {
