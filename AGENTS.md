@@ -39,6 +39,10 @@ For gameplay changes, especially new units and buildings, check every applicable
 
 Patrick preauthorizes Vitest runs in this repository, including required test subprocesses. Routine `npm ci` and Playwright runs in this repository are also preauthorized. Do not ask for confirmation for routine Vitest execution. Sandbox/tool enforcement may still require the supported permission mechanism; this preference does not disable platform controls.
 
+## Usage quota report after every job (2027-01-01)
+
+After every completed job or implemented feature, check the current usage quota of the plan or service that ran the work (for example the Grok Bot weekly usage limit, the Codex/ChatGPT plan limit, or the Cursor cloud-agent allowance) and state in the final chat response how many percent of the current limit are used, how many percent remain, and when the limit resets. Report the real value from the tool or service; if the agent cannot read its quota, say so explicitly instead of estimating. Never invent quota numbers.
+
 ## Git / Workflow
 
 Patrick has pre-authorized Git operations for this repository workflow, including reads, fetches, branches, commits, rebases and pushes. Do not ask again for routine Git confirmation. Keep following the branch and deployment safeguards below.

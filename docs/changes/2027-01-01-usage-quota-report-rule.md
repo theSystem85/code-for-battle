@@ -1,0 +1,1 @@
+- [x] **Usage quota report after every job** — AGENTS.md now requires agents to report used and remaining usage quota (and reset time) in the chat after every completed job or feature. Spec: none
