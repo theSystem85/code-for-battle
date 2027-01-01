@@ -332,6 +332,9 @@ export const gameState = {
   ...normalizeDecorationSettings(),
   mapOreFieldCount: 8,
   mapOreTotalValue: 64000,
+  // Sulfur map settings: null keeps the automatic default sulfur generation.
+  mapSulfurSeedCount: null,
+  mapSulfurDepositQuantity: null,
   mapWaterPercent: 10,
   mapLandFlattening: NEW_MAP_LAND_FLATTENING,
   mapLandMaxLevel: 1,

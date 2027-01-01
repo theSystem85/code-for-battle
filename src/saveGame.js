@@ -4,6 +4,7 @@ import { chapterIndex, chapters } from './missions/tideglass.js'
 import { attachSaveOverview, hideSaveOverview } from './ui/saveOverviewPopover.js'
 import { maxRaw, packFile, readSaveText } from './saveEnvelope.js'
 import { validateSaveState } from './saveValidation.js'
+import { sanitizeSulfurSeedCount, sanitizeSulfurDepositQuantity, sulfurSessionSeedSuffix } from './game/ammoProduction/sulfur.js'
 import { hasWallPedestal, structureVariantMaxHealth } from './game/wallStructureVariant.js'
 import { flattening, reconcileRelief, landLevelBound } from './game/landRelief.js'
 import { prepareRelief } from './rendering/landRelief.js'
@@ -167,7 +168,7 @@ function deriveDeterministicSessionSeed(state = {}) {
     Number.isFinite(state.mapOreTotalValue)
       ? state.mapOreTotalValue
       : (Number.isFinite(gameState.mapOreTotalValue) ? gameState.mapOreTotalValue : 64000)
-  ].join(':')
+  ].join(':') + sulfurSessionSeedSuffix({ ...gameState, ...state })
 }
 
 function restoreDeterministicRng(savedGameState = {}) {
@@ -342,6 +343,11 @@ function syncLoadedMapSettings(widthTiles, heightTiles, mapSeed, oreFieldCount, 
       window.logger.warn('Failed to persist loaded ore total value to IndexedDB:', err)
     }
   }
+
+  const sulfurSeedInput = document.getElementById('mapSulfurSeedCount')
+  if (sulfurSeedInput) sulfurSeedInput.value = gameState.mapSulfurSeedCount ?? ''
+  const sulfurQuantityInput = document.getElementById('mapSulfurDepositQuantity')
+  if (sulfurQuantityInput) sulfurQuantityInput.value = gameState.mapSulfurDepositQuantity ?? ''
 
   if (Number.isFinite(playerCount)) {
     try {
@@ -1061,6 +1067,8 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       ...normalizeDecorationSettings(gameState),
       mapOreFieldCount: gameState.mapOreFieldCount,
       mapOreTotalValue: gameState.mapOreTotalValue,
+      mapSulfurSeedCount: gameState.mapSulfurSeedCount ?? null,
+      mapSulfurDepositQuantity: gameState.mapSulfurDepositQuantity ?? null,
       lastOreUpdate: Number.isFinite(gameState.lastOreUpdate) ? gameState.lastOreUpdate : 0,
       ammoEconomy: serializeAmmoEconomy(gameState.ammoEconomy),
       speedMultiplier: gameState.speedMultiplier,
@@ -1520,6 +1528,8 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
         ? Math.max(0, Math.floor(gameState.mapOreTotalValue / 1000) * 1000)
         : 64000)
     gameState.mapOreTotalValue = savedOreTotalValue
+    gameState.mapSulfurSeedCount = sanitizeSulfurSeedCount(loaded?.gameState?.mapSulfurSeedCount)
+    gameState.mapSulfurDepositQuantity = sanitizeSulfurDepositQuantity(loaded?.gameState?.mapSulfurDepositQuantity)
 
     const savedPlayerCount = Number.isFinite(loaded?.gameState?.playerCount)
       ? Math.max(2, Math.min(4, Math.floor(loaded.gameState.playerCount)))

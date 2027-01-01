@@ -809,6 +809,8 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     cityBuildings: getCityBuildings(gameState.mapGrid).map(building => ({ ...building })),
     mapOreFieldCount: gameState.mapOreFieldCount,
     mapOreTotalValue: gameState.mapOreTotalValue,
+    mapSulfurSeedCount: gameState.mapSulfurSeedCount ?? null,
+    mapSulfurDepositQuantity: gameState.mapSulfurDepositQuantity ?? null,
     ammoEconomy: gameState.ammoEconomy ? JSON.parse(JSON.stringify(gameState.ammoEconomy)) : undefined,
     mapLandFlattening: flattening(gameState.mapLandFlattening),
     mapLandMaxLevel: landLevelBound(gameState.mapLandMaxLevel),
@@ -1045,6 +1047,8 @@ export function applyGameStateSnapshot(snapshot) {
   // This must happen before syncing buildings so placeBuilding can work
   if (snapshot.mapSeed && snapshot.mapTilesX && snapshot.mapTilesY) {
     syncClientMap(snapshot.mapSeed, snapshot.mapTilesX, snapshot.mapTilesY, snapshot.playerCount, snapshot.mapOreFieldCount, snapshot.mapOreTotalValue, {
+      mapSulfurSeedCount: snapshot.mapSulfurSeedCount ?? null,
+      mapSulfurDepositQuantity: snapshot.mapSulfurDepositQuantity ?? null,
       mapTopologyFingerprint: snapshot.mapTopologyFingerprint,
       mapTopologySheets: snapshot.mapTopologySheets,
       useIntegratedSpriteSheetMode: snapshot.useIntegratedSpriteSheetMode,

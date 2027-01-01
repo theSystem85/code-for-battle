@@ -1010,7 +1010,7 @@ function generateMapInTransaction(seed, mapGrid, MAP_TILES_X, MAP_TILES_Y) {
     .filter(Boolean)
 
   distributeOreAcrossSeeds(seededClusters, mapGrid, MAP_TILES_X, MAP_TILES_Y, factoryPositions, oreTotalValue)
-  generateSulfurFields(mapGrid, rand)
+  generateSulfurFields(mapGrid, rand, { seedCount: gameState.mapSulfurSeedCount, depositQuantity: gameState.mapSulfurDepositQuantity })
   openPlateaus(mapGrid)
   if (flat < 100) reconcileRelief(mapGrid)
   prepareRelief(mapGrid, flat < 100)

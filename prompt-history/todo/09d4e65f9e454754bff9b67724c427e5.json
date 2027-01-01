@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "09d4e65f9e454754bff9b67724c427e5",
+  "at": "2027-01-01T17:24:08.441Z",
+  "text": "Use the approved people-free ammunition artwork at the correct size for the build buttons, add a proper Sulfur Silo build-button image and Ammunition Depot build-button image, and add Map Settings inputs for sulfur crystal seeds and sulfur deposit quantities with full map integration.",
+  "harness": "Grok Bot",
+  "todoIds": [
+    "FEAT-e6a3c5c043fb65f9e0bc75478224f3d7"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": [
+    "94118ca15b464e0e9eb204ff61934fa6"
+  ]
+}

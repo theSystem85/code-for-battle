@@ -123,7 +123,7 @@ function initializeDeterministicGameSession(seed, state = gameState) {
     state.playerCount || 2,
     Number.isFinite(state.mapOreFieldCount) ? state.mapOreFieldCount : 8,
     Number.isFinite(state.mapOreTotalValue) ? state.mapOreTotalValue : 64000
-  ].join(':')
+  ].join(':') + sulfurSessionSeedSuffix(state)
 
   initializeSessionRNG(sessionSeed, true)
 }
@@ -158,6 +158,7 @@ import { UnitRenderer } from '../rendering/unitRenderer.js'
 import { preloadRocketTankImage } from '../rendering/rocketTankImageRenderer.js'
 import { getStoredItem, setStoredItem } from '../storage/indexedDbStorage.js'
 import { createMapSettingsApplyController } from '../ui/mapSettingsApply.js'
+import { sanitizeSulfurSeedCount, sanitizeSulfurDepositQuantity, sulfurSessionSeedSuffix } from './ammoProduction/sulfur.js'
 import {
   beginMapMutationTransaction,
   commitMapMutationTransaction
@@ -167,6 +168,8 @@ export const MAP_SEED_STORAGE_KEY = 'rts-map-seed'
 export const PLAYER_COUNT_STORAGE_KEY = 'rts-player-count'
 export const ORE_FIELD_COUNT_STORAGE_KEY = 'rts-ore-field-count'
 export const ORE_TOTAL_VALUE_STORAGE_KEY = 'rts-ore-total-value'
+export const SULFUR_SEED_COUNT_STORAGE_KEY = 'rts-sulfur-seed-count'
+export const SULFUR_DEPOSIT_QUANTITY_STORAGE_KEY = 'rts-sulfur-deposit-quantity'
 export const ORE_SPREAD_INTERVAL_STORAGE_KEY = 'rts-ore-spread-interval-ms'
 export const START_MONEY_STORAGE_KEY = 'rts-start-money'
 const MAP_WATER_PERCENT_STORAGE_KEY = 'rts-map-water-percent'
@@ -237,6 +240,26 @@ function sanitizeOreTotalValue(value) {
   }
   const fallback = Number.isFinite(gameState.mapOreTotalValue) ? gameState.mapOreTotalValue : 64000
   return Math.floor(Math.max(0, Math.min(5000000, fallback)) / step) * step
+}
+
+function sulfurInputValue(value) {
+  return value === null || value === undefined ? '' : String(value)
+}
+
+function readSulfurSettingsFromInputs() {
+  const seedInput = document.getElementById('mapSulfurSeedCount')
+  const quantityInput = document.getElementById('mapSulfurDepositQuantity')
+  return {
+    seedCount: seedInput ? sanitizeSulfurSeedCount(seedInput.value) : sanitizeSulfurSeedCount(gameState.mapSulfurSeedCount),
+    depositQuantity: quantityInput ? sanitizeSulfurDepositQuantity(quantityInput.value) : sanitizeSulfurDepositQuantity(gameState.mapSulfurDepositQuantity)
+  }
+}
+
+function writeSulfurSettingsToInputs(seedCount, depositQuantity) {
+  const seedInput = document.getElementById('mapSulfurSeedCount')
+  const quantityInput = document.getElementById('mapSulfurDepositQuantity')
+  if (seedInput) seedInput.value = sulfurInputValue(sanitizeSulfurSeedCount(seedCount))
+  if (quantityInput) quantityInput.value = sulfurInputValue(sanitizeSulfurDepositQuantity(depositQuantity))
 }
 
 function sanitizeOreSpreadIntervalMs(value, fallback = ORE_SPREAD_INTERVAL) {
@@ -353,8 +376,10 @@ function parseStartupMapOverrides() {
   const rawHeight = params.get('height') || params.get('mapHeight')
   const rawPlayers = params.get('players') || params.get('playerCount')
   const rawOreFields = params.get('oreFields') || params.get('oreFieldCount')
+  const rawSulfurSeeds = params.get('sulfurSeeds') || params.get('sulfurSeedCount')
+  const rawSulfurQuantity = params.get('sulfurQuantity') || params.get('sulfurDepositQuantity')
 
-  const hasAnyOverride = rawSeed !== null || rawSize !== null || rawWidth !== null || rawHeight !== null || rawPlayers !== null || rawOreFields !== null
+  const hasAnyOverride = rawSeed !== null || rawSize !== null || rawWidth !== null || rawHeight !== null || rawPlayers !== null || rawOreFields !== null || rawSulfurSeeds !== null || rawSulfurQuantity !== null
   if (!hasAnyOverride) {
     return null
   }
@@ -396,7 +421,9 @@ function parseStartupMapOverrides() {
     width,
     height,
     playerCount,
-    oreFieldCount
+    oreFieldCount,
+    sulfurSeedCount: rawSulfurSeeds !== null ? sanitizeSulfurSeedCount(rawSulfurSeeds) : undefined,
+    sulfurDepositQuantity: rawSulfurQuantity !== null ? sanitizeSulfurDepositQuantity(rawSulfurQuantity) : undefined
   }
 }
 
@@ -514,6 +541,15 @@ function loadPersistedSettings() {
     const storedOreFields = getStoredItem(ORE_FIELD_COUNT_STORAGE_KEY)
     const storedOreTotalValue = getStoredItem(ORE_TOTAL_VALUE_STORAGE_KEY)
     const storedOreSpreadInterval = getStoredItem(ORE_SPREAD_INTERVAL_STORAGE_KEY)
+    const storedSulfurSeeds = mapOverrides && mapOverrides.sulfurSeedCount !== undefined
+      ? mapOverrides.sulfurSeedCount
+      : getStoredItem(SULFUR_SEED_COUNT_STORAGE_KEY)
+    const storedSulfurQuantity = mapOverrides && mapOverrides.sulfurDepositQuantity !== undefined
+      ? mapOverrides.sulfurDepositQuantity
+      : getStoredItem(SULFUR_DEPOSIT_QUANTITY_STORAGE_KEY)
+    gameState.mapSulfurSeedCount = storedSulfurSeeds === null ? null : sanitizeSulfurSeedCount(storedSulfurSeeds)
+    gameState.mapSulfurDepositQuantity = storedSulfurQuantity === null ? null : sanitizeSulfurDepositQuantity(storedSulfurQuantity)
+    writeSulfurSettingsToInputs(gameState.mapSulfurSeedCount, gameState.mapSulfurDepositQuantity)
 
     // TEST-8c8ccd970e6349d5a15baa4288fece14: a URL may explicitly request zero fields.
     if (oreFieldInput && Number.isInteger(mapOverrides?.oreFieldCount)) {
@@ -1176,6 +1212,7 @@ class Game {
         ? sanitizeOreTotalValue(oreTotalValueInput.value)
         : sanitizeOreTotalValue(gameState.mapOreTotalValue)
       const startMoney = startMoneyInput ? sanitizeStartMoney(startMoneyInput.value) : sanitizeStartMoney(gameState.startMoney)
+      const sulfurSettings = readSulfurSettingsFromInputs()
       const rawWaterPercent = waterPercentInput
         ? sanitizeTerrainPercent(waterPercentInput.value, gameState.mapWaterPercent)
         : sanitizeTerrainPercent(gameState.mapWaterPercent, 10)
@@ -1238,6 +1275,9 @@ class Game {
       gameState.playerCount = Number.isFinite(playerCount) ? Math.max(2, Math.min(4, playerCount)) : (gameState.playerCount || 2)
       gameState.mapOreFieldCount = oreFieldCount
       gameState.mapOreTotalValue = oreTotalValue
+      gameState.mapSulfurSeedCount = sulfurSettings.seedCount
+      gameState.mapSulfurDepositQuantity = sulfurSettings.depositQuantity
+      writeSulfurSettingsToInputs(sulfurSettings.seedCount, sulfurSettings.depositQuantity)
       gameState.startMoney = startMoney
       gameState.money = startMoney
       gameState.factories?.forEach(factory => { factory.budget = startMoney })
@@ -1272,6 +1312,8 @@ class Game {
       persistSetting(PLAYER_COUNT_STORAGE_KEY, gameState.playerCount, 'player count')
       persistSetting(ORE_FIELD_COUNT_STORAGE_KEY, oreFieldCount, 'ore field count')
       persistSetting(ORE_TOTAL_VALUE_STORAGE_KEY, oreTotalValue, 'ore total value')
+      persistSetting(SULFUR_SEED_COUNT_STORAGE_KEY, sulfurInputValue(sulfurSettings.seedCount), 'sulfur crystal seeds')
+      persistSetting(SULFUR_DEPOSIT_QUANTITY_STORAGE_KEY, sulfurInputValue(sulfurSettings.depositQuantity), 'sulfur deposit quantity')
       persistSetting(START_MONEY_STORAGE_KEY, startMoney, 'start money')
       persistSetting(MAP_WATER_PERCENT_STORAGE_KEY, waterPercent, 'map water percent')
       persistSetting(MAP_ROCK_PERCENT_STORAGE_KEY, rockPercent, 'map rock percent')
@@ -1413,6 +1455,7 @@ class Game {
     bindDecorationCountInputs(document)
     const mapSettingInputs = [
       seedInput, mapWidthInput, mapHeightInput, oreFieldInput, oreTotalValueInput, startMoneyInput,
+      document.getElementById('mapSulfurSeedCount'), document.getElementById('mapSulfurDepositQuantity'),
       flatInput, maxLevelInput, deepLevelInput, waterPercentInput, rockPercentInput, shoreNorthCheckbox, shoreWestCheckbox, shoreEastCheckbox,
       shoreSouthCheckbox, centerLakeCheckbox, riverCheckbox, biomeSelect, biomeRegionCountInput, biomeDistributionSelect,
       shorelineWidthInput, transitionPixelsInput, snowOnPlateausCheckbox, ...Object.values(biomeWeightInputs),
@@ -1996,6 +2039,12 @@ function regenerateMapForClient(seed, widthTiles, heightTiles, playerCount, mapO
   }
   if (Number.isFinite(mapOreTotalValue)) {
     gameState.mapOreTotalValue = sanitizeOreTotalValue(mapOreTotalValue)
+  }
+  if (terrainSettings && typeof terrainSettings === 'object' && 'mapSulfurSeedCount' in terrainSettings) {
+    gameState.mapSulfurSeedCount = sanitizeSulfurSeedCount(terrainSettings.mapSulfurSeedCount)
+  }
+  if (terrainSettings && typeof terrainSettings === 'object' && 'mapSulfurDepositQuantity' in terrainSettings) {
+    gameState.mapSulfurDepositQuantity = sanitizeSulfurDepositQuantity(terrainSettings.mapSulfurDepositQuantity)
   }
   if (terrainSettings && typeof terrainSettings === 'object') {
     Object.assign(gameState, normalizeDecorationSettings(terrainSettings))

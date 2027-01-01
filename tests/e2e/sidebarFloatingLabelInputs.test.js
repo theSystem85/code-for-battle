@@ -13,7 +13,7 @@ test.describe('Sidebar floating label inputs', () => {
     await expect(page.locator('.multiplayer-join-label')).toHaveCount(0)
 
     const floatingWrappers = page.locator('#sidebar .floating-label-input')
-    await expect(floatingWrappers).toHaveCount(35)
+    await expect(floatingWrappers).toHaveCount(39)
     await expect(page.locator('#lakeCount + label')).toHaveText('Lakes')
     await expect(page.locator('#decorativeTileCount')).toHaveValue('472')
     await expect(page.locator('#singleTreeCount + label')).toHaveText('Single trees')

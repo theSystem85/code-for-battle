@@ -1,3 +1,4 @@
+import { sulfurSessionSeedSuffix } from './game/ammoProduction/sulfur.js'
 import { setGamePauseIcon } from './ui/pauseButtonIcon.js'
 import { isOrdinaryBlueprintReservation } from './planning/ordinaryBlueprintPolicy.js'
 import { applyFlameCarpet } from './game/oilTrails.js'
@@ -95,7 +96,7 @@ function deriveReplaySessionSeed(state = gameState) {
     state.playerCount || 2,
     Number.isFinite(state.mapOreFieldCount) ? state.mapOreFieldCount : 8,
     Number.isFinite(state.mapOreTotalValue) ? state.mapOreTotalValue : 64000
-  ].join(':')
+  ].join(':') + sulfurSessionSeedSuffix(state)
 }
 
 function ensureReplayDeterminism(state = gameState) {

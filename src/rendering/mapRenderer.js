@@ -2434,7 +2434,7 @@ export class MapRenderer {
     try {
       for (let y = startTileY; y < endTileY; y++) for (let x = startTileX; x < endTileX; x++) {
         const tile = mapGrid[y][x]
-        if (!tile.ore && !tile.seedCrystal && !tile.decal) continue
+        if (!tile.ore && !tile.seedCrystal && !tile.sulfur && !tile.decal) continue
         if (clipToPage && !clipped) {
           // Match the original page's fixed padded raster boundary. Empty
           // resource pages do no clipping or drawing at all.

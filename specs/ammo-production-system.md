@@ -92,3 +92,24 @@ Unarmed or energy platforms are listed in `UNARMED_OR_ENERGY_PLATFORMS`.
 - Unit: catalog weights, exact truck fill, batch gates, depot/silo fill, transfer, save migration, mapping coverage.
 - E2E: Ammo tab cycle, batch button, truck tooltip text.
 - Hardware GPU FPS remains pending when no hardware GPU is present.
+
+## Build-button artwork
+
+- The eleven Ammo tab buttons use the approved people-free factory artwork under `public/images/sidebar/ammo_*.webp`.
+- The Sulfur Silo and Ammunition Depot build buttons use dedicated building artwork under `public/images/sidebar/sulfur_silo.webp` and `public/images/sidebar/ammunition_depot.webp`.
+- All of these sidebar images are 256×256 RGB WebP at quality 85, matching the other building build-button images. Sidebar buttons are square (`aspect-ratio: 1 / 1`) and draw the image with `object-fit: cover`; there are no `@2x` sidebar variants.
+
+## Sulfur map settings
+
+- Map Settings adds **Sulfur Crystal Seeds** (`#mapSulfurSeedCount`, 0–48) and **Sulfur Deposit Quantity** (`#mapSulfurDepositQuantity`, 0–1,000,000 TNT equivalents, step 100), directly below Total Ore Value.
+- An empty input means automatic. Automatic keeps the original sulfur generation and random-number consumption, so existing maps and defaults are unchanged.
+- `0` in either input places no sulfur.
+- Sulfur Crystal Seeds sets the number of sulfur clusters. Sulfur Deposit Quantity sets the total sulfur in TNT equivalents, spread over the generated sulfur tiles at density 1–5 (40 TNT per density unit).
+- The values persist in browser storage (`rts-sulfur-seed-count`, `rts-sulfur-deposit-quantity`), in saved games, and in shared map URLs (`sulfurSeeds` / `sulfurSeedCount`, `sulfurQuantity` / `sulfurDepositQuantity`).
+- Host snapshots send both values to clients, which regenerate the same sulfur.
+- When either value is set, the deterministic session seed used for new sessions, save restores without RNG state, and replays gains a `:sulfur:<seeds>:<quantity>` suffix. Automatic settings leave the original seed string unchanged.
+- Labels are English. The inputs use `data-tooltip` and have no `title` attribute.
+
+## Sulfur rendering
+
+- The prepared-raster resource overlay pass skipped tiles that had sulfur but no ore, seed crystal, or decal, so generated sulfur fields were not drawn on prepared terrain. The pass now includes sulfur tiles, and yellow sulfur fields are visible on the map.
