@@ -18,7 +18,7 @@ Selected ground units keep the yellow 20% annulus when effective range exceeds n
 
 ## Tests
 
-`tests/unit/reliefFireRange.test.js` — height math, turrets, air/naval, and `generateMap` extrema.
+`tests/unit/reliefFireRange.test.js` — U11288–U11291 cover height math, turrets, air/naval, and `generateMap` extrema.
 
 `tests/e2e/reliefFireRange.test.js` — downhill engagement distance and range ring pixels.
 

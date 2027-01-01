@@ -20,7 +20,7 @@ function tankAt(tileX, tileY) {
 }
 
 describe('relief and plateau fire range', () => {
-  it('[U11284] combines cliffLevel and landLevel with half-tier ramps', () => {
+  it('[U11288] combines cliffLevel and landLevel with half-tier ramps', () => {
     const grid = landGrid(12)
     grid[5][5].cliffLevel = 2
     grid[5][5].landLevel = 3
@@ -39,7 +39,7 @@ describe('relief and plateau fire range', () => {
     expect(getEffectiveFireRange(ramp, low, grid)).toBe(base + 2.5 * TILE_SIZE)
   })
 
-  it('[U11285] keeps air and naval units on nominal range', () => {
+  it('[U11289] keeps air and naval units on nominal range', () => {
     const grid = landGrid(8)
     grid[4][4].landLevel = 4
     const apache = { type: 'apache', x: 0, y: 0, isAirUnit: true }
@@ -52,7 +52,7 @@ describe('relief and plateau fire range', () => {
     expect(getEffectiveFireRange(tank, { ...tankAt(0, 0), isAirUnit: true }, grid)).toBe(getEffectiveFireRange(tankAt(0, 0)))
   })
 
-  it('[U11286] applies relief elevation to defensive turrets up and downhill', () => {
+  it('[U11290] applies relief elevation to defensive turrets up and downhill', () => {
     const grid = landGrid(16)
     grid[7][7].landLevel = 2
     grid[12][8].landLevel = 0
@@ -68,7 +68,7 @@ describe('relief and plateau fire range', () => {
       .toBe(Math.max(0, valleyBase - 3 * TILE_SIZE))
   })
 
-  it('[U11287] generateMap respects mapLandMaxLevel and mapLandDeepLevel without lone spikes', () => {
+  it('[U11291] generateMap respects mapLandMaxLevel and mapLandDeepLevel without lone spikes', () => {
     resetGameState()
     const size = 96
     const mapGrid = landGrid(size)
