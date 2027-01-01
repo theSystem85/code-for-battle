@@ -1,0 +1,8 @@
+{
+  "description": "Hills and depressions change ground combat range; turrets and the yellow range ring follow the same terrace rule.",
+  "todoIds": [
+    "FEAT-625588329f874b449e6f4cd0bd7c24c4",
+    "FEAT-0a09eb999bf5412eae0003d7b348e245",
+    "FEAT-4876a677595045ad8d7b27d0f6b36866"
+  ]
+}

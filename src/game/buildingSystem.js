@@ -35,6 +35,7 @@ import { getAircraftAltitudeLift, isAirborneCombatTarget } from './aircraftTarge
 import { teardownDefenceAutomation } from '../policies/defencePolicyEngine.js'
 import { defenceTargetById, prepareDefenceWorld } from '../policies/defenceSensors.js'
 import { DEFENCE_VETERANCY_TYPES } from './veterancy.js'
+import { getEffectiveFireRange } from './unitCombat/fireRange.js'
 
 const defenceCombatWorld = { units: null, now: 0 }
 const forwardAim = { x: 0, y: 0, tileX: 0, tileY: 0, health: 1 }
@@ -329,7 +330,8 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
       const centerX = (building.x + building.width / 2) * TILE_SIZE
       const centerY = (building.y + building.height / 2) * TILE_SIZE
       // Find closest enemy for all defensive buildings
-      const maxRange = building.fireRange * (veteranBonuses ? building.rangeMultiplier || 1 : 1) * TILE_SIZE
+      const baseMaxRange = building.fireRange * (veteranBonuses ? building.rangeMultiplier || 1 : 1) * TILE_SIZE
+      const maxRangeFor = target => getEffectiveFireRange(building, target, gameState.mapGrid, baseMaxRange)
       const minRange = (building.minFireRange || 0) * TILE_SIZE
       let closestEnemy = null
       let closestDistance = Infinity
@@ -344,7 +346,7 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
           const tx = t.x + (t.width ? t.width * TILE_SIZE / 2 : 0)
           const ty = t.y + (t.height ? t.height * TILE_SIZE / 2 : 0)
           const dist = Math.hypot(tx - centerX, ty - centerY)
-          if (dist <= maxRange && dist >= minRange) {
+          if (dist <= maxRangeFor(t) && dist >= minRange) {
             closestEnemy = t
             closestDistance = dist
           } else {
@@ -382,7 +384,7 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
             const dx = unitCenterX - centerX
             const dy = unitCenterY - centerY
             const distance = Math.hypot(dx, dy)
-            if (distance <= maxRange && distance >= minRange && distance < closestDistance) {
+            if (distance <= maxRangeFor(unit) && distance >= minRange && distance < closestDistance) {
               closestEnemy = unit
               closestDistance = distance
             }
@@ -397,11 +399,11 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
         if (locked && locked.health > 0 && locked.owner !== building.owner && !areAllied(gameState, building.owner, locked.owner) && !locked.embarkedOnId && !isSubmergedSubmarineTarget(locked)) {
           const air = isAirborneCombatTarget(locked)
           const distance = Math.hypot(locked.x + TILE_SIZE / 2 - centerX, locked.y + TILE_SIZE / 2 - centerY)
-          if ((!air || building.type === 'rocketTurret') && distance >= minRange && distance <= maxRange) closestEnemy = locked
+          if ((!air || building.type === 'rocketTurret') && distance >= minRange && distance <= maxRangeFor(locked)) closestEnemy = locked
         }
         if (!closestEnemy) return
       } else if (action === 'fireForward') {
-        const distance = maxRange * 0.99
+        const distance = baseMaxRange * 0.99
         forwardAim.x = centerX + Math.cos(building.turretDirection || 0) * distance - TILE_SIZE / 2
         forwardAim.y = centerY + Math.sin(building.turretDirection || 0) * distance - TILE_SIZE / 2
         forwardAim.tileX = Math.floor((forwardAim.x + TILE_SIZE / 2) / TILE_SIZE)
@@ -590,7 +592,7 @@ const updateDefensiveBuildings = logPerformance(function updateDefensiveBuilding
                 return
               }
 
-              if (targetDistance > maxRange) {
+              if (targetDistance > maxRangeFor(firingTarget)) {
                 if (building.forcedAttackTarget === firingTarget) {
                   building.forcedAttackTarget = null
                   if (building.forcedAttackQueue.length > 0) {

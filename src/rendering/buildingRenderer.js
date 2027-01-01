@@ -22,9 +22,33 @@ import { getPreparedBuildingLayer, getPreparedSprite as getPublishedPreparedSpri
 import { drawStatusBar, fillStatusBar, paintStatusBarOutline, paintStatusBarTrack } from '../utils/statusBarGradient.js'
 import { DEFENCE_VETERANCY_TYPES, drawLevelStars } from '../game/veterancy.js'
 import { isPowerDisconnectEligible } from '../game/buildingPowerDisconnect.js'
+import { getEffectiveFireRange } from '../game/unitCombat/fireRange.js'
+import { isCommandPerkActive } from '../perks/perkState.js'
+import { CAPSTONE_PERK_ID } from '../perks/perkCatalog.js'
 
 const AMMO_TURRET_TYPES = new Set(['turretGunV1', 'turretGunV2', 'turretGunV3', 'rocketTurret', 'artilleryTurret'])
 const VETERAN_TURRET_TYPES = new Set(DEFENCE_VETERANCY_TYPES)
+
+function defensiveBaseRangePx(building) {
+  const veteranBonuses = (building.level || 0) > 0 && VETERAN_TURRET_TYPES.has(building.type) &&
+    isCommandPerkActive(building.owner, CAPSTONE_PERK_ID)
+  const mult = veteranBonuses ? building.rangeMultiplier || 1 : 1
+  return building.fireRange * mult * TILE_SIZE
+}
+
+function renderDefenceElevationBonus(ctx, building, centerX, centerY, baseMaxPx) {
+  if (isZenModeEnabled()) return
+  const outer = getEffectiveFireRange(building, building.forcedAttackTarget, gameState.mapGrid, baseMaxPx)
+  if (outer <= baseMaxPx) return
+  ctx.save()
+  ctx.fillStyle = 'rgba(255, 255, 0, 0.2)'
+  ctx.beginPath()
+  ctx.arc(centerX, centerY, outer, 0, Math.PI * 2)
+  ctx.moveTo(centerX + baseMaxPx, centerY)
+  ctx.arc(centerX, centerY, baseMaxPx, 0, Math.PI * 2)
+  ctx.fill('evenodd')
+  ctx.restore()
+}
 
 function hasRepairOrder(building) {
   return Boolean(gameState.buildingsUnderRepair?.some(repair => repair.building === building) ||
@@ -491,29 +515,31 @@ export class BuildingRenderer {
 
       // For Tesla Coil, draw range indicator if selected
       if (building.type === 'teslaCoil') {
-        // Draw range indicator if selected
         if (building.selected) {
+          const basePx = defensiveBaseRangePx(building)
+          const displayOuter = getEffectiveFireRange(building, building.forcedAttackTarget, gameState.mapGrid, basePx)
           ctx.save()
           ctx.strokeStyle = 'rgba(255, 255, 0, 0.25)'
           ctx.lineWidth = 2
           ctx.beginPath()
-          ctx.arc(centerX, centerY, building.fireRange * TILE_SIZE, 0, Math.PI * 2)
+          ctx.arc(centerX, centerY, displayOuter, 0, Math.PI * 2)
           ctx.stroke()
           ctx.restore()
+          renderDefenceElevationBonus(ctx, building, centerX, centerY, basePx)
         }
       }
 
       // For Artillery Turret, draw range indicator if selected (similar to Tesla Coil but red)
       if (building.type === 'artilleryTurret') {
-        // Draw range indicator if selected
         if (building.selected) {
           ctx.save()
           ctx.strokeStyle = 'rgba(255, 0, 0, 0.25)'
           ctx.lineWidth = 2
-          const maxRange = building.fireRange * TILE_SIZE
+          const basePx = defensiveBaseRangePx(building)
+          const displayOuter = getEffectiveFireRange(building, building.forcedAttackTarget, gameState.mapGrid, basePx)
           const minRange = (building.minFireRange || 0) * TILE_SIZE
           ctx.beginPath()
-          ctx.arc(centerX, centerY, maxRange, 0, Math.PI * 2)
+          ctx.arc(centerX, centerY, displayOuter, 0, Math.PI * 2)
           ctx.stroke()
           if (minRange > 0) {
             ctx.setLineDash([6, 6])
@@ -523,6 +549,7 @@ export class BuildingRenderer {
             ctx.setLineDash([])
           }
           ctx.restore()
+          renderDefenceElevationBonus(ctx, building, centerX, centerY, basePx)
         }
       }
       // For turret guns, try image-based rendering first
@@ -670,10 +697,13 @@ export class BuildingRenderer {
 
       // Draw range indicator if selected (for non-tesla coil and non-artillery buildings)
       if (building.selected && building.type !== 'teslaCoil' && building.type !== 'artilleryTurret') {
+        const basePx = defensiveBaseRangePx(building)
+        const displayOuter = getEffectiveFireRange(building, building.forcedAttackTarget, gameState.mapGrid, basePx)
         ctx.strokeStyle = 'rgba(255, 0, 0, 0.3)'
         ctx.beginPath()
-        ctx.arc(centerX, centerY, building.fireRange * TILE_SIZE, 0, Math.PI * 2)
+        ctx.arc(centerX, centerY, displayOuter, 0, Math.PI * 2)
         ctx.stroke()
+        renderDefenceElevationBonus(ctx, building, centerX, centerY, basePx)
       }
     }
   }

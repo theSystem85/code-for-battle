@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "d104919062f64d568726a1be0c3eddb4",
+  "at": "2027-01-01T10:35:19.584Z",
+  "text": "Land relief combat range and generator bounds verification (CFB-RELIEF-RANGE-0101).",
+  "todoIds": [
+    "FEAT-625588329f874b449e6f4cd0bd7c24c4",
+    "FEAT-0a09eb999bf5412eae0003d7b348e245"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

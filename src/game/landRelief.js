@@ -35,7 +35,8 @@ export function ordinary(tile) {
 }
 
 export function level(grid, x, y) {
-  return grid?.[y]?.[x]?.landLevel || 0
+  const tile = grid?.[y]?.[x]
+  return tile && Object.hasOwn(tile, 'landLevel') ? tile.landLevel : 0
 }
 
 // Shared with the continuous relief shader: it samples a 5x5 window around
@@ -64,15 +65,15 @@ export function slopeMask(grid, x, y) {
   return mask
 }
 
-// Alternate signs when both are allowed and cycle each sign independently.
-// Smaller or constrained maps then still contain both requested land forms,
-// rather than spending all their successful placements on the positive levels.
-// The default +/-1 sequence and all generation-stream draws are unchanged.
-function cycleLevel(placed, max, deep) {
-  if (!max) return deep ? -(placed % deep + 1) : 0
-  if (!deep) return placed % max + 1
-  const pair = Math.floor(placed / 2)
-  return placed % 2 ? -(pair % deep + 1) : pair % max + 1
+// Signed magnitudes are drawn uniformly within the configured positive and
+// negative caps so large "Highest land" / "Deepest land" values show up without
+// waiting for a long placement cycle.
+function pickReliefLevel(random, max, deep) {
+  if (!max && !deep) return 0
+  if (!max) return -(1 + Math.floor(random() * deep))
+  if (!deep) return 1 + Math.floor(random() * max)
+  if (random() < 0.5) return 1 + Math.floor(random() * max)
+  return -(1 + Math.floor(random() * deep))
 }
 
 export function reserveRelief(grid, percent, random, protectedTiles, maxLevel = 1, deepLevel = 1) {
@@ -83,7 +84,7 @@ export function reserveRelief(grid, percent, random, protectedTiles, maxLevel = 
   if (!max && !deep) return
   const w = grid[0].length, h = grid.length
   const count = Math.ceil(w * h * amount / 55000)
-  let placed = 0
+  const placed = 0
   for (let attempt = 0; attempt < count * 15 && placed < count; attempt++) {
     const rx = 3 + Math.floor(random() * 4), ry = 3 + Math.floor(random() * 3)
     const cx = Math.floor(random() * w), cy = Math.floor(random() * h)
@@ -97,7 +98,7 @@ export function reserveRelief(grid, percent, random, protectedTiles, maxLevel = 
       cells.push([cx + x,cy + y])
     }
     if (!free) continue
-    const z = cycleLevel(placed++, max, deep)
+    const z = pickReliefLevel(random, max, deep)
     if (!z) continue
     for (const [x,y] of cells) {
       grid[y][x].landLevel = z

@@ -7,7 +7,7 @@ Select Terrain elevation to enter paused Map Edit. Choose a square from 1×1 to 
 ## Map and saves
 
 - A separate seeded stream reserves signed land before rocks, roads and waterways. Mandatory routes and shores take precedence. Clear incompatible terrain and the one-tile water margin. Dev’s fivefold woodland defaults remain 400 single trees and 50 woods.
-- Elevation is independent of cliffs and passability. Every tile of an ordinary construction footprint must have the same level. On nonzero land the eight neighbors must also match, so the perimeter facing the slope is unavailable. The brush protects structures and their margins.
+- Elevation is independent of cliffs and passability for movement. Combined relief and terrace height affect ground combat range per `relief-combat-range.md`. Every tile of an ordinary construction footprint must have the same level. On nonzero land the eight neighbors must also match, so the perimeter facing the slope is unavailable. The brush protects structures and their margins.
 - Schema 30 stores optional signed integer landLevel on map tiles and the three generation settings on gameState. Legacy Dev saves keep their existing map and default to flat generation. Dev 21 and 22 use their own migrations. Terrain-bearing saves at those versions are rejected as ambiguous. There is no cross-fork importer.
 - Regeneration snapshots carry all three settings. Existing editor locks apply. No new timers, production rules, moving entities, unlocks or replay commands are introduced. Save the edited map to retain strokes. Live peer and replay behavior remains unverified.
 
