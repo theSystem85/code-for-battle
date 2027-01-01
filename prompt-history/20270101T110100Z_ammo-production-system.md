@@ -26,4 +26,4 @@ The owner confirmed the game and repository stay English only. Changed text was 
 - `node scripts/todo.mjs validate`: 1472 records
 - German-word grep of changed text files: no German words; `ammunition` is the existing English game term
 - GPU / 60 FPS acceptance: pending, no hardware GPU in this environment
-- Dev deploy: pending until the commit is pushed and `https://dev--code-for-battle.netlify.app/build-info.json` reports the new commit
+- Dev deploy verified: `https://dev--code-for-battle.netlify.app/build-info.json` reports version `0.166.287`, commit `c081f78d`, builtAt `2027-01-01T15:00:14.061Z`, schema 31, update kind `breaking`
