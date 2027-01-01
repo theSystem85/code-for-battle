@@ -67,6 +67,13 @@ export function installAutomationSidebar() {
   const exportAll = document.getElementById('exportAllAutomationsBtn')
   const exportSelected = document.getElementById('exportSelectedAutomationsBtn')
   if (!input || !importButton || !exportAll || !exportSelected) return
+  // FEAT-8d900a39339b4b508611441e1fbcea91 · No simulation or render subscription.
+  document.getElementById('cfblExplorer')?.addEventListener('click', async() => {
+    try {
+      const { openExplorer } = await import('./ordinaryExplorer.js')
+      openExplorer(gameState)
+    } catch { showNotification('Could not open the workflow explorer. Please retry.', 3000) }
+  })
   importButton.addEventListener('click', () => input.click())
   input.addEventListener('change', async() => {
     let imported = 0

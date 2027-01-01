@@ -1,0 +1,60 @@
+.ordinary-explorer {
+  width: min(1190px, 96vw);
+  max-width: 96vw;
+  max-height: 94dvh;
+  padding: 0;
+  color: #e6eff5;
+  background: #101a23;
+  border: 1px solid #53697c;
+  border-radius: 12px;
+  font: 14px/1.45 system-ui, sans-serif;
+  overscroll-behavior: contain;
+}
+.ordinary-explorer::backdrop { background: #02080dc9; }
+.ordinary-explorer {
+  & header, & .controls, & .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  & header { justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid #344655; }
+  & h2 { font-size: 19px; margin: 0; }
+  & small { color: #84e2cf; letter-spacing: .08em; }
+  & .workspace { display: grid; grid-template-columns: 220px minmax(0, 1fr) 238px; }
+  & nav, & aside, & section { padding: 14px; min-width: 0; }
+  & nav, & aside { background: #162430; overflow-wrap: anywhere; }
+  & code { color: #f7c879; }
+  & hr { margin: 18px 0; border: 0; border-top: 1px solid #405060; }
+  & button, & input {
+    color: inherit; background: #223544; border: 1px solid #425867;
+    border-radius: 6px; padding: 7px 9px; font: inherit; white-space: normal; box-shadow: none;
+  }
+  & button { cursor: pointer; }
+  & button:disabled { opacity: .46; cursor: default; }
+  & button:hover:enabled, & button:focus-visible, & button[aria-pressed=true], & button[aria-current=true] {
+    color: #a4ffeb; border-color: #69d7c2; background: #193e42; box-shadow: none;
+  }
+  & input { width: 100%; margin-bottom: 10px; }
+  & summary { cursor: pointer; }
+  & .tree button { text-align: left; background: transparent; border-color: transparent; max-width: calc(100% - 20px); }
+  & details > :is(details,button) { margin-left: 14px; }
+  & .crumbs { margin: 10px 0; font-weight: 600; }
+  & .viewport { overflow: auto; height: min(55dvh, 500px); background: #0c151d; }
+  & .graph { min-width: 450px; padding: 10px; display: grid; gap: 9px; }
+  & .edge { display: grid; grid-template-columns: 1fr 1.5fr 1fr; align-items: stretch; }
+  & .condition { background: transparent; color: #b7cddd; border-color: transparent; }
+  & .drill { color: #86ead2; border-color: #418d83; }
+  @media (max-width: 930px) {
+    & .workspace { display: flex; flex-direction: column; }
+    & nav { max-height: 155px; overflow: auto; }
+    & .viewport { height: 40dvh; }
+    & .graph { min-width: 0; padding: 4px; font-size: 13px; overflow-wrap: anywhere; }
+    & .edge button { padding: 5px 3px; }
+  }
+}
+.ordinary-explorer .edge { row-gap: 4px; }
+.ordinary-explorer .source { color: #b7dafb; border-left: 3px solid #6faadf; }
+.ordinary-explorer .condition { position: relative; padding-inline: 16px; }
+.ordinary-explorer .condition::before, .ordinary-explorer .condition::after {
+  content: ""; position: absolute; top: 50%; left: 0; width: 10px; height: 1px; background: #7795aa;
+}
+.ordinary-explorer .condition::after {
+  left: auto; right: 0; width: 14px; height: 9px; transform: translateY(-50%);
+  clip-path: polygon(0 43%, 65% 43%, 65% 0, 100% 50%, 65% 100%, 65% 57%, 0 57%);
+}
