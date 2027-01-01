@@ -11,6 +11,8 @@ import { getServiceRadiusPixels } from '../utils/serviceRadius.js'
 import { addMovableOccupancy } from './occupancyTags.js'
 import { advanceOrdinaryWorkshopServices, isOrdinaryWorkshopEligible, requestOrdinaryWorkshopService } from './ordinaryWorkshopLift.js'
 import { isOrdinaryCivilianBuildingOperational } from './buildingPowerDisconnect.js'
+import { emptyTypedMagazine } from './ammoProduction/typedAmmo.js'
+import { emptyTruckCargo } from './ammoProduction/truck.js'
 
 function initWorkshop(workshop) {
   if (!workshop.repairSlots) {
@@ -265,6 +267,8 @@ function processWorkshopRestoration(workshop, units, mapGrid, delta) {
       ]) {
         if (typeof restored[stock] === 'number') restored[stock] = 0
       }
+      emptyTypedMagazine(restored)
+      if (restored.type === 'ammunitionTruck') emptyTruckCargo(restored)
 
       // Remove crew and fuel for freshly restored units
       if (restored.crew) {

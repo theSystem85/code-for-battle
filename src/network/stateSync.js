@@ -545,6 +545,10 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     ...readFlareCarpetState(unit),
     ammunition: unit.ammunition,
     maxAmmunition: unit.maxAmmunition,
+    typedAmmo: unit.typedAmmo ? { ...unit.typedAmmo } : undefined,
+    ammoCargo: unit.ammoCargo,
+    ammoCargoByType: unit.ammoCargoByType ? { ...unit.ammoCargoByType } : undefined,
+    sulfurCarriedTnt: unit.sulfurCarriedTnt,
     oreCarried: unit.oreCarried,
     crew: unit.crew,
     ...readCrewlessRetrofitState(unit),
@@ -687,6 +691,10 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
       f22ReservedSlotUnitIds: building.f22ReservedSlotUnitIds,
       ammo: building.ammo,
       maxAmmo: building.maxAmmo,
+      sulfurTnt: building.sulfurTnt,
+      siloCapacityTnt: building.siloCapacityTnt,
+      ammoStore: building.ammoStore ? { ...building.ammoStore } : undefined,
+      typedAmmo: building.typedAmmo ? { ...building.typedAmmo } : undefined,
       turretDirection: building.turretDirection,
       muzzleFlashIndex: building.muzzleFlashIndex,
       barrelShotElapsed: building.barrelShotTimes?.map(time => simulationElapsed(simNow, time)),
@@ -801,6 +809,7 @@ export function createGameStateSnapshot({ fullAutomation = false } = {}) {
     cityBuildings: getCityBuildings(gameState.mapGrid).map(building => ({ ...building })),
     mapOreFieldCount: gameState.mapOreFieldCount,
     mapOreTotalValue: gameState.mapOreTotalValue,
+    ammoEconomy: gameState.ammoEconomy ? JSON.parse(JSON.stringify(gameState.ammoEconomy)) : undefined,
     mapLandFlattening: flattening(gameState.mapLandFlattening),
     mapLandMaxLevel: landLevelBound(gameState.mapLandMaxLevel),
     mapLandDeepLevel: landLevelBound(gameState.mapLandDeepLevel),
@@ -1079,6 +1088,9 @@ export function applyGameStateSnapshot(snapshot) {
 
   if (Array.isArray(snapshot.mapDecals)) {
     applyMapDecals(gameState.mapGrid, snapshot.mapDecals)
+  }
+  if (snapshot.ammoEconomy) {
+    gameState.ammoEconomy = JSON.parse(JSON.stringify(snapshot.ammoEconomy))
   }
 
   // Sync game settings from host - clients cannot change these

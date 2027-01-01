@@ -19,6 +19,7 @@ const BASE = [
   ['aiCenter', 8, 15],
   ['droneFactory', 8, 11],
   ['gasStation', 19, 18], ['ammunitionFactory', 24, 18], ['fireDepartment', 29, 18],
+  ['sulfurSilo', 41, 4], ['ammunitionDepot', 45, 4],
   ['turretGunV1', 34, 17], ['turretGunV2', 35, 19], ['turretGunV3', 36, 21],
   ['teslaCoil', 36, 12], ['artilleryTurret', 24, 23], ['rocketTurret', 33, 23],
   ['shipyard', 15, 24], ['concreteWall', 37, 15], ['concreteWall', 37, 16], ['concreteWall', 37, 17],

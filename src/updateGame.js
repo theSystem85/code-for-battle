@@ -77,6 +77,9 @@ import { ServiceUnitIndex } from './game/serviceUnitIndex.js'
 import { updateAmbulanceLogic } from './game/ambulanceSystem.js'
 import { updateGasStationLogic } from './game/gasStationLogic.js'
 import { updateAmmunitionSystem } from './game/ammunitionSystem.js'
+import { updateAmmoProduction } from './game/ammoProduction/simulation.js'
+import { applyAmmoBatchCommand, updateAmmoTabButtons } from './ui/ammoProductionUi.js'
+import { updateAiAmmoProduction } from './game/ammoProduction/ai.js'
 import { updateShipyardServiceLogic } from './game/shipyardServiceLogic.js'
 import { updateHelipadLogic } from './game/helipadLogic.js'
 import { updateTankerTruckLogic } from './game/tankerTruckLogic.js'
@@ -349,6 +352,12 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
           const unitRef = createReplayEntityReference(unit)
           if (unit && sellUnitAtWorkshop(unit.id, owner, mainUnits, gameState, factories)) {
             recordReplayCommand({ type: COMMAND_TYPES.UNIT_SELL, owner, unitRef }, { source: 'remote-human', playerId: owner })
+          }
+        } else if (cmd.commandType === COMMAND_TYPES.AMMO_BATCH_START && cmd.payload) {
+          const owner = cmd.sourcePartyId
+          if (cmd.payload.owner === owner && cmd.payload.ammoType) {
+            applyAmmoBatchCommand(cmd.payload.ammoType, owner)
+            recordReplayCommand({ type: COMMAND_TYPES.AMMO_BATCH_START, ammoType: cmd.payload.ammoType, owner }, { source: 'remote-human', playerId: owner })
           }
         } else if (cmd.commandType === COMMAND_TYPES.BRIDGE_REPAIR && cmd.payload) {
           const { unitId, x, y } = cmd.payload
@@ -724,6 +733,8 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
       updateAmbulanceLogic(units, gameState, delta, serviceUnitIndex)
       updateGasStationLogic(units, gameState.buildings, gameState, delta)
       updateAmmunitionSystem(units, gameState.buildings, gameState, delta)
+      updateAmmoProduction(units, gameState.buildings, mapGrid, delta)
+      updateAmmoTabButtons()
       updateNavalFireStatuses(units, gameState, delta)
       updateShipyardServiceLogic(units, gameState.buildings, mapGrid, delta)
       updateLocalNavalFireService(units, gameState, delta)
@@ -784,6 +795,8 @@ export const updateGame = logPerformance(function updateGame(delta, mapGrid, fac
 
       framePhases.begin(FRAME_PHASE.ai)
       updateEnemyAI(units, factories, bullets, mapGrid, gameState)
+      const aiOwners = [...new Set((gameState.buildings || []).map(building => building.owner).filter(owner => owner && owner !== gameState.humanPlayer))]
+      aiOwners.forEach(owner => updateAiAmmoProduction(owner, gameState.buildings, units, now))
       framePhases.end(FRAME_PHASE.ai)
 
       // FEAT-13b637dcecd34cd18c1e5dcdd363d411 — own assistant only, default off.

@@ -39,6 +39,7 @@
   <link rel="preload" href="/cursors/default.svg" as="image" type="image/svg+xml">
   <link rel="stylesheet" href="./styles/base.css">
   <link rel="stylesheet" href="./styles/sidebar.css">
+  <link rel="stylesheet" href="./styles/ammoProduction.css">
   <link rel="stylesheet" href="./styles/aia.css">
   <link rel="stylesheet" href="./cursors.css">
   <link rel="preload" href="./styles/overlays.css" as="style" onload="this.onload=null;this.rel='stylesheet'">
@@ -345,6 +346,7 @@
         <div id="productionTabs">
           <button class="tab-button" data-tab="units" title="Click again to focus produced units. Hold to browse your units.">Units</button>
           <button class="tab-button active" data-tab="buildings" title="Click again to place all ready buildings">Buildings<span class="production-ready-glow" aria-hidden="true"></span></button>
+          <button class="tab-button" data-tab="ammo">Ammo</button>
           <button id="mobileCategoryToggle" class="tab-toggle-button" type="button" aria-pressed="false"
             aria-label="Switch to Units build options">
             Buildings
@@ -733,6 +735,26 @@
                   <div class="batch-counter" style="display:none">0</div>
                   <div class="new-label" style="display:none">NEW</div>
                 </button>
+                <button class="production-button" data-building-type="sulfurSilo">
+                  <img draggable="true" src="images/sidebar/placeholder.webp"
+                    data-src="images/sidebar/sulfur_silo.webp" alt="Sulfur Silo" loading="lazy">
+                  <span class="building-name">Sulfur Silo</span>
+                  <span class="building-cost"></span>
+                  <span class="building-power"></span>
+                  <div class="production-progress"></div>
+                  <div class="batch-counter" style="display:none">0</div>
+                  <div class="new-label" style="display:none">NEW</div>
+                </button>
+                <button class="production-button" data-building-type="ammunitionDepot">
+                  <img draggable="true" src="images/sidebar/placeholder.webp"
+                    data-src="images/sidebar/ammunition_depot.webp" alt="Ammunition Depot" loading="lazy">
+                  <span class="building-name">Ammunition Depot</span>
+                  <span class="building-cost"></span>
+                  <span class="building-power"></span>
+                  <div class="production-progress"></div>
+                  <div class="batch-counter" style="display:none">0</div>
+                  <div class="new-label" style="display:none">NEW</div>
+                </button>
                 <button class="production-button" data-building-type="ammunitionFactory">
                   <img draggable="true" src="images/sidebar/placeholder.webp"
                     data-src="images/sidebar/ammunition_factory_sidebar.webp" alt="Ammunition Factory" loading="lazy">
@@ -877,6 +899,19 @@
                   <div class="batch-counter" style="display:none">0</div>
                   <div class="new-label" style="display:none">NEW</div>
                 </button>
+              </div>
+              <div id="ammoTabContent" class="tab-content">
+                <button class="production-button unlocked" data-ammo-type="sam"><img src="images/sidebar/ammo_sam.webp" alt="SAM"><span class="unit-name">SAM</span><span class="unit-cost"></span></button>
+                <button class="production-button unlocked" data-ammo-type="submarineTorpedo"><img src="images/sidebar/ammo_submarine_torpedo.webp" alt="Submarine Torpedo"><span class="unit-name">Torpedo</span><span class="unit-cost"></span></button>
+                <button class="production-button unlocked" data-ammo-type="seaMine"><img src="images/sidebar/ammo_sea_mine.webp" alt="Sea Mine"><span class="unit-name">Sea Mine</span><span class="unit-cost"></span></button>
+                <button class="production-button unlocked" data-ammo-type="landMine"><img src="images/sidebar/ammo_land_mine.webp" alt="Land Mine"><span class="unit-name">Land Mine</span><span class="unit-cost"></span></button>
+                <button class="production-button unlocked" data-ammo-type="artilleryShell"><img src="images/sidebar/ammo_artillery_shell.webp" alt="Artillery Shell"><span class="unit-name">Artillery Shell</span><span class="unit-cost"></span></button>
+                <button class="production-button unlocked" data-ammo-type="tankShell120"><img src="images/sidebar/ammo_tank_shell_120.webp" alt="120mm Tank Shell"><span class="unit-name">120mm Shell</span><span class="unit-cost"></span></button>
+                <button class="production-button unlocked" data-ammo-type="hellfire"><img src="images/sidebar/ammo_hellfire.webp" alt="Hellfire"><span class="unit-name">Hellfire</span><span class="unit-cost"></span></button>
+                <button class="production-button unlocked" data-ammo-type="aim120"><img src="images/sidebar/ammo_aim120.webp" alt="AIM-120"><span class="unit-name">AIM-120</span><span class="unit-cost"></span></button>
+                <button class="production-button unlocked" data-ammo-type="gbu32"><img src="images/sidebar/ammo_gbu32.webp" alt="GBU-32 JDAM"><span class="unit-name">GBU-32</span><span class="unit-cost"></span></button>
+                <button class="production-button unlocked" data-ammo-type="m919"><img src="images/sidebar/ammo_m919.webp" alt="M919"><span class="unit-name">M919</span><span class="unit-cost"></span></button>
+                <button class="production-button unlocked" data-ammo-type="droneExplosives"><img src="images/sidebar/ammo_drone_explosives.webp" alt="Drone Explosives"><span class="unit-name">Drone Explosives</span><span class="unit-cost"></span></button>
               </div>
             </div>
           </div>

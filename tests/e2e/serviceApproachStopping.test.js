@@ -53,7 +53,7 @@ test('[E00256] commanded ambulance heals without pushing a stationary patient on
 })
 
 for (const [mode, id] of [['heal', 'E99851'], ['refuel', 'E99852'], ['repair', 'E99853']]) {
-  test(`[${id}] ${mode} completes from multiple directions with blocked near-side parking`, async({ page }) => {
+  test(`[E05227] [${id}] ${mode} completes from multiple directions with blocked near-side parking`, async({ page }) => {
     await page.goto('/?seed=17&size=64&players=1&tutorial=0')
     await page.waitForSelector('#gameCanvas', { state: 'visible' })
     const results = await page.evaluate(async(mode) => {

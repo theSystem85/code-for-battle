@@ -3,6 +3,7 @@ import { gameState } from '../gameState.js'
 import { getMapEditorState, handlePointerDown as handleMapEditPointerDown, handlePointerMove as handleMapEditPointerMove, handlePointerUp as handleMapEditPointerUp } from '../mapEditor.js'
 import { setupMapPanning } from './mapPanning.js'
 import { setupOreTooltip } from './oreTooltip.js'
+import { setupAmmoProductionUi } from '../ui/ammoProductionUi.js'
 import { hideLlmQueueTooltip } from '../ui/llmQueueTooltip.js'
 // FEAT-dacf90eb0ea04068ba06db44f771563c: display-only own-party JEV economy info panel.
 import { hideJevEconomyInfoPanel } from '../ui/jevEconomyInfoPanel.js'
@@ -17,6 +18,7 @@ export function setupMouseEvents(handler, gameCanvas, units, factories, mapGrid,
   handler.selectionManager = selectionManager
   setupMapPanning(gameCanvas, mapGrid, () => handler.requestRenderFrame?.())
   setupOreTooltip(gameCanvas, mapGrid)
+  setupAmmoProductionUi()
 
   gameCanvas.addEventListener('click', event => {
     if (event.isTrusted && performance.now() < (handler.touchModeClickUntil || 0)) {

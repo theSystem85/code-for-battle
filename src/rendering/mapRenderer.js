@@ -2453,6 +2453,8 @@ export class MapRenderer {
         } else if (tile.ore) {
           this.drawCrystalGlow(ctx, 'ore', tile.oreDensity || 1, x, y, screenX, screenY)
           this.drawOreOverlay(ctx, x, y, screenX, screenY, useTexture, tile.oreDensity || 1)
+        } else if (tile.sulfur) {
+          this.drawSulfurOverlay(ctx, screenX, screenY, tile.sulfurDensity || 1)
         }
       }
     } finally {
@@ -2754,6 +2756,14 @@ export class MapRenderer {
 
     ctx.fillStyle = TILE_COLORS.ore
     ctx.fillRect(screenX, screenY, TILE_SIZE + 1, TILE_SIZE + 1)
+  }
+
+  drawSulfurOverlay(ctx, screenX, screenY, density = 1) {
+    ctx.fillStyle = TILE_COLORS.sulfur
+    ctx.fillRect(screenX, screenY, TILE_SIZE + 1, TILE_SIZE + 1)
+    ctx.fillStyle = '#C9A227'
+    const inset = Math.max(2, Math.round(TILE_SIZE * (0.28 - Math.min(5, density) * 0.03)))
+    ctx.fillRect(screenX + inset, screenY + inset, TILE_SIZE + 1 - inset * 2, TILE_SIZE + 1 - inset * 2)
   }
 
   drawSeedOverlay(ctx, tileX, tileY, screenX, screenY, useTexture, density = 1) {
@@ -3172,6 +3182,8 @@ export class MapRenderer {
             continue
           }
           this.drawOreOverlay(ctx, x, y, screenX, screenY, useTexture, tile.oreDensity || 1)
+        } else if (tile.sulfur) {
+          this.drawSulfurOverlay(ctx, screenX, screenY, tile.sulfurDensity || 1)
         }
       }
     }
@@ -3245,6 +3257,7 @@ export class MapRenderer {
           const sy = y * TILE_SIZE - scrollOffset.y
           if (tile.seedCrystal) this.drawSeedOverlay(ctx, x, y, sx, sy, useTexture, tile.seedCrystalDensity || tile.oreDensity || 1)
           else if (tile.ore) this.drawOreOverlay(ctx, x, y, sx, sy, useTexture, tile.oreDensity || 1)
+          else if (tile.sulfur) this.drawSulfurOverlay(ctx, sx, sy, tile.sulfurDensity || 1)
         }
       }
       // Use the actually painted page and fade, not a second decoration bake.

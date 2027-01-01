@@ -174,6 +174,14 @@ export function createBuilding(type, x, y) {
     }
   }
 
+  if (type === 'sulfurSilo') {
+    building.sulfurTnt = 0
+    building.siloCapacityTnt = 4000
+  }
+  if (type === 'ammunitionDepot') {
+    building.ammoStore = {}
+  }
+
   // Initialize rally point for vehicle factories and workshops
   if (type === 'vehicleFactory' || type === 'vehicleWorkshop' || type === 'airstrip' || type === 'shipyard' || type === 'droneFactory') {
     building.rallyPoint = null

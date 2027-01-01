@@ -26,6 +26,13 @@ export function selectProductionRadialItem(item, factory) {
     return enterRadialBuildingPlan(item)
   }
 
+  if (item.kind === 'ammo') {
+    import('../ammoProductionUi.js').then(({ requestAmmoBatch }) => {
+      requestAmmoBatch(item.type)
+    })
+    return true
+  }
+
   productionQueue.addItem(item.type, button, false, null, null, {
     factoryId: factory && factory.id != null ? factory.id : null
   })

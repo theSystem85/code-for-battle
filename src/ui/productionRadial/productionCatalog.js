@@ -37,7 +37,8 @@ export const PRODUCTION_BUILDING_TYPES = Object.freeze([
   'droneFactory',
   'helipad',
   'airstrip',
-  'shipyard'
+  'shipyard',
+  'ammunitionFactory'
 ])
 
 export function isProductionBuildingType(type) {
@@ -62,6 +63,7 @@ export function catalogForBuilding(type) {
   if (type === 'droneFactory') return { kind: 'unit', types: QUADCOPTER_TYPES }
   if (type === 'planeFactory') return { kind: 'unit', types: PLANE_FACTORY_AIRCRAFT }
   if (type === 'shipyard') return { kind: 'unit', types: SHIPYARD_UNITS }
+  if (type === 'ammunitionFactory') return { kind: 'ammo', types: ['sam', 'submarineTorpedo', 'seaMine', 'landMine', 'artilleryShell', 'tankShell120', 'hellfire', 'aim120', 'gbu32', 'm919', 'droneExplosives'] }
   return null
 }
 
@@ -91,7 +93,7 @@ export function buildProductionRadialItems(buildingType, options = {}) {
   if (!catalog) return []
   const root = options.root || (typeof document !== 'undefined' ? document : null)
   if (!root || typeof root.querySelectorAll !== 'function') return []
-  const attribute = catalog.kind === 'building' ? 'data-building-type' : 'data-unit-type'
+  const attribute = catalog.kind === 'building' ? 'data-building-type' : catalog.kind === 'ammo' ? 'data-ammo-type' : 'data-unit-type'
   const buttons = Array.from(root.querySelectorAll(`.production-button[${attribute}]`))
   const allowed = catalog.types ? new Set(catalog.types) : null
   const items = []

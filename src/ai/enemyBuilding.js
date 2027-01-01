@@ -10,7 +10,7 @@ const defensiveBuildingTypes = new Set([
   'artilleryTurret'
 ])
 
-const explosiveBuildingTypes = new Set(['gasStation', 'ammunitionFactory'])
+const explosiveBuildingTypes = new Set(['gasStation', 'ammunitionFactory', 'sulfurSilo', 'ammunitionDepot'])
 const criticalBuildingTypes = new Set([
   'constructionYard',
   'oreRefinery',

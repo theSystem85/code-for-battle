@@ -18,6 +18,7 @@ import { angleDiff, hasLineOfSightToTarget, smoothRotateTowardsAngle, triggerExp
 import { triggerDistortionEffect } from '../ui/distortionEffect.js'
 import { updatePowerSupply, clearBuildingFromMapGrid, buildingData } from '../buildings.js'
 import { checkGameEndConditions } from './gameStateManager.js'
+import { depotFillRatio } from './ammoProduction/economy.js'
 import { updateUnitSpeedModifier } from '../utils.js'
 import { updateDangerZoneMaps } from './dangerZoneMap.js'
 import { getTurretImageConfig, turretImagesAvailable } from '../rendering/turretImageRenderer.js'
@@ -175,7 +176,7 @@ export const updateBuildings = logPerformance(function updateBuildings(gameState
         playVisiblePositionalSound('buildingCollapse', buildingCenterX, buildingCenterY, 0.55, building.owner)
 
         if (!building.destructionExplosionSpawned) {
-          if (building.type === 'gasStation' || building.type === 'ammunitionFactory') {
+          if (building.type === 'gasStation' || building.type === 'ammunitionFactory' || building.type === 'sulfurSilo' || building.type === 'ammunitionDepot') {
             gameState.explosions.push(createImpactVisual(
               buildingCenterX, buildingCenterY, now, LARGE_EXPLOSION_VISUAL_RADIUS, null, null, 'building'
             ))
@@ -185,7 +186,7 @@ export const updateBuildings = logPerformance(function updateBuildings(gameState
           building.destructionExplosionSpawned = true
         }
 
-        if (building.type === 'gasStation') {
+        if (building.type === 'gasStation' || building.type === 'sulfurSilo') {
           const radius = TILE_SIZE * 4
           triggerExplosion(
             buildingCenterX,
@@ -211,14 +212,15 @@ export const updateBuildings = logPerformance(function updateBuildings(gameState
             }
           )
           triggerDistortionEffect(buildingCenterX, buildingCenterY, radius, gameState)
-        } else if (building.type === 'ammunitionFactory') {
-          // Ammunition factory explosion with particle scatter
-          const initialRadius = TILE_SIZE * 2
+        } else if (building.type === 'ammunitionFactory' || building.type === 'ammunitionDepot') {
+          // Ammunition factory/depot explosion with particle scatter scaled by depot fill
+          const fillScale = building.type === 'ammunitionDepot' ? Math.max(0.25, depotFillRatio(building)) : 1
+          const initialRadius = TILE_SIZE * 2 * fillScale
           // Initial blast
           triggerExplosion(
             buildingCenterX,
             buildingCenterY,
-            100,
+            100 * fillScale,
             units,
             factories,
             null,
@@ -233,7 +235,7 @@ export const updateBuildings = logPerformance(function updateBuildings(gameState
           )
 
           // Create scattering ammunition particles
-          const particleCount = 40 // Average of 30-50
+          const particleCount = Math.max(8, Math.round(40 * fillScale))
           for (let i = 0; i < particleCount; i++) {
             const angle = (Math.PI * 2 * i) / particleCount + (gameRandom() - 0.5) * 0.5
             const speed = 0.5 + gameRandom() * 1.5 // 0.5-2.0 tiles per second

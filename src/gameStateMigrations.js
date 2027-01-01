@@ -240,6 +240,37 @@ migrations[28] = state => ({ ...state })
 // Existing owned-count ledgers and order accounts default missing return deadlines to zero on restore.
 migrations[29] = state => ({ ...state })
 
+// Older saves keep free ammunition resupply and receive empty typed-ammo defaults.
+migrations[31] = state => ({
+  ...state,
+  gameState: {
+    ...state.gameState,
+    ammoEconomy: state.gameState?.ammoEconomy || { legacyFreeResupply: true, owners: {} }
+  },
+  units: Array.isArray(state.units)
+    ? state.units.map(unit => {
+      if (!unit) return unit
+      if (unit.type === 'ammunitionTruck') {
+        return { ...unit, typedAmmo: unit.typedAmmo || null, ammoCargoByType: unit.ammoCargoByType || null }
+      }
+      return unit
+    })
+    : state.units,
+  buildings: Array.isArray(state.buildings)
+    ? state.buildings.map(building => {
+      if (!building) return building
+      if (building.type === 'sulfurSilo') return { ...building, sulfurTnt: building.sulfurTnt || 0 }
+      if (building.type === 'ammunitionDepot') return { ...building, ammoStore: building.ammoStore || {} }
+      return building
+    })
+    : state.buildings,
+  mapTileState: Array.isArray(state.mapTileState)
+    ? state.mapTileState.map(row => Array.isArray(row)
+      ? row.map(tile => tile ? { sulfur: false, sulfurDensity: 0, ...tile } : tile)
+      : row)
+    : state.mapTileState
+})
+
 // Absence of landLevel denotes flat ground. Keep existing tile arrays intact.
 migrations[30] = state => ({
   ...state,

@@ -16,6 +16,7 @@ import { initUnitDragPreview } from './unitDragPreview.js'
 import { isCivilianOrbitalPayloadType } from '../game/civilianOrbitalPayloads.js'
 import { countDedicatedOrbitalOrders, readDedicatedOrbitalView } from '../game/orbitalOrderView.js'
 import { requestDedicatedOrbitalOrder } from './orbitalOrderControls.js'
+import { setupAmmoProductionUi } from './ammoProductionUi.js'
 
 export function handleProductionStackWheel(event, { increase, decrease }) {
   // Use the modifier carried by this event. The global Shift state can be
@@ -54,6 +55,8 @@ const mobileLandscapeBuildingLabelMap = {
   technologyResearchCenter: 'Research',
   vehicleWorkshop: 'Workshop',
   ammunitionFactory: 'Ammo Fab',
+  sulfurSilo: 'Silo',
+  ammunitionDepot: 'Depot',
   turretGunV1: 'Turret V1',
   turretGunV2: 'Turret V2',
   turretGunV3: 'Turret V3'
@@ -128,6 +131,7 @@ function loadImagesForAvailableTypes(controller) {
 }
 
 export function setupAllProductionButtons(controller) {
+  setupAmmoProductionUi()
   // Only setup once to prevent duplicate event listeners
   if (controller.isSetup) {
     // Just update button states if already set up

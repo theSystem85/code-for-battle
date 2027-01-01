@@ -40,6 +40,10 @@ import { exportPerkState, restorePerkState } from './perks/perkState.js'
 import { clearChainBuildState, gameState } from './gameState.js'
 import { GAME_STATE_SCHEMA_VERSION } from './gameStateSchema.js'
 import { migrateLiveState } from './gameStateMigrations.js'
+import { serializeAmmoEconomy } from './game/ammoProduction/economy.js'
+import { restoreMatchAmmoEconomy } from './game/ammoProduction/simulation.js'
+import { ensureTypedAmmo } from './game/ammoProduction/typedAmmo.js'
+import { ensureTruckCargo } from './game/ammoProduction/truck.js'
 import { migrateSavedSpriteSheetState } from './ui/spriteSheetRegistry.js'
 import { factories } from './main.js'
 import { units } from './main.js'
@@ -349,7 +353,7 @@ function syncLoadedMapSettings(widthTiles, heightTiles, mapSeed, oreFieldCount, 
 }
 
 function createDefaultMapTile() {
-  return { type: 'land', ore: false, oreDensity: 0, seedCrystal: false, seedCrystalDensity: 0, noBuild: 0, decal: null, decalCounter: 0 }
+  return { type: 'land', ore: false, oreDensity: 0, seedCrystal: false, seedCrystalDensity: 0, sulfur: false, sulfurDensity: 0, noBuild: 0, decal: null, decalCounter: 0 }
 }
 
 function ensureMapGridMatchesDimensions(grid, width, height) {
@@ -388,6 +392,8 @@ function ensureMapGridMatchesDimensions(grid, width, height) {
       if (!Number.isFinite(tile.seedCrystalDensity)) {
         tile.seedCrystalDensity = tile.seedCrystal ? Math.max(1, tile.oreDensity || 1) : 0
       }
+      if (typeof tile.sulfur !== 'boolean') tile.sulfur = false
+      if (!Number.isFinite(tile.sulfurDensity)) tile.sulfurDensity = tile.sulfur ? 1 : 0
       if (!Number.isFinite(tile.noBuild)) {
         tile.noBuild = 0
       }
@@ -441,6 +447,10 @@ function createSerializableMapTile(tile = {}) {
     type: typeof tile.type === 'string' ? tile.type : 'land',
     ore: Boolean(tile.ore),
     oreDensity: Number.isFinite(tile.oreDensity) ? Math.max(0, Math.min(5, Math.floor(tile.oreDensity))) : undefined,
+    sulfur: Boolean(tile.sulfur) || undefined,
+    sulfurDensity: tile.sulfur && Number.isFinite(tile.sulfurDensity)
+      ? Math.max(0, Math.min(5, Math.floor(tile.sulfurDensity)))
+      : undefined,
     seedCrystal: Boolean(tile.seedCrystal),
     seedCrystalDensity: Number.isFinite(tile.seedCrystalDensity) ? Math.max(0, Math.min(5, Math.floor(tile.seedCrystalDensity))) : undefined,
     decal: tile.decal && typeof tile.decal === 'object'
@@ -506,6 +516,8 @@ function restoreStaticMapTiles(loaded, targetMapGrid) {
         targetTile.seedCrystalDensity = Number.isFinite(savedTile?.seedCrystalDensity)
           ? Math.max(0, Math.min(5, Math.floor(savedTile.seedCrystalDensity)))
           : (targetTile.seedCrystal ? Math.max(1, targetTile.oreDensity || 1) : 0)
+        targetTile.sulfur = Boolean(savedTile?.sulfur)
+        targetTile.sulfurDensity = Number.isFinite(savedTile?.sulfurDensity) ? Math.max(0, Math.min(5, Math.floor(savedTile.sulfurDensity))) : (targetTile.sulfur ? 1 : 0)
         targetTile.cityBuilding = savedTile?.cityBuilding ? { ...savedTile.cityBuilding } : undefined
         if (savedTile?.burnedFuel) targetTile.burnedFuel = true
         else delete targetTile.burnedFuel
@@ -729,6 +741,9 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       maxAmmunition: u.maxAmmunition,
       ammoCargo: u.ammoCargo,
       maxAmmoCargo: u.maxAmmoCargo,
+      ammoCargoByType: u.ammoCargoByType || undefined,
+      typedAmmo: u.typedAmmo || undefined,
+      sulfurCarriedTnt: u.sulfurCarriedTnt,
       rocketAmmo: u.rocketAmmo,
       maxRocketAmmo: u.maxRocketAmmo,
       apacheAmmoEmpty: u.apacheAmmoEmpty,
@@ -962,6 +977,9 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
     maxFuel: typeof b.maxFuel === 'number' ? b.maxFuel : undefined,
     fuelReloadTime: typeof b.fuelReloadTime === 'number' ? b.fuelReloadTime : undefined,
     ammo: typeof b.ammo === 'number' ? b.ammo : undefined,
+    sulfurTnt: typeof b.sulfurTnt === 'number' ? b.sulfurTnt : undefined,
+    siloCapacityTnt: typeof b.siloCapacityTnt === 'number' ? b.siloCapacityTnt : undefined,
+    ammoStore: b.ammoStore || undefined,
     maxAmmo: typeof b.maxAmmo === 'number' ? b.maxAmmo : undefined,
     ammoReloadTime: typeof b.ammoReloadTime === 'number' ? b.ammoReloadTime : undefined,
     needsAmmo: typeof b.needsAmmo === 'boolean' ? b.needsAmmo : undefined,
@@ -1044,6 +1062,7 @@ function buildSaveObject(label, { includeMap = true, includeStaticConfiguration 
       mapOreFieldCount: gameState.mapOreFieldCount,
       mapOreTotalValue: gameState.mapOreTotalValue,
       lastOreUpdate: Number.isFinite(gameState.lastOreUpdate) ? gameState.lastOreUpdate : 0,
+      ammoEconomy: serializeAmmoEconomy(gameState.ammoEconomy),
       speedMultiplier: gameState.speedMultiplier,
       useIntegratedSpriteSheetMode: Boolean(gameState.useIntegratedSpriteSheetMode),
       activeSpriteSheetSelections: gameState.activeSpriteSheetSelections,
@@ -1483,6 +1502,7 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
       gameState.mapSeed = savedSeed
     }
 
+    restoreMatchAmmoEconomy(loaded.gameState?.ammoEconomy, gameState)
     Object.assign(gameState, normalizeDecorationSettings(loaded.gameState))
     for (const [key, value] of Object.entries(normalizeDecorationSettings(gameState))) {
       const input = document.getElementById(key)
@@ -1806,6 +1826,13 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
       if (typeof u.maxAmmoCargo === 'number') {
         hydrated.maxAmmoCargo = u.maxAmmoCargo
       }
+      if (u.ammoCargoByType) hydrated.ammoCargoByType = u.ammoCargoByType
+      if (u.typedAmmo) hydrated.typedAmmo = u.typedAmmo
+      if (typeof u.sulfurCarriedTnt === 'number') hydrated.sulfurCarriedTnt = u.sulfurCarriedTnt
+      if (hydrated.type === 'ammunitionTruck' && gameState.ammoEconomy && gameState.ammoEconomy.legacyFreeResupply !== true) {
+        ensureTruckCargo(hydrated)
+      }
+      ensureTypedAmmo(hydrated)
       if (typeof u.rocketAmmo === 'number') {
         hydrated.rocketAmmo = u.rocketAmmo
       } else if ((hydrated.type === 'apache' || hydrated.type === 'f35') && typeof hydrated.rocketAmmo !== 'number') {
@@ -2077,6 +2104,14 @@ function loadGameFromSaveObject(saveObj, key, resumeContext = null) {
       if (b.landedUnitId) {
         building.landedUnitId = b.landedUnitId
       }
+      if (building.type === 'sulfurSilo') {
+        building.sulfurTnt = Number.isFinite(b.sulfurTnt) ? b.sulfurTnt : 0
+        building.siloCapacityTnt = Number.isFinite(b.siloCapacityTnt) ? b.siloCapacityTnt : 4000
+      }
+      if (building.type === 'ammunitionDepot') {
+        building.ammoStore = b.ammoStore && typeof b.ammoStore === 'object' ? { ...b.ammoStore } : {}
+      }
+      ensureTypedAmmo(building)
 
       // Defensive turrets: turretGunV1/V2/V3, rocketTurret, teslaCoil, artilleryTurret
       if (building.type && (building.type.startsWith('turretGun') || building.type === 'rocketTurret' || building.type === 'teslaCoil' || building.type === 'artilleryTurret')) {

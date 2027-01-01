@@ -609,6 +609,12 @@ function _updateAIPlayer(aiPlayerId, units, factories, bullets, mapGrid, gameSta
       // This handles both initial construction and rebuilding after destruction
       buildingType = 'ammunitionFactory'
       cost = buildingData.ammunitionFactory.cost
+    } else if (ammunitionFactories.length > 0 && !aiBuildings.some(b => b.type === 'sulfurSilo') && aiFactory.budget >= buildingData.sulfurSilo.cost) {
+      buildingType = 'sulfurSilo'
+      cost = buildingData.sulfurSilo.cost
+    } else if (ammunitionFactories.length > 0 && !aiBuildings.some(b => b.type === 'ammunitionDepot') && aiFactory.budget >= buildingData.ammunitionDepot.cost) {
+      buildingType = 'ammunitionDepot'
+      cost = buildingData.ammunitionDepot.cost
     } else if (
       gasStations.length > 0 &&
       hospitals.length > 0 &&

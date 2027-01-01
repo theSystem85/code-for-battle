@@ -26,7 +26,8 @@ export function handleMobileCategoryToggle(controller) {
     return
   }
 
-  const nextTab = currentTab === 'units' ? 'buildings' : 'units'
+  const cycle = { buildings: 'units', units: 'ammo', ammo: 'buildings' }
+  const nextTab = cycle[currentTab] || 'buildings'
   controller.activateTab(nextTab, { scrollIntoView: true })
 }
 
@@ -126,12 +127,14 @@ export function updateMobileCategoryToggle(controller, activeTabName) {
     || (document.querySelector('.tab-button.active[data-tab]')?.getAttribute('data-tab'))
     || 'buildings'
 
-  const otherTab = activeTab === 'units' ? 'buildings' : 'units'
+  const cycle = { buildings: 'units', units: 'ammo', ammo: 'buildings' }
+  const otherTab = cycle[activeTab] || 'units'
   const otherButton = document.querySelector(`#productionTabs .tab-button[data-tab="${otherTab}"]`)
   const otherDisabled = otherButton ? otherButton.classList.contains('disabled') : true
 
-  const currentLabel = activeTab === 'units' ? 'UNITS' : 'BUILDINGS'
-  const otherLabel = otherTab === 'units' ? 'UNITS' : 'BUILDINGS'
+  const labels = { buildings: 'BUILDINGS', units: 'UNITS', ammo: 'AMMO' }
+  const currentLabel = labels[activeTab] || 'BUILDINGS'
+  const otherLabel = labels[otherTab] || 'UNITS'
 
   controller.mobileCategoryToggle.dataset.activeTab = activeTab
   controller.mobileCategoryToggle.disabled = otherDisabled && activeTab !== 'units'
@@ -188,6 +191,7 @@ export function initProductionTabs(controller) {
 export function updateTabStates(controller) {
   const unitsTab = document.querySelector('.tab-button[data-tab="units"]')
   const buildingsTab = document.querySelector('.tab-button[data-tab="buildings"]')
+  const ammoTab = document.querySelector('.tab-button[data-tab="ammo"]')
 
   if (!unitsTab || !buildingsTab) {
     return
@@ -218,6 +222,12 @@ export function updateTabStates(controller) {
     buildingsTab.classList.remove('disabled')
   } else {
     buildingsTab.classList.add('disabled')
+  }
+
+  const hasAmmoFactory = gameState.mapEditMode || playerBuildings.some(b => b.type === 'ammunitionFactory')
+  if (ammoTab) {
+    if (hasAmmoFactory) ammoTab.classList.remove('disabled')
+    else ammoTab.classList.add('disabled')
   }
 
   // If current active tab becomes disabled, switch to the other tab

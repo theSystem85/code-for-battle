@@ -11,7 +11,7 @@ const raw = 'CFB2\n' + '{"unicode":"雪🗺","keep":[1,null,false],"whitespace":
 afterEach(() => vi.unstubAllGlobals())
 
 describe('opaque save record compression', () => {
-  it('[U99961] uses the portable CFBZ envelope with exact text and native compression', async() => {
+  it('[U05235] uses the portable CFBZ envelope with exact text and native compression', async() => {
     vi.stubGlobal('Blob', Blob)
     vi.stubGlobal('CompressionStream', CompressionStream)
     const encoded = await encodeIndexedDbRecord(saveKey, raw)

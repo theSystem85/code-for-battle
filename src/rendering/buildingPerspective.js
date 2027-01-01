@@ -49,6 +49,8 @@ function ground(size, left, right, rear, front, bounds = [0, 0, size, size], anc
 export const buildingPerspective = Object.freeze({
   aiCenter: ground(192, 7, 185, 76, 185, [5, 6, 187, 187]),
   ammunitionFactory: ground(192, 11, 184, 74, 175),
+  sulfurSilo: ground(192, 11, 184, 74, 175),
+  ammunitionDepot: ground(192, 11, 184, 74, 175),
   civilianReceiverStation: ground(192, 12, 180, 12, 182, [9, 9, 183, 186]),
   commandCenter: ground(384, 0, 384, 139, 378),
   constructionYard: ground(192, 18, 175, 82, 175, [6, 10, 192, 178]),

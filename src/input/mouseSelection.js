@@ -9,6 +9,7 @@ import { orderBridgeRepair } from '../game/bridgeRepair.js'
 import { broadcastBridgeRepair } from '../network/commandBroadcast.js'
 import { areAllied } from '../game/diplomacy.js'
 import { needsAmmo as targetNeedsAmmo } from '../utils/ammunition.js'
+import { tryAmmoTruckTransferClick } from '../ui/ammoProductionUi.js'
 import {
   APACHE_RANGE_REDUCTION,
   BATTLESHIP_FIRE_RANGE,
@@ -1041,6 +1042,19 @@ function handleUnitSelection(handler, worldX, worldY, e, units, factories, selec
 
     const hasSelectedAmmoTrucks = commandableUnits.some(unit => unit.type === 'ammunitionTruck')
     if (hasSelectedAmmoTrucks) {
+      for (const unit of units) {
+        if (unit.owner === gameState.humanPlayer && unit.type === 'ammunitionTruck' && !commandableUnits.some(selected => selected.id === unit.id)) {
+          const uX = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)
+          const uY = Math.floor((unit.y + TILE_SIZE / 2) / TILE_SIZE)
+          if (uX === tileX && uY === tileY && tryAmmoTruckTransferClick(commandableUnits, unit)) {
+            recordHumanUnitCommand(commandableUnits.map(selected => selected.id), {
+              command: 'ammo_transfer',
+              targetRef: createReplayEntityReference(unit)
+            })
+            return
+          }
+        }
+      }
       for (const unit of units) {
         if (unit.owner === gameState.humanPlayer && targetNeedsAmmo(unit)) {
           const uX = Math.floor((unit.x + TILE_SIZE / 2) / TILE_SIZE)

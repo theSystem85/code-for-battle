@@ -29,7 +29,7 @@ function setup() {
 }
 
 describe('reload worker lifecycle', () => {
-  it('[U99951] bounds a hung refresh and retries using the completed install without another update job', async() => {
+  it('[U05236] bounds a hung refresh and retries using the completed install without another update job', async() => {
     const { win, registration, worker } = setup()
     registration.update.mockReturnValue(new Promise(() => {}))
     await expect(activateWaitingServiceWorker(win, target, 30)).rejects.toThrow('Timed out')
@@ -39,12 +39,12 @@ describe('reload worker lifecycle', () => {
     expect(win.navigator.serviceWorker.controller).toBe(worker)
   })
 
-  it('[U99952] refuses stale or missing controllers even after a successful update check', async() => {
+  it('[U05237] refuses stale or missing controllers even after a successful update check', async() => {
     const { win } = setup()
     await expect(activateWaitingServiceWorker(win, target)).rejects.toThrow('does not match')
   })
 
-  it('[U99953] aborts on pagehide without activating a late install', async() => {
+  it('[U05238] aborts on pagehide without activating a late install', async() => {
     const { win, registration, worker } = setup()
     registration.installing = worker
     const result = activateWaitingServiceWorker(win, target)
@@ -53,7 +53,7 @@ describe('reload worker lifecycle', () => {
     expect(worker.postMessage).not.toHaveBeenCalled()
   })
 
-  it('[U99954] rejects offline attempts and an unresponsive waiting worker', async() => {
+  it('[U05239] rejects offline attempts and an unresponsive waiting worker', async() => {
     const { win, registration, worker } = setup()
     win.navigator.onLine = false
     await expect(activateWaitingServiceWorker(win, target)).rejects.toThrow('Offline')

@@ -11,6 +11,7 @@ import { PLAYER_POSITIONS } from './config.js'
 import { gameState } from './gameState.js'
 import { sanitizeSeed } from './utils/seedUtils.js'
 import { assignMapBiomes } from './game/mapBiomes.js'
+import { generateSulfurFields } from './game/ammoProduction/sulfur.js'
 import {
   beginMapMutationTransaction,
   commitMapMutationTransaction,
@@ -850,7 +851,7 @@ function generateMapInTransaction(seed, mapGrid, MAP_TILES_X, MAP_TILES_Y) {
     mapGrid[y] = []
     for (let x = 0; x < MAP_TILES_X; x++) {
       // Initially all land with no ore overlay
-      mapGrid[y][x] = { type: 'land', ore: false, oreDensity: 0, seedCrystal: false, seedCrystalDensity: 0, noBuild: 0 }
+      mapGrid[y][x] = { type: 'land', ore: false, oreDensity: 0, seedCrystal: false, seedCrystalDensity: 0, sulfur: false, sulfurDensity: 0, noBuild: 0 }
     }
   }
 
@@ -1009,6 +1010,7 @@ function generateMapInTransaction(seed, mapGrid, MAP_TILES_X, MAP_TILES_Y) {
     .filter(Boolean)
 
   distributeOreAcrossSeeds(seededClusters, mapGrid, MAP_TILES_X, MAP_TILES_Y, factoryPositions, oreTotalValue)
+  generateSulfurFields(mapGrid, rand)
   openPlateaus(mapGrid)
   if (flat < 100) reconcileRelief(mapGrid)
   prepareRelief(mapGrid, flat < 100)

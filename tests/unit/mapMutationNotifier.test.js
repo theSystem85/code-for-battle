@@ -48,13 +48,16 @@ describe('M10 map mutation notifications', () => {
       'src/saveGame.js',
       'src/network/stateSync.js',
       'src/game/gameOrchestrator.js',
-      'src/game/cityBuildings.js'
+      'src/game/cityBuildings.js',
+      'src/game/ammoProduction/sulfur.js'
     ])
     expect(M10_RENDER_DEPENDENCIES.resource).toEqual([
       'ore',
       'oreDensity',
       'seedCrystal',
-      'seedCrystalDensity'
+      'seedCrystalDensity',
+      'sulfur',
+      'sulfurDensity'
     ])
     expect(M10_RENDER_DEPENDENCIES.surface).toContain('biomeBlend.featherPixels')
     expect(M10_RENDER_DEPENDENCIES.decal).toEqual(expect.arrayContaining([

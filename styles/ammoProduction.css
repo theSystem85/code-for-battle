@@ -1,0 +1,16 @@
+.ammo-production-tooltip {
+  position: fixed;
+  z-index: 40;
+  max-width: 240px;
+  padding: 8px 10px;
+  background: #1b242c;
+  color: #f4f1e8;
+  border: 1px solid #c9b27a;
+  font: 13px/1.35 Rajdhani, sans-serif;
+  white-space: pre-line;
+  pointer-events: none;
+}
+
+#ammoTabContent .production-button.disabled {
+  opacity: 0.5;
+}

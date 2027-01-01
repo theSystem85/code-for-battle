@@ -363,6 +363,14 @@ function applyCommand(command) {
       applyGameStateSnapshot(command.payload)
       break
 
+    case COMMAND_TYPES.AMMO_BATCH_START:
+      if (isHost() && command.payload?.ammoType && command.payload?.owner === command.sourcePartyId) {
+        import('../ui/ammoProductionUi.js').then(({ applyAmmoBatchCommand }) => {
+          applyAmmoBatchCommand(command.payload.ammoType, command.payload.owner)
+        })
+      }
+      break
+
     case COMMAND_TYPES.BUILDING_SELL:
       // Apply building sell command from remote player
       if (command.payload) {

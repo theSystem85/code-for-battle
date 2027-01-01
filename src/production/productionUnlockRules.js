@@ -6,7 +6,8 @@ export const productionUnlockRules = [
   { requires: ['radarStation', 'commandCenter'], buildings: ['technologyResearchCenter'], operational: true },
   { requires: ['vehicleFactory', 'fireDepartment'], units: ['fireEngine', 'flareTank'] },
   // IMP-3615a36f89cc4002b05823a3ef2f4252
-  { requires: ['vehicleFactory'], units: ['tank', 'lightTank'], buildings: ['ammunitionFactory', 'fireDepartment'] },
+  { requires: ['vehicleFactory'], units: ['tank', 'lightTank'], buildings: ['ammunitionFactory', 'sulfurSilo', 'fireDepartment'] },
+  { requires: ['vehicleFactory', 'ammunitionFactory'], buildings: ['ammunitionDepot'] },
   { requires: ['vehicleFactory', 'oreRefinery'], units: ['harvester'] },
   { requires: ['vehicleFactory', 'gasStation'], units: ['tankerTruck'] },
   { requires: ['vehicleFactory', 'ammunitionFactory'], units: ['ammunitionTruck'] },

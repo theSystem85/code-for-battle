@@ -25,6 +25,8 @@ const FULL_BUILDING_TECH_TREE = [
   { type: 'turretGunV1', req: '-' },
   { type: 'concreteWall', req: '-' },
   { type: 'ammunitionFactory', req: 'vehicleFactory' },
+  { type: 'sulfurSilo', req: 'vehicleFactory' },
+  { type: 'ammunitionDepot', req: 'vehicleFactory+ammunitionFactory' },
   { type: 'turretGunV2', req: 'radarStation' },
   { type: 'turretGunV3', req: 'radarStation' },
   { type: 'rocketTurret', req: 'radarStation' },
@@ -105,7 +107,11 @@ export function computeAvailableBuildingTypes(buildings, factories, owner) {
   const hasFactory = owned.some(building => building.type === 'vehicleFactory')
   if (hasFactory) {
     available.add('ammunitionFactory')
+    available.add('sulfurSilo')
     available.add('fireDepartment')
+  }
+  if (hasFactory && owned.some(building => building.type === 'ammunitionFactory')) {
+    available.add('ammunitionDepot')
   }
   if (owned.some(building => ['helipad', 'airstrip'].includes(building.type))) available.add('planeFactory')
   if (hasRadar) {

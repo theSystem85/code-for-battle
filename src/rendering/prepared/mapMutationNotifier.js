@@ -15,7 +15,8 @@ export const M10_MUTATION_PRODUCERS = Object.freeze([
   'src/saveGame.js',
   'src/network/stateSync.js',
   'src/game/gameOrchestrator.js',
-  'src/game/cityBuildings.js'
+  'src/game/cityBuildings.js',
+  'src/game/ammoProduction/sulfur.js'
 ])
 
 export const M10_RENDER_DEPENDENCIES = Object.freeze({
@@ -32,7 +33,7 @@ export const M10_RENDER_DEPENDENCIES = Object.freeze({
     'biomeBlend.layersKey',
     'building'
   ]),
-  resource: Object.freeze(['ore', 'oreDensity', 'seedCrystal', 'seedCrystalDensity']),
+  resource: Object.freeze(['ore', 'oreDensity', 'seedCrystal', 'seedCrystalDensity', 'sulfur', 'sulfurDensity']),
   decal: Object.freeze([
     'decal.tag',
     'decal.variantSeed',

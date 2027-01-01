@@ -6,6 +6,14 @@ import { logPerformance } from '../performanceUtils.js'
 import { getServiceRadiusPixels } from '../utils/serviceRadius.js'
 import { gameState } from '../gameState.js'
 import { playVisiblePositionalSound } from '../audio/worldSound.js'
+import { ensureTypedAmmo, refillTypedAmmo } from './ammoProduction/typedAmmo.js'
+import { getPlatformAmmoLoadout } from './ammoProduction/mapping.js'
+import { takeDepotAmmo } from './ammoProduction/economy.js'
+import { ensureTruckCargo, loadTruckFromDepots, resupplyTargetFromTruck } from './ammoProduction/truck.js'
+
+function usesTypedAmmoEconomy() {
+  return Boolean(gameState.ammoEconomy) && gameState.ammoEconomy.legacyFreeResupply !== true
+}
 function normalizeServiceOwner(owner) {
   return owner === 'player' ? 'player1' : owner
 }
@@ -99,7 +107,11 @@ function processAmmunitionResupply(source, units, delta) {
       if (currentAmmo < maxAmmo) {
         const baseRefillRate = maxAmmo / AMMO_RESUPPLY_TIME
         const refillRate = baseRefillRate / powerMultiplier
-        applyAmmoResupply(unit, currentAmmo, maxAmmo, refillRate * delta, delta, unitCenterX, unitCenterY)
+        if (usesTypedAmmoEconomy()) {
+          applyTypedFactoryResupply(unit, refillRate * delta, delta, unitCenterX, unitCenterY, source.owner)
+        } else {
+          applyAmmoResupply(unit, currentAmmo, maxAmmo, refillRate * delta, delta, unitCenterX, unitCenterY)
+        }
       } else {
         unit.ammoRefillTimer = 0
         unit.resupplyingAmmo = false
@@ -109,6 +121,34 @@ function processAmmunitionResupply(source, units, delta) {
       unit.resupplyingAmmo = false
     }
   })
+}
+
+function applyTypedFactoryResupply(unit, transfer, delta, centerX, centerY, owner) {
+  ensureTypedAmmo(unit)
+  const loadout = getPlatformAmmoLoadout(unit.type)
+  if (!loadout) return
+  let remaining = Math.max(0, transfer)
+  let gained = 0
+  for (const slot of loadout) {
+    if (remaining <= 0) break
+    const have = unit.typedAmmo[slot.type] || 0
+    const need = Math.max(0, slot.capacity - have)
+    const want = Math.min(need, remaining)
+    if (want <= 0) continue
+    const taken = takeDepotAmmo(gameState.buildings, owner, slot.type, Math.max(1, Math.floor(want) || (want > 0 ? 1 : 0)))
+    if (taken <= 0) continue
+    gained += refillTypedAmmo(unit, slot.type, taken)
+    remaining -= taken
+  }
+  if (gained > 0) {
+    unit.resupplyingAmmo = true
+    unit.ammoRefillTimer = (unit.ammoRefillTimer || 0) + delta
+    const maxAmmo = unit[getAmmoCapacityKey(unit)]
+    const currentAmmo = unit[getAmmoCurrentKey(unit)]
+    if (currentAmmo === maxAmmo) {
+      playVisiblePositionalSound('ammoReloadClunk', centerX, centerY, 0.65, unit.owner)
+    }
+  }
 }
 
 function applyAmmoResupply(unit, currentAmmo, maxAmmo, transfer, delta, centerX, centerY) {
@@ -130,6 +170,7 @@ function applyAmmoResupply(unit, currentAmmo, maxAmmo, transfer, delta, centerX,
  * @param {number} delta - Time delta in milliseconds
  */
 function processAmmunitionTruckResupply(truck, units, delta) {
+  if (usesTypedAmmoEconomy()) ensureTruckCargo(truck)
   if (truck.ammoCargo <= 0 || isReturningForSupplies(truck)) return
 
   const truckCenterX = truck.x + TILE_SIZE / 2
@@ -155,10 +196,18 @@ function processAmmunitionTruckResupply(truck, units, delta) {
     if (inRange && stationary && currentAmmo < maxAmmo && truck.ammoCargo > 0) {
       const refillRate = maxAmmo / AMMO_RESUPPLY_TIME
       const ammoNeeded = (refillRate * delta)
-      const ammoToTransfer = Math.min(ammoNeeded, truck.ammoCargo, maxAmmo - currentAmmo)
-
-      applyAmmoResupply(unit, currentAmmo, maxAmmo, ammoToTransfer, delta, unitCenterX, unitCenterY)
-      truck.ammoCargo = Math.max(0, truck.ammoCargo - ammoToTransfer)
+      if (usesTypedAmmoEconomy()) {
+        const before = truck.ammoCargo
+        resupplyTargetFromTruck(truck, unit)
+        if (truck.ammoCargo < before) {
+          unit.resupplyingAmmo = true
+          unit.ammoRefillTimer = (unit.ammoRefillTimer || 0) + delta
+        }
+      } else {
+        const ammoToTransfer = Math.min(ammoNeeded, truck.ammoCargo, maxAmmo - currentAmmo)
+        applyAmmoResupply(unit, currentAmmo, maxAmmo, ammoToTransfer, delta, unitCenterX, unitCenterY)
+        truck.ammoCargo = Math.max(0, truck.ammoCargo - ammoToTransfer)
+      }
     } else if (!inRange || !stationary) {
       if (unit.resupplyingAmmo) {
         unit.ammoRefillTimer = 0
@@ -175,6 +224,23 @@ function processAmmunitionTruckResupply(truck, units, delta) {
  * @param {number} delta - Time delta in milliseconds
  */
 function reloadAmmunitionTruck(truck, factories, delta) {
+  if (usesTypedAmmoEconomy()) {
+    ensureTruckCargo(truck)
+    const stationary = !(truck.movement && truck.movement.isMoving)
+    const nearSupply = (gameState.buildings || []).some(building =>
+      building.owner === truck.owner &&
+      building.health > 0 &&
+      (building.type === 'ammunitionDepot' || building.type === 'ammunitionFactory') &&
+      isUnitWithinServiceRadius(truck, building)
+    )
+    if (nearSupply && stationary) {
+      truck.reloadingAmmo = true
+      loadTruckFromDepots(truck, gameState.buildings)
+    } else {
+      truck.reloadingAmmo = false
+    }
+    return
+  }
   if (truck.ammoCargo >= truck.maxAmmoCargo) {
     truck.reloadingAmmo = false
     truck.ammoReloadTimer = 0

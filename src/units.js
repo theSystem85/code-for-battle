@@ -23,6 +23,10 @@ import {
 import { logPerformance } from './performanceUtils.js'
 import { getUniqueId, updateUnitSpeedModifier, getUnitCost, getBuildingIdentifier } from './utils.js'
 import { initializeUnitMovement } from './game/unifiedMovement.js'
+import { ensureTypedAmmo } from './game/ammoProduction/typedAmmo.js'
+import { fillTruckDefaultCargo } from './game/ammoProduction/truck.js'
+import { usesTypedAmmoEconomy } from './game/ammoProduction/simulation.js'
+import { getPlatformAmmoLoadout } from './game/ammoProduction/mapping.js'
 import { initializeHowitzerGun } from './game/howitzerGunController.js'
 import { gameState } from './gameState.js'
 import { getSimulationTime } from './game/time.js'
@@ -1286,6 +1290,7 @@ export function createUnit(factory, unitType, x, y, options = {}) {
     } else {
       unit.ammoPerShot = 1 // Single shot
     }
+    ensureTypedAmmo(unit)
   }
 
   // Add unit-specific properties
@@ -1518,9 +1523,17 @@ export function createUnit(factory, unitType, x, y, options = {}) {
     unit.supplyGas = TANKER_SUPPLY_CAPACITY
   }
   if (actualType === 'ammunitionTruck') {
-    unit.maxAmmoCargo = AMMO_TRUCK_CARGO
-    unit.ammoCargo = AMMO_TRUCK_CARGO
+    if (usesTypedAmmoEconomy(gameState)) {
+      fillTruckDefaultCargo(unit)
+    } else {
+      unit.maxAmmoCargo = AMMO_TRUCK_CARGO
+      unit.ammoCargo = AMMO_TRUCK_CARGO
+    }
   }
+  if (actualType === 'harvester') {
+    unit.sulfurCarriedTnt = 0
+  }
+  if (getPlatformAmmoLoadout(actualType)) ensureTypedAmmo(unit)
   if (actualType === 'mineLayer') {
     const mineCapacity = unitProps.mineCapacity || 20
     unit.mineCapacity = mineCapacity

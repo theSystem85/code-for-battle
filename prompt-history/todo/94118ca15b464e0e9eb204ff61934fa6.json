@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "94118ca15b464e0e9eb204ff61934fa6",
+  "at": "2027-01-01T11:32:49.314Z",
+  "text": "Implement the B-009 ammunition production system, including Drone Explosives, realistic HEMTT payload weights, and English-only text.",
+  "harness": "Cursor Cloud Agent Grok 4.7",
+  "todoIds": [
+    "FEAT-e6a3c5c043fb65f9e0bc75478224f3d7"
+  ],
+  "operation": "refine",
+  "previousPromptIds": []
+}

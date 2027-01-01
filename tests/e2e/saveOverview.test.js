@@ -56,7 +56,7 @@ async function openSaveList(page) {
   return expected
 }
 
-test('[E99941] save-list hover and focus show compact and legacy snapshot metrics and exact CFBZ size', async({ page }, testInfo) => {
+test('[E05228] save-list hover and focus show compact and legacy snapshot metrics and exact CFBZ size', async({ page }, testInfo) => {
   const size = await openSaveList(page)
   const compact = page.locator('.save-game-label-button', { hasText: 'Compact overview' })
   const panel = page.getByRole('tooltip').filter({ hasText: 'Compact overview' })
@@ -82,7 +82,7 @@ test('[E99941] save-list hover and focus show compact and legacy snapshot metric
   await expect(page.locator('#save-overview-popover')).toContainText('Elapsed game time00:00:42')
 })
 
-test('[E99942] touch can inspect a saved game independently from loading it', async({ browser }, testInfo) => {
+test('[E05229] touch can inspect a saved game independently from loading it', async({ browser }, testInfo) => {
   const page = await browser.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true })
   try {
     await openSaveList(page)

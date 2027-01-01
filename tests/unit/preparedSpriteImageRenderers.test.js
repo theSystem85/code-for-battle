@@ -95,7 +95,7 @@ describe('prepared sprite generation and registry', () => {
     expect(manifest.webpQuality).toBe(85)
     expect(manifest.densities).toEqual([1, 2, 3])
     const damagedBuildingLayers = manifest.entries.filter(entry => entry.id.endsWith(':damaged')).length
-    expect(manifest.inventory.entryCount).toBe(331 + navalUnitTypes.length + damagedBuildingLayers)
+    expect(manifest.inventory.entryCount).toBe(334 + navalUnitTypes.length + damagedBuildingLayers)
     const receiverLayers = manifest.entries.filter(entry => entry.id.startsWith('building:civilianReceiverStation:'))
     expect(receiverLayers.map(entry => entry.id)).toEqual([
       'building:civilianReceiverStation:base',

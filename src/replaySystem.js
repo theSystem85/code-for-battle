@@ -786,6 +786,18 @@ function executeReplayUnitCommand(command) {
     case 'ammo_resupply':
       handler.handleAmmunitionTruckResupplyCommand(selectedUnits, resolveReplayEntityReference(command.targetRef), mapGrid, { append: Boolean(command.append), suppressNotifications: true })
       return true
+    case 'ammo_transfer': {
+      const target = resolveReplayEntityReference(command.targetRef)
+      if (!target || target.type !== 'ammunitionTruck') return false
+      let assigned = false
+      for (const truck of selectedUnits) {
+        if (truck?.type === 'ammunitionTruck' && truck.id !== target.id) {
+          truck.ammoTransferTargetId = target.id
+          assigned = true
+        }
+      }
+      return assigned
+    }
     case 'ammo_reload':
       handler.handleAmmunitionTruckReloadCommand(selectedUnits, resolveReplayEntityReference(command.targetRef), mapGrid, { append: Boolean(command.append) })
       return true
@@ -1125,6 +1137,13 @@ function executeReplayCommand(entry) {
 
     if (command.type === 'unit_spawn') {
       replaySpawnUnit(command, metadata)
+      return
+    }
+
+    if (command.type === COMMAND_TYPES.AMMO_BATCH_START) {
+      import('./ui/ammoProductionUi.js').then(({ applyAmmoBatchCommand }) => {
+        applyAmmoBatchCommand(command.ammoType, command.owner || gameState.humanPlayer)
+      })
       return
     }
 

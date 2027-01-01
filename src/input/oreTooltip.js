@@ -37,7 +37,7 @@ export function setupOreTooltip(canvas, mapGrid) {
     const x = Math.floor((pointerX - rect.left + gameState.scrollOffset.x) / TILE_SIZE)
     const y = Math.floor((pointerY - rect.top + gameState.scrollOffset.y) / TILE_SIZE)
     const tile = mapGrid[y]?.[x]
-    if ((!tile?.ore && !tile?.seedCrystal) ||
+    if ((!tile?.ore && !tile?.seedCrystal && !tile?.sulfur) ||
         !isPositionVisibleToPlayer(gameState, mapGrid, (x + 0.5) * TILE_SIZE, (y + 0.5) * TILE_SIZE)) {
       hide()
       return
@@ -49,9 +49,11 @@ export function setupOreTooltip(canvas, mapGrid) {
       : undefined
     if (tile !== previousTile || x !== previousX || y !== previousY ||
         level !== previousLevel || revision !== previousRevision) {
-      tooltip.textContent = tile.seedCrystal
-        ? `Seed crystal · Level ${level}\nConnected ore: ${formatValue.format(getConnectedOreValue(mapGrid, x, y))} credits`
-        : `Ore crystals · Level ${level}\nNext harvest: ${formatValue.format(HARVESTER_BASE_CARGO_VALUE * level)} credits\nTile total: ${formatValue.format(getRemainingOreValue(tile))} credits`
+      tooltip.textContent = tile.sulfur
+        ? `Sulfur crystals · Level ${tile.sulfurDensity || 1}\nHarvest yield: ${(tile.sulfurDensity || 1) * 40} TNT-equivalents`
+        : tile.seedCrystal
+          ? `Seed crystal · Level ${level}\nConnected ore: ${formatValue.format(getConnectedOreValue(mapGrid, x, y))} credits`
+          : `Ore crystals · Level ${level}\nNext harvest: ${formatValue.format(HARVESTER_BASE_CARGO_VALUE * level)} credits\nTile total: ${formatValue.format(getRemainingOreValue(tile))} credits`
       previousTile = tile
       previousX = x
       previousY = y

@@ -180,6 +180,15 @@ function hashUnit(unit) {
   if (unit.ammunition !== undefined) {
     hash = hashCombine(hash, quantize(unit.ammunition, 1))
   }
+  if (unit.typedAmmo) {
+    hash = hashCombine(hash, hashString(JSON.stringify(unit.typedAmmo)))
+  }
+  if (unit.ammoCargoByType) {
+    hash = hashCombine(hash, hashString(JSON.stringify(unit.ammoCargoByType)))
+  }
+  if (unit.sulfurCarriedTnt !== undefined) {
+    hash = hashCombine(hash, quantize(unit.sulfurCarriedTnt || 0, 1))
+  }
   if (unit.oreCarried !== undefined) {
     hash = hashCombine(hash, quantize(unit.oreCarried, 1))
   }
@@ -274,6 +283,15 @@ function hashBuilding(building) {
   // Hash ammunition
   if (building.ammo !== undefined) {
     hash = hashCombine(hash, quantize(building.ammo, 1))
+  }
+  if (building.sulfurTnt !== undefined) {
+    hash = hashCombine(hash, quantize(building.sulfurTnt || 0, 1))
+  }
+  if (building.ammoStore) {
+    hash = hashCombine(hash, hashString(JSON.stringify(building.ammoStore)))
+  }
+  if (building.typedAmmo) {
+    hash = hashCombine(hash, hashString(JSON.stringify(building.typedAmmo)))
   }
 
   return hash >>> 0
@@ -385,6 +403,11 @@ export function hashMapGrid(mapGrid) {
         hash = hashCombine(hash, quantize(tile.oreDensity || 0, 1))
         hash = hashCombine(hash, quantize(tile.seedCrystalDensity || 0, 1))
       }
+      if (tile.sulfur) {
+        hash = hashCombine(hash, x)
+        hash = hashCombine(hash, y)
+        hash = hashCombine(hash, quantize(tile.sulfurDensity || 0, 1))
+      }
     }
   }
 
@@ -477,6 +500,9 @@ export function computeStateHash(gameState, tick) {
 
   // Hash global money
   hash = hashCombine(hash, quantize(gameState.money || 0, 1))
+  if (gameState.ammoEconomy) {
+    hash = hashCombine(hash, hashString(JSON.stringify(gameState.ammoEconomy)))
+  }
 
   // Hash map ore state (expensive, do periodically)
   // const mapHash = hashMapGrid(gameState.mapGrid)

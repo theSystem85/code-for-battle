@@ -19,6 +19,7 @@ import { setupInputHandlers, setRenderScheduler, selectedUnits } from '../inputH
 import { unitCosts, initializeOccupancyMap, rebuildOccupancyMapWithTextures } from '../units.js'
 import { gameState, STARTING_BUILDING_TYPES } from '../gameState.js'
 import { buildingData } from '../data/buildingData.js'
+import { initializeNewMatchAmmoEconomy } from './ammoProduction/simulation.js'
 import { updatePowerSupply } from '../buildings.js'
 import { productionQueue } from '../productionQueue.js'
 // FEAT-dacf90eb0ea04068ba06db44f771563c: inject the local production queue into the
@@ -842,6 +843,7 @@ class Game {
 
   setupGameWorld() {
     hideJevEconomyInfoPanel()
+    initializeNewMatchAmmoEconomy(gameState)
     gameState.scopedProductionLedger = createScopedProductionLedger(gameState.humanPlayer)
     // FEAT-36d89a5c21d244fe85edf2ac2c19b292 / FEAT-c95624c1df0b4e4191cb9a3ac31edec0:
     // fresh civilian orbital owned-counts ledger for this match.
@@ -1907,6 +1909,7 @@ class Game {
     milestoneSystem.reset()
     gameState.availableUnitTypes.clear()
     gameState.availableBuildingTypes = new Set(STARTING_BUILDING_TYPES)
+    initializeNewMatchAmmoEconomy(gameState)
     gameState.newUnitTypes.clear()
     gameState.newBuildingTypes.clear()
 

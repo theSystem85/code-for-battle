@@ -2,7 +2,7 @@
 // Scalar lookups avoid allocating state objects in simulation and cursor loops.
 export function getAmmoCapacityKey(target) {
   if (target.type === 'mineLayer') return 'mineCapacity'
-  if (target.type === 'apache' || target.type === 'f35') return 'maxRocketAmmo'
+  if (target.type === 'apache' || target.type === 'f35' || target.type === 'f22Raptor' || typeof target.maxRocketAmmo === 'number') return 'maxRocketAmmo'
   if (target.isBuilding || typeof target.tileX !== 'number' && typeof target.maxAmmo === 'number') return 'maxAmmo'
   return 'maxAmmunition'
 }

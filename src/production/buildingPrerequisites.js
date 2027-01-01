@@ -19,6 +19,8 @@ export const buildingPrerequisites = {
   airstrip: { requiresRadar: true },
   shipyard: { requiresRadar: true, requiresVehicleFactory: true },
   ammunitionFactory: { requiresVehicleFactory: true },
+  sulfurSilo: { requiresVehicleFactory: true },
+  ammunitionDepot: { requiresVehicleFactory: true },
   rocketTurret: { requiresRadar: true },
   teslaCoil: { requiresRadar: true }
 }

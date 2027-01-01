@@ -326,6 +326,29 @@ export const buildingData = {
     armor: 2,
     smokeSpots: []
   },
+  sulfurSilo: {
+    ...buildingPrerequisites.sulfurSilo,
+    width: 3,
+    height: 3,
+    cost: 1500,
+    power: -10,
+    image: 'sulfur_silo_map.webp',
+    displayName: 'Sulfur Silo',
+    health: 180,
+    smokeSpots: []
+  },
+  ammunitionDepot: {
+    ...buildingPrerequisites.ammunitionDepot,
+    width: 3,
+    height: 3,
+    cost: 1800,
+    power: -15,
+    image: 'ammunition_depot_map.webp',
+    displayName: 'Ammunition Depot',
+    health: 220,
+    armor: 2,
+    smokeSpots: []
+  },
   turretGunV1: {
     width: 1,
     height: 1,

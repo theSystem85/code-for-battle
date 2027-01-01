@@ -118,6 +118,8 @@ const BUILDING_ROLE_LABELS = {
   airstrip: 'aircraft-service',
   gasStation: 'fuel-support',
   ammunitionFactory: 'ammo-support',
+  sulfurSilo: 'sulfur-storage',
+  ammunitionDepot: 'ammo-storage',
   turretGunV1: 'defense',
   turretGunV2: 'defense',
   turretGunV3: 'defense',
@@ -390,7 +392,6 @@ function summarizeProductionOptions(buildings, playerId) {
         role: BUILDING_ROLE_LABELS[type] || 'utility'
       }
       if (Number.isFinite(data.power) && data.power !== 0) entry.power = data.power
-      if (Number.isFinite(data.width) && Number.isFinite(data.height)) entry.size = `${data.width}x${data.height}`
       return entry
     })
 

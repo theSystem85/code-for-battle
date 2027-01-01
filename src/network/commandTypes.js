@@ -30,6 +30,7 @@ export const COMMAND_TYPES = {
   BUILDING_POWER_DISCONNECT: 'building-power-disconnect',
   BUILDING_DAMAGE: 'building-damage',
   PRODUCTION_START: 'production-start',
+  AMMO_BATCH_START: 'ammo-batch-start',
   PRODUCTION_CANCEL: 'production-cancel',
   UNIT_SPAWN: 'unit-spawn',  // Client requests host to spawn a unit
   GAME_PAUSE: 'game-pause',

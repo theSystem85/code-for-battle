@@ -21,19 +21,19 @@
     {
       "source": "scripts/generateFullBaseTest.js",
       "original": {
-        "size": 121033,
-        "sha256": "66dcb34a05064d71461e61c80702d1fd531e962bbbe4a6ba80697ad2663a5de9"
+        "size": 121695,
+        "sha256": "c9dcd29f2ea5568751101c7f3025a3ede1172ed074709e533b314f900a771c95"
       },
       "file": "src/missions/mission_full_base_test.cfbz",
       "stored": {
-        "size": 4715,
-        "sha256": "097d42ff207a69bc7d39f4a8fe8f14f6accba557f38f2affd41c1c1f42e5c42b"
+        "size": 4834,
+        "sha256": "ff81748b76a69e414ab5a8a63136c65b60e5b4102072ca66e83e8e47db72849a"
       },
       "decoded": {
-        "size": 121033,
-        "sha256": "66dcb34a05064d71461e61c80702d1fd531e962bbbe4a6ba80697ad2663a5de9"
+        "size": 121695,
+        "sha256": "c9dcd29f2ea5568751101c7f3025a3ede1172ed074709e533b314f900a771c95"
       },
-      "schema": 1,
+      "schema": 31,
       "previousMigrationReceipt": {
         "source": "src/missions/mission_full_base_test.js",
         "original": {

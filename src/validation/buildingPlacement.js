@@ -193,7 +193,7 @@ export function isBuildingFootprintInBuildRange(type, tileX, tileY, buildings, f
   if (acceptsWallPedestal(type) && (buildings || []).some(building => building.x === tileX && building.y === tileY && eligibleWallPedestal(type, building, owner))) return true
   const width = buildingData[type].width
   const height = buildingData[type].height
-  const buildRange = type === 'shipyard' ? SHIPYARD_BUILD_RANGE_TILES : MAX_BUILDING_GAP_TILES
+  const buildRange = type === 'shipyard' || type === 'sulfurSilo' ? SHIPYARD_BUILD_RANGE_TILES : MAX_BUILDING_GAP_TILES
   for (let y = tileY; y < tileY + height; y++) {
     for (let x = tileX; x < tileX + width; x++) {
       if (isNearExistingBuilding(x, y, buildings, factories, buildRange, owner, type)) return true

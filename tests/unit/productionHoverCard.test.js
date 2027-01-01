@@ -48,7 +48,7 @@ describe('production hover card data', () => {
     ['constructionYard', 0, ['powerPlant']],
     ['powerPlant', 0, ['oreRefinery']],
     ['oreRefinery', 1, ['vehicleFactory']],
-    ['vehicleFactory', 12, ['radarStation', 'gasStation', 'vehicleWorkshop', 'ammunitionFactory', 'fireDepartment', 'hospital', 'turretGunV1', 'concreteWall', 'wallGateHorizontal', 'wallGateVertical']],
+    ['vehicleFactory', 12, ['radarStation', 'gasStation', 'vehicleWorkshop', 'ammunitionFactory', 'sulfurSilo', 'fireDepartment', 'hospital', 'turretGunV1', 'concreteWall', 'wallGateHorizontal', 'wallGateVertical']],
     ['radarStation', 2, ['commandCenter', 'shipyard', 'helipad', 'airstrip', 'turretGunV2', 'turretGunV3', 'rocketTurret', 'teslaCoil', 'artilleryTurret']],
     ['vehicleWorkshop', 4, ['constructionYard']]
   ])('[U03476] attributes %s unlocks to the last normal-build-order prerequisite', (type, units, buildings) => {

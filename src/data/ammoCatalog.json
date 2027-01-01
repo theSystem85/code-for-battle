@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "todoId": "FEAT-e6a3c5c043fb65f9e0bc75478224f3d7",
+  "truck": {
+    "model": "Oshkosh M977A4 HEMTT cargo truck",
+    "payloadKg": 9780,
+    "sourceNote": "Oshkosh Defense HEMTT A4 M977A4 cargo sheet: 21,561 lb (9,780 kg) payload. HEMTT cargo trucks are used for ammunition resupply."
+  },
+  "tntUsdPerEquivalent": 50,
+  "tntCorrelationNote": "One TNT-equivalent equals 50 US dollars of catalog unit price, rounded up to at least 1. Sulfur harvested from yellow crystals is stored and spent in the same TNT-equivalent units.",
+  "siloCapacityTnt": 4000,
+  "depotCapacityKg": 50000,
+  "batchDurationMs": 8000,
+  "types": {
+    "sam": {
+      "id": "sam",
+      "displayName": "SAM",
+      "unitNoun": "missile",
+      "weightKg": 85,
+      "priceUsd": 40000,
+      "batchSize": 4,
+      "weightNote": "Medium vehicle/ship SAM, Roland/Crotale class, about 85 kg.",
+      "priceNote": "Approximate export unit price for a medium SAM round."
+    },
+    "submarineTorpedo": {
+      "id": "submarineTorpedo",
+      "displayName": "Submarine Torpedo",
+      "unitNoun": "torpedo",
+      "weightKg": 1545,
+      "priceUsd": 3500000,
+      "batchSize": 1,
+      "weightNote": "Mark 48 torpedo, 1,545 kg (Royal Australian Navy / NavWeaps).",
+      "priceNote": "Approximate Mk 48 unit cost."
+    },
+    "seaMine": {
+      "id": "seaMine",
+      "displayName": "Sea Mine",
+      "unitNoun": "mine",
+      "weightKg": 227,
+      "priceUsd": 20000,
+      "batchSize": 2,
+      "weightNote": "Mk 62 Quickstrike mine, 227 kg (500 lb class).",
+      "priceNote": "Approximate Quickstrike unit cost."
+    },
+    "landMine": {
+      "id": "landMine",
+      "displayName": "Land Mine",
+      "unitNoun": "mine",
+      "weightKg": 14.3,
+      "priceUsd": 400,
+      "batchSize": 10,
+      "weightNote": "M15 anti-tank mine, about 14.3 kg.",
+      "priceNote": "Approximate M15 unit cost."
+    },
+    "artilleryShell": {
+      "id": "artilleryShell",
+      "displayName": "Artillery Shell",
+      "unitNoun": "shell",
+      "weightKg": 43,
+      "priceUsd": 3000,
+      "batchSize": 10,
+      "weightNote": "155 mm HE projectile in the published 42.6-46.9 kg range; 43 kg chosen so five 42-round tanks and three 40-round howitzers fill one 9,780 kg truck exactly.",
+      "priceNote": "Approximate M795 projectile cost."
+    },
+    "tankShell120": {
+      "id": "tankShell120",
+      "displayName": "120mm Tank Shell",
+      "unitNoun": "round",
+      "weightKg": 22,
+      "priceUsd": 8500,
+      "batchSize": 10,
+      "weightNote": "120 mm APFSDS complete round in the M829A1/A3 family (20.9-22.3 kg); 22 kg logistics weight.",
+      "priceNote": "Approximate M829-series training/service round cost."
+    },
+    "hellfire": {
+      "id": "hellfire",
+      "displayName": "Hellfire",
+      "unitNoun": "missile",
+      "weightKg": 45.4,
+      "priceUsd": 150000,
+      "batchSize": 4,
+      "weightNote": "AGM-114K Hellfire, 45.4 kg (US Navy Cherry Point weapons appendix).",
+      "priceNote": "Approximate Hellfire unit cost."
+    },
+    "aim120": {
+      "id": "aim120",
+      "displayName": "AIM-120",
+      "unitNoun": "missile",
+      "weightKg": 161.5,
+      "priceUsd": 1000000,
+      "batchSize": 2,
+      "weightNote": "AIM-120C-7 AMRAAM, 161.5 kg.",
+      "priceNote": "Approximate AMRAAM unit cost."
+    },
+    "gbu32": {
+      "id": "gbu32",
+      "displayName": "GBU-32 JDAM",
+      "unitNoun": "bomb",
+      "weightKg": 460,
+      "priceUsd": 40000,
+      "batchSize": 2,
+      "weightNote": "GBU-32 JDAM, 1,000 lb class, about 460 kg.",
+      "priceNote": "Approximate JDAM kit plus Mk 83 bomb cost."
+    },
+    "m919": {
+      "id": "m919",
+      "displayName": "M919",
+      "unitNoun": "round",
+      "weightKg": 0.46,
+      "priceUsd": 80,
+      "batchSize": 50,
+      "weightNote": "25 mm M919 APFSDS-T complete cartridge, about 0.46 kg.",
+      "priceNote": "Approximate 25 mm combat cartridge cost."
+    },
+    "droneExplosives": {
+      "id": "droneExplosives",
+      "displayName": "Drone Explosives",
+      "unitNoun": "charge",
+      "weightKg": 2.5,
+      "priceUsd": 6000,
+      "batchSize": 4,
+      "weightNote": "Switchblade 300 class loitering drone, about 2.5 kg all-up weight, used as the Strike Quadcopter single-use charge.",
+      "priceNote": "Approximate small drone-explosives unit cost."
+    }
+  }
+}

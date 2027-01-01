@@ -1,0 +1,24 @@
+{
+  "todoId": "FEAT-e6a3c5c043fb65f9e0bc75478224f3d7",
+  "note": "Placeholder WebP icons at 85 percent quality. Final Grok Imagine art will replace these files. Do not call a paid image API for this slice.",
+  "style": "Existing Code for Battle sidebar art: square opaque button, desert ground, blue sky, readable military subject, no logos.",
+  "assets": [
+    { "path": "public/images/sidebar/ammo_sam.webp", "width": 256, "height": 256, "prompt": "Square RTS build button of a tan surface-to-air missile standing on desert sand under a clear blue sky, painted military icon style." },
+    { "path": "public/images/sidebar/ammo_submarine_torpedo.webp", "width": 256, "height": 256, "prompt": "Square RTS build button of a dark navy submarine torpedo on desert sand under a clear blue sky, painted military icon style." },
+    { "path": "public/images/sidebar/ammo_sea_mine.webp", "width": 256, "height": 256, "prompt": "Square RTS build button of a spherical naval mine with contact horns on desert sand under a clear blue sky, painted military icon style." },
+    { "path": "public/images/sidebar/ammo_land_mine.webp", "width": 256, "height": 256, "prompt": "Square RTS build button of an olive anti-tank land mine on desert sand under a clear blue sky, painted military icon style." },
+    { "path": "public/images/sidebar/ammo_artillery_shell.webp", "width": 256, "height": 256, "prompt": "Square RTS build button of a 155 mm artillery shell standing upright on desert sand under a clear blue sky, painted military icon style." },
+    { "path": "public/images/sidebar/ammo_tank_shell_120.webp", "width": 256, "height": 256, "prompt": "Square RTS build button of a 120 mm tank round with brass case on desert sand under a clear blue sky, painted military icon style." },
+    { "path": "public/images/sidebar/ammo_hellfire.webp", "width": 256, "height": 256, "prompt": "Square RTS build button of a Hellfire missile on desert sand under a clear blue sky, painted military icon style." },
+    { "path": "public/images/sidebar/ammo_aim120.webp", "width": 256, "height": 256, "prompt": "Square RTS build button of an AIM-120 air-to-air missile on desert sand under a clear blue sky, painted military icon style." },
+    { "path": "public/images/sidebar/ammo_gbu32.webp", "width": 256, "height": 256, "prompt": "Square RTS build button of a GBU-32 JDAM guided bomb on desert sand under a clear blue sky, painted military icon style." },
+    { "path": "public/images/sidebar/ammo_m919.webp", "width": 256, "height": 256, "prompt": "Square RTS build button of a cluster of 25 mm M919 autocannon rounds on desert sand under a clear blue sky, painted military icon style." },
+    { "path": "public/images/sidebar/ammo_drone_explosives.webp", "width": 256, "height": 256, "prompt": "Square RTS build button of a compact drone explosive charge beside a small quadcopter silhouette on desert sand under a clear blue sky, painted military icon style." },
+    { "path": "public/images/sidebar/sulfur_silo.webp", "width": 256, "height": 256, "prompt": "Square RTS build button of a squat yellow sulfur storage silo on desert sand under a clear blue sky, painted military icon style." },
+    { "path": "public/images/sidebar/ammunition_depot.webp", "width": 256, "height": 256, "prompt": "Square RTS build button of a reinforced ammunition depot bunker with stacked crates on desert sand under a clear blue sky, painted military icon style." },
+    { "path": "public/images/map/buildings/sulfur_silo_map.webp", "width": 192, "height": 192, "prompt": "Isometric 3/4 top-down map sprite of a yellow sulfur silo, transparent background, 3 by 3 tile footprint." },
+    { "path": "public/images/map/buildings/ammunition_depot_map.webp", "width": 192, "height": 192, "prompt": "Isometric 3/4 top-down map sprite of an ammunition depot bunker, transparent background, 3 by 3 tile footprint." },
+    { "path": "public/images/map/buildings/damaged/sulfur_silo_map_damaged.webp", "width": 192, "height": 192, "prompt": "Damaged isometric sulfur silo derived from the intact map sprite, darkened and desaturated, transparent background." },
+    { "path": "public/images/map/buildings/damaged/ammunition_depot_map_damaged.webp", "width": 192, "height": 192, "prompt": "Damaged isometric ammunition depot derived from the intact map sprite, darkened and desaturated, transparent background." }
+  ]
+}

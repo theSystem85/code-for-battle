@@ -240,6 +240,8 @@ const definitions = [
     ['shipyard', 'shipyard_map.webp', 5, 5],
     ['gasStation', 'gas_station.webp', 3, 3],
     ['ammunitionFactory', 'ammunition_factory_map.webp', 3, 3],
+    ['sulfurSilo', 'sulfur_silo_map.webp', 3, 3],
+    ['ammunitionDepot', 'ammunition_depot_map.webp', 3, 3],
     ['turretGunV1', 'turret01_base.webp', 1, 1],
     ['turretGunV2', 'turret02_base.webp', 1, 1],
     ['turretGunV3', 'turret03_base.webp', 1, 1],

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "assetVersion": "31bf54858fd505ab",
+  "assetVersion": "7fbd914679497217",
   "generatedBy": "scripts/build-prepared-sprites.mjs",
   "webpQuality": 85,
   "unitWebpQuality": 95,
@@ -10,10 +10,10 @@
     3
   ],
   "inventory": {
-    "entryCount": 371,
-    "sourceCount": 116,
-    "generatedVariantCount": 1113,
-    "decodedVariantBytes": 75114880
+    "entryCount": 375,
+    "sourceCount": 120,
+    "generatedVariantCount": 1125,
+    "decodedVariantBytes": 76695424
   },
   "entries": [
     {
@@ -15656,6 +15656,104 @@
       ]
     },
     {
+      "id": "building:ammunitionDepot:base",
+      "category": "building",
+      "source": "/images/map/buildings/ammunition_depot_map.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 84,
+      "logicalHeight": 84,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 42,
+          "y": 42
+        }
+      },
+      "states": [
+        "base",
+        "construction-clip",
+        "selling-clip"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/ammunitionDepot/base@1x.webp",
+          "backingWidth": 84,
+          "backingHeight": 84,
+          "decodedBytes": 28224
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/ammunitionDepot/base@2x.webp",
+          "backingWidth": 168,
+          "backingHeight": 168,
+          "decodedBytes": 112896
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/ammunitionDepot/base@3x.webp",
+          "backingWidth": 252,
+          "backingHeight": 252,
+          "decodedBytes": 254016
+        }
+      ]
+    },
+    {
+      "id": "building:ammunitionDepot:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/ammunition_depot_map_damaged.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 84,
+      "logicalHeight": 84,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 42,
+          "y": 42
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/ammunitionDepot/damaged@1x.webp",
+          "backingWidth": 84,
+          "backingHeight": 84,
+          "decodedBytes": 28224
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/ammunitionDepot/damaged@2x.webp",
+          "backingWidth": 168,
+          "backingHeight": 168,
+          "decodedBytes": 112896
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/ammunitionDepot/damaged@3x.webp",
+          "backingWidth": 252,
+          "backingHeight": 252,
+          "decodedBytes": 254016
+        }
+      ]
+    },
+    {
       "id": "building:ammunitionFactory:base",
       "category": "building",
       "source": "/images/map/buildings/ammunition_factory_map.webp",
@@ -17808,6 +17906,104 @@
           "backingWidth": 252,
           "backingHeight": 290,
           "decodedBytes": 292320
+        }
+      ]
+    },
+    {
+      "id": "building:sulfurSilo:base",
+      "category": "building",
+      "source": "/images/map/buildings/sulfur_silo_map.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 84,
+      "logicalHeight": 84,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 42,
+          "y": 42
+        }
+      },
+      "states": [
+        "base",
+        "construction-clip",
+        "selling-clip"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/sulfurSilo/base@1x.webp",
+          "backingWidth": 84,
+          "backingHeight": 84,
+          "decodedBytes": 28224
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/sulfurSilo/base@2x.webp",
+          "backingWidth": 168,
+          "backingHeight": 168,
+          "decodedBytes": 112896
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/sulfurSilo/base@3x.webp",
+          "backingWidth": 252,
+          "backingHeight": 252,
+          "decodedBytes": 254016
+        }
+      ]
+    },
+    {
+      "id": "building:sulfurSilo:damaged",
+      "category": "building",
+      "source": "/images/map/buildings/damaged/sulfur_silo_map_damaged.webp",
+      "sourceWidth": 192,
+      "sourceHeight": 192,
+      "logicalWidth": 84,
+      "logicalHeight": 84,
+      "hasAlpha": true,
+      "alphaMode": "straight",
+      "anchorSpace": "logical-pixels",
+      "anchors": {
+        "topLeft": {
+          "x": 0,
+          "y": 0
+        },
+        "center": {
+          "x": 42,
+          "y": 42
+        }
+      },
+      "states": [
+        "damaged"
+      ],
+      "variants": [
+        {
+          "density": 1,
+          "path": "/images/prepared/building/sulfurSilo/damaged@1x.webp",
+          "backingWidth": 84,
+          "backingHeight": 84,
+          "decodedBytes": 28224
+        },
+        {
+          "density": 2,
+          "path": "/images/prepared/building/sulfurSilo/damaged@2x.webp",
+          "backingWidth": 168,
+          "backingHeight": 168,
+          "decodedBytes": 112896
+        },
+        {
+          "density": 3,
+          "path": "/images/prepared/building/sulfurSilo/damaged@3x.webp",
+          "backingWidth": 252,
+          "backingHeight": 252,
+          "decodedBytes": 254016
         }
       ]
     },

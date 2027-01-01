@@ -5,6 +5,8 @@ const BASE_BUILDING_TARGETS = [
   { type: 'radarStation', targetCount: 1 },
   { type: 'vehicleWorkshop', targetCount: 1 },
   { type: 'ammunitionFactory', targetCount: 1 },
+  { type: 'sulfurSilo', targetCount: 1 },
+  { type: 'ammunitionDepot', targetCount: 1 },
   { type: 'hospital', targetCount: 1 },
   { type: 'gasStation', targetCount: 1 },
   { type: 'turretGunV1', targetCount: 2 },

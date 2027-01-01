@@ -33,7 +33,7 @@ describe('local perk research audio', () => {
     audio.reset()
     expect(audio.stop).toHaveBeenCalledTimes(1)
   })
-  it('[U99931] a cancellation during decode cannot start a stale loop', async() => {
+  it('[U05229] a cancellation during decode cannot start a stale loop', async() => {
     let finish
     audio.loop.mockReturnValue(new Promise(resolve => { finish = resolve }))
     startPerkResearchAudio()
@@ -44,7 +44,7 @@ describe('local perk research audio', () => {
     await flush()
     expect(audio.stop).toHaveBeenCalledTimes(1)
   })
-  it('[U99932] mute stops the loop and does not play completion, unmute restarts an active hold', async() => {
+  it('[U05230] mute stops the loop and does not play completion, unmute restarts an active hold', async() => {
     startPerkResearchAudio()
     await flush()
     audio.volume = 0

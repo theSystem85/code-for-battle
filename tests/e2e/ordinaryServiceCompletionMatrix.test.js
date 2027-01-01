@@ -13,7 +13,7 @@ const pairs = [
 for (const [mode, providerType, id] of [
   ['heal', 'ambulance', 'E99861'], ['refuel', 'tankerTruck', 'E99862'], ['repair', 'recoveryTank', 'E99863']
 ]) {
-  test(`[${id}] successful ${mode} via actual service queue across ground and amphibious recipients and cardinal and diagonal approaches`, async({ page }) => {
+  test(`[E05226] [${id}] successful ${mode} via actual service queue across ground and amphibious recipients and cardinal and diagonal approaches`, async({ page }) => {
     await prepareRegressionScenario(page, 192, 64)
     const cases = mode === 'refuel' ? pairs.filter(pair => pair.type !== 'fireEngine') : pairs
     const assignments = await page.evaluate(async({ mode, providerType, pairs }) => {
@@ -88,7 +88,7 @@ for (const [mode, providerType, id] of [
 for (const [mode, providerType, id] of [
   ['heal', 'ambulance', 'E99864'], ['refuel', 'tankerTruck', 'E99865'], ['repair', 'recoveryTank', 'E99866']
 ]) {
-  test(`[${id}] explicit ${mode} request survives a recipient move and completes at the new stop`, async({ page }) => {
+  test(`[E05230] [${id}] explicit ${mode} request survives a recipient move and completes at the new stop`, async({ page }) => {
     await prepareRegressionScenario(page, 193, 64)
     const result = await page.evaluate(async({ mode, providerType }) => {
       const r = window.__regression
