@@ -1,0 +1,61 @@
+.template-dialog {
+  color: #eef6ff;
+  background: transparent;
+  border: none;
+  padding: 0;
+  max-width: 100vw;
+  max-height: 100dvh;
+  font: 16px Rajdhani, sans-serif;
+}
+.template-dialog::backdrop { background: #08111bbb }
+.template-dialog section {
+  box-sizing: border-box;
+  background: #172331;
+  border: 1px solid #66839e;
+  padding: 12px;
+  max-height: 94dvh;
+  overflow: auto;
+  width: min(460px, 98vw);
+}
+.template-dialog :is(h2,p) { margin: 0 0 8px }
+.template-dialog :is(button,input,select) {
+  font: inherit;
+  color: inherit;
+  background: #24394b;
+  border: 1px solid #66839e;
+  border-radius: 4px;
+  padding: 6px;
+  margin-block: 3px;
+  min-height: 36px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.template-dialog button { cursor: pointer; padding-inline: 12px }
+.template-dialog button:disabled { opacity: .5; cursor: default }
+.template-dialog button:hover:enabled { background: #38617c }
+.template-dialog :is([data-preview],[data-confirm]) { background: #176655 }
+.template-dialog .editor > :is(select,input) { width: 100% }
+.template-dialog .rows { max-height: 36dvh; overflow-y: auto }
+.template-dialog .rows > div {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto auto auto;
+  gap: 5px;
+  align-items: center;
+}
+.template-dialog .rows input { width: 54px }
+.template-dialog output { display: block; color: #ffd68a; margin: 6px 0; overflow-wrap: anywhere }
+.template-dialog.placing { width: 100vw; height: 100dvh; overflow: hidden; cursor: crosshair }
+.template-dialog.placing::backdrop { background: transparent }
+.template-dialog.placing section { position: absolute; bottom: 0; right: 0; cursor: auto }
+.template-dialog .footprints { pointer-events: none }
+.template-dialog .footprints span {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  background: #104737c9;
+  border: 2px solid #7dffb6;
+  text-align: center;
+  font-weight: bold;
+}
+.template-dialog .footprints .invalid { background: #741e25d9; border: 2px dashed #ff958c }

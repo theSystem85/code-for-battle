@@ -168,6 +168,11 @@ export class EventHandlers {
     const gameCanvas = this.canvasManager.getGameCanvas()
 
     this.setupMobileChainBuildGesture(gameCanvas)
+    const templates = document.getElementById('buildingTemplates')
+    if (templates) templates.onclick = async() => {
+      const { openTemplates } = await import('./buildingTemplateDialog.js')
+      openTemplates(gameCanvas)
+    }
 
     // Add building placement handling to the canvas click event
     gameCanvas.addEventListener('click', (e) => {

@@ -232,3 +232,9 @@ The correction resolves the interaction element from the touched button's actual
 Real-device follow-up showed that portrait was corrected while landscape could still receive its vertical `scrollTop` update or `scroll` event after `pointerup`. Landscape candidate taps therefore retain the custom activation path but wait 50 ms before dispatch. Any late scroll event or scroll-position change vetoes the build. Every stationary release retains its own pending activation, so rapid tapping remains lossless rather than relying on compatibility-click delivery.
 
 Chain building is a one-shot gesture, never a remembered preference. It is primed only when the building drag's own `dragstart`/`drop` event carries `shiftKey`; the global `gameState.shiftKeyDown` flag is reset on window blur or tab hide (and resynced from later key events) so a lost Shift keyup cannot arm chain building for subsequent builds. ESC, aborted or completed production, placement, chain placement, and save loading all clear chain state via `clearChainBuildState()`.
+
+## Building templates
+
+Open **Buildings → Templates** to name a layout. Enter tile offsets from a shared origin, save and select Preview. Click or tap the map, then use arrow keys for fine adjustment. A red × marks a blocked building. Choose **Queue all** to confirm, **Back** to edit or **Escape** to cancel. Use Sell on queued footprints as usual.
+
+The [template dialog](../src/ui/buildingTemplateDialog.js) uses the existing production buttons and queue after [group validation](../src/planning/buildingTemplates.js). [Specification](../specs/1470-building-templates.md)

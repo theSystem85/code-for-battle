@@ -51,7 +51,7 @@ export function scrollTabIntoView(_controller, tabContent) {
   }
 
   const productionTabs = document.getElementById('productionTabs')
-  const firstProductionButton = tabContent.querySelector('.production-button')
+  const firstProductionButton = tabContent.querySelector('#buildingTemplates, .production-button')
 
   if (productionTabs && firstProductionButton) {
     const containerRect = sidebarScroll.getBoundingClientRect()

@@ -1598,6 +1598,9 @@ body.mobile-portrait #actions #powerDisconnectBtn {
   color: #666;
 }
 
+#buildingTemplates { grid-column: 1 / -1; flex: 0 0 auto; min-height: 36px; width: 100%; }
+#buildingsTabContent { grid-template-rows: auto; }
+
 .tab-content {
   display: none;
 }

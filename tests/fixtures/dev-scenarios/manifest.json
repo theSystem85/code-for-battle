@@ -1,5 +1,11 @@
 [
   {
+    "id": "E71470",
+    "title": "Building templates · two Power Plants near a Construction Yard",
+    "todoIds": ["FEAT-37511bb9c7d647cabdae05ddf5f37108"],
+    "fixture": "E09277.cfbz"
+  },
+  {
     "id": "E08952",
     "title": "Rescue helicopter: queued crew support",
     "todoIds": [
