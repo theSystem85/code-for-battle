@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "7829d3a47887464a82bbe3f341648a8d",
+  "at": "2027-01-02T08:04:36.650Z",
+  "text": "Reconcile the existing Map-Edit feature request into the canonical Dev backlog without claiming release or manual acceptance. Preserve its stable feature ID and acceptance criteria.",
+  "harness": "backlog-audit",
+  "todoIds": [
+    "FEAT-b30484d0aa554de88e94b77dd0ff1598"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}
