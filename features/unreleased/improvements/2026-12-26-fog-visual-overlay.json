@@ -1,4 +1,4 @@
 {
-  "description": "Fog-of-war edges feather smoothly within explored terrain, with completely opaque uncharted areas, stable scrolling at fractional display scales, and no grid or tile seams in explored-hidden map areas.",
+  "description": "Shadow of War keeps smooth fog edges, with clear observed ground, about 50% opacity on explored-hidden terrain, and opaque uncharted areas.",
   "todoIds": ["FEAT-d4bf66c8f9ec430ab73cf03c367cc5a4"]
 }

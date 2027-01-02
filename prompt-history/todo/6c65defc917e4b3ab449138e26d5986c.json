@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "6c65defc917e4b3ab449138e26d5986c",
+  "at": "2026-12-26T22:57:21.865Z",
+  "text": "Shadow of War overlay looks good, but enabling it drops FPS from about 75 to 60 or 55. Make the performance drop imperceptible before merge to dev. Also make explored-but-unobserved fog about 50% opacity, observed tiles 0%, and undiscovered tiles 100%, with a more dominant opacity difference.",
+  "harness": "Grok Build Cloud Agent",
+  "todoIds": [
+    "FEAT-d4bf66c8f9ec430ab73cf03c367cc5a4"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": []
+}

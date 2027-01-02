@@ -116,6 +116,15 @@ async function runVisualFog(browser, testInfo, width, dpr) {
           if (!map[Math.floor(y / bake.superSample)][Math.floor(x / bake.superSample)].discovered && alpha !== 255) bakedLeak++
         }
       }
+      const sampleTileAlpha = (tileX, tileY) => {
+        const px = tileX * bake.superSample + (bake.superSample >> 1)
+        const py = tileY * bake.superSample + (bake.superSample >> 1)
+        return bake.pixels[(py * bake.width + px) * 4 + 3]
+      }
+      // Interior plateaus: observed 0%, explored-hidden ~50%, uncharted 100%.
+      const observedAlpha = sampleTileAlpha(1, 1)
+      const exploredHiddenAlpha = sampleTileAlpha(10, 8)
+      const unchartedAlpha = sampleTileAlpha(19, 11)
       const results = []
       // Native DPR and the same effective device transforms at 112.5% zoom.
       for (const ratio of [1, 1.5, 2, 1.125, 1.6875, 2.25]) {
@@ -159,12 +168,20 @@ async function runVisualFog(browser, testInfo, width, dpr) {
           results.push({ ratio, tested, leak, before, after, bakes: renderer.bakeCount })
         }
       }
-      return { results, bakedLeak, alphaLevels: alphaValues.size, fullyClear: alphaValues.has(0), fullyOpaque: alphaValues.has(255) }
+      return {
+        results, bakedLeak, alphaLevels: alphaValues.size, fullyClear: alphaValues.has(0), fullyOpaque: alphaValues.has(255),
+        observedAlpha, exploredHiddenAlpha, unchartedAlpha
+      }
     })
     expect(measured.bakedLeak).toBe(0)
     expect(measured.fullyClear).toBe(true)
     expect(measured.fullyOpaque).toBe(true)
     expect(measured.alphaLevels).toBeGreaterThan(20)
+    expect(measured.observedAlpha).toBeLessThan(8)
+    expect(measured.exploredHiddenAlpha).toBeGreaterThan(120)
+    expect(measured.exploredHiddenAlpha).toBeLessThan(136)
+    expect(measured.unchartedAlpha).toBe(255)
+    expect(measured.exploredHiddenAlpha - measured.observedAlpha).toBeGreaterThan(110)
     for (const result of measured.results) {
       expect(result.tested).toBeGreaterThan(1000)
       expect(result.leak, `uncharted leak at DPR ${result.ratio}`).toBe(0)

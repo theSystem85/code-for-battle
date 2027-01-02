@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   FOG_OVERLAY_ALPHA,
-  FOG_OVERLAY_SUPERSAMPLE,
   ShadowOfWarOverlayRenderer,
   boxBlurAlphaChannel,
   buildShadowOfWarOverlayPixels
@@ -45,15 +44,15 @@ describe('shadowOfWarOverlay.js', () => {
       const inside = dx * dx + dy * dy <= 16
       return { discovered: true, visible: inside }
     })
-    const baked = buildShadowOfWarOverlayPixels(map, { superSample: 4, featherRadiusPx: 6 })
-    const { width, pixels } = baked
-    const center = sampleAlpha(pixels, width, 12 * FOG_OVERLAY_SUPERSAMPLE, 12 * FOG_OVERLAY_SUPERSAMPLE)
+    const baked = buildShadowOfWarOverlayPixels(map)
+    const { width, pixels, superSample } = baked
+    const center = sampleAlpha(pixels, width, 12 * superSample, 12 * superSample)
     expect(center).toBeLessThan(8)
 
     const samples = []
     for (let radius = 4; radius <= 10; radius++) {
-      const px = 12 * FOG_OVERLAY_SUPERSAMPLE + radius * FOG_OVERLAY_SUPERSAMPLE
-      samples.push(sampleAlpha(pixels, width, px, 12 * FOG_OVERLAY_SUPERSAMPLE))
+      const px = 12 * superSample + radius * superSample
+      samples.push(sampleAlpha(pixels, width, px, 12 * superSample))
     }
     for (let i = 1; i < samples.length; i++) {
       expect(samples[i]).toBeGreaterThanOrEqual(samples[i - 1] - 4)
@@ -66,17 +65,18 @@ describe('shadowOfWarOverlay.js', () => {
       discovered: true,
       visible: x < 6 && y < 6
     }))
-    const baked = buildShadowOfWarOverlayPixels(map, { superSample: 4, featherRadiusPx: 6 })
-    const { width, pixels } = baked
+    const baked = buildShadowOfWarOverlayPixels(map)
+    const { width, pixels, superSample } = baked
     const alphas = []
     for (let tileY = 8; tileY < 16; tileY++) {
       for (let tileX = 8; tileX < 16; tileX++) {
-        alphas.push(sampleAlpha(pixels, width, tileX * FOG_OVERLAY_SUPERSAMPLE + 2, tileY * FOG_OVERLAY_SUPERSAMPLE + 2))
+        alphas.push(sampleAlpha(pixels, width, tileX * superSample + 1, tileY * superSample + 1))
       }
     }
     const avg = alphas.reduce((sum, value) => sum + value, 0) / alphas.length
     const variance = alphas.reduce((sum, value) => sum + (value - avg) ** 2, 0) / alphas.length
-    expect(avg).toBeGreaterThan(Math.round(FOG_OVERLAY_ALPHA * 255) - 20)
+    expect(avg).toBeGreaterThan(Math.round(FOG_OVERLAY_ALPHA * 255) - 16)
+    expect(avg).toBeLessThan(Math.round(FOG_OVERLAY_ALPHA * 255) + 16)
     expect(variance).toBeLessThan(25)
   })
 
@@ -100,7 +100,7 @@ describe('shadowOfWarOverlay.js', () => {
     }))
     const baked = buildShadowOfWarOverlayPixels(map)
     const { width, pixels } = baked
-    const color = sampleColor(pixels, width, 2 * FOG_OVERLAY_SUPERSAMPLE, 6 * FOG_OVERLAY_SUPERSAMPLE)
+    const color = sampleColor(pixels, width, 2 * baked.superSample, 6 * baked.superSample)
     expect(color[0]).toBe(17)
     expect(color[3]).toBe(255)
   })
@@ -150,4 +150,41 @@ it('[U13507] fails closed when the cached alpha upload fails', () => {
   expect(ctx.drawImage).not.toHaveBeenCalled()
   expect(ctx.fillRect).toHaveBeenCalledTimes(2)
   expect(ctx.fillStyle).toBe('#111111')
+})
+
+it('[U15273] locks observed, explored-hidden and uncharted overlay opacity plateaus', () => {
+  const map = createVisibilityMap(24, 24, (x, y) => {
+    const distance = Math.hypot(x - 12, y - 12)
+    return { discovered: distance < 10, visible: distance < 5 }
+  })
+  const baked = buildShadowOfWarOverlayPixels(map)
+  const { width, pixels, superSample } = baked
+  const sample = (tileX, tileY) => sampleAlpha(pixels, width, tileX * superSample + (superSample >> 1), tileY * superSample + (superSample >> 1))
+  expect(sample(12, 12)).toBeLessThan(8)
+  expect(sample(12, 19)).toBeGreaterThan(Math.round(FOG_OVERLAY_ALPHA * 255) - 8)
+  expect(sample(12, 19)).toBeLessThan(Math.round(FOG_OVERLAY_ALPHA * 255) + 8)
+  expect(sample(0, 0)).toBe(255)
+  expect(sample(12, 19) - sample(12, 12)).toBeGreaterThan(110)
+})
+
+it('[U15274] matches a full overlay rebuild after incremental vision movement', () => {
+  const map = createVisibilityMap(32, 32, (x, y) => {
+    const distance = Math.hypot(x - 16, y - 16)
+    return { discovered: distance < 12, visible: distance < 7 }
+  })
+  const renderer = createRendererWithUpload()
+  expect(renderer.ensureOverlayBake(map)).toBe(true)
+  for (let step = 1; step <= 8; step++) {
+    for (let y = 0; y < 32; y++) {
+      for (let x = 0; x < 32; x++) {
+        const distance = Math.hypot(x - 16 - step * 0.5, y - 16)
+        map[y][x].discovered = distance < 12 || map[y][x].discovered
+        map[y][x].visible = distance < 7
+      }
+    }
+    expect(renderer.ensureOverlayBake(map)).toBe(true)
+  }
+  const full = buildShadowOfWarOverlayPixels(map)
+  expect(Array.from(renderer.workspace.pixels)).toEqual(Array.from(full.pixels))
+  expect(renderer.lastBakeTiles).toBeLessThan(32 * 32)
 })
