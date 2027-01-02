@@ -1,0 +1,4 @@
+{
+  "description": "Sulfur fields now render with the yellow crystal sprites like ore and seed crystals instead of flat colours, keeping the existing iPhone memory budget.",
+  "todoIds": ["BUG-c3687811b4874f8d9e793c70646b5efd"]
+}

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "6a3d14a0da254aaab103fac80bce63e5",
+  "at": "2027-01-01T22:37:14.228Z",
+  "text": "fix(render): draw sulfur fields with the yellow crystal sprites. Part A (rendering): sulfur tiles on the map must be rendered with the existing yellow crystal sprites, exactly like ore and seed crystals are rendered from the crystal sprite sheet, instead of the current flat-colour rectangles. Sulfur tiles use crystal-sheet cells tagged \"yellow\", varied per tile like ore (deterministic by tile coords), density-aware the same way ore is; works in every render path ore uses (direct canvas, prepared terrain pages, minimap colour stays yellow), and when sulfur is harvested the tile updates like ore does; the crystal glow setting gives sulfur a yellow glow if ore gets a colour-matched glow; keep the flat-colour drawing only as a fallback when the sheet is not loaded; add unit tests proving sulfur selects yellow-tagged cells and falls back correctly. Part B (atlas): the gameplay atlas build kept only crystal groups tagged \"ore\" or \"red\", so the prepared atlas contained no yellow cells and sulfur always fell back. Include the existing yellow cells in that filter (no new artwork), regenerate the prepared atlas, keep the yellow sprites tagged yellow + density_N, keep ore/red selection unchanged, and add a unit test that loads the real prepared atlas JSON and asserts yellow cells for densities 1-5 and sulfur sprite selection against it. Part C (iPhone memory budget): with 48 sprites the decoded final crystal atlas grew to 836,352 bytes, above the 600,000-byte limit of E2E E00316 (which must not change). Owner decision: shrink all crystal sprites (ore, red seed and yellow, evenly) in the prepared gameplay atlas so all 48 fit under 600,000 bytes decoded with a target of at most 580,000 bytes, in the atlas build step (cell resolution/packing), not by deleting sprites; the on-map drawn size must stay exactly the same; check the coarse tier too; keep selection tags, ids and order of existing ore/red sprites unchanged; add a unit test asserting the real prepared final atlas decodes under 600,000 bytes while containing 16 ore + 16 red + 16 yellow sprites.",
+  "harness": "pi coding agent",
+  "todoIds": [
+    "BUG-c3687811b4874f8d9e793c70646b5efd"
+  ],
+  "operation": "create",
+  "previousPromptIds": []
+}

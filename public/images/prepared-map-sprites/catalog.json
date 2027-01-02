@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "signature": "0c2a176e5c24092c84524bd9208c11179a71a59dfddf27768c76d5e62c27caee",
+  "signature": "b3cbd8ca84e1541fbccbfba2b51d66996899ddb5c4d9853733fcba94278895ad",
   "sheets": [
     {
       "name": "building_rubble_3x3",
@@ -13,10 +13,10 @@
     {
       "name": "crystals_q90_1024x1024",
       "manifest": "crystals_q90_1024x1024.json",
-      "signature": "47e15f42af001389cda976722cc1566f530d99147d55fb68b7a9507d26d9ab64",
+      "signature": "c9eff1a32dbc871072866123b1dcfe38c5e382272fde1ba50dcee0eca9cac96b",
       "metadataSignature": "e154e49e53986fe0aff69c6adbeeaf741cb20e1c22062d519dbe8a964be00e4c",
-      "decodedBytes": 714368,
-      "compressedBytes": 60232
+      "decodedBytes": 721344,
+      "compressedBytes": 98872
     },
     {
       "name": "debris_craters_tracks",

@@ -16,7 +16,7 @@
       1
     ]
   },
-  "signature": "47e15f42af001389cda976722cc1566f530d99147d55fb68b7a9507d26d9ab64",
+  "signature": "c9eff1a32dbc871072866123b1dcfe38c5e382272fde1ba50dcee0eca9cac96b",
   "source": {
     "image": "images/map/sprite_sheets/crystals_q90_1024x1024.webp",
     "metadata": "images/map/sprite_sheets/crystals_q90_1024x1024.json",
@@ -60,29 +60,29 @@
   "pages": [
     {
       "name": "crystals_q90_1024x1024.coarse.webp",
-      "sha256": "e17e097d5913f1dfdc0114dd233337490b28fbf6f74811bdafb1691021d36f6c",
-      "width": 1120,
-      "height": 35,
-      "decodedBytes": 156800,
-      "compressedBytes": 24816,
+      "sha256": "c0b64699d9c24e75b574398a2854176de29d79da2dbd0a6a87c44b49bc16b182",
+      "width": 1392,
+      "height": 29,
+      "decodedBytes": 161472,
+      "compressedBytes": 28694,
       "tier": 0,
       "tierName": "coarse",
-      "backingDensity": 0.5,
-      "contentIdentity": "93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-      "url": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0"
+      "backingDensity": 0.4,
+      "contentIdentity": "87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+      "url": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693"
     },
     {
       "name": "crystals_q90_1024x1024.final.webp",
-      "sha256": "5ed07fe5896e78ae231ae077e62b742672e1a3e1261f5103e664725034ea2df2",
-      "width": 1056,
-      "height": 132,
-      "decodedBytes": 557568,
-      "compressedBytes": 35416,
+      "sha256": "04d6d575bc904a2ab630bf3ea93030b3cd3489494e1592ca07200f13f8a4932a",
+      "width": 1296,
+      "height": 108,
+      "decodedBytes": 559872,
+      "compressedBytes": 70178,
       "tier": 2,
       "tierName": "final",
-      "backingDensity": 1,
-      "contentIdentity": "95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-      "url": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30"
+      "backingDensity": 0.8,
+      "contentIdentity": "33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+      "url": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d"
     }
   ],
   "sprites": [
@@ -114,26 +114,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
           "x": 2,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
           "x": 2,
           "y": 2,
-          "width": 62,
-          "height": 62,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -165,26 +165,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 37,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 31,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 68,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 56,
           "y": 2,
-          "width": 62,
-          "height": 62,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -215,26 +215,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 72,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 60,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 134,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 110,
           "y": 2,
-          "width": 62,
-          "height": 62,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -265,26 +265,126 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 107,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 89,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 200,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 164,
           "y": 2,
-          "width": 62,
-          "height": 62,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
+        }
+      ]
+    },
+    {
+      "spriteId": "crystals_q90_1024x1024:tile_0,6",
+      "groupId": "tile_0,6",
+      "savedIdentifiers": [],
+      "logicalWidth": 62,
+      "logicalHeight": 62,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceRect": {
+        "x": 1,
+        "y": 385,
+        "width": 62,
+        "height": 62
+      },
+      "tileKeys": [
+        "0,6"
+      ],
+      "tags": [
+        "density_1",
+        "passable",
+        "yellow"
+      ],
+      "coverage": null,
+      "sources": [
+        {
+          "tier": 0,
+          "tierName": "coarse",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 118,
+          "y": 2,
+          "width": 25,
+          "height": 25,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.4
+        },
+        {
+          "tier": 2,
+          "tierName": "final",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 218,
+          "y": 2,
+          "width": 50,
+          "height": 50,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.8
+        }
+      ]
+    },
+    {
+      "spriteId": "crystals_q90_1024x1024:tile_0,7",
+      "groupId": "tile_0,7",
+      "savedIdentifiers": [],
+      "logicalWidth": 62,
+      "logicalHeight": 62,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceRect": {
+        "x": 1,
+        "y": 449,
+        "width": 62,
+        "height": 62
+      },
+      "tileKeys": [
+        "0,7"
+      ],
+      "tags": [
+        "density_4",
+        "passable",
+        "yellow"
+      ],
+      "coverage": null,
+      "sources": [
+        {
+          "tier": 0,
+          "tierName": "coarse",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 147,
+          "y": 2,
+          "width": 25,
+          "height": 25,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.4
+        },
+        {
+          "tier": 2,
+          "tierName": "final",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 272,
+          "y": 2,
+          "width": 50,
+          "height": 50,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.8
         }
       ]
     },
@@ -316,26 +416,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 142,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 176,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 266,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 326,
           "y": 2,
-          "width": 62,
-          "height": 62,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -367,26 +467,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 177,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 205,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 332,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 380,
           "y": 2,
-          "width": 62,
-          "height": 62,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -417,26 +517,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 212,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 234,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 398,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 434,
           "y": 2,
-          "width": 62,
-          "height": 62,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -467,26 +567,126 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 247,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 263,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 464,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 488,
           "y": 2,
-          "width": 62,
-          "height": 62,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
+        }
+      ]
+    },
+    {
+      "spriteId": "crystals_q90_1024x1024:tile_1,6",
+      "groupId": "tile_1,6",
+      "savedIdentifiers": [],
+      "logicalWidth": 62,
+      "logicalHeight": 62,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceRect": {
+        "x": 65,
+        "y": 385,
+        "width": 62,
+        "height": 62
+      },
+      "tileKeys": [
+        "1,6"
+      ],
+      "tags": [
+        "density_1",
+        "passable",
+        "yellow"
+      ],
+      "coverage": null,
+      "sources": [
+        {
+          "tier": 0,
+          "tierName": "coarse",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 292,
+          "y": 2,
+          "width": 25,
+          "height": 25,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.4
+        },
+        {
+          "tier": 2,
+          "tierName": "final",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 542,
+          "y": 2,
+          "width": 50,
+          "height": 50,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.8
+        }
+      ]
+    },
+    {
+      "spriteId": "crystals_q90_1024x1024:tile_1,7",
+      "groupId": "tile_1,7",
+      "savedIdentifiers": [],
+      "logicalWidth": 62,
+      "logicalHeight": 62,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceRect": {
+        "x": 65,
+        "y": 449,
+        "width": 62,
+        "height": 62
+      },
+      "tileKeys": [
+        "1,7"
+      ],
+      "tags": [
+        "density_5",
+        "passable",
+        "yellow"
+      ],
+      "coverage": null,
+      "sources": [
+        {
+          "tier": 0,
+          "tierName": "coarse",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 321,
+          "y": 2,
+          "width": 25,
+          "height": 25,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.4
+        },
+        {
+          "tier": 2,
+          "tierName": "final",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 596,
+          "y": 2,
+          "width": 50,
+          "height": 50,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.8
         }
       ]
     },
@@ -518,26 +718,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 282,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 350,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 530,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 650,
           "y": 2,
-          "width": 62,
-          "height": 62,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -569,26 +769,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 317,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 379,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 596,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 704,
           "y": 2,
-          "width": 62,
-          "height": 62,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -619,26 +819,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 352,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 408,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 662,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 758,
           "y": 2,
-          "width": 62,
-          "height": 62,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -669,26 +869,126 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 387,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 437,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 728,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 812,
           "y": 2,
-          "width": 62,
-          "height": 62,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
+        }
+      ]
+    },
+    {
+      "spriteId": "crystals_q90_1024x1024:tile_2,6",
+      "groupId": "tile_2,6",
+      "savedIdentifiers": [],
+      "logicalWidth": 62,
+      "logicalHeight": 62,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceRect": {
+        "x": 129,
+        "y": 385,
+        "width": 62,
+        "height": 62
+      },
+      "tileKeys": [
+        "2,6"
+      ],
+      "tags": [
+        "density_2",
+        "passable",
+        "yellow"
+      ],
+      "coverage": null,
+      "sources": [
+        {
+          "tier": 0,
+          "tierName": "coarse",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 466,
+          "y": 2,
+          "width": 25,
+          "height": 25,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.4
+        },
+        {
+          "tier": 2,
+          "tierName": "final",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 866,
+          "y": 2,
+          "width": 50,
+          "height": 50,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.8
+        }
+      ]
+    },
+    {
+      "spriteId": "crystals_q90_1024x1024:tile_2,7",
+      "groupId": "tile_2,7",
+      "savedIdentifiers": [],
+      "logicalWidth": 62,
+      "logicalHeight": 62,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceRect": {
+        "x": 129,
+        "y": 449,
+        "width": 62,
+        "height": 62
+      },
+      "tileKeys": [
+        "2,7"
+      ],
+      "tags": [
+        "density_4",
+        "passable",
+        "yellow"
+      ],
+      "coverage": null,
+      "sources": [
+        {
+          "tier": 0,
+          "tierName": "coarse",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 495,
+          "y": 2,
+          "width": 25,
+          "height": 25,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.4
+        },
+        {
+          "tier": 2,
+          "tierName": "final",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 920,
+          "y": 2,
+          "width": 50,
+          "height": 50,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.8
         }
       ]
     },
@@ -720,26 +1020,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 422,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 524,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 794,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 974,
           "y": 2,
-          "width": 62,
-          "height": 62,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -771,26 +1071,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 457,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 553,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 860,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 1028,
           "y": 2,
-          "width": 62,
-          "height": 62,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -821,26 +1121,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 492,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 582,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 926,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 1082,
           "y": 2,
-          "width": 62,
-          "height": 62,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -871,26 +1171,126 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 527,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 611,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 992,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 1136,
           "y": 2,
-          "width": 62,
-          "height": 62,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
+        }
+      ]
+    },
+    {
+      "spriteId": "crystals_q90_1024x1024:tile_3,6",
+      "groupId": "tile_3,6",
+      "savedIdentifiers": [],
+      "logicalWidth": 62,
+      "logicalHeight": 62,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceRect": {
+        "x": 193,
+        "y": 385,
+        "width": 62,
+        "height": 62
+      },
+      "tileKeys": [
+        "3,6"
+      ],
+      "tags": [
+        "density_2",
+        "passable",
+        "yellow"
+      ],
+      "coverage": null,
+      "sources": [
+        {
+          "tier": 0,
+          "tierName": "coarse",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 640,
+          "y": 2,
+          "width": 25,
+          "height": 25,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.4
+        },
+        {
+          "tier": 2,
+          "tierName": "final",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 1190,
+          "y": 2,
+          "width": 50,
+          "height": 50,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.8
+        }
+      ]
+    },
+    {
+      "spriteId": "crystals_q90_1024x1024:tile_3,7",
+      "groupId": "tile_3,7",
+      "savedIdentifiers": [],
+      "logicalWidth": 62,
+      "logicalHeight": 62,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceRect": {
+        "x": 193,
+        "y": 449,
+        "width": 62,
+        "height": 62
+      },
+      "tileKeys": [
+        "3,7"
+      ],
+      "tags": [
+        "density_3",
+        "passable",
+        "yellow"
+      ],
+      "coverage": null,
+      "sources": [
+        {
+          "tier": 0,
+          "tierName": "coarse",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 669,
+          "y": 2,
+          "width": 25,
+          "height": 25,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.4
+        },
+        {
+          "tier": 2,
+          "tierName": "final",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 1244,
+          "y": 2,
+          "width": 50,
+          "height": 50,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.8
         }
       ]
     },
@@ -922,26 +1322,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 562,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 698,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
           "x": 2,
-          "y": 68,
-          "width": 62,
-          "height": 62,
+          "y": 56,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -973,26 +1373,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 597,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 727,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 68,
-          "y": 68,
-          "width": 62,
-          "height": 62,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 56,
+          "y": 56,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -1023,26 +1423,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 632,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 756,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 134,
-          "y": 68,
-          "width": 62,
-          "height": 62,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 110,
+          "y": 56,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -1073,26 +1473,126 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 667,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 785,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 200,
-          "y": 68,
-          "width": 62,
-          "height": 62,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 164,
+          "y": 56,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
+        }
+      ]
+    },
+    {
+      "spriteId": "crystals_q90_1024x1024:tile_4,6",
+      "groupId": "tile_4,6",
+      "savedIdentifiers": [],
+      "logicalWidth": 62,
+      "logicalHeight": 62,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceRect": {
+        "x": 257,
+        "y": 385,
+        "width": 62,
+        "height": 62
+      },
+      "tileKeys": [
+        "4,6"
+      ],
+      "tags": [
+        "density_2",
+        "passable",
+        "yellow"
+      ],
+      "coverage": null,
+      "sources": [
+        {
+          "tier": 0,
+          "tierName": "coarse",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 814,
+          "y": 2,
+          "width": 25,
+          "height": 25,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.4
+        },
+        {
+          "tier": 2,
+          "tierName": "final",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 218,
+          "y": 56,
+          "width": 50,
+          "height": 50,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.8
+        }
+      ]
+    },
+    {
+      "spriteId": "crystals_q90_1024x1024:tile_4,7",
+      "groupId": "tile_4,7",
+      "savedIdentifiers": [],
+      "logicalWidth": 62,
+      "logicalHeight": 62,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceRect": {
+        "x": 257,
+        "y": 449,
+        "width": 62,
+        "height": 62
+      },
+      "tileKeys": [
+        "4,7"
+      ],
+      "tags": [
+        "density_5",
+        "passable",
+        "yellow"
+      ],
+      "coverage": null,
+      "sources": [
+        {
+          "tier": 0,
+          "tierName": "coarse",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 843,
+          "y": 2,
+          "width": 25,
+          "height": 25,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.4
+        },
+        {
+          "tier": 2,
+          "tierName": "final",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 272,
+          "y": 56,
+          "width": 50,
+          "height": 50,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.8
         }
       ]
     },
@@ -1124,26 +1624,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 702,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 872,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 266,
-          "y": 68,
-          "width": 62,
-          "height": 62,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 326,
+          "y": 56,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -1175,26 +1675,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 737,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 901,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 332,
-          "y": 68,
-          "width": 62,
-          "height": 62,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 380,
+          "y": 56,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -1225,26 +1725,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 772,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 930,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 398,
-          "y": 68,
-          "width": 62,
-          "height": 62,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 434,
+          "y": 56,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -1275,26 +1775,126 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 807,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 959,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 464,
-          "y": 68,
-          "width": 62,
-          "height": 62,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 488,
+          "y": 56,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
+        }
+      ]
+    },
+    {
+      "spriteId": "crystals_q90_1024x1024:tile_5,6",
+      "groupId": "tile_5,6",
+      "savedIdentifiers": [],
+      "logicalWidth": 62,
+      "logicalHeight": 62,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceRect": {
+        "x": 321,
+        "y": 385,
+        "width": 62,
+        "height": 62
+      },
+      "tileKeys": [
+        "5,6"
+      ],
+      "tags": [
+        "density_3",
+        "passable",
+        "yellow"
+      ],
+      "coverage": null,
+      "sources": [
+        {
+          "tier": 0,
+          "tierName": "coarse",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 988,
+          "y": 2,
+          "width": 25,
+          "height": 25,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.4
+        },
+        {
+          "tier": 2,
+          "tierName": "final",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 542,
+          "y": 56,
+          "width": 50,
+          "height": 50,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.8
+        }
+      ]
+    },
+    {
+      "spriteId": "crystals_q90_1024x1024:tile_5,7",
+      "groupId": "tile_5,7",
+      "savedIdentifiers": [],
+      "logicalWidth": 62,
+      "logicalHeight": 62,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceRect": {
+        "x": 321,
+        "y": 449,
+        "width": 62,
+        "height": 62
+      },
+      "tileKeys": [
+        "5,7"
+      ],
+      "tags": [
+        "density_5",
+        "passable",
+        "yellow"
+      ],
+      "coverage": null,
+      "sources": [
+        {
+          "tier": 0,
+          "tierName": "coarse",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 1017,
+          "y": 2,
+          "width": 25,
+          "height": 25,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.4
+        },
+        {
+          "tier": 2,
+          "tierName": "final",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 596,
+          "y": 56,
+          "width": 50,
+          "height": 50,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.8
         }
       ]
     },
@@ -1326,26 +1926,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 842,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 1046,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 530,
-          "y": 68,
-          "width": 62,
-          "height": 62,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 650,
+          "y": 56,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -1377,26 +1977,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 877,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 1075,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 596,
-          "y": 68,
-          "width": 62,
-          "height": 62,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 704,
+          "y": 56,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -1427,26 +2027,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 912,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 1104,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 662,
-          "y": 68,
-          "width": 62,
-          "height": 62,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 758,
+          "y": 56,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -1477,26 +2077,126 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 947,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 1133,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 728,
-          "y": 68,
-          "width": 62,
-          "height": 62,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 812,
+          "y": 56,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
+        }
+      ]
+    },
+    {
+      "spriteId": "crystals_q90_1024x1024:tile_6,6",
+      "groupId": "tile_6,6",
+      "savedIdentifiers": [],
+      "logicalWidth": 62,
+      "logicalHeight": 62,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceRect": {
+        "x": 385,
+        "y": 385,
+        "width": 62,
+        "height": 62
+      },
+      "tileKeys": [
+        "6,6"
+      ],
+      "tags": [
+        "density_3",
+        "passable",
+        "yellow"
+      ],
+      "coverage": null,
+      "sources": [
+        {
+          "tier": 0,
+          "tierName": "coarse",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 1162,
+          "y": 2,
+          "width": 25,
+          "height": 25,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.4
+        },
+        {
+          "tier": 2,
+          "tierName": "final",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 866,
+          "y": 56,
+          "width": 50,
+          "height": 50,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.8
+        }
+      ]
+    },
+    {
+      "spriteId": "crystals_q90_1024x1024:tile_6,7",
+      "groupId": "tile_6,7",
+      "savedIdentifiers": [],
+      "logicalWidth": 62,
+      "logicalHeight": 62,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceRect": {
+        "x": 385,
+        "y": 449,
+        "width": 62,
+        "height": 62
+      },
+      "tileKeys": [
+        "6,7"
+      ],
+      "tags": [
+        "density_5",
+        "passable",
+        "yellow"
+      ],
+      "coverage": null,
+      "sources": [
+        {
+          "tier": 0,
+          "tierName": "coarse",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 1191,
+          "y": 2,
+          "width": 25,
+          "height": 25,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.4
+        },
+        {
+          "tier": 2,
+          "tierName": "final",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 920,
+          "y": 56,
+          "width": 50,
+          "height": 50,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.8
         }
       ]
     },
@@ -1528,26 +2228,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 982,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 1220,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 794,
-          "y": 68,
-          "width": 62,
-          "height": 62,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 974,
+          "y": 56,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -1579,26 +2279,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 1017,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 1249,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 860,
-          "y": 68,
-          "width": 62,
-          "height": 62,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 1028,
+          "y": 56,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -1629,26 +2329,26 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 1052,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 1278,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 926,
-          "y": 68,
-          "width": 62,
-          "height": 62,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 1082,
+          "y": 56,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
         }
       ]
     },
@@ -1679,26 +2379,126 @@
         {
           "tier": 0,
           "tierName": "coarse",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=93250277e860ac5966b60ffde45369a58af791050b42e75889d9132f700296f0",
-          "x": 1087,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 1307,
           "y": 2,
-          "width": 31,
-          "height": 31,
+          "width": 25,
+          "height": 25,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 0.5
+          "backingDensity": 0.4
         },
         {
           "tier": 2,
           "tierName": "final",
-          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=95c65ea922bd1ebd11e3f4e82ac212912b6178a31fda13bfe476d07363624b30",
-          "x": 992,
-          "y": 68,
-          "width": 62,
-          "height": 62,
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 1136,
+          "y": 56,
+          "width": 50,
+          "height": 50,
           "padding": 2,
           "gutter": 2,
-          "backingDensity": 1
+          "backingDensity": 0.8
+        }
+      ]
+    },
+    {
+      "spriteId": "crystals_q90_1024x1024:tile_7,6",
+      "groupId": "tile_7,6",
+      "savedIdentifiers": [],
+      "logicalWidth": 62,
+      "logicalHeight": 62,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceRect": {
+        "x": 449,
+        "y": 385,
+        "width": 62,
+        "height": 62
+      },
+      "tileKeys": [
+        "7,6"
+      ],
+      "tags": [
+        "density_4",
+        "passable",
+        "yellow"
+      ],
+      "coverage": null,
+      "sources": [
+        {
+          "tier": 0,
+          "tierName": "coarse",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 1336,
+          "y": 2,
+          "width": 25,
+          "height": 25,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.4
+        },
+        {
+          "tier": 2,
+          "tierName": "final",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 1190,
+          "y": 56,
+          "width": 50,
+          "height": 50,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.8
+        }
+      ]
+    },
+    {
+      "spriteId": "crystals_q90_1024x1024:tile_7,7",
+      "groupId": "tile_7,7",
+      "savedIdentifiers": [],
+      "logicalWidth": 62,
+      "logicalHeight": 62,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceRect": {
+        "x": 449,
+        "y": 449,
+        "width": 62,
+        "height": 62
+      },
+      "tileKeys": [
+        "7,7"
+      ],
+      "tags": [
+        "density_5",
+        "passable",
+        "yellow"
+      ],
+      "coverage": null,
+      "sources": [
+        {
+          "tier": 0,
+          "tierName": "coarse",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.coarse.webp?cfb-content=87b32a1009b992cea52ca4027a79aa17e456878caa4c434749068349bc93e693",
+          "x": 1365,
+          "y": 2,
+          "width": 25,
+          "height": 25,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.4
+        },
+        {
+          "tier": 2,
+          "tierName": "final",
+          "page": "/images/prepared-map-sprites/crystals_q90_1024x1024.final.webp?cfb-content=33c5b04c09a3b048e6ff8c563b43cbc3bcd8b29423b65a29121703a58701b70d",
+          "x": 1244,
+          "y": 56,
+          "width": 50,
+          "height": 50,
+          "padding": 2,
+          "gutter": 2,
+          "backingDensity": 0.8
         }
       ]
     }

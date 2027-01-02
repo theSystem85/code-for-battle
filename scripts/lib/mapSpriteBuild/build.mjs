@@ -17,6 +17,17 @@ const scaleRect = (rect, density) => ({
   height: Math.max(1, Math.round(rect.height * density))
 })
 
+// Per-sheet prepared backing resolution overrides. The iPhone memory budget
+// (E2E E00316) requires the decoded final crystal atlas to stay under
+// 600,000 bytes. 48 full-resolution 62 px cells (16 ore + 16 red seed +
+// 16 yellow sulfur crystals) pack to 836,352 decoded bytes, so every crystal
+// cell is prepared at 80 % resolution (50 px final, 25 px coarse). The map
+// renderer scales each cell to TILE_SIZE at draw time, so the on-map drawn
+// size is unchanged and no sprite is dropped.
+const SHEET_CELL_SCALES = Object.freeze({
+  crystals_q90_1024x1024: 0.8
+})
+
 export async function prepareSheet({ imagePath, metadataPath }) {
   const [sourceBytes, metadataBytes] = await Promise.all([readFile(imagePath), readFile(metadataPath)])
   const metadata = JSON.parse(metadataBytes)
@@ -51,30 +62,33 @@ export async function prepareSheet({ imagePath, metadataPath }) {
 
 export async function buildSheetArtifacts({ name, imagePath, metadataPath }) {
   const prepared = await prepareSheet({ imagePath, metadataPath })
-  // Only gameplay ore and seed variants are addressable on this private
-  // sheet. Editor and custom sheets always keep their complete tile sets.
+  // Only gameplay ore, seed and sulfur crystal variants are addressable on
+  // this private sheet. Editor and custom sheets always keep their complete
+  // tile sets.
   if (name === 'crystals_q90_1024x1024') {
-    prepared.groups = prepared.groups.filter(group => group.tags.includes('ore') || group.tags.includes('red'))
+    prepared.groups = prepared.groups.filter(group => group.tags.includes('ore') || group.tags.includes('red') || group.tags.includes('yellow'))
   }
+  const cellScale = SHEET_CELL_SCALES[name] || 1
   const pages = []
   const spriteSources = new Map(prepared.groups.map(group => [group.id, []]))
   for (const tier of SELECTED_TIERS) {
-    const items = prepared.groups.map(group => ({ id: group.id, ...scaleRect(group.rect, tier.backingDensity), group }))
+    const effectiveDensity = tier.backingDensity * cellScale
+    const items = prepared.groups.map(group => ({ id: group.id, ...scaleRect(group.rect, effectiveDensity), group }))
     const packed = packShelf(items, PADDING)
     const composites = []
     for (const placement of packed.placements) {
-      const resized = tier.backingDensity === 1
+      const resized = placement.width === placement.group.rect.width && placement.height === placement.group.rect.height
         ? placement.group.pixels
         : await sharp(placement.group.pixels, { raw: { width: placement.group.rect.width, height: placement.group.rect.height, channels: 4 } })
           .resize(placement.width, placement.height, { kernel: sharp.kernel.lanczos3 }).raw().toBuffer()
       composites.push({ input: resized, raw: { width: placement.width, height: placement.height, channels: 4 }, left: placement.x, top: placement.y })
       spriteSources.get(placement.id).push({ tier: tier.tier, tierName: tier.id, page: `${name}.${tier.id}.webp`, x: placement.x, y: placement.y,
-        width: placement.width, height: placement.height, padding: PADDING, gutter: PADDING, backingDensity: tier.backingDensity })
+        width: placement.width, height: placement.height, padding: PADDING, gutter: PADDING, backingDensity: effectiveDensity })
     }
     const bytes = await sharp({ create: { width: packed.width, height: packed.height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
       .composite(composites).webp({ quality: WEBP_QUALITY, alphaQuality: 100, effort: 4 }).toBuffer()
     pages.push({ name: `${name}.${tier.id}.webp`, bytes, sha256: sha256(bytes), width: packed.width, height: packed.height,
-      decodedBytes: packed.width * packed.height * 4, compressedBytes: bytes.length, tier: tier.tier, tierName: tier.id, backingDensity: tier.backingDensity })
+      decodedBytes: packed.width * packed.height * 4, compressedBytes: bytes.length, tier: tier.tier, tierName: tier.id, backingDensity: effectiveDensity })
   }
   for (const page of pages) {
     page.contentIdentity = sha256(Buffer.from(JSON.stringify({

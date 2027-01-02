@@ -987,7 +987,7 @@ export class MapRenderer {
     const bytes = staticTerrainPageBytes(mapGrid[0].length, mapGrid.length, { tileSize: TILE_SIZE, chunkSize: this.chunkSize, padding: this.chunkPadding, density })
     if (bytes > this.staticTerrainPageLimit || bytes > budget.limits.terrainResident - budget.usage.terrainResident) return null
     if (!this.sotMask) this.computeSOTMask(mapGrid)
-    for (const type of ['ore', 'seedCrystal']) {
+    for (const type of ['ore', 'seedCrystal', 'sulfur']) {
       for (let level = 1; level <= 5; level++) this.crystalGlowRenderer.getSprite(type, level, this.createGlowCanvas)
       this.crystalGlowRenderer.getSparkle(type, this.createGlowCanvas)
     }
@@ -1012,7 +1012,12 @@ export class MapRenderer {
         }
         for (let ry = chunk.startY; ry < chunk.endY; ry++) for (let rx = chunk.startX; rx < chunk.endX; rx++) {
           const tile = mapGrid[ry][rx]
-          if (tile.seedCrystal || tile.ore) this.getResourceSprite(tile.seedCrystal ? 'seedCrystal' : 'ore', rx, ry, tile.seedCrystal ? tile.seedCrystalDensity || tile.oreDensity || 1 : tile.oreDensity || 1)
+          if (!tile.seedCrystal && !tile.ore && !tile.sulfur) continue
+          const type = tile.seedCrystal ? 'seedCrystal' : tile.ore ? 'ore' : 'sulfur'
+          const density = tile.seedCrystal
+            ? tile.seedCrystalDensity || tile.oreDensity || 1
+            : tile.ore ? tile.oreDensity || 1 : tile.sulfurDensity || 1
+          this.getResourceSprite(type, rx, ry, density)
         }
         // Convert while loading, not on first camera entry. ImageBitmap owns the
         // completed raster without keeping hundreds of live 2D contexts around.
@@ -2454,7 +2459,8 @@ export class MapRenderer {
           this.drawCrystalGlow(ctx, 'ore', tile.oreDensity || 1, x, y, screenX, screenY)
           this.drawOreOverlay(ctx, x, y, screenX, screenY, useTexture, tile.oreDensity || 1)
         } else if (tile.sulfur) {
-          this.drawSulfurOverlay(ctx, screenX, screenY, tile.sulfurDensity || 1)
+          this.drawCrystalGlow(ctx, 'sulfur', tile.sulfurDensity || 1, x, y, screenX, screenY)
+          this.drawSulfurOverlay(ctx, x, y, screenX, screenY, useTexture, tile.sulfurDensity || 1)
         }
       }
     } finally {
@@ -2742,7 +2748,9 @@ export class MapRenderer {
       ? this.textureManager.selectCrystalTileByTags(['red', tags], tileX, tileY) ||
         this.textureManager.selectCrystalTileByTags(['ore', 'red', tags], tileX, tileY) ||
         this.textureManager.selectCrystalTileByTags(['ore', tags], tileX, tileY)
-      : this.textureManager.selectCrystalTileByTags(['ore', tags], tileX, tileY)
+      : type === 'sulfur'
+        ? this.textureManager.selectCrystalTileByTags(['yellow', tags], tileX, tileY)
+        : this.textureManager.selectCrystalTileByTags(['ore', tags], tileX, tileY)
     if (tile && sprite?.image && sprite.rect) this.resourceSpriteCache.set(tile, { type, level, version, defaults, sprite })
     return sprite
   }
@@ -2758,7 +2766,14 @@ export class MapRenderer {
     ctx.fillRect(screenX, screenY, TILE_SIZE + 1, TILE_SIZE + 1)
   }
 
-  drawSulfurOverlay(ctx, screenX, screenY, density = 1) {
+  drawSulfurOverlay(ctx, tileX, tileY, screenX, screenY, useTexture, density = 1) {
+    const integratedTile = this.getResourceSprite('sulfur', tileX, tileY, density)
+    if (integratedTile?.rect && integratedTile?.image) {
+      this.drawIntegratedTileImage(ctx, integratedTile, screenX, screenY)
+      return
+    }
+
+    // Fallback while the crystal sheet is unavailable: keep the flat sulfur fill.
     ctx.fillStyle = TILE_COLORS.sulfur
     ctx.fillRect(screenX, screenY, TILE_SIZE + 1, TILE_SIZE + 1)
     ctx.fillStyle = '#C9A227'
@@ -3183,7 +3198,8 @@ export class MapRenderer {
           }
           this.drawOreOverlay(ctx, x, y, screenX, screenY, useTexture, tile.oreDensity || 1)
         } else if (tile.sulfur) {
-          this.drawSulfurOverlay(ctx, screenX, screenY, tile.sulfurDensity || 1)
+          this.drawCrystalGlow(ctx, 'sulfur', tile.sulfurDensity || 1, x, y, screenX, screenY)
+          this.drawSulfurOverlay(ctx, x, y, screenX, screenY, useTexture, tile.sulfurDensity || 1)
         }
       }
     }
@@ -3257,7 +3273,7 @@ export class MapRenderer {
           const sy = y * TILE_SIZE - scrollOffset.y
           if (tile.seedCrystal) this.drawSeedOverlay(ctx, x, y, sx, sy, useTexture, tile.seedCrystalDensity || tile.oreDensity || 1)
           else if (tile.ore) this.drawOreOverlay(ctx, x, y, sx, sy, useTexture, tile.oreDensity || 1)
-          else if (tile.sulfur) this.drawSulfurOverlay(ctx, sx, sy, tile.sulfurDensity || 1)
+          else if (tile.sulfur) this.drawSulfurOverlay(ctx, x, y, sx, sy, useTexture, tile.sulfurDensity || 1)
         }
       }
       // Use the actually painted page and fade, not a second decoration bake.

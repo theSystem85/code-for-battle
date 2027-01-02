@@ -2,7 +2,9 @@ import { TILE_SIZE } from '../config.js'
 
 export const CRYSTAL_GLOW_COLORS = Object.freeze({
   ore: '#55cfff',
-  seedCrystal: '#ff5555'
+  seedCrystal: '#ff5555',
+  // Sulfur deposits use the yellow crystal sprites; the glow matches that art.
+  sulfur: '#f4e04d'
 })
 
 const GLOW_STYLES = Object.fromEntries(Object.entries(CRYSTAL_GLOW_COLORS).map(([type, color]) => [type,
