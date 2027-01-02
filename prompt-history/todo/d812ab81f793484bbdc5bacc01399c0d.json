@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "d812ab81f793484bbdc5bacc01399c0d",
+  "at": "2027-01-02T09:51:52.885Z",
+  "text": "Integrate the existing read-only CFBL State-Machine Explorer into current Dev and record verified deployment evidence on its existing TODO.",
+  "harness": "Codex Cloud",
+  "todoIds": [
+    "FEAT-8d900a39339b4b508611441e1fbcea91"
+  ],
+  "operation": "reconcile",
+  "previousPromptIds": [
+    "26ed4fabf99c4db08e2bd5978b3a900a"
+  ]
+}
